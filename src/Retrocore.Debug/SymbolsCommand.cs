@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Writes the symbol files of the Apple IIe's ROMs from their sources: <c>--symbols folder</c>.
+///  Writes the symbol files of the Apple II, II Plus and IIe's ROMs from their sources: <c>--symbols folder</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,6 +23,15 @@ namespace Retrocore.Debug;
 /// </remarks>
 internal static partial class SymbolsCommand
 {
+    // The models, each with the name its files have.
+    private static readonly (Apple2Model Model, string Variant, string Title)[] s_models =
+    [
+        (Apple2Model.II, "II", "Apple II"),
+        (Apple2Model.IIPlus, "IIPlus", "Apple II Plus"),
+        (Apple2Model.IIe, "Original", "original Apple IIe"),
+        (Apple2Model.IIeEnhanced, "Enhanced", "Enhanced Apple IIe")
+    ];
+
     // The hand-written files of equates that the symbol files share with the sources.
     private static readonly string[] s_shared = ["IIeEquates.asm", "MonitorEntries.asm", "ControlCodes.asm"];
 
@@ -45,19 +54,53 @@ internal static partial class SymbolsCommand
         Directory.CreateDirectory(folder);
         string roms = SdkModules.Apple2Directory(directory: null);
         HashSet<string> linked = LinkedNames(roms);
-        foreach (Apple2Model model in (Apple2Model[])[Apple2Model.IIe, Apple2Model.IIeEnhanced])
+        string monitor = Path.Join(roms, "System", "Monitor.asm");
+        foreach ((Apple2Model model, string variant, string title) in s_models)
         {
-            string variant = model == Apple2Model.IIeEnhanced ? "Enhanced" : "Original";
-            string title = model == Apple2Model.IIeEnhanced ? "Enhanced Apple IIe" : "original Apple IIe";
-            string monitor = Path.Join(roms, "System", "Monitor.asm");
             Write(
-                $"{title}'s Monitor",
+                $"{title}'s {(model == Apple2Model.IIPlus ? "Autostart " : "")}Monitor",
                 SdkModules.AssembleSystem(monitor, SdkModules.MonitorOrigin, SdkModules.MonitorSize, model),
                 SdkModules.MonitorOrigin,
                 SdkModules.MonitorSize,
                 Path.Join(folder, $"Monitor.{variant}.asm"),
                 linked);
 
+            if (model == Apple2Model.II)
+            {
+                Write(
+                    $"{title}'s Integer BASIC",
+                    SdkModules.AssembleIntegerBasic(SdkModules.IntegerBasicPath(roms)),
+                    SdkModules.IntegerBasicOrigin,
+                    SdkModules.IntegerBasicSize,
+                    Path.Join(folder, $"IntegerBasic.{variant}.asm"),
+                    linked);
+
+                Write(
+                    "Programmer's Aid #1",
+                    SdkModules.AssembleProgrammersAid(SdkModules.ProgrammersAidPath(roms)),
+                    SdkModules.ProgrammersAidOrigin,
+                    SdkModules.ProgrammersAidSize,
+                    Path.Join(folder, $"ProgrammersAid.{variant}.asm"),
+                    linked);
+
+                continue;
+            }
+
+            // The II Plus's AppleSoft has the original IIe's names at the same addresses, so one file is for both.
+            if (model != Apple2Model.IIPlus)
+            {
+                string appleSoft = SdkModules.AppleSoftPath(roms);
+                Write(
+                    $"{title}{(model == Apple2Model.IIe ? " and II Plus" : "")}'s AppleSoft II",
+                    SdkModules.AssembleAppleSoft(appleSoft, model),
+                    SdkModules.AppleSoftOrigin,
+                    SdkModules.AppleSoftSize,
+                    Path.Join(folder, $"AppleSoft.{variant}.asm"),
+                    linked,
+                    model == Apple2Model.IIe ? [SdkModules.AssembleAppleSoft(appleSoft, Apple2Model.IIPlus)] : []);
+            }
+
+            if (!model.IsIIe()) { continue; }
             Write(
                 $"{title}'s internal firmware",
                 SdkModules.AssembleSystem(SdkModules.FirmwarePath(model, roms), SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, model),
@@ -65,23 +108,21 @@ internal static partial class SymbolsCommand
                 SdkModules.FirmwareSize,
                 Path.Join(folder, $"Firmware.{variant}.asm"),
                 linked);
-
-            Write(
-                $"{title}'s AppleSoft II",
-                SdkModules.AssembleAppleSoft(SdkModules.AppleSoftPath(roms), model),
-                SdkModules.AppleSoftOrigin,
-                SdkModules.AppleSoftSize,
-                Path.Join(folder, $"AppleSoft.{variant}.asm"),
-                linked);
         }
 
         return 0;
     }
 
-    private static void Write(string title, AssemblyResult result, int origin, int size, string output, HashSet<string> linked)
+    // Writes one file; the twins are other models' ROMs with the same names at the same addresses.
+    private static void Write(
+        string title,
+        AssemblyResult result,
+        int origin,
+        int size,
+        string output,
+        HashSet<string> linked,
+        AssemblyResult[]? twins = null)
     {
-        AssemblySection section = result.Sections.First(section => section.Origin <= origin && section.Origin + section.Bytes.Length >= origin + size);
-        string hash = Convert.ToHexStringLower(SHA256.HashData(section.Bytes.Span.Slice(origin - section.Origin, size)));
 
         Dictionary<string, string[]> texts = [with(StringComparer.Ordinal)];
         string[] Text(string path)
@@ -112,7 +153,7 @@ internal static partial class SymbolsCommand
 
             if (s_shared.Contains(Path.GetFileName(location.Path)))
             {
-                shared = true;
+                shared |= Path.GetFileName(location.Path) == "IIeEquates.asm";
 
                 // The Monitor defines its entry points itself, so a link to one names the Monitor.
                 (Path.GetFileName(location.Path) == "MonitorEntries.asm" ? entries : known).Add(symbol.Name);
@@ -128,7 +169,7 @@ internal static partial class SymbolsCommand
 
             if (!location.Path.StartsWith('<')) { paths.Add(location.Path); }
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
-            bool isLinked = linked.Contains(Tail(symbol.Name));
+            bool isLinked = linked.Contains(Tail(symbol.Name)) || linked.Contains(InFile(location.Path, plain));
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !s_historical.Contains(plain);
             if (isValue && !isLinked) { continue; }
             if (symbol.Value is < 0 or > 0xFFFF || (!symbol.IsConstant && (symbol.Value < origin || symbol.Value >= origin + size)))
@@ -152,13 +193,17 @@ internal static partial class SymbolsCommand
         foreach (string path in paths) { ScopeComments(Text(path), path, result, scopeComments); }
 
         StringBuilder text = new();
-        text.Append(CultureInfo.InvariantCulture, $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={hash}\n");
+        foreach (AssemblyResult rom in (AssemblyResult[])[result, .. twins ?? []])
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n");
+        }
+
         foreach ((int from, int to) in Data(result, origin, size))
         {
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
         }
 
-        text.Append(CultureInfo.InvariantCulture, $";; The names of the {title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");
+        text.Append(CultureInfo.InvariantCulture, $";; The names of {(title.StartsWith("Programmer", StringComparison.Ordinal) ? "" : "the ")}{title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");
         text.Append(";; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the\n");
         text.Append(";; ROM comes from a file, or from a full source where there is one.\n\n");
         if (shared) { text.Append(".include \"../IIeEquates.asm\"\n\n"); }
@@ -166,7 +211,8 @@ internal static partial class SymbolsCommand
         string scope = "";
         HashSet<string> opened = [with(StringComparer.Ordinal)];
         foreach ((string name, long value, bool isValue, List<string> comment) in kept
-            .OrderBy(item => item.Value >= origin)
+            .OrderBy(item => item.IsValue ? 0 : item.Value < origin ? 1 : 2)
+            .ThenBy(item => item.IsValue ? item.Name[..Math.Max(item.Name.LastIndexOf("::", StringComparison.Ordinal), 0)] : "", StringComparer.Ordinal)
             .ThenBy(item => item.Value)
             .ThenBy(item => item.Name, StringComparer.Ordinal))
         {
@@ -216,8 +262,14 @@ internal static partial class SymbolsCommand
         }
     }
 
+    private static string Digest(AssemblyResult result, int origin, int size)
+    {
+        AssemblySection section = result.Sections.First(section => section.Origin <= origin && section.Origin + section.Bytes.Length >= origin + size);
+        return Convert.ToHexStringLower(SHA256.HashData(section.Bytes.Span.Slice(origin - section.Origin, size)));
+    }
+
     // The names the SDK's documents link to or list as entries, each with the scope it is in. A label inside a routine, or a
-    // value, is in the symbol file only when one does.
+    // value, is in the symbol file only when one does. A name without its scope is one of the same file's.
     private static HashSet<string> LinkedNames(string roms)
     {
         HashSet<string> names = [with(StringComparer.Ordinal)];
@@ -233,7 +285,14 @@ internal static partial class SymbolsCommand
                 {
                     foreach (Match match in Link().Matches(text))
                     {
-                        names.Add(Tail(ModuleName().Replace(match.Groups[1].Value.TrimStart(':'), "")));
+                        string name = match.Groups[1].Value.TrimStart(':');
+                        names.Add(Tail(ModuleName().Replace(name, "")));
+                        if (!name.Contains(':', StringComparison.Ordinal)) { names.Add(InFile(path, name)); }
+                    }
+
+                    foreach (Match match in Parameter().Matches(text))
+                    {
+                        names.Add(InFile(path, match.Groups[1].Value));
                     }
 
                     if (Section().IsMatch(text)) { inEntries = text.StartsWith(";; Entry:", StringComparison.Ordinal); }
@@ -253,6 +312,8 @@ internal static partial class SymbolsCommand
 
         return names;
     }
+
+    private static string InFile(string path, string name) => $"{Path.GetFullPath(path)}|{name}";
 
     // A name with the one scope it is in, which is enough to tell the documents' links apart.
     private static string Tail(string name) => string.Join("::", name.Split("::")[^Math.Min(2, name.Split("::").Length)..]);
@@ -362,6 +423,10 @@ internal static partial class SymbolsCommand
 
     [GeneratedRegex(@"^;; {2,4}(\w+) = ")]
     private static partial Regex Entry();
+
+    // A value that a document gives the meaning of, as an In: line does.
+    [GeneratedRegex(@"\b([A-Z][A-Z0-9_]{2,}) = ")]
+    private static partial Regex Parameter();
 
     [GeneratedRegex(@"^(?:\.\w+ )?([A-Za-z_]\w*)")]
     private static partial Regex Definition();

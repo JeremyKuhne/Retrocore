@@ -1360,7 +1360,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 Autostart,
                 BasicSource,
                 _launchRomSources,
-                _model.IsIIe() ? _machine.Bus.Roms.System.ToArray() : default(ReadOnlyMemory<byte>))?.SymbolsWithHistoricalNames);
+                _machine.Bus.Roms.System.ToArray(),
+                _machine.Bus.FirmwareCardRom)?.SymbolsWithHistoricalNames);
 
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
         AddInputFirmware(monitor, firmware);

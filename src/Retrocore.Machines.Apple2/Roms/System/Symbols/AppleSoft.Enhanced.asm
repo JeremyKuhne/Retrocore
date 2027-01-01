@@ -44,13 +44,93 @@
 ;; <InputMode> for `INPUT`: the values come from the line the user types.
 INPUT_MODE_INPUT = 0
 
-;; Page-zero restart jump, initialized to `MAIN`.
-;; Also: START (M6502, ASTIL)
-RestartJump = $00
-
 ;; The ASCII code of Control-C, which <HandleBreak> compares A with for the shared STOP code, and <Statements::Input>
 ;; tests an input line's first character for.
 CONTROL_C = 3
+
+;; The number of `HCOLOR=` colors.
+HIGH_RES_COLORS = 8
+
+;; The column at or past which PRINT's comma starts a new line instead of moving to the next zone.
+COMMA_NEWLINE_COLUMN = 24
+
+;; The first high-resolution page's high byte.
+HIGH_RES_PAGE1 = 32
+
+;; The 40-column limit <CompareCommaColumn> compares the column with: 40 less 7.
+COMMA_LIMIT_40 = 33
+
+;; Low-resolution columns; a column must be below it, but in double low resolution.
+LOW_RES_COLUMNS = 40
+
+;; What a first coordinate must be below: it may be a column or a row.
+FIRST_COORDINATE_LIMIT = 48
+
+SECOND_COORDINATE_LIMIT = 48
+
+;; <InverseMask> for inverse text: bits 6 and 7 cleared.
+INVERSE_MASK_INVERSE = 63
+
+;; <FlashMask> for flashing text: bit 6 set on printable characters.
+FLASH_MASK_FLASH = 64
+
+;; The second high-resolution page's high byte.
+HIGH_RES_PAGE2 = 64
+
+;; <InputMode> for `GET`: bit 6 set, one character from the keyboard.
+INPUT_MODE_GET = 64
+
+;; The 80-column limit <CompareCommaColumn> compares the column with: 80 less 7.
+COMMA_LIMIT_80 = 73
+
+;; <InverseMask> for flashing text: bit 7 cleared.
+INVERSE_MASK_FLASH = 127
+
+;; The token of `END`, the first statement token.
+;; Also: ENDTK (M6502)
+TOKEN_END = 128
+
+;; <InputMode> for `READ`: bit 7 set, the values come from `DATA` statements.
+;;
+;; It is also the opcode of `TYA`. Where the input buffer is in page zero, `READ` ends in an `LDA` immediate opcode
+;; that takes <AssignInputList>'s `TYA` as its operand, so `READ` loads this mode and the `TYA` never runs for it.
+INPUT_MODE_READ = 152
+
+;; The token of `REM`.
+;; Also: REMTK (M6502)
+TOKEN_REM = 178
+
+;; High-resolution rows; a row must be below it.
+HIGH_RES_ROWS = 192
+
+;; The token of `THEN`.
+;; Also: THENTK (M6502)
+TOKEN_THEN = 196
+
+;; The longest line AppleSoft keeps from the Monitor's input: the buffer, less the zero that ends the line.
+INPUT_LINE_LIMIT = 239
+
+;; <InverseMask> for normal text: every bit kept.
+INVERSE_MASK_NORMAL = 255
+
+;; High-resolution columns; a column must be below it.
+HIGH_RES_COLUMNS = 280
+
+;; Where a program starts: the zero before its first line; the first line follows it at $0801. The RAM probe starts
+;; on the page after it.
+PROGRAM_ORIGIN = 2048
+
+;; Microsoft build's RAM origin.
+;; Also: RAMLOC (M6502)
+RAM_ORIGIN = 10752
+
+;; Microsoft build's ROM origin.
+;; Also: ROMLOC (M6502)
+ROM_ORIGIN = 53248
+
+;; Page-zero restart jump, initialized to `MAIN`.
+;; Also: START (M6502, ASTIL)
+RestartJump = $00
 
 ;; Page-zero jump initialized to <PrintText>.
 ;; Also: RDYJSR (M6502, ASTIL)
@@ -59,9 +139,6 @@ PrintStringJump = $03
 ;; Page-zero vector for floating-point to signed-integer conversion.
 ;; Also: ADRAYI (M6502, ASTIL)
 FloatToIntegerVector = $06
-
-;; The number of `HCOLOR=` colors.
-HIGH_RES_COLORS = 8
 
 ;; Page-zero vector for signed-integer to floating-point conversion.
 ;; Also: ADRGAY (M6502, ASTIL)
@@ -123,9 +200,6 @@ RelationMask = $16
 ;; Also: TANSGN (M6502, ASTIL)
 TangentSign = $16
 
-;; The column at or past which PRINT's comma starts a new line instead of moving to the next zone.
-COMMA_NEWLINE_COLUMN = 24
-
 ;; Low byte of the shape or hi-res clear pointer.
 ;; Also: SHAPEL (UNKN), SHAPE (ASTIL)
 ShapePointer = $1A
@@ -142,9 +216,6 @@ HighResColorByte = $1C
 ;; Also: HCOUNT (UNKN), COUNTH (ASTIL)
 HighResLineCount = $1D
 
-;; The first high-resolution page's high byte.
-HIGH_RES_PAGE1 = 32
-
 ;; The aliases for Apple's, Microsoft's and the overlay's names. Code uses the definitions' own names; these exist for
 ;; the old names.
 .scope AppleSoft
@@ -155,9 +226,6 @@ WindowWidth = $21
 
 .endscope
 
-
-;; The 40-column limit <CompareCommaColumn> compares the column with: 40 less 7.
-COMMA_LIMIT_40 = 33
 
 ;; BASIC's name for the Monitor's cursor column, <CursorColumn>.
 ;; Also: TRMPOS (M6502)
@@ -175,24 +243,10 @@ ByteAddress = $26
 ;; The address's high byte: the Monitor's <::LowResBaseHigh>.
 ByteAddressHigh = $27
 
-.endscope
-
-
-;; Low-resolution columns; a column must be below it, but in double low resolution.
-LOW_RES_COLUMNS = 40
-
-;; What a first coordinate must be below: it may be a column or a row.
-FIRST_COORDINATE_LIMIT = 48
-
-.scope HighRes continued
-
 ;; The pixel mask: the Monitor's <::PlotColor>, which the engine borrows for the bit of the pixel in its byte.
 PixelMask = $30
 
 .endscope
-
-
-SECOND_COORDINATE_LIMIT = 48
 
 .scope AppleSoft continued
 
@@ -202,21 +256,6 @@ PromptCharacter = $33
 
 .endscope
 
-
-;; <InverseMask> for inverse text: bits 6 and 7 cleared.
-INVERSE_MASK_INVERSE = 63
-
-;; <FlashMask> for flashing text: bit 6 set on printable characters.
-FLASH_MASK_FLASH = 64
-
-;; The second high-resolution page's high byte.
-HIGH_RES_PAGE2 = 64
-
-;; <InputMode> for `GET`: bit 6 set, one character from the keyboard.
-INPUT_MODE_GET = 64
-
-;; The 80-column limit <CompareCommaColumn> compares the column with: 80 less 7.
-COMMA_LIMIT_80 = 73
 
 ;; Two-byte line number during input, shared with <PokeAddress>.
 ;; Also: LINNUM (M6502, ASTIL)
@@ -314,16 +353,9 @@ DataLine = $7B
 ;; Also: DATPTR (M6502, ASTIL, AS82)
 DataPointer = $7D
 
-;; <InverseMask> for flashing text: bit 7 cleared.
-INVERSE_MASK_FLASH = 127
-
 ;; Two-byte pointer into input for `INPUT` or `READ`.
 ;; Also: INPPTR (M6502, ASTIL)
 InputPointer = $7F
-
-;; The token of `END`, the first statement token.
-;; Also: ENDTK (M6502)
-TOKEN_END = 128
 
 ;; Two-byte encoded variable name.
 ;; Also: VARNAM (M6502, ASTIL)
@@ -451,12 +483,6 @@ SourceEnd = $96
 ;; Packed floating-point temporary overlapping transfer scratch.
 ;; Also: TEMPF2 (M6502, ASTIL), TEMP2 (ASTIL)
 FloatTemporary2 = $98
-
-;; <InputMode> for `READ`: bit 7 set, the values come from `DATA` statements.
-;;
-;; It is also the opcode of `TYA`. Where the input buffer is in page zero, `READ` ends in an `LDA` immediate opcode
-;; that takes <AssignInputList>'s `TYA` as its operand, so `READ` loads this mode and the `TYA` never runs for it.
-INPUT_MODE_READ = 152
 
 ;; Transfer scratch, shared with decimal-conversion scratch <DigitCount>.
 ;; Also: LOWDS (M6502, ASTIL)
@@ -600,10 +626,6 @@ ProgramEnd = $AF
 ;; Also: CHRGET (M6502, ASTIL, ASRM78)
 GetNextCharacter = $B1
 
-;; The token of `REM`.
-;; Also: REMTK (M6502)
-TOKEN_REM = 178
-
 ;; Page-zero entry to fetch the current character without first incrementing <TextPointer>; it skips spaces.
 ;; Also: CHRGOT (M6502, ASTIL)
 GetCurrentCharacter = $B7
@@ -615,13 +637,6 @@ TextPointer = $B8
 ;; Character classification entry in the page-zero <GetNextCharacter> code.
 ;; Also: QNUM (M6502)
 ClassifyCharacter = $BE
-
-;; High-resolution rows; a row must be below it.
-HIGH_RES_ROWS = 192
-
-;; The token of `THEN`.
-;; Also: THENTK (M6502)
-TOKEN_THEN = 196
 
 ;; Return in the page-zero <GetNextCharacter> code.
 ;; Also: CHRRTS (M6502)
@@ -703,9 +718,6 @@ ShapeTable = $E8
 ;; Also: COLCNT (UNKN), COLLSN (ASTIL)
 CollisionCount = $EA
 
-;; The longest line AppleSoft keeps from the Monitor's input: the buffer, less the zero that ends the line.
-INPUT_LINE_LIMIT = 239
-
 ;; Lo-res plotting scratch.
 ;; Also: FIRST (ASTIL)
 LowResFirst = $F0
@@ -738,9 +750,6 @@ StatementStack = $F8
 ;; Also: HROT (UNKN), ROTBYT (ASTIL)
 ShapeRotation = $F9
 
-;; <InverseMask> for normal text: every bit kept.
-INVERSE_MASK_NORMAL = 255
-
 ;; Low byte immediately preceding <NumberBuffer> at the page boundary.
 ;; Also: LOFBUF (M6502)
 NumberBufferPrefix = $FF
@@ -751,9 +760,6 @@ NumberBuffer = $0100
 
 ;; The 6502's stack, page one.
 Stack = $0100
-
-;; High-resolution columns; a column must be below it.
-HIGH_RES_COLUMNS = 280
 
 .scope AppleSoft continued
 
@@ -777,15 +783,6 @@ CursorColumn = $057B
 
 .endscope
 
-
-;; Where a program starts: the zero before its first line; the first line follows it at $0801. The RAM probe starts
-;; on the page after it.
-PROGRAM_ORIGIN = 2048
-
-;; Microsoft build's RAM origin.
-;; Also: RAMLOC (M6502)
-RAM_ORIGIN = 10752
-
 .scope AppleSoft continued
 
 ;; Inherit: <::InternalCxRomOff>
@@ -806,10 +803,6 @@ Columns80State = $C01F
 ;; Inherit: <Firmware:AppleSoftCassette>
 ;; Also: BASTAPE (UNKN), C5ROM (UNKN)
 AppleSoftCassette = $C500
-
-;; Microsoft build's ROM origin.
-;; Also: ROMLOC (M6502)
-ROM_ORIGIN = 53248
 
 ;; Handler addresses minus one for the 64 statements, indexed by token $80-$BF.
 ;;

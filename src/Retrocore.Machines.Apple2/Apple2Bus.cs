@@ -922,6 +922,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     public bool FirmwareCardInstalled => _firmwareCard is not null;
 
     /// <summary>
+    ///  Gets the firmware card's 12 KiB of ROM for $D000-$FFFF; empty with no card.
+    /// </summary>
+    public ReadOnlyMemory<byte> FirmwareCardRom => _firmwareCard;
+
+    /// <summary>
     ///  Gets whether the firmware card's ROM answers at $D000-$FFFF. Any access to $C080 (or another even address
     ///  up to $C08E) selects it, and to $C081 (or another odd one) the board's ROM, as DOS 3.3 does to find a BASIC.
     /// </summary>

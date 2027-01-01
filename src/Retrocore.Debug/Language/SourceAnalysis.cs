@@ -1345,15 +1345,15 @@ internal sealed partial class SourceAnalysis
     }
 
     /// <summary>
-    ///  Gets the IIe model a root file is written for, from a name such as <c>Firmware.Enhanced.asm</c>.
+    ///  Gets the Apple II model a root file is written for, from a name such as <c>Firmware.Enhanced.asm</c>.
     /// </summary>
     /// <param name="path">The root's path.</param>
-    /// <returns><c>Enhanced</c>, <c>Original</c>, or null.</returns>
+    /// <returns><c>Enhanced</c> or <c>Original</c> for the IIe's, <c>II</c>, <c>IIPlus</c>, or null.</returns>
     internal static string? ModelOf(string path)
     {
         string[] parts = Path.GetFileName(path).Split('.');
-        if (parts.Any(part => part.Equals("Enhanced", StringComparison.OrdinalIgnoreCase))) { return "Enhanced"; }
-        return parts.Any(part => part.Equals("Original", StringComparison.OrdinalIgnoreCase)) ? "Original" : null;
+        return ((string[])["Enhanced", "Original", "II", "IIPlus"])
+            .FirstOrDefault(model => parts.Skip(1).Any(part => part.Equals(model, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void Add(SymbolSite site)

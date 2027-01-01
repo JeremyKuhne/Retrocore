@@ -167,13 +167,15 @@ internal static class NewCommand
             string relativeProject = Path.GetRelativePath(repository, folder).Replace('\\', '/');
             bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
             output.WriteLine($"  dotnet retrocore build --all{(usersMedia ? " --allow-missing-media" : "")}{(relativeProject == "." ? "" : $" --project {relativeProject}")}");
-            output.WriteLine("retrocore is on no public feed yet: the restore needs a source holding");
-            output.WriteLine($"{ProjectScaffold.PackageName}.{ProjectScaffold.ToolVersion}.nupkg. In a clone of Retrocore,");
-            output.WriteLine("tools/Publish-LocalFeed.ps1 -Update <this repository> packs the tool into a folder feed,");
-            output.WriteLine("adds it as a NuGet source and pins the version it packed here. Or use");
-            output.WriteLine("dotnet tool restore --add-source <folder>, from a folder holding that version: a preview");
-            output.WriteLine("build's artifact, or what dotnet pack src/Retrocore.Debug -c Release -o <folder> makes in");
-            output.WriteLine("Retrocore when it builds that version.");
+
+            // A build between releases pins its own version, which NuGet.org doesn't have.
+            if (ProjectScaffold.ToolVersion.Contains('-', StringComparison.Ordinal))
+            {
+                output.WriteLine($"This is a build of retrocore between releases, {ProjectScaffold.ToolVersion}, which isn't on NuGet.org.");
+                output.WriteLine($"Pin the newest release with dotnet tool update {ProjectScaffold.PackageName} --allow-downgrade,");
+                output.WriteLine("or, to use a build of your own, run tools/Publish-LocalFeed.ps1 -Update <this repository> in a clone of Retrocore.");
+            }
+
             return 0;
         }
         catch (Exception exception)

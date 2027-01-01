@@ -428,8 +428,9 @@ in each release since the copy's; a copy more than ten releases behind downloads
 or a Mac's app the first time.
 
 - **Windows:** `RetrocoreDesktop-win-Setup.exe` installs as soon as it is run, needs no administrator, and puts the app in
-  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
-  media and settings.
+  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. It isn't signed yet, so Windows may say that it protected the
+  PC: choose **More info**, then **Run anyway**. Windows' Installed apps removes the app, and leaves the machines, media
+  and settings.
 - **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
   later. It replaces itself when it updates. Deleting it removes the app.
 - **macOS:** `RetrocoreDesktop-osx-Setup.pkg` installs `Retrocore.app` in Applications, for a Mac with Apple silicon and

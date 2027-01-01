@@ -63,7 +63,7 @@ there shows text once a character set is loaded, which SOS does as it boots. `ap
 ## Building and running
 
 The sample is a repository of its own in waiting: it pins the `retrocore` tool in `.config/dotnet-tools.json`, so a
-clone of it builds every target with the .NET 11 SDK and a source for the tool's package:
+clone of it that pins a released version builds every target with the .NET 11 SDK:
 
 ```powershell
 dotnet tool restore
@@ -73,28 +73,26 @@ dotnet retrocore build --all --allow-missing-media
 `--allow-missing-media` lets `apple2-prodos` build its program alone where ProDOS 2.4.3's disk is not found (it is not
 the SDK's); without it, a target whose image cannot be built fails the build.
 
-`retrocore` is on no public feed yet. `tools/Publish-LocalFeed.ps1 -Update sample/adventure`, run in Retrocore, packs
-the tool into a folder feed on this machine, adds it as a NuGet source of your user, and pins the version it packed
-here, after which `dotnet tool restore` works as it is (leave that pin out of a commit). Otherwise `dotnet tool
-restore` needs a folder that holds the package of the version the sample pins, Retrocore's own number and `-dev`: what
-`dotnet pack src/Retrocore.Debug -c Release -o <folder>` makes in Retrocore (a preview build's artifact is another
-version, which the pin would have to name). `--add-source <folder>` gives one; a `nuget.config` above the clone whose
-`packageSourceMapping` takes `KlutzyNinja.Retrocore` from that folder alone is safer, so that no package of that name
-on nuget.org stands in for it. Here, inside Retrocore, the Release build serves as well, from this folder:
+While it is in Retrocore, the version it pins is the repository's own build (`-dev`), which isn't on NuGet.org.
+`dotnet tool update KlutzyNinja.Retrocore --allow-downgrade` pins the released one instead. To try the repository's
+build, `tools/Publish-LocalFeed.ps1 -Update sample/adventure`, run in Retrocore, packs the tool into a folder feed on this
+machine, adds it as a NuGet source of your user, and pins the version it packed here, after which `dotnet tool restore`
+works as it is. Leave either pin out of a commit. Here, inside Retrocore, the Release build serves as well, from this
+folder:
 
 ```powershell
 dotnet ../../artifacts/AnyCPU/Release/Retrocore.Debug/net11.0/Retrocore.Debug.dll build --all --allow-missing-media
 ```
 
 Its own `.github/workflows/build.yml` builds every target and plays the transcripts once the sample is the root of a
-repository and the tool is on a source the workflow can restore it from; until the tool is published, its restore
-fails unless its restore step adds a source or the repository has a nuget.config that does. In Retrocore, GitHub
-runs only the root's workflows. Retrocore's [`fresh-clone.yml`](../../.github/workflows/fresh-clone.yml) workflow,
+repository and pins a released version of the tool. In Retrocore, GitHub runs only the root's
+workflows. Retrocore's [`fresh-clone.yml`](../../.github/workflows/fresh-clone.yml) workflow,
 run by hand, checks that a fresh clone of the sample's files alone restores the tool from a local pack and builds
 every target ([`tools/Test-FreshClone.mjs`](../../tools/Test-FreshClone.mjs)).
 `.vscode/extensions.json` recommends the Retrocore extension. What changes on the move: the links into Retrocore's `docs/`, `sdk/` and `tools/` here, and into its
 `LICENSE` in [games/README.md](games/README.md), become links to Retrocore's repository on GitHub, the repository
-gets Retrocore's `LICENSE` (the tools' headers name it), and the Release-build command above goes.
+gets Retrocore's `LICENSE` (the tools' headers name it), the pin becomes a released version, and
+the Release-build command above goes.
 
 The project's `steps` pack each game with the packer into `obj/` first, printing each part's size, and are skipped
 while the packer and the games are unchanged. The build writes each target's binary, debug information and map to

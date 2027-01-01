@@ -98,9 +98,8 @@ Additional debug-adapter scripts exercise optional external media when present, 
 `RETROCORE_TI99_ROMS` or the SDK's build).
 
 `tools\Publish-LocalFeed.ps1` packs the `retrocore` tool into a folder feed on this machine and adds it as a NuGet
-source of the user, so SDK projects in other repositories restore it with a plain `dotnet tool restore` while it is on
-no public feed; `-Update <repository>` pins the packed version there, which a project made by another build of the tool
-needs.
+source of the user, so SDK projects in other repositories restore this build of it with a plain `dotnet tool restore`;
+`-Update <repository>` pins the packed version there, which a project made by another build of the tool needs.
 
 For working on the VS Code extension itself, `tools\Install-Extension.ps1` packages and installs a VSIX, and
 `tools\Start-SelfHost.ps1` launches the in-repo extension in an isolated VS Code profile
@@ -199,15 +198,11 @@ commit.
 
 A release, step by step:
 
-1. For the first one, take out what says that Retrocore isn't published, as the packages carry some of it. Search,
-   ignoring case, for `not published`, `not yet published`, `published nowhere`, `no public feed` and `no feed`, and
-   leave what is about other people's sources. `README.md`, `docs`, `sdk/1`, `sample/adventure`, `retrocore new`'s own
-   text (`NewCommand.cs`) and some comments have it.
-2. `gh workflow run desktop.yml -f publish=true` builds it all from main and makes the GitHub release.
-3. `gh workflow run stores.yml -f nuget=true -f marketplace=true` sends the release's `retrocore` tool to NuGet.org, and
+1. `gh workflow run desktop.yml -f publish=true` builds it all from main and makes the GitHub release.
+2. `gh workflow run stores.yml -f nuget=true -f marketplace=true` sends the release's `retrocore` tool to NuGet.org, and
    its extension to the VS Code Marketplace once the tool is there. A version sent to a store can't be replaced or its
    number used again.
-4. Raise `VERSION` and what repeats it.
+3. Raise `VERSION` and what repeats it.
 
 [`stores.yml`](../.github/workflows/stores.yml) keeps no password or key. Each store trusts it by a policy, made once:
 

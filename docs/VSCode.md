@@ -54,9 +54,13 @@ icon theme has none of its own for the file.
 
 ## Installing and self-hosting
 
-**The extension is not published**: it is not on the VS Code Marketplace or Open
-VSX. Build its VSIX from the repository and install that. There are two ways to use
-it: installed, for everyday work in any folder, and self-hosted, to fix it.
+Install **Retrocore** from VS Code's Extensions view, or with
+`code --install-extension KlutzyNinja.retrocore`. VS Code keeps it up to date. Each
+[release](https://github.com/JeremyKuhne/Retrocore/releases/latest) also has its VSIX,
+for an editor that can't reach the VS Code Marketplace.
+
+To work on Retrocore itself, there are two ways to use the repository's own build:
+installed, for everyday work in any folder, and self-hosted, to fix it.
 
 To build and install it, run this from the repository root. It needs the .NET 11
 SDK, Node.js with npm, PowerShell 7, and VS Code's `code` command on `PATH`:

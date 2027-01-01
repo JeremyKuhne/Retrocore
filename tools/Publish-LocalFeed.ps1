@@ -1,6 +1,6 @@
 # Packs the retrocore .NET tool into a private folder feed on this machine and makes that folder a NuGet source of
-# your user, so `dotnet tool restore` finds the tool in any repository that pins its version, as it will once the tool
-# is on a public feed. Nothing leaves the machine. Each run packs a new version, <prefix>-local.<seconds since 1970>
+# your user, so `dotnet tool restore` finds the tool in any repository that pins its version, as it finds a released
+# one on NuGet.org. Nothing leaves the machine. Each run packs a new version, <prefix>-local.<seconds since 1970>
 # (<VERSION>-local.<n>), so NuGet's package cache never hands back an older build under the same version. Old
 # versions stay in the feed and in NuGet's cache until you delete them.
 #
@@ -9,7 +9,7 @@
 #   .\tools\Publish-LocalFeed.ps1 -Extension               # also install the extension, its host of the same version
 #   .\tools\Publish-LocalFeed.ps1 -Feed <folder>           # another folder than RETROCORE_FEED, else <cache>/feed
 #
-# A repository's own CI cannot see the folder: its workflow's restore still needs the tool on a feed it can reach.
+# A repository's own CI cannot see the folder: its workflow's restore needs a released version.
 # `retrocore new` and `retrocore init` pin the version of the tool that runs them: the packed tool's version is in the
 # feed, but a project made by another build (the extension's own host, say, <VERSION>-dev) needs -Update to pin one that is.
 # The cache is RETROCORE_CACHE, else ~/Retrocore, as the tests and launches use it.
@@ -75,7 +75,7 @@ foreach ($repository in $Update) {
     Push-Location -LiteralPath $repository
     try {
         # Pins the version in the repository's tool manifest, adding retrocore to it if need be, and restores it.
-        dotnet tool update KlutzyNinja.Retrocore --local --version $version
+        dotnet tool update KlutzyNinja.Retrocore --local --version $version --allow-downgrade
         if ($LASTEXITCODE -ne 0) { throw "dotnet tool update failed in $repository." }
         "Pinned retrocore $version in $repository."
     }
@@ -86,5 +86,5 @@ if ($Extension) {
     & (Join-Path $PSScriptRoot 'Install-Extension.ps1') -VersionSuffix $suffix
 }
 elseif ($Update.Count -eq 0) {
-    "Pin it in a repository with: dotnet tool update KlutzyNinja.Retrocore --local --version $version"
+    "Pin it in a repository with: dotnet tool update KlutzyNinja.Retrocore --local --version $version --allow-downgrade"
 }

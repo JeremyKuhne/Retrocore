@@ -20,17 +20,11 @@ These run at the repository's root. Each target's program, debug information and
 `artifacts/<target>/` beside `retrocore.json`, and intermediate files in `obj/`.
 `dotnet retrocore build --target {{firstTarget}}{{buildOptions}}{{projectOption}}` builds one target.
 {{media}}
-`retrocore` is on no public feed yet. Until it is, restore it from a NuGet source that holds
-`KlutzyNinja.Retrocore.{{version}}.nupkg`. In a clone of Retrocore, `tools/Publish-LocalFeed.ps1` packs the tool into
-a folder on this machine and adds that folder as a source of your user. `dotnet tool restore` then works here as it is
-when this project was made by a tool from that feed; otherwise its `-Update <this repository>` pins the version it
-packed. Or use a folder holding that version: a preview build's artifact, or what `dotnet pack src/Retrocore.Debug -c
-Release -o <folder>` makes in a clone of Retrocore when it builds that version. The workflow's restore fails until the
-tool is on a feed it can reach, or until it is given such a source:
-
-```text
-dotnet tool restore --add-source <folder>
-```
+The tool comes from [NuGet.org](https://www.nuget.org/packages/KlutzyNinja.Retrocore), and
+`dotnet tool update KlutzyNinja.Retrocore` moves this repository to its newest version. This project was made with
+version {{version}}. A version with a suffix, such as `-dev`, is a build of Retrocore between releases, which isn't on
+NuGet.org: add `--allow-downgrade` to that command to pin the newest release, or restore the build from a folder that
+holds its package with `dotnet tool restore --add-source <folder>`.
 
 ## Testing
 
@@ -56,8 +50,7 @@ launch.json is needed.
   its environment's, before `src/`'s own files; a later folder's file replaces an earlier one's of the same name.
 {{notes}}- `tests/` holds the transcripts `dotnet retrocore test` plays on the targets.
 - `{{workflow}}`, at the repository's root, builds every target and plays the transcripts on each push to main, each
-  pull request and by hand, and keeps what they built, once `dotnet tool restore` can find the tool (see
-  [Building](#building)).
+  pull request and by hand, and keeps what they built.
 
 ## Adding a target
 

@@ -42,9 +42,17 @@ try {
         if (Test-Path (Join-Path $packages '*-full.nupkg')) {
             $feed = Join-Path $work 'releases-before.json'
             Invoke-WebRequest "$Latest/releases.$channel.json" -OutFile $feed
-            (Get-Content $feed -Raw | ConvertFrom-Json).Assets | Where-Object Type -EQ 'Delta' |
-                Sort-Object { [semver]$_.Version } -Descending | Select-Object -First 10 |
-                ForEach-Object { Invoke-WebRequest "$Latest/$($_.FileName)" -OutFile (Join-Path $packages $_.FileName) }
+            $before = (Get-Content $feed -Raw | ConvertFrom-Json).Assets
+            if ($before | Where-Object { $_.Type -eq 'Full' -and [semver]$_.Version -ge [semver]$Version }) {
+                # A preview of a number that is released already. Nothing updates to it, and Velopack would refuse to pack.
+                Write-Warning "$Version is not newer than the release, so it has no changes."
+                Remove-Item $packages -Recurse -Force
+            }
+            else {
+                $before | Where-Object Type -EQ 'Delta' |
+                    Sort-Object { [semver]$_.Version } -Descending | Select-Object -First 10 |
+                    ForEach-Object { Invoke-WebRequest "$Latest/$($_.FileName)" -OutFile (Join-Path $packages $_.FileName) }
+            }
         }
     }
 

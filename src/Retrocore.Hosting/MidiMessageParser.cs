@@ -22,10 +22,10 @@ internal sealed class MidiMessageParser(Action<byte[]> take)
     /// <param name="value">The byte.</param>
     internal void Add(byte value)
     {
-        // A real-time byte can come inside any message, and leaves it as it is.
+        // A real-time byte can come inside any message, and leaves it as it is. Two of them have no meaning.
         if (value >= 0xF8)
         {
-            take([value]);
+            if (value is not (0xF9 or 0xFD)) { take([value]); }
             return;
         }
 
@@ -35,8 +35,9 @@ internal sealed class MidiMessageParser(Action<byte[]> take)
             if (_status == 0xF0) { End(0xF7); }
             _message.Clear();
             _status = value;
-            if (value == 0xF7)
+            if (value is 0xF4 or 0xF5 or 0xF7)
             {
+                // Two that have no meaning, and an end with no start.
                 _status = 0;
                 return;
             }

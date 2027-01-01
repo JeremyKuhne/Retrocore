@@ -16,9 +16,6 @@ public partial class MidiPlayerTests
     {
         private readonly List<(string Text, double At)> _messages = [];
 
-        /// <inheritdoc/>
-        public string Name => "Test";
-
         /// <summary>
         ///  Gets what has come.
         /// </summary>

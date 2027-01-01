@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.ComponentModel;
 using System.Diagnostics;
 using Touki;
 
@@ -21,11 +22,16 @@ namespace Retrocore.Hosting;
 ///   own waits and sends, as a device can take its time over a message. It also ends the notes of a machine whose time
 ///   stands still, as one that is stopped in the debugger.
 ///  </para>
+///  <para>
+///   The thread and the device are left until the first message, as many a device serves one program at a time: a
+///   machine that is off, or that is only looked at, doesn't hold it, nor does the next machine miss it while the last
+///   one still has it. A device that can't be opened is tried again now and then, and what it would have played is lost.
+///  </para>
 /// </remarks>
 internal sealed class MidiPlayer : DisposableBase
 {
     /// <summary>
-    ///  The seconds that a message waits, which takes up the bunches.
+    ///  The seconds that the first message waits, which takes up the bunches after it.
     /// </summary>
     internal const double Delay = 0.03;
 
@@ -33,36 +39,41 @@ internal sealed class MidiPlayer : DisposableBase
     private const double StandstillSeconds = 0.25;
     private const int PollMilliseconds = 50;
 
-    private readonly IMidiPort _port;
+    private const double RetrySeconds = 2;
+
+    private readonly Func<IMidiPort> _open;
     private readonly Func<double> _machineSeconds;
     private readonly MidiMessageParser _parser;
     private readonly Queue<(double Due, byte[]? Message)> _queue = [];
     private readonly Lock _gate = new();
     private readonly AutoResetEvent _wake = new(initialState: false);
-    private readonly Thread _thread;
+    private Thread? _thread;
+    private IMidiPort? _port;
+    private double _retryAt;
     private readonly bool[,] _notes = new bool[16, 128];
     private int _usedChannels;
     private double _offset;
     private volatile bool _isStopping;
+    private volatile string? _error;
 
     /// <summary>
-    ///  Creates the player and starts its thread.
+    ///  Creates the player.
     /// </summary>
-    /// <param name="port">The device, which the player disposes.</param>
+    /// <param name="open">
+    ///  Opens the device, which the player disposes, or throws a <see cref="Win32Exception"/>.
+    /// </param>
     /// <param name="machineSeconds">Gets the machine's time, from any thread.</param>
-    internal MidiPlayer(IMidiPort port, Func<double> machineSeconds)
+    internal MidiPlayer(Func<IMidiPort> open, Func<double> machineSeconds)
     {
-        _port = port;
+        _open = open;
         _machineSeconds = machineSeconds;
         _parser = new(message => Enqueue(message));
-        _thread = new(Run) { IsBackground = true, Name = "MIDI out", Priority = ThreadPriority.AboveNormal };
-        _thread.Start();
     }
 
     /// <summary>
-    ///  Gets the device's name.
+    ///  Gets why the device couldn't be opened, or null.
     /// </summary>
-    internal string Name => _port.Name;
+    internal string? Error => _error;
 
     /// <summary>
     ///  Takes a byte that MIDI OUT has sent.
@@ -76,7 +87,7 @@ internal sealed class MidiPlayer : DisposableBase
     internal void Silence()
     {
         _parser.Clear();
-        Enqueue(message: null);
+        if (_thread is not null) { Enqueue(message: null); }
     }
 
     private static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
@@ -93,6 +104,12 @@ internal sealed class MidiPlayer : DisposableBase
         }
 
         lock (_gate) { _queue.Enqueue((due, message)); }
+        if (_thread is null)
+        {
+            _thread = new(Run) { IsBackground = true, Name = "MIDI out", Priority = ThreadPriority.AboveNormal };
+            _thread.Start();
+        }
+
         _wake.Set();
     }
 
@@ -132,10 +149,31 @@ internal sealed class MidiPlayer : DisposableBase
         }
 
         EndNotes();
+        _port?.Dispose();
+    }
+
+    private bool IsOpen()
+    {
+        if (_port is not null) { return true; }
+        double now = Now;
+        if (now < _retryAt) { return false; }
+        try
+        {
+            _port = _open();
+            _error = null;
+            return true;
+        }
+        catch (Win32Exception exception)
+        {
+            _error = exception.Message;
+            _retryAt = now + RetrySeconds;
+            return false;
+        }
     }
 
     private void Play(byte[] message)
     {
+        if (!IsOpen()) { return; }
         if (message[0] < 0xF0)
         {
             int channel = message[0] & 0x0F;
@@ -146,24 +184,25 @@ internal sealed class MidiPlayer : DisposableBase
             }
         }
 
-        _port.Send(message);
+        _port?.Send(message);
     }
 
     // Lets the sustain pedals go too, which would hold the notes.
     private void EndNotes()
     {
+        if (_port is not { } port) { return; }
         for (int channel = 0; channel < 16; channel++)
         {
             if ((_usedChannels & (1 << channel)) == 0) { continue; }
-            _port.Send([(byte)(0xB0 | channel), 0x40, 0]);
+            port.Send([(byte)(0xB0 | channel), 0x40, 0]);
             for (int note = 0; note < 128; note++)
             {
                 if (!_notes[channel, note]) { continue; }
                 _notes[channel, note] = false;
-                _port.Send([(byte)(0x80 | channel), (byte)note, 0x40]);
+                port.Send([(byte)(0x80 | channel), (byte)note, 0x40]);
             }
 
-            _port.Send([(byte)(0xB0 | channel), 0x7B, 0]);
+            port.Send([(byte)(0xB0 | channel), 0x7B, 0]);
         }
 
         _usedChannels = 0;
@@ -175,8 +214,7 @@ internal sealed class MidiPlayer : DisposableBase
         if (!disposing) { return; }
         _isStopping = true;
         _wake.Set();
-        _thread.Join();
-        _port.Dispose();
+        _thread?.Join();
         _wake.Dispose();
     }
 }

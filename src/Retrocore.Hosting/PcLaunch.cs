@@ -131,7 +131,7 @@ internal static class PcLaunch
     internal static MidiOutput? ConnectMidi(JsonObject args, Mpu401Card? card, IMachineClock clock)
     {
         if (card is null) { return null; }
-        MidiOutput? output = MidiOutput.Open(args.String("midiOut"), () => clock.Ticks / clock.TicksPerSecond.Hertz);
+        MidiOutput? output = MidiOutput.Create(args.String("midiOut"), () => clock.Ticks / clock.TicksPerSecond.Hertz);
         if (output?.Player is { } player)
         {
             card.Unit.Transmitted += player.Send;

@@ -10,11 +10,6 @@ namespace Retrocore.Hosting;
 internal interface IMidiPort : IDisposable
 {
     /// <summary>
-    ///  Gets the device's name.
-    /// </summary>
-    string Name { get; }
-
-    /// <summary>
     ///  Sends one message, which may take as long as the device does.
     /// </summary>
     /// <param name="message">A whole message with its status: up to three bytes, or an exclusive one.</param>

@@ -1823,6 +1823,7 @@ public sealed class ProjectLaunchTests
     /// <param name="segment">The segment it runs in.</param>
     [TestMethod]
     [DataRow("ibmpc", 640, 0x1000)]
+    [DataRow("ibmpcxt", 256, 0x1000)]
     [DataRow("ibmpcat", 512, 0x1000)]
     [DataRow("clone286", 512, 0x1000)]
     [DataRow("pcjr", 128, 0x0800)]
@@ -1904,7 +1905,7 @@ public sealed class ProjectLaunchTests
     // A folder of synthetic ROMs for one of the PC's family.
     private static string PcRomFolder(string machine) => machine switch
     {
-        "ibmpc" or "ibmpcat" or "clone286" => PcDebugTargetTests.RomFolder(),
+        "ibmpc" or "ibmpcxt" or "ibmpcat" or "clone286" => PcDebugTargetTests.RomFolder(),
         "pcjr" => PcjrDebugTargetTests.RomFolder(),
         _ => Tandy1000DebugTargetTests.RomFolder()
     };
@@ -2229,6 +2230,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("ibmpc", 128, "RETROCORE_IBMPC_ROMS", "MODE_MONO_40, MODE_MONO_80, MODE_GRAPHICS_320_MONO")]
+    [DataRow("ibmpcxt", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("ibmpcat", 640, "RETROCORE_IBMPC_ROMS", "MODE_COLOR_40, MODE_GRAPHICS_320, MODE_GRAPHICS_640")]
     [DataRow("pcjr", 128, "RETROCORE_PCJR_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
     [DataRow("tandy1000", 128, "RETROCORE_TANDY1000_ROMS", "MODE_GRAPHICS_160_16, MODE_GRAPHICS_320_16, MODE_GRAPHICS_640_4")]
@@ -2421,6 +2423,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "")]
     [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128")]
+    [DataRow("ibmpcxt", "")]
     [DataRow("ibmpcat", "")]
     [DataRow("ibmpcat", "\"displayAdapter\": \"vga\", \"processorMegahertz\": 8")]
     [DataRow("clone286", "")]
@@ -2594,6 +2597,8 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpcxt", "bare", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("ibmpcxt", "msdos", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "msdos", "RETROCORE_IBMPC_ROMS")]
     [DataRow("clone286", "bare", "RETROCORE_IBMPC_ROMS")]

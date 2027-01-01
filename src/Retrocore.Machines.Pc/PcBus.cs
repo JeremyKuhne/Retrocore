@@ -9,8 +9,8 @@ using Retrocore.Machines.Chips;
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  The IBM PC's system board, but for the processor: its memory and ports, the interrupt controller, the timer, the
-///  8255, the keyboard's register and the speaker, and the cards in its slots.
+///  The system board of an IBM PC or a PC XT, but for the processor: its memory and ports, the interrupt controller, the
+///  timer, the 8255, the keyboard's register and the speaker, and the cards in its slots.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,17 +22,25 @@ namespace Retrocore.Machines.Pc;
 ///   <c>FFh</c>.
 ///  </para>
 ///  <para>
+///   The XT's board, from the same parts of the <i>IBM Personal Computer XT Technical Reference</i> (April 1983), differs
+///   in its 64K of ROM, its one block of switches, which port C reads in two halves, and the cassette port that it
+///   doesn't have: port C has the speaker's line in its place. Its logic for waits and DMA is the IBM PC's, but for
+///   one input: a DMA cycle can start during the processor's halt cycle, which here it waits out.
+///  </para>
+///  <para>
 ///   Memory has no parity errors, so the NMI, which reports them, never comes. There is no 8087.
 ///  </para>
 /// </remarks>
 public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
 {
-    private const uint RomStart = 0xF6000;
+    private const uint RomStart = 0xF0000;
+    private const uint BasicStart = 0xF6000;
     private const uint BiosStart = 0xFE000;
 
     private readonly byte[] _ram;
     private readonly byte[] _rom = new byte[0x100000 - RomStart];
-    private readonly bool _hasBasic;
+    private readonly uint _romStart;
+    private readonly bool _isXt;
     private readonly PcCards _channel;
     private IPcCard[] Cards => _channel.Slots;
     private readonly PcSwitches _switches;
@@ -50,10 +58,12 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         _switches = PcSwitches.For(options);
         _ram = new byte[options.RamKilobytes * 1024];
         _rom.AsSpan().Fill(0xFF);
-        roms.Basic.Span.CopyTo(_rom);
-        roms.Bios.Span.CopyTo(_rom.AsSpan((int)(BiosStart - RomStart)));
-        _hasBasic = !roms.Basic.IsEmpty;
+        roms.Basic.Span.CopyTo(_rom.AsSpan((int)(BasicStart - RomStart)));
+        roms.Bios.Span.CopyTo(_rom.AsSpan(_rom.Length - roms.Bios.Length));
+        _isXt = options.Model == PcModel.Ibm5160;
+        _romStart = roms.Basic.IsEmpty ? 0x100000 - (uint)roms.Bios.Length : BasicStart;
         _channel = cards;
+        FixedDisks = cards.FixedDisks;
         Diskettes = new(options.DriveCount);
         Typing = new(PcTiming.ClockHertz, () => Keyboard.Pending, Keyboard.SetKey, Peek);
         Action wake = WakeAdapters;
@@ -114,6 +124,11 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     public PcDisketteAdapter Diskettes { get; }
 
     /// <summary>
+    ///  Gets the fixed disk adapter, or null without one.
+    /// </summary>
+    public XtFixedDiskAdapter? FixedDisks { get; }
+
+    /// <summary>
     ///  Gets whether port <c>A0h</c> lets the NMI through.
     /// </summary>
     public bool IsNmiEnabled { get; private set; }
@@ -127,7 +142,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     {
         address &= 0xFFFFF;
         if (address < _ram.Length) { return PcMemoryArea.Ram; }
-        if (address >= (_hasBasic ? RomStart : BiosStart)) { return PcMemoryArea.Rom; }
+        if (address >= _romStart) { return PcMemoryArea.Rom; }
         return CardAt(address) is { } card ? card.AreaAt(address) : PcMemoryArea.Empty;
     }
 
@@ -248,7 +263,8 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
             case 2:
                 return Timer.Read(port & 3);
             case 3:
-                Parallel.PortAInput = (Parallel.PortB & 0x80) != 0 ? _switches.First : Keyboard.Data;
+                // While the keyboard's register is cleared, the IBM PC's switches are in its place, and nothing in the XT.
+                Parallel.PortAInput = (Parallel.PortB & 0x80) == 0 ? Keyboard.Data : _isXt ? (byte)0xFF : _switches.First;
                 Parallel.PortCInput = PortC;
                 return Parallel.Read(port & 3);
             default:
@@ -306,13 +322,20 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     }
 
     // Port B bit 2 chooses between the second block's first four switches and its fifth. The cassette's input follows
-    // the timer's output, inverted, while its motor is off, and the recorder's while it is on.
+    // the timer's output, inverted, while its motor is off, and the recorder's while it is on. In the XT, bit 3 chooses
+    // between the one block's halves, and the speaker's line, low while it is driven, is in the cassette's place.
     private byte PortC
     {
         get
         {
             byte portB = Parallel.PortB;
             bool timer = Timer.Output(2);
+            if (_isXt)
+            {
+                int half = (portB & 0x08) != 0 ? _switches.First >> 4 : _switches.First & 0x0F;
+                return (byte)(half | (Speaker.IsDriven ? 0 : 0x10) | (timer ? 0x20 : 0));
+            }
+
             int switches = (portB & 0x04) != 0 ? _switches.Second & 0x0F : (_switches.Second >> 4) | 0x0E;
             bool cassette = Cassette.Motor ? Cassette.Input : !timer;
             return (byte)(switches | (cassette ? 0x10 : 0) | (timer ? 0x20 : 0));
@@ -324,7 +347,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         byte portB = Parallel.PortB;
         Timer.SetGate(2, (portB & 0x01) != 0);
         Speaker.IsDriven = (portB & 0x02) != 0 && Timer.Output(2);
-        Cassette.Motor = (portB & 0x08) == 0;
+        Cassette.Motor = !_isXt && (portB & 0x08) == 0;
         Keyboard.HoldClock = (portB & 0x40) == 0;
         Keyboard.Clear = (portB & 0x80) != 0;
     }

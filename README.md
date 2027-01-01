@@ -195,7 +195,7 @@ All of these run in both VS Code and Retrocore Desktop. Each guide covers the ha
 
 ### 8088 and 80286
 
-- [IBM PC](docs/IbmPc.md), [PC AT](docs/IbmPcAt.md) (80286), a [286 clone](docs/IbmPcAt.md#the-286-clone) at up to 25 MHz, and [PCjr](docs/Pcjr.md)
+- [IBM PC](docs/IbmPc.md), [PC XT](docs/IbmPc.md#the-pc-xt), [PC AT](docs/IbmPcAt.md) (80286), a [286 clone](docs/IbmPcAt.md#the-286-clone) at up to 25 MHz, and [PCjr](docs/Pcjr.md)
 - [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
 
 ### 68000

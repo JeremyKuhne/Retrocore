@@ -1449,6 +1449,41 @@ const tandyAdapter: MachineChoice = {
     default: "tandy"
 };
 
+// The PC XT's own: the memory from 128 KB, always a diskette drive, as its switches have no place for none, and IBM's
+// adapter for hard disks.
+const xtRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "Memory",
+    values: [
+        { label: "640 KB", detail: "The most it takes", value: 640 },
+        { label: "256 KB", detail: "The most that the system board holds", value: 256 },
+        { label: "128 KB", detail: "As it shipped", value: 128 },
+        { label: "512 KB", value: 512 }
+    ],
+    default: 640
+};
+
+const xtDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "Two", detail: "360K each", value: "auto" },
+        { label: "One", detail: "360K, as it shipped", value: "360" },
+        { label: "Four", detail: "360K each, two of them outside the machine", value: "360,360,360,360" }
+    ],
+    default: "auto"
+};
+
+const xtHardDisk: MachineChoice = {
+    option: "hardDiskCard",
+    label: "Hard disk card",
+    values: [
+        { label: "None", value: false },
+        { label: "IBM Fixed Disk Adapter", detail: "Two hard disks of 5 to 26 MB. Without a first one it starts with error 1701, and F1 goes on", value: true }
+    ],
+    default: false
+};
+
 const pcDrives: MachineChoice = {
     option: "floppyDrives",
     label: "Diskette drives",
@@ -3647,6 +3682,20 @@ export const machines: readonly Machine[] = [
         basicDialects: [],
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+    },
+    // The PC XT: MAME's ibm5160 set, the adapter's BIOS, and cga, ega or ibm_vga, or without them the SDK's build. It has no
+    // cassette port.
+    {
+        id: "ibmpcxt",
+        label: "IBM PC XT",
+        detail: "8088 at 4.77 MHz, 640 KB, hard disks, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
+        configuration: { machine: "ibmpc", model: "5160" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [xtRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, xtDrives, xtHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
     // build.

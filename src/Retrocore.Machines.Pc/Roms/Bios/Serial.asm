@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The services for the serial adapters, and the message for a bad ROM.
+;; The services for the serial adapters, and a message of the startup's.
 
 ;; What the 8250 divides its clock of 1.8432 MHz by, for 110, 150, 300, 600, 1,200, 2,400, 4,800 and 9,600 bits a
 ;; second.
@@ -15,7 +15,7 @@ BaudDivisors:
     .word 24
     .word 12
 
-.if VERSION = 3
+.if VERSION >= 3
 
 ;; Interrupt $14: a serial adapter's services. An adapter that isn't there, or another function, gets no answer.
 ;; In: AH = 0 to set the adapter up, 1 to send, 2 to receive, 3 to read the status, AL = the character to send, or how
@@ -327,7 +327,7 @@ BaudDivisors:
 .endproc
 .endif
 
-.if VERSION = 3
+.if VERSION >= 3
 
 ;; Waits until bits of a port are all 1.
 ;; In: BH = the bits, DX = the port, DI = the adapter, 0 to 3
@@ -353,6 +353,10 @@ BaudDivisors:
     Done:
     ret
 .endproc
+
+.endif
+
+.if VERSION = 3
 
 ;; Tells of a ROM whose sum is wrong: shows its segment, or for one at $C8000 or below, a display's, beeps once long and
 ;; twice short.
@@ -382,4 +386,13 @@ BaudDivisors:
     call ErrorBeeps
     jmps Done
 .endproc
+.endif
+
+.if VERSION >= 4
+
+;; What the startup shows after a fault, and waits for the key.
+;; Also: F3D (XTTR83)
+ResumeMessage:
+    .byte "ERROR. (RESUME = ", $22, "F1", $22, " KEY)", CARRIAGE_RETURN, LINE_FEED
+    .res $FE82E-*, $FF
 .endif

@@ -102,7 +102,7 @@ public sealed partial class DesktopStartMediaTests
             if (media.Cartridges.Count != 0) { expected.Add(StartKind.Cartridge); }
             if (media.Disks.Count != 0) { expected.Add(StartKind.Disk); }
             string kind = machine.Configuration["machine"];
-            if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcat" or "clone286")
+            if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcxt" or "ibmpcat" or "clone286")
             {
                 expected.Add(StartKind.HardDisk);
             }

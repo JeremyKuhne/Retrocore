@@ -124,6 +124,10 @@ DISK_NO_MARK = 1
 ;; Also: TRK_CAPA (PCAT86)
 DRIVE_80_TRACKS = 1
 
+;; There is no such function.
+;; Also: BAD_CMD (PCAT86)
+ERROR_COMMAND = 1
+
 ;; In <FactoryErrors>: the memory, error 201 or 202 or 203.
 ;; Also: MEM_FAIL (PCAT86)
 FAULT_MEMORY = 1

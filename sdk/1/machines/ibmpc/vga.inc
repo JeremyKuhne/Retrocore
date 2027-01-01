@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; IBM's VGA, the Video Graphics Array, for the IBM PC, the PC AT and the Tandy 1000 SX
+;; IBM's VGA, the Video Graphics Array, for the IBM PC, the PC XT, the PC AT and the Tandy 1000 SX
 ;;
 ;; A program for a target whose `displayAdapter` option is `vga` includes it as `<machines/ibmpc/vga.inc>`. The services
 ;; are <INT_VIDEO>'s, more than the PC's own BIOS has. A name such as <VGA_SET_COLORS> goes in AX, as it has both the

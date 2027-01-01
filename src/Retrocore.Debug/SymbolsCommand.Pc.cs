@@ -7,7 +7,7 @@ using Retrocore.Hosting;
 
 namespace Retrocore.Debug;
 
-// The symbol files of the IBM PC's, PC AT's and PCjr's ROMs, of their cards', and of the Tandy 1000's and 1000 SX's.
+// The symbol files of the IBM PC's, PC XT's, PC AT's and PCjr's ROMs, of their cards', and of the Tandy 1000's and 1000 SX's.
 internal static partial class SymbolsCommand
 {
     private static void WritePc(string folder)
@@ -22,6 +22,12 @@ internal static partial class SymbolsCommand
 
         WriteRom(
             writer,
+            "PcBios",
+            variants => $"IBM PC XT's BIOS of {string.Join(" and ", variants.Select(DateOf))}",
+            [("Xt2", PcSdkModules.AssembleBios(roms, PcSdkModules.XtBios)), ("Xt1", PcSdkModules.AssembleBios(roms, 4))]);
+
+        WriteRom(
+            writer,
             "CassetteBasic",
             variants => $"Cassette BASIC C1.{variants[0][^2..]}",
             [
@@ -33,6 +39,11 @@ internal static partial class SymbolsCommand
         WriteRom(writer, "EgaBios", _ => "Enhanced Graphics Adapter's BIOS", [("PcCard", PcSdkModules.AssembleEgaBios(roms))]);
         WriteRom(writer, "VgaBios", _ => "PS/2 Display Adapter's BIOS", [("PcCard", PcSdkModules.AssembleVgaBios(roms))]);
         WriteRom(writer, "HardDiskBios", _ => "hard disk card's BIOS", [("PcCard", PcSdkModules.AssembleHardDisk(roms))]);
+        WriteRom(
+            writer,
+            "FixedDiskBios",
+            _ => "IBM Fixed Disk Adapter's BIOS",
+            [("PcCard", PcSdkModules.AssembleFixedDisk(roms))]);
 
         // These two have Cassette BASIC in them, which has files of its own.
         SymbolFileWriter around = new(folder, roms) { HasGaps = true, OtherGaps = [PcSdkModules.BasicAddresses] };
@@ -55,6 +66,8 @@ internal static partial class SymbolsCommand
             "Pc1" => "April 24, 1981",
             "Pc2" => "October 19, 1981",
             "Pc3" => "October 27, 1982",
+            "Xt1" => "August 16, 1982",
+            "Xt2" => "November 8, 1982",
             "At1" => "January 10, 1984",
             "At2" => "June 10, 1985",
             _ => "November 15, 1985"

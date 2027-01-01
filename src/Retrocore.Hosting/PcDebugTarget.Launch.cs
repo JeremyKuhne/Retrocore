@@ -15,6 +15,20 @@ internal sealed partial class PcDebugTarget
     private const string BoardSet = "ibm5150";
     private const string BiosName = "1501476.u33";
     private const string Model5150 = "5150";
+
+    // The PC XT's two ROMs, the BIOS of November 8, 1982 at the end of the second, and its fixed disk adapter's, which MAME
+    // doesn't have.
+    private const string XtBoardSet = "ibm5160";
+    private const string XtLowName = "5000027.u19";
+    private const string XtHighName = "1501512.u18";
+    private const string FixedDiskSet = "ibm_xebec";
+    private const string FixedDiskName = "IBM_XEBEC_5000059_1982.BIN";
+
+    /// <summary>
+    ///  The PC XT, for the launch's <c>model</c>.
+    /// </summary>
+    internal const string ModelXt = "5160";
+
     private const int MaximumDrives = 4;
 
     // The BIOS's RESET_FLAG, what Ctrl+Alt+Del puts there, and where the BIOS looks for that in BP, CMP BP,1234h, before it
@@ -26,8 +40,9 @@ internal sealed partial class PcDebugTarget
     private static readonly string[] s_basicNames = ["5000019.u29", "5000021.u30", "5000022.u31", "5000023.u32"];
 
     /// <summary>
-    ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c>, its ROMs, the memory in
-    ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32,
+    ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c> or <c>5160</c>, the PC XT, its ROMs, the memory in
+    ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32, or
+    ///  for a PC XT <c>128</c>, <c>192</c>, or <c>256</c> to <c>640</c>,
     ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c>, <c>vga</c> or <c>mda</c>, with the CGA's
     ///  version in <c>cgaVersion</c>, <c>old</c> (the default) or <c>new</c>, the EGA's memory in
     ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
@@ -35,7 +50,8 @@ internal sealed partial class PcDebugTarget
     ///  <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
     ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
-    ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
+    ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, for a 5150, or for a PC XT the
+    ///  <c>hardDiskCard</c>, false unless said or <c>hardDisks</c> has images for its two drives, a <c>printer</c>,
     ///  what is on the <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>soundCard</c>, <c>none</c>
     ///  (the default) or <c>adlib</c>, the <c>midiCard</c>, <c>none</c> (the default), <c>mpu401</c> or
     ///  <c>lapci</c>, with what it plays on in <c>midiOut</c>, <c>none</c> (the default), <c>mt32</c>, <c>cm32l</c>, or
@@ -48,6 +64,7 @@ internal sealed partial class PcDebugTarget
     ///   set's character generator, for an MDA too, or its <c>ega</c> or <c>ibm_vga</c> set's BIOS, in
     ///   <c>romDirectory</c>, <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets'
     ///   folders of it.
+    ///   A PC XT's are the <c>ibm5160</c> set's, and its fixed disk adapter's BIOS of 1982 is in an <c>ibm_xebec</c> folder.
     ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
     ///   else beside the host.
     ///  </para>
@@ -62,12 +79,14 @@ internal sealed partial class PcDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static PcDebugTarget Launch(JsonObject args)
     {
-        CheckModel(args);
+        PcModel model = ModelOf(args);
         string?[] disks = args.ImagePaths("disks", "PC-DOS.img");
+        string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         PcOptions options = new()
         {
-            RamKilobytes = RamOf(args),
-            DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length),
+            Model = model,
+            RamKilobytes = RamOf(args, model),
+            DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length, model),
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
@@ -86,13 +105,25 @@ internal sealed partial class PcDebugTarget
             throw new ArgumentException($"There are {disks.Length} disks for {options.DriveCount} floppy drives.");
         }
 
-        PcMachine machine = new(Roms(args, options.Adapter), options);
+        PcMachine machine = new(Roms(args, model, options.Adapter), options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
         PcDebugTarget target = new(machine)
         {
             FastDisk = args.Bool("fastDisk") ?? true,
             FastCassette = args.Bool("fastCassette") ?? true
         };
+
+        IReadOnlyList<XtFixedDisk> places = machine.Bus.FixedDisks?.Drives ?? [];
+        if (hardDisks.Length > places.Count)
+        {
+            throw new ArgumentException(
+                $"The PC XT's fixed disk adapter takes {places.Count} hard disks, not {hardDisks.Length}.");
+        }
+
+        for (int index = 0; index < hardDisks.Length; index++)
+        {
+            if (hardDisks[index] is { } disk) { HardDiskMedia.Insert(places[index], disk); }
+        }
 
         for (int index = 0; index < disks.Length; index++)
         {
@@ -104,8 +135,11 @@ internal sealed partial class PcDebugTarget
 
         if (args.String("cassette") is { } path)
         {
+            PcCassetteDrive deck = machine.CassetteDrive
+                ?? throw new ArgumentException("A PC XT has no cassette port, which cassette needs.");
+
             (LevelTape tape, string full) = TapeMedia.LoadLevels(path);
-            machine.CassetteDrive.Play(tape, full);
+            deck.Play(tape, full);
         }
 
         target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
@@ -123,7 +157,7 @@ internal sealed partial class PcDebugTarget
     {
         try
         {
-            Roms(args, PcLaunch.AdapterOf(args));
+            Roms(args, ModelOf(args), PcLaunch.AdapterOf(args));
             return null;
         }
         catch (MissingRomsException exception)
@@ -132,28 +166,56 @@ internal sealed partial class PcDebugTarget
         }
     }
 
-    private static void CheckModel(JsonObject args)
+    private static PcModel ModelOf(JsonObject args) => args.String("model") switch
     {
-        if (args.String("model") is { Length: > 0 } model && model != Model5150)
+        null or "" or Model5150 => PcModel.Ibm5150,
+        ModelXt => PcModel.Ibm5160,
+        string other => throw new ArgumentException(
+            $"model must be {Model5150}, {ModelXt}, {AtDebugTarget.Model} or {AtDebugTarget.CloneModel}, not {other}.")
+    };
+
+    // Images for the adapter's drives bring it, unless the launch says that it isn't there.
+    private static bool HasFixedDisks(JsonObject args, PcModel model)
+    {
+        bool hasDisks = args.Array("hardDisks") is { Count: > 0 };
+        bool hasCard = args.Bool("hardDiskCard") ?? hasDisks;
+        if (model != PcModel.Ibm5160 && (hasCard || hasDisks))
         {
-            throw new ArgumentException(
-                $"model must be {Model5150}, {AtDebugTarget.Model} or {AtDebugTarget.CloneModel}, not {model}.");
+            throw new ArgumentException($"An IBM PC takes no hard disks here: hardDisks and hardDiskCard need model {ModelXt}.");
         }
+
+        return hasCard || !hasDisks
+            ? hasCard
+            : throw new ArgumentException("hardDisks needs the fixed disk adapter, which hardDiskCard false leaves out.");
     }
 
-    private static int RamOf(JsonObject args)
+    private static int RamOf(JsonObject args, PcModel model)
     {
         int kilobytes = args.Int("ramKilobytes") ?? 640;
+        if (model == PcModel.Ibm5160)
+        {
+            return kilobytes is 128 or 192 || (kilobytes is >= 256 and <= 640 && kilobytes % 32 == 0)
+                ? kilobytes
+                : throw new ArgumentException(
+                    $"A PC XT's ramKilobytes is 128, 192, or 256 to 640 in steps of 32, not {kilobytes}.");
+        }
+
         return kilobytes is 16 or 32 or 48 || (kilobytes is >= 64 and <= 640 && kilobytes % 32 == 0)
             ? kilobytes
             : throw new ArgumentException(
                 $"ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not {kilobytes}.");
     }
 
-    private static int DrivesOf(string? given, int disks)
+    private static int DrivesOf(string? given, int disks, PcModel model)
     {
         if (given is null or "" or "auto") { return Math.Clamp(disks, 2, MaximumDrives); }
-        if (given == "none") { return 0; }
+        if (given == "none")
+        {
+            return model == PcModel.Ibm5150
+                ? 0
+                : throw new ArgumentException("A PC XT has 1 to 4 floppy drives: its switches have no place for none.");
+        }
+
         string[] names = given.Split(',', StringSplitOptions.TrimEntries);
         if (names.FirstOrDefault(static name => name != "360") is { } other)
         {
@@ -165,8 +227,15 @@ internal sealed partial class PcDebugTarget
             : throw new ArgumentException($"floppyDrives is up to four drives, not {names.Length}.");
     }
 
-    private static PcRoms Roms(JsonObject args, PcAdapter adapter)
+    private static PcRoms Roms(JsonObject args, PcModel model, PcAdapter adapter)
     {
+        bool isXt = model == PcModel.Ibm5160;
+        string boardSet = isXt ? XtBoardSet : BoardSet;
+        bool hasFixedDisks = HasFixedDisks(args, model);
+        string diskNeeds = hasFixedDisks
+            ? $", and {FixedDiskName}, the fixed disk adapter's BIOS, in an {FixedDiskSet} folder"
+            : "";
+
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         (PcRoms roms, _) = LaunchRoms.Choose(
             args,
@@ -177,16 +246,24 @@ internal sealed partial class PcDebugTarget
                 {
                     byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
                     return new PcRoms(
-                        File.ReadAllBytes(PcLaunch.Chip(directory, BoardSet, BiosName)),
-                        Basic(directory),
+                        isXt
+                            ? [.. Chip(directory, boardSet, XtLowName), .. Chip(directory, boardSet, XtHighName)]
+                            : Chip(directory, boardSet, BiosName),
+                        isXt ? [] : Basic(directory),
                         adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : card,
                         adapter == PcAdapter.Ega ? card : [],
-                        adapter == PcAdapter.Vga ? card : []);
+                        adapter == PcAdapter.Vga ? card : [],
+                        hasFixedDisks ? Chip(directory, FixedDiskSet, FixedDiskName) : []);
                 },
-                $"MAME's {BoardSet} and {cardSet} sets unzipped, each in its folder or both alone"),
-            () => PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
+                $"MAME's {boardSet} and {cardSet} sets unzipped, each in its folder or both alone{diskNeeds}"),
+            () => isXt
+                ? PcSdkModules.BuildXt(args.FullPath("sdkRoms"), adapter, hasFixedDisks)
+                : PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
 
         return roms;
+
+        static byte[] Chip(string directory, string set, string name) =>
+            File.ReadAllBytes(PcLaunch.Chip(directory, set, name));
 
         // The board starts without Cassette BASIC, but only with all four of its ROMs or none.
         static byte[] Basic(string directory)
@@ -197,9 +274,12 @@ internal sealed partial class PcDebugTarget
     }
 
     /// <summary>
-    ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a disk.
+    ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a disk. A PC XT's
+    ///  takes 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter, whose BIOS tries its drive.
     /// </summary>
-    internal double ReadySeconds => _machine.Ega is not null ? 8 : _machine.Vga is not null ? 6 : 5;
+    internal double ReadySeconds => IsXt
+        ? (_machine.Ega is not null ? 7 : _machine.Vga is not null ? 6.5 : 5) + (_machine.Bus.FixedDisks is null ? 0 : 2)
+        : _machine.Ega is not null ? 8 : _machine.Vga is not null ? 6 : 5;
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen.

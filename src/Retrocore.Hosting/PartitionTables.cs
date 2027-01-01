@@ -49,7 +49,7 @@ internal static class PartitionTables
     /// <returns>The machines.</returns>
     internal static IReadOnlyList<PartitionMachine> Machines(string extension) =>
         extension.ToLowerInvariant() is ".img" or ".hda"
-            ? [PartitionMachine.Macintosh, PartitionMachine.AppleII, PartitionMachine.AtariST, PartitionMachine.IbmPcAt, PartitionMachine.IbmPcXt]
+            ? [PartitionMachine.Macintosh, PartitionMachine.AppleII, PartitionMachine.AtariST, PartitionMachine.IbmPcAt, PartitionMachine.IbmPcXt, PartitionMachine.Tandy1000]
             : [PartitionMachine.Macintosh, PartitionMachine.AppleII];
 
     /// <summary>
@@ -62,7 +62,8 @@ internal static class PartitionTables
         PartitionMachine.Macintosh => ("Macintosh", "Apple's partition map, with the driver that starts a Macintosh from a SCSI disk."),
         PartitionMachine.AppleII => ("Apple II or IIGS", "Apple's partition map, for the Apple II SCSI Card, which needs no driver."),
         PartitionMachine.IbmPcAt => ("IBM PC AT", "A master boot record, as FDISK makes it, for the cylinders and heads of the AT BIOS's drive of the disk's size."),
-        PartitionMachine.IbmPcXt => ("IBM PC XT or Tandy 1000", "A master boot record, as FDISK makes it, for the cylinders and heads of the fixed disk adapter's drive of the disk's size."),
+        PartitionMachine.IbmPcXt => ("IBM PC XT", "A master boot record, as FDISK makes it, for the cylinders and heads of IBM's fixed disk adapter's drive of the disk's size."),
+        PartitionMachine.Tandy1000 => ("Tandy 1000", "A master boot record, as FDISK makes it, for the cylinders and heads of the hard disk card's drive of the disk's size."),
         _ => ("Atari ST", "A root sector, as Atari's own programs make it.")
     };
 
@@ -81,11 +82,17 @@ internal static class PartitionTables
         PartitionScheme scheme = machine switch
         {
             PartitionMachine.AtariST => PartitionScheme.Atari,
-            PartitionMachine.IbmPcAt or PartitionMachine.IbmPcXt => PartitionScheme.Pc,
+            PartitionMachine.IbmPcAt or PartitionMachine.IbmPcXt or PartitionMachine.Tandy1000 => PartitionScheme.Pc,
             _ => PartitionScheme.Apple
         };
 
-        PcDriveTable drives = machine == PartitionMachine.IbmPcXt ? PcDriveTable.Xt : PcDriveTable.At;
+        PcDriveTable drives = machine switch
+        {
+            PartitionMachine.IbmPcXt => PcDriveTable.Xt,
+            PartitionMachine.Tandy1000 => PcDriveTable.Tandy1000,
+            _ => PcDriveTable.At
+        };
+
         byte[] made = PartitionedDisk.CreateOn(image, extension, scheme, drives: drives);
         return machine == PartitionMachine.Macintosh ? MacScsiDriver.Complete(made, extension) : made;
     }

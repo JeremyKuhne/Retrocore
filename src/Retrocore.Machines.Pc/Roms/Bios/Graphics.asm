@@ -262,7 +262,7 @@
     jnz NextMediumRows
     pop si
     pop di
-.if VERSION = 3
+.if VERSION >= 3
     inc di
     inc di
 .else
@@ -311,7 +311,7 @@
 .if VERSION >= 2
     mov di, Font-ROM_BASE
 .endif
-.if VERSION = 3
+.if VERSION >= 3
     nop
 .endif
 .if VERSION = 1
@@ -384,7 +384,7 @@
     push dx
     push cx
     push bx
-.if VERSION = 3
+.if VERSION >= 3
     sub dx, dx
 .else
     mov dx, 0

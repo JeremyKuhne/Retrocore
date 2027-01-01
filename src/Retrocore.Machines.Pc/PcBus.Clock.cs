@@ -200,6 +200,11 @@ public sealed partial class PcBus
                     _refreshRequest = false;
                     Dma.SetRequest(0, level: false);
                 }
+                else if (Dma.AcknowledgedChannel == 3)
+                {
+                    // The acknowledge hides the fixed disk adapter's request until the byte has moved.
+                    Dma.SetRequest(3, level: false);
+                }
 
                 if (Dma.Transfer is Dma8237Transfer.MemoryToDevice or Dma8237Transfer.DeviceToMemory)
                 {
@@ -232,9 +237,16 @@ public sealed partial class PcBus
         }
     }
 
-    // Channel 2 is the diskette adapter's; no card has the others yet, so they read a bus that floats high.
+    // Channel 2 is the diskette adapter's, and 3 the fixed disk adapter's. No card has the others, so they read a bus that
+    // floats high.
     private void Transfer()
     {
+        if (Dma.AcknowledgedChannel == 3 && FixedDisks is { } disks)
+        {
+            TransferFixedDisk(disks);
+            return;
+        }
+
         Upd765 controller = Diskettes.Drives.Controller;
         bool isDiskette = Dma.AcknowledgedChannel == 2;
         switch (Dma.Transfer)
@@ -254,6 +266,22 @@ public sealed partial class PcBus
         if (!isDiskette) { return; }
         if (Dma.EndOfProcess) { controller.TerminalCount(); }
         Dma.SetRequest(2, Diskettes.DataRequest);
+    }
+
+    // The adapter counts its bytes itself, and has no use for the terminal count.
+    private void TransferFixedDisk(XtFixedDiskAdapter disks)
+    {
+        switch (Dma.Transfer)
+        {
+            case Dma8237Transfer.DeviceToMemory:
+                WriteMemory(DmaAddress, disks.ReadData());
+                break;
+            case Dma8237Transfer.MemoryToDevice:
+                disks.WriteData(ReadMemory(DmaAddress));
+                break;
+        }
+
+        Dma.SetRequest(3, disks.DataRequest);
     }
 
     private bool IsTimerClockHigh => _timerPhase >= PcTiming.ClocksPerTimerClock / 2;
@@ -294,5 +322,15 @@ public sealed partial class PcBus
         Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);
         Dma.SetRequest(2, Diskettes.DataRequest);
+        if (FixedDisks is { } disks) { AdvanceFixedDisks(disks); }
+    }
+
+    private void AdvanceFixedDisks(XtFixedDiskAdapter disks)
+    {
+        disks.Advance(PcTiming.ClocksPerTimerClock);
+        Interrupts.SetRequest(5, disks.Interrupt);
+
+        // A transfer in progress asks again as it ends.
+        if (Dma.AcknowledgedChannel != 3) { Dma.SetRequest(3, disks.DataRequest); }
     }
 }

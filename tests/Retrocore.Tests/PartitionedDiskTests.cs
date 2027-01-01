@@ -937,9 +937,9 @@ public sealed class PartitionedDiskTests
     [TestMethod]
     public void PcTablesFollowTheirDrives()
     {
-        // 612 cylinders of 4 heads on the XT's adapter, and 306 of 8 on the AT.
+        // 612 cylinders of 4 heads on the Tandy's adapter, and 306 of 8 on the AT.
         byte[] blank = new byte[612 * 4 * 17 * BlockSize];
-        foreach ((PcDriveTable drives, int heads) in ((PcDriveTable, int)[])[(PcDriveTable.Xt, 4), (PcDriveTable.At, 8)])
+        foreach ((PcDriveTable drives, int heads) in ((PcDriveTable, int)[])[(PcDriveTable.Tandy1000, 4), (PcDriveTable.At, 8)])
         {
             byte[] image = PartitionedDisk.CreateOn(blank, "img", PartitionScheme.Pc, drives: drives);
             image = Open(image).Add(5 * Megabyte);
@@ -956,14 +956,16 @@ public sealed class PartitionedDiskTests
     public void PcGeometryIsTheBiosOwn()
     {
         AtFixedDisk at = new AtFixedDiskAdapter(() => { }).Drives[0];
-        XtFixedDisk xt = new XtFixedDiskAdapter(XtFixedDiskTests.Rom(), 14_318_182).Drives[0];
-        IEnumerable<int> sizes = PcDiskGeometry.AtTypes.Concat(PcDiskGeometry.XtTypes)
+        XtFixedDisk tandy = new XtFixedDiskAdapter(XtFixedDiskTests.Rom(), 14_318_182).Drives[0];
+        XtFixedDisk xt = new XtFixedDiskAdapter(XtFixedDiskTests.IbmRom([306, 375, 306, 306], [2, 8, 6, 4]), 14_318_182).Drives[0];
+        IEnumerable<int> sizes = PcDiskGeometry.AtTypes.Concat(PcDiskGeometry.TandyTypes).Concat(PcDiskGeometry.XtTypes)
             .SelectMany(type => (int[])[type.Cylinders * type.Heads * 17, (type.Cylinders * type.Heads * 17) + 1000])
             .Append(2048);
 
         foreach (int blocks in sizes.Distinct())
         {
-            foreach ((PcFixedDisk drive, PcDriveTable table) in ((PcFixedDisk, PcDriveTable)[])[(at, PcDriveTable.At), (xt, PcDriveTable.Xt)])
+            (PcFixedDisk, PcDriveTable)[] machines = [(at, PcDriveTable.At), (tandy, PcDriveTable.Tandy1000), (xt, PcDriveTable.Xt)];
+            foreach ((PcFixedDisk drive, PcDriveTable table) in machines)
             {
                 drive.Mount(new MemoryBlockDevice(new byte[blocks * BlockSize], isReadOnly: false), "disk.img", "img");
                 PcDiskGeometry geometry = PcDiskGeometry.For(blocks, table);

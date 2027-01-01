@@ -11,7 +11,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The launch options that an IBM PC and a PC AT have in common, and where their ROMs' dumps are.
+///  The launch options that an IBM PC, a PC XT and a PC AT have in common, and where their ROMs' dumps are.
 /// </summary>
 internal static class PcLaunch
 {

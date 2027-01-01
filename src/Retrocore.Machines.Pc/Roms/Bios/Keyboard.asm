@@ -1,6 +1,6 @@
 ; retrocore: style=strict
 
-;; The keyboard's services and its interrupt, and the ROMs' checksum.
+;; The keyboard's services and its interrupt, and the ROMs' checksum, in whose place the XT has two messages.
 
 ;; Interrupt $16: the keyboard's services.
 ;; In: AH = 0 to wait for a key and take it, 1 to look at the next key, 2 to read <ShiftState>
@@ -12,7 +12,7 @@
     sti
     push ds
     push bx
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov bx, BIOS_DATA
@@ -24,7 +24,7 @@
     jz LookAtKey
     dec ah
     jz ReadShiftState
-.if VERSION = 3
+.if VERSION >= 3
     jmps Return
 .else
     pop bx
@@ -41,7 +41,7 @@
     mov ax, [bx]
     call AdvanceKeyPointer
     mov [KeyBufferHead], bx
-.if VERSION = 3
+.if VERSION >= 3
     jmps Return
 .else
     pop bx
@@ -60,7 +60,7 @@
     retf 2
     ReadShiftState:
     mov al, [ShiftState]
-.if VERSION = 3
+.if VERSION >= 3
     ;; Also: INT10_END (PCTR83)
     Return:
 .endif
@@ -74,7 +74,7 @@
 ;; Out: BX = the next one
 ;; Also: K4 (PCTR83)
 .proc AdvanceKeyPointer
-.if VERSION = 3
+.if VERSION >= 3
     inc bx
     inc bx
     cmp bx, [KeyBufferEnd]
@@ -163,7 +163,7 @@ KeypadCharacters:
 KeypadScanCodes:
     .byte 71, 72, 73, $FF, 75, $FF, 77
     .byte $FF, 79, 80, 81, 82, 83
-.if VERSION = 3
+.if VERSION >= 3
     .res $FE987-*, $FF
 .endif
 
@@ -182,7 +182,7 @@ KeypadScanCodes:
     push ds
     push es
     cld
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov ax, BIOS_DATA
@@ -235,7 +235,7 @@ KeypadScanCodes:
     cmp al, INSERT_KEY
     jnz ToggleLock
     test byte [ShiftState], ALT_DOWN
-.if VERSION = 3
+.if VERSION >= 3
     jnz OtherKey
 .else
     jz InsertKey
@@ -322,7 +322,7 @@ KeypadScanCodes:
     jne AltKey
     ; <TestProcessor> and what follows tell a restart by this.
     mov word [RestartFlag], WARM_START
-.if VERSION = 3
+.if VERSION >= 3
     jmpf BIOS_SEGMENT:TestProcessor-ROM_BASE
 .else
     jmp TestProcessor
@@ -404,7 +404,7 @@ Letters:
     ; Ctrl and Break empty the buffer, and call interrupt $1B.
     cmp al, SCROLL_LOCK_KEY
     jne TryPause
-.if VERSION = 3
+.if VERSION >= 3
     mov bx, [KeyBufferStart]
 .else
     mov bx, KeyBuffer
@@ -413,7 +413,7 @@ Letters:
     mov [KeyBufferTail], bx
     mov byte [BreakPressed], $80
     int $1B
-.if VERSION = 3
+.if VERSION >= 3
     sub ax, ax                          ; then a key that is nothing goes in
 .else
     mov ax, 0
@@ -446,7 +446,7 @@ Letters:
     TranslateCtrl:
     mov bx, CtrlCharacters-ROM_BASE
     cmp al, 59
-.if VERSION = 3
+.if VERSION >= 3
     jb Translate
 .else
     jae CtrlScan
@@ -575,7 +575,7 @@ Letters:
     mov ah, al
     mov al, 0
     jmps StoreKey
-.if VERSION = 3
+.if VERSION >= 3
     ; The speaker sounds for 128 cycles, which the processor makes by itself.
     BufferFull:
     mov al, END_OF_INTERRUPT
@@ -626,6 +626,20 @@ Letters:
     or al, al
     ret
 .endproc
+.endif
+
+.if VERSION >= 4
+
+;; The keyboard is bad.
+;; Also: F1 (XTTR83)
+KeyboardMessage:
+    .byte " 301", CARRIAGE_RETURN, LINE_FEED
+
+;; The diskette controller or drive 0 is bad.
+;; Also: F3 (XTTR83)
+DisketteMessage:
+    .byte "601", CARRIAGE_RETURN, LINE_FEED
+    .res $FEC59-*, $FF
 .endif
 
 .if VERSION <= 2

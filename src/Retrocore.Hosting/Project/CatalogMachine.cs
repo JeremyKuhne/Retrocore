@@ -201,6 +201,7 @@ internal sealed record CatalogMachine(
         Of("cpc664", "cpc", "cpc", ProjectCpu.Z80, 0x4000, model: "664", ram: 64, screen: (40, 25)),
         Of("cpc6128", "cpc", "cpc", ProjectCpu.Z80, 0x4000, ram: 128, screen: (40, 25)),
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        Of("ibmpcxt", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "5160", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // Its 80286 runs the 8088's programs in real mode. No project names the 80286 itself yet.
         Of("ibmpcat", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "5170", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("clone286", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "clone286", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
@@ -212,7 +213,7 @@ internal sealed record CatalogMachine(
     /// <summary>
     ///  Gets whether the machine may need dumps of its ROMs: the Dragon, the Macintoshes, the Apple IIgs, the Atari
     ///  ST, the MSX, the ZX Spectrum, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, the
-    ///  PC AT, the PCjr, the Tandy 1000 and the Apple IIc and IIc Plus do when the launch asks for them.
+    ///  PC XT, the PC AT, the PCjr, the Tandy 1000 and the Apple IIc and IIc Plus do when the launch asks for them.
     /// </summary>
     internal bool NeedsDumps => (Machine == DebugMachines.Apple2 && Model is "iic" or "iic-plus") || Machine is DebugMachines.Mac128K
         or DebugMachines.Mac512K

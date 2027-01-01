@@ -22,7 +22,7 @@
     push bp
     push dx
     mov bp, sp                          ; <StartOperation> gets the head from here
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov si, BIOS_DATA
@@ -113,7 +113,7 @@
     cmp al, $C0                         ; what it says of drive 0 after a reset
     jz Specify
     or byte [DisketteStatus], ERROR_CONTROLLER
-.if VERSION = 3
+.if VERSION >= 3
     ret
 .else
     jmps Done
@@ -142,7 +142,7 @@
     mov al, $46
     StartRead:
     call SetUpDma
-.if VERSION = 3
+.if VERSION >= 3
     mov ah, $E6                         ; READ DATA: both heads, double density, and no deleted data
 .else
     mov ah, $66
@@ -187,7 +187,7 @@
     call SetUpDma
 
     ; The command, for <StartOperation>, which comes next.
-.if VERSION = 3
+.if VERSION >= 3
     mov ah, $C5                         ; WRITE DATA
 .else
     mov ah, $45
@@ -366,7 +366,7 @@
     jmps TimeOut
     Ready:
     mov al, ah
-.if VERSION = 3
+.if VERSION >= 3
     mov dl, $F5
 .else
     mov dx, DisketteData
@@ -450,7 +450,7 @@
 ;; Also: DMA_SETUP (PCTR83)
 .proc SetUpDma
     push cx
-.if VERSION = 3
+.if VERSION >= 3
     cli                                 ; nothing may come between the two halves of a count
     out DmaByteOrder, al
     push ax                             ; time for the DMA controller
@@ -493,7 +493,7 @@
     out DmaCount2, al
     mov al, ah
     out DmaCount2, al
-.if VERSION = 3
+.if VERSION >= 3
     sti
 .endif
     pop cx
@@ -562,7 +562,7 @@
     sti
     push ds
     push ax
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov ax, BIOS_DATA
@@ -648,7 +648,7 @@
     HaveSector:
     sub al, cl
     ret
-.if VERSION = 3
+.if VERSION >= 3
     .res $FEFC7-*, $FF
 .endif
 .endproc

@@ -48,12 +48,17 @@
 ; number: BasicVector
 ; number: PrinterTimeouts
 ; number: SerialTimeouts
+; number: TickVector
 ;; The names of the IBM PC's BIOS of October 19, 1981 and April 24, 1981, $FE000-$FFFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
 ;; ROM comes from a file, or from a full source where there is one.
 
 .cpu I8086
+
+;; There is no such function.
+;; Also: BAD_CMD (PCTR83)
+ERROR_COMMAND = 1
 
 ;; Sounds the speaker.
 BELL = 7
@@ -169,7 +174,8 @@ DmaReset = $0D
 ;; Also: EQUIP_FLAG (PCTR83)
 Equipment = $10
 
-;; 1 when the machine runs its tests over and over, for the factory.
+;; 1 when the factory's plug is there. A PC then runs its tests over and over. An XT leaves
+;; out the keyboard's and the beep, blinks a light, and stops at a fault.
 ;; Also: MFG_TST (PCTR83)
 FactoryTest = $12
 
@@ -295,18 +301,18 @@ BasicVector = $60
 ;; Also: CURSOR_MODE (PCTR83)
 CursorShape = $60
 
-;; The keyboard's scan code, or the first block of switches when bit 7 of <BoardControl> is 1.
+;; The keyboard's scan code, or on a PC the first block of switches when bit 7 of <BoardControl> is 1.
 ;; Also: PORT_A (PCTR83)
 KeyboardData = $60
 
 ;; Bit 0, counter 2 counts; 1, it drives the speaker; 2, which switches <BoardStatus> shows; 3, the cassette's motor
 ;; is off; 4 and 5, no parity checks of the board's memory and of the expansion bus; 6, the keyboard's clock may run;
-;; 7, clear the keyboard.
+;; 7, clear the keyboard. On the XT, bit 3 is which switches <BoardStatus> shows, and bit 2 has no use.
 ;; Also: PORT_B (PCTR83)
 BoardControl = $61
 
 ;; Bits 0 to 3, switches; 4, the cassette's input; 5, counter 2's output; 6, a parity error on the expansion bus; 7,
-;; one on the board.
+;; one on the board. On the XT bit 4 is the speaker's line.
 ;; Also: PORT_C (PCTR83)
 BoardStatus = $62
 
@@ -353,6 +359,9 @@ TicksHigh = $6E
 ;; 1 when midnight has passed since the time was last read or set.
 ;; Also: TIMER_OFL (PCTR83)
 MidnightPassed = $70
+
+;; The vector that <TimerInterrupt> calls, for programs to take.
+TickVector = $70
 
 ;; Bit 7 is 1 after Ctrl and Break.
 ;; Also: BIOS_BREAK (PCTR83)
@@ -647,7 +656,8 @@ BlinkInterrupt = $FE6B2
 PrintMessage = $FE6CA
 
 ;; Interrupt $19: starts the system. Reads the first sector of drive 0's diskette to <BootSector>, and runs it. Without
-;; drives, or after four tries, it is Cassette BASIC that starts.
+;; drives, or after four tries, it is Cassette BASIC that starts. The XT always has a drive, and a fixed disk's adapter
+;; takes this interrupt over.
 ;; Also: BOOT_STRAP (PCTR83)
 BootServices = $FE6F2
 
@@ -1219,7 +1229,8 @@ TimerInterrupt = $FFEA5
 ;; Also: VECTOR_TABLE (PCTR83)
 VectorTable = $FFEF3
 
-;; The interrupts that a program may take, until it does.
+;; The interrupts that a program may take, until it does. The XT's vectors have `UnexpectedInterrupt::Return` for them,
+;; and this is there only because the PC's BIOS has it here.
 ;; Also: DUMMY_RETURN (PCTR83)
 DoNothing = $FFF53
 

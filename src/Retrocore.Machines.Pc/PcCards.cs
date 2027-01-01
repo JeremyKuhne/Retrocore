@@ -27,13 +27,15 @@ internal sealed class PcCards
     /// <param name="serial">The serial adapter, if present.</param>
     /// <param name="adLib">The Ad Lib card, if present. It needs no clock.</param>
     /// <param name="midi">The MIDI card, if present.</param>
+    /// <param name="fixedDisks">The fixed disk adapter, if present. The board runs it.</param>
     internal PcCards(
         IPcCard display,
         PcPrinterAdapter? printer,
         PcGameAdapter? game,
         PcSerialAdapter? serial,
         AdLibCard? adLib = null,
-        Mpu401Card? midi = null)
+        Mpu401Card? midi = null,
+        XtFixedDiskAdapter? fixedDisks = null)
     {
         _cga = display as Cga;
         _ega = display as Ega;
@@ -43,6 +45,7 @@ internal sealed class PcCards
         _game = game;
         _serial = serial;
         _midi = midi;
+        FixedDisks = fixedDisks;
         DisplayInterruptLine = _ega is not null || _vga is not null ? 2 : -1;
 
         List<IPcCard> cards = [display];
@@ -51,6 +54,7 @@ internal sealed class PcCards
         if (serial is not null) { cards.Add(serial); }
         if (adLib is not null) { cards.Add(adLib); }
         if (midi is not null) { cards.Add(midi); }
+        if (fixedDisks is not null) { cards.Add(new PcFixedDiskCard(fixedDisks)); }
         Slots = [.. cards];
     }
 
@@ -58,6 +62,11 @@ internal sealed class PcCards
     ///  Gets the adapters in channel order for address selection and reset.
     /// </summary>
     internal IPcCard[] Slots { get; }
+
+    /// <summary>
+    ///  Gets the fixed disk adapter, or null.
+    /// </summary>
+    internal XtFixedDiskAdapter? FixedDisks { get; }
 
     /// <summary>
     ///  Gets the display's interrupt line, or -1 if it has none.

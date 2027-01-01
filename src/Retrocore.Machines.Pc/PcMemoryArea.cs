@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  What backs an address of the IBM PC.
+///  What backs an address of the IBM PC or PC XT.
 /// </summary>
 public enum PcMemoryArea
 {

@@ -6,7 +6,7 @@ Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PE
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and
-Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT, a 286 clone and the PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
+Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC XT, PC AT, a 286 clone and the PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
 declarative and needs no C# process, ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host, which starts when a `retrocore-asm`
 document opens; see [Language features](#language-features).
@@ -182,6 +182,8 @@ The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from
 `egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](AdLib.md) (`soundCard` `adlib`), a [MIDI card](Mpu401.md) (`midiCard` `mpu401`, and `midiOut` for the MIDI device that it plays on or a [Roland MT-32](Mt32.md), `mt32`; or `midiCard` `lapci`, a Roland LAPC-I), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
+With `model` `5160` it is the PC XT, on MAME's `ibm5160` set and the `ibm_xebec` folder's fixed disk adapter BIOS, or the SDK's build of both. It takes the
+PC's options but for the `cassette`, and two `hardDisks` ([the guide](IbmPc.md#the-pc-xt)). A project targets it as `ibmpcxt`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
 places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
@@ -266,7 +268,7 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Sinclair ZX81 and ZX80, the Timex Sinclair 1000 and 1500, the Jupiter Ace, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT, a 286 clone and the PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM.
+and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Sinclair ZX81 and ZX80, the Timex Sinclair 1000 and 1500, the Jupiter Ace, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC XT, PC AT, a 286 clone and the PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM.
 **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
@@ -287,7 +289,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Portable Disk Drive on the RS-232 port; on the Apple IIgs, in the first drive of
      its size, a larger one in slot 7; on the Lisa and the Macintosh, a DiskCopy 4.2 floppy, on the Macintosh a raw one too; on the Adam, its first disk drive,
      which EOS boots; on the TI-99/4A, a sector dump or DMK in DSK1 of the disk controller in the expansion box;
-     on the MSX, a `.dsk` in drive A, which starts MSX-DOS or Disk BASIC; on the ZX Spectrum +3, a disk in drive A, which the menu's Loader starts; on the other ZX Spectrums, a `.mdr` cartridge in Microdrive 1 of the ZX Interface 1, where `RUN` starts one with a program named `run`; on the Amstrad CPC, a disk in drive A, whose programs `CAT` lists and `RUN"` starts; on the IBM PC, the PC AT, the PCjr and the Tandy 1000s, a DOS disk in drive A);
+     on the MSX, a `.dsk` in drive A, which starts MSX-DOS or Disk BASIC; on the ZX Spectrum +3, a disk in drive A, which the menu's Loader starts; on the other ZX Spectrums, a `.mdr` cartridge in Microdrive 1 of the ZX Interface 1, where `RUN` starts one with a program named `run`; on the Amstrad CPC, a disk in drive A, whose programs `CAT` lists and `RUN"` starts; on the IBM PC, the PC XT, the PC AT, the PCjr and the Tandy 1000s, a DOS disk in drive A);
    - a tape, on the Model I, the Apple-1, the Color Computer, the Dragon, the BBC Micro, the Atari,
      the PET (in its built-in Datasette, with PLAY down), the VIC-20 and the 64 (in their Datasette), and the
      Model 100 and Tandy 102 (WAV or a `.ba`, `.do` or `.co` file); on the Adam, a Data Pack (`.ddp`) in its first
@@ -326,7 +328,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
 SID and sound, the Apple IIc's ROM and the IIc Plus's accelerator, and both's memory expansion card, UniDisk 3.5 drives and what is on their mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse and a RAM expansion unit on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
-memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, ZX Interface 1, sound and printer, the ZX81's, ZX80's and TS1000's memory and the ZX81's and Timex Sinclairs' printer, the Jupiter Ace's memory and sound, the Amstrad CPC 464's disk drives and each CPC's sound and printer, the IBM PC's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives, hard disk card and sound, the 1000 SX's display adapter and its VGA's monitor, the Apple IIgs's memory, UniDisk 3.5 drives and sound, the Kaypros' and the Lisa's sound, the Macintosh's
+memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, ZX Interface 1, sound and printer, the ZX81's, ZX80's and TS1000's memory and the ZX81's and Timex Sinclairs' printer, the Jupiter Ace's memory and sound, the Amstrad CPC 464's disk drives and each CPC's sound and printer, the IBM PC's, PC XT's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC XT's hard disk card, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives, hard disk card and sound, the 1000 SX's display adapter and its VGA's monitor, the Apple IIgs's memory, UniDisk 3.5 drives and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
 goes back.

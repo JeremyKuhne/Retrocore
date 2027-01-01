@@ -64,7 +64,7 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         new(
             "Super Serial Card and ImageWriter",
-            "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
+            "Apple's dot matrix printer on its serial card; PR# prints, and its pages can be saved as a PDF, Word or text file",
             "addSuperSerialImageWriter",
             Machines: ["apple2", "apple2gs"]),
         new(
@@ -77,7 +77,7 @@ internal sealed record Card(
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
             "addGrappler",
             Machines: ["apple2", "apple2gs"]),
-        Grappler("Epson MX-80", "mx80", "PR# prints, and Record saves the pages: PDF, Word or text"),
+        Grappler("Epson MX-80", "mx80", "PR# prints, and its pages can be saved: PDF, Word or text"),
         Grappler("Epson FX-80", "fx80", "Also with proportional letters and finer pictures"),
         Grappler("Epson JX-80", "jx80", "An FX-80 with a color ribbon"),
         Grappler("Epson FX-850", "fx850", "Also with near letter quality, Roman and Sans Serif"),

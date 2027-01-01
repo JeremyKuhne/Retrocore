@@ -41,6 +41,13 @@ internal sealed class FrontPanelView : Canvas
     private const double BatHalf = 40;
     private const double BatWidth = 52;
 
+    // The width of a control's button, with the longest name by it, such as UNPROTECT.
+    private const double BatControlWidth = 124;
+
+    // How far a bat's middle is from the nearest edge of the name above or below it, and room for each of its lines.
+    private const double BatLabel = 48;
+    private const double LabelLine = 20;
+
     private readonly MachineHost _host;
     private readonly PanelLayout _layout;
     private readonly IBrush _background;
@@ -170,10 +177,14 @@ internal sealed class FrontPanelView : Canvas
     {
         bool paddle = _layout.Style == PanelSwitchStyle.Paddle;
         double half = paddle ? PaddleHalf : BatHalf;
-        double width = paddle ? PaddleWidth : BatWidth;
+        double width = paddle ? PaddleWidth : item.Bit is null ? BatControlWidth : BatWidth;
+
+        // The name by a bat is what it does, and as easily clicked. Paddles' names stand together, away from them.
+        double above = paddle ? half : BatLabel + (LabelLines(item.Up) * LabelLine);
+        double below = paddle ? half : BatLabel + (LabelLines(item.Down) * LabelLine);
         if (item.Bit is { } bit)
         {
-            _toggles[bit] = Add(item.Y - half, half * 2, $"Switch {item.Up}", () =>
+            _toggles[bit] = Add(item.Y - above, above + half, $"Switch {item.Up}", () =>
             {
                 _host.PressPanel(item, up: (_switches >> bit & 1) == 0);
                 Refresh();
@@ -182,8 +193,10 @@ internal sealed class FrontPanelView : Canvas
             return;
         }
 
-        if (item.Up.Length != 0) { Add(item.Y - half, half, item.Up, () => Push(item, up: true)); }
-        if (item.Down.Length != 0) { Add(item.Y, half, item.Down, () => Push(item, up: false)); }
+        if (item.Up.Length != 0) { Add(item.Y - above, above, item.Up, () => Push(item, up: true)); }
+        if (item.Down.Length != 0) { Add(item.Y, below, item.Down, () => Push(item, up: false)); }
+
+        static int LabelLines(string label) => label.Count(letter => letter == ' ') + 1;
 
         FlatButton Add(double top, double height, string name, Action press)
         {

@@ -45,8 +45,8 @@ public interface IPrintJob
     void Attach();
 
     /// <summary>
-    ///  Puts the sheets that are still in the printer at the end of the device's file, in case it is closed. If it isn't,
-    ///  they are replaced by what is printed on them in the end.
+    ///  Puts the sheets that are still in the printer at the end of the device's file, so that it has
+    ///  everything so far. If more is printed, they are replaced by the sheets as they come out in the end.
     /// </summary>
     void Complete();
 

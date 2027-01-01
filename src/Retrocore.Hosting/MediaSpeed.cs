@@ -15,7 +15,8 @@ internal enum MediaSpeed
     Normal,
 
     /// <summary>
-    ///  Run all guest cycles without host pacing. A 286 clone's own BIOS takes fewer for its disk calls then.
+    ///  Run all guest cycles without host pacing. On a 286 clone, Retrocore's BIOS then takes fewer of them for its disk
+    ///  calls.
     /// </summary>
     Fast,
 

@@ -61,6 +61,8 @@ DMA_VERIFY = $42
     jz Call
     cmp bl,1
     je Call
+    test dl,$80
+    jnz Invalid
     cmp bl,8
     je Call
     cmp dl,1

@@ -7,6 +7,12 @@ NO_KEY = $FF
 ;; The code that Ctrl and PrtSc give, with no character.
 CTRL_PRINT = $7200
 
+;; The code that Ctrl and Tab give, with no character.
+CTRL_TAB = $9400
+
+;; The code that Alt and Tab give.
+ALT_TAB = $A5
+
 ;; The keys alone.
 PlainKeys:
     .byte NO_KEY, $1B, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 8, 9
@@ -42,9 +48,9 @@ ControlKeys:
 KeypadKeys:
     .byte "789-456+1230."
 
-;; The codes that the keypad's keys have with Ctrl, or 0.
+;; The codes that the keypad's keys have with Ctrl.
 ControlKeypadKeys:
-    .byte $77, 0, $84, 0, $73, 0, $74, 0, $75, 0, $76, 0, 0
+    .byte $77, $8D, $84, $8E, $73, $8F, $74, $90, $75, $91, $76, $92, $93
 
 ;; The shift and lock keys: the scan code, the bit in <ShiftState>, the one in <HeldKeys>, and a byte that isn't used.
 ShiftKeys:

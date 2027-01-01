@@ -264,6 +264,17 @@ The panel shows the terminal. **Ctrl** with a letter types its control character
 ^L, and **Ctrl+F12** or **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear Screen** (the debug
 host's `imsai/clearScreen` request).
 
+### Firmware with symbols and no source
+
+The FIF's firmware and the VIO-C's also have **symbol files**, in
+[`Roms/Symbols`](../src/Retrocore.Machines.Imsai/Roms/Symbols), each with its names, documentation and addresses but
+none of its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed
+ROM, and stops, steps and sets breakpoints in it. A source of your own, `Sdk\Roms\Imsai\Fifware.asm` or `Viorom.asm` in
+Retrocore's data folder, is used in place of either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has
+the rules, which are the same here.
+
+`Retrocore.Debug --symbols imsai <folder>` makes the files again after a change to a source.
+
 ### The front panel
 
 The panel is under the terminal in VS Code, where the key bar's **Front Panel** hides and shows it, and in a window of its

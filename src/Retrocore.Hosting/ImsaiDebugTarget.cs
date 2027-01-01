@@ -461,23 +461,43 @@ internal sealed partial class ImsaiDebugTarget
             debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleProgram(program, directory), ImsaiMemoryArea.Ram));
         }
 
-        if (_machine.Bus.Vio is not null && SdkFiles.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
+        if (_machine.Bus.Vio is not null)
         {
-            // A statement applies only where memory holds its bytes, so another firmware shows no source.
-            debug.Add(new SourceMapModule(ImsaiSdkModules.AssembleVioFirmware(directory), ImsaiMemoryArea.VioFirmware));
+            const int Start = ImsaiVio.BaseAddress + ImsaiVio.ScreenSize;
+            AssemblyResult? vio = SdkRomPart.Find(
+                debug,
+                ImsaiSdkModules.Symbols,
+                directory,
+                ImsaiSdkModules.VioFirmwareSource,
+                static path => ImsaiSdkModules.AssembleVioFirmware(Path.GetDirectoryName(path)),
+                ImsaiMemoryArea.VioFirmware,
+                [.. Enumerable.Range(Start, ImsaiVio.FirmwareSize).Select(address => _machine.Bus.Peek((ushort)address))],
+                Start,
+                I8080Isa.Name);
+
+            // A statement of the source's applies only where memory has its bytes, so it can show what another firmware shares.
+            if (vio is null && SdkFiles.Exists(Path.Join(directory, ImsaiSdkModules.VioFirmwareSource)))
+            {
+                vio = ImsaiSdkModules.AssembleVioFirmware(directory);
+            }
+
+            if (vio is not null) { debug.Add(new SourceMapModule(vio, ImsaiMemoryArea.VioFirmware)); }
         }
 
-        // The FIF's firmware is its own 8080's, mapped when its source assembles to its bytes.
+        // The FIF's firmware is its own 8080's.
         if (FloppyProcessor is not { } floppy) { return; }
-        string source = Path.Join(directory, ImsaiSdkModules.FirmwareSource);
-        if (!SdkFiles.Exists(source)) { return; }
-        AssemblyResult firmware = ImsaiSdkModules.AssembleFirmware(source);
-        ReadOnlySpan<byte> bytes = firmware.Sections[0].Bytes.Span;
-        for (int address = 0; address < bytes.Length; address++)
-        {
-            if (floppy.Peek((uint)address) != bytes[address]) { return; }
-        }
+        byte[] rom = [.. Enumerable.Range(0, ImsaiFloppyController.FirmwareSize).Select(address => (byte)floppy.Peek((uint)address))];
+        AssemblyResult? firmware = SdkRomPart.Find(
+            debug,
+            ImsaiSdkModules.Symbols,
+            directory,
+            ImsaiSdkModules.FirmwareSource,
+            ImsaiSdkModules.AssembleFirmware,
+            ImsaiFloppyArea.Controller,
+            rom,
+            processor: I8080Isa.Name);
 
+        if (firmware is null) { return; }
         debug.Add(new SourceMapModule(firmware, ImsaiFloppyArea.Controller));
     }
 

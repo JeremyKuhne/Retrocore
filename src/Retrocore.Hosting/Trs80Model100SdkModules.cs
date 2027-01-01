@@ -18,6 +18,15 @@ internal static class Trs80Model100SdkModules
     internal const string Source = "Model100.asm";
 
     /// <summary>
+    ///  Gets the symbol files of the two models' ROMs.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["Model100Rom", "Tandy102Rom"],
+        static directory => [Path.Join(SourceDirectory(directory), Source)],
+        new() { ["trs80-model100"] = "Model100Rom", ["tandy102"] = "Tandy102Rom" });
+
+    /// <summary>
     ///  Gets the SDK's Model 100 ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Trs80Model100");
@@ -31,7 +40,9 @@ internal static class Trs80Model100SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Trs80Model100");
+        return SdkFiles.Exists(Path.Join(directory, Source)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? directory
+            : Path.Join(directory, "Trs80Model100");
     }
 
     /// <summary>
@@ -46,7 +57,7 @@ internal static class Trs80Model100SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("I8085", 0, Trs80Model100Roms.RomSize)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = new Dictionary<string, long>
             {
                 ["MODEL"] = model == Trs80Model100Variant.Tandy102 ? 102 : 100

@@ -50,6 +50,15 @@ internal static class KayproSdkModules
     internal const string CpmFolder = "Cpm";
 
     /// <summary>
+    ///  Gets the symbol files of the two models' monitor ROMs.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["KayproIIRom", "Kaypro4Rom"],
+        static directory => [Path.Join(SourceDirectory(directory), MonitorSource)],
+        new() { ["kaypro2"] = "KayproIIRom", ["kaypro4"] = "Kaypro4Rom" });
+
+    /// <summary>
     ///  Gets the SDK's Kaypro ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Kaypro");
@@ -62,7 +71,9 @@ internal static class KayproSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, MonitorSource)) ? directory : Path.Join(directory, "Kaypro");
+        return SdkFiles.Exists(Path.Join(directory, MonitorSource)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? directory
+            : Path.Join(directory, "Kaypro");
     }
 
     /// <summary>
@@ -123,7 +134,7 @@ internal static class KayproSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 

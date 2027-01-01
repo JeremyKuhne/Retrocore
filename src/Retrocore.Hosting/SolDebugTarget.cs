@@ -26,6 +26,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     private readonly SolMachine _machine;
     private readonly NorthStarController? _northStar;
     private readonly NorthStarDoubleDensityController? _northStarDoubleDensity;
+    private readonly HeliosController? _helios;
     private readonly byte[] _pixels = new byte[SolTiming.ActiveWidth * SolTiming.ActiveHeight * 4];
     private readonly string _personality;
     private string _screen = DebugScreens.White;
@@ -41,6 +42,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         _machine = machine;
         _northStar = machine.Cards.OfType<NorthStarController>().FirstOrDefault();
         _northStarDoubleDensity = machine.Cards.OfType<NorthStarDoubleDensityController>().FirstOrDefault();
+        _helios = machine.Cards.OfType<HeliosController>().FirstOrDefault();
         _personality = personality;
         Stepper = new(new Core(machine), this, is8085: false);
         Chips = CreateChips();
@@ -124,7 +126,8 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     internal bool SdkCardProm { get; init; }
 
     /// <summary>
-    ///  Gets the North Star drive currently performing disk I/O, or <see langword="null"/> when idle.
+    ///  Gets the disk drive currently performing I/O (North Star MDS-A or Helios II), or <see langword="null"/> when
+    ///  idle.
     /// </summary>
     /// <remarks>
     ///  North Star's software waits about a second for the motors before selecting a drive; those waits count against
@@ -144,6 +147,11 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
             {
                 NorthStarDrive drive = sd.Selected ?? sd.Drives[0];
                 return drive.Disk is null ? null : drive;
+            }
+
+            if (_helios is { IsBusy: true } helios && helios.SelectedDrive is { Disk: not null } heliosDrive)
+            {
+                return heliosDrive;
             }
 
             return null;
@@ -586,6 +594,18 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
 
                 drive.SetWriteProtected(writeProtected);
                 break;
+            case (HeliosDrive drive, "insert"):
+                InsertHeliosDisk(drive, args.String("path"));
+                break;
+            case (HeliosDrive drive, "eject"):
+                drive.Eject();
+                break;
+            case (HeliosDrive drive, "writeProtect"):
+                bool heliosProtected = args.Bool("writeProtected")
+                    ?? throw new ArgumentException("writeProtected is required.");
+
+                drive.SetWriteProtected(heliosProtected);
+                break;
             default:
                 throw new ArgumentException($"{device.Info.Name} does not support {action}.");
         }
@@ -602,6 +622,22 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         drive.Eject();
         drive.Insert(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);
+    }
+
+    private static void InsertHeliosDisk(HeliosDrive drive, string? path)
+    {
+        string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
+        (byte[] bytes, _) = PackedImage.ReadFile(full);
+        (HeliosDisk disk, HeliosDiskCodec codec) = HeliosDiskCodec.Load(bytes);
+        bool isPacked = PackedImage.IsPacked(full);
+        if (isPacked)
+        {
+            disk.IsWriteProtected = true;
+        }
+
+        drive.Eject();
+        drive.Insert(disk, full, codec.Format);
+        MediaActions.Register(disk, full, isPacked ? null : codec, bytes);
     }
 
     private static void LoadDisk(NorthStarDrive drive, string path)
@@ -622,9 +658,34 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         }
     }
 
-    private HardwareRow[] DiskRow(SolConfiguration configuration) => configuration.Model == SolModel.Sol20
-        ? _northStarDoubleDensity is not null
-            ?
+    private static void LoadHeliosDisk(HeliosDrive drive, string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new ArgumentException($"The disk {path} doesn't exist.");
+        }
+
+        try
+        {
+            InsertHeliosDisk(drive, path);
+        }
+        catch (Exception exception)
+            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            throw new ArgumentException($"The disk {path} cannot be loaded: {exception.Message}", exception);
+        }
+    }
+
+    private HardwareRow[] DiskRow(SolConfiguration configuration)
+    {
+        if (configuration.Model != SolModel.Sol20)
+        {
+            return [];
+        }
+
+        if (_northStarDoubleDensity is not null)
+        {
+            return
             [
                 new(
                     "disk",
@@ -633,29 +694,48 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                     "Its boot PROM at $E800 starts drive 1 (EXEC E800)"
                         + (SdkCardProm ? ", from the SDK's source." : "."),
                     [.. _northStarDoubleDensity.Drives.Select(drive => drive.Id)])
-            ]
-            : _northStar is not null
-                ?
-                [
-                    new(
-                        "disk",
-                        "Disk controller",
-                        "North Star MDS-A at $E800",
-                        "The launch's diskController option (northStar or northStarDoubleDensity) and disks (.nsi "
-                            + "images). Boot drive 1 from SOLOS with EXEC E900"
-                            + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
-                        [.. _northStar.Drives.Select(drive => drive.Id)])
-                ]
-                :
-                [
-                    new(
-                        "disk",
-                        "Disk controller",
-                        "none",
-                        "The launch's diskController option (northStar with EXEC E900, or northStarDoubleDensity with "
-                            + "EXEC E800) and disks (.nsi images).")
-                ]
-        : [];
+            ];
+        }
+
+        if (_helios is not null)
+        {
+            return
+            [
+                new(
+                    "disk",
+                    "Disk controller",
+                    "Helios II at ports $F0-$F7",
+                    "The launch's diskController option (helios) and disks (.raw or .zip images). "
+                        + "Boot PTDOS from BOOTLOAD with its disk bootstrap.",
+                    [.. _helios.Drives.Select(drive => drive.Id)])
+            ];
+        }
+
+        if (_northStar is not null)
+        {
+            return
+            [
+                new(
+                    "disk",
+                    "Disk controller",
+                    "North Star MDS-A at $E800",
+                    "The launch's diskController option (northStar) and disks (.nsi images). Boot drive 1 from "
+                        + "SOLOS with EXEC E900"
+                        + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
+                    [.. _northStar.Drives.Select(drive => drive.Id)])
+            ];
+        }
+
+        return
+        [
+            new(
+                "disk",
+                "Disk controller",
+                "none",
+                "The launch's diskController option (northStar with EXEC E900, northStarDoubleDensity with "
+                    + "EXEC E800, or helios with BOOTLOAD) and disks (.nsi or .raw images).")
+        ];
+    }
 
     private static void InsertTape(SolCassetteDrive drive, string? path)
     {
@@ -821,8 +901,29 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 new("PHANTOM", _machine.Bus.IsPhantomActive
                     ? $"active ({_machine.Bus.PhantomReadsRemaining} reads remaining)"
                     : "inactive")
-            ])
+            ]),
+        .. HeliosChips()
     ];
+
+    private DebugChip[] HeliosChips() => _helios is null
+        ? []
+        :
+        [
+            new(
+                "Helios II",
+                () => $"$F0=${_helios.PeekPort(HeliosController.StatusPort):X2}, "
+                    + $"unit={_helios.SelectedDrive?.Unit ?? -1}, "
+                    + $"trk={_helios.SelectedDrive?.Track ?? 0}, sec={_helios.CurrentSector}",
+                () =>
+                [
+                    new("$F0 Status", $"${_helios.PeekPort(HeliosController.StatusPort):X2}"),
+                    new("$F3/$F4 Length", $"${_helios.TransferLength:X3} ({_helios.TransferLength})"),
+                    new("$F5/$F6 DMA Addr", $"${_helios.DmaAddress:X4}"),
+                    new("$F7 Drive Cmd", $"${_helios.DriveCommand:X2}"),
+                    new("Head Loaded", _helios.IsHeadLoaded ? "yes" : "no"),
+                    new("Sector", $"{_helios.CurrentSector}")
+                ])
+        ];
 
     // sol/key: presses or releases a SolKey on the keyboard matrix, or returns keyboard state when key is omitted.
     private JsonObject HandleKey(JsonObject args)
@@ -857,20 +958,27 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         return state;
     }
 
-    // retro/media: cassette1 (default, or cassette alias), cassette2, northStar1-northStar4 (or disk with 1-based
-    // drive, matching DriveState), printer, or serial.
+    // retro/media: cassette1 (default, or cassette alias), cassette2, northStar1-northStar4 or helios0-heliosN (or
+    // disk with 1-based drive, matching DriveState), printer, or serial.
     private JsonObject Media(JsonObject args)
     {
         string action = args.String("action") ?? throw new ArgumentException("action is required.");
         string id = args.String("device") ?? "cassette1";
         if (id == "cassette") { id = "cassette1"; }
-        if (id == "disk") { id = $"northStar{args.Int("drive") ?? 1}"; }
+        if (id == "disk")
+        {
+            int number = args.Int("drive") ?? 1;
+            id = _helios is not null ? $"helios{number - 1}" : $"northStar{number}";
+        }
+
         IDevice device = _machine.Devices.FirstOrDefault(candidate => candidate.Id == id)
             ?? throw new ArgumentException(_northStarDoubleDensity is not null
                 ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, northStar4, printer or serial."
-                : _northStar is not null
-                    ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, printer or serial."
-                    : "device must be cassette1, cassette2, printer or serial.");
+                : _helios is not null
+                    ? $"device must be cassette1, cassette2, {string.Join(", ", _helios.Drives.Select(drive => drive.Id))}, printer or serial."
+                    : _northStar is not null
+                        ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, printer or serial."
+                        : "device must be cassette1, cassette2, printer or serial.");
 
         JsonObject? answer = MediaActions.Device(
             device,
@@ -903,6 +1011,10 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         {
             state["disks"] = DiskDrives.Select(drive => (JsonNode)DriveState(drive)).ToJsonArray();
         }
+        else if (_helios is not null)
+        {
+            state["disks"] = _helios.Drives.Select(drive => (JsonNode)DriveState(drive)).ToJsonArray();
+        }
 
         return state;
     }
@@ -910,6 +1022,17 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     private static JsonObject DriveState(NorthStarDrive drive) => new()
     {
         ["drive"] = drive.Number,
+        ["path"] = drive.Media?.Label,
+        ["mounted"] = drive.Media is not null,
+        ["writeProtected"] = drive.Media?.WriteProtected ?? false,
+        ["dirty"] = drive.Media?.Changed ?? false,
+        ["cylinder"] = drive.Head.Track,
+        ["selected"] = drive.Head.Selected
+    };
+
+    private static JsonObject DriveState(HeliosDrive drive) => new()
+    {
+        ["drive"] = drive.Unit + 1,
         ["path"] = drive.Media?.Label,
         ["mounted"] = drive.Media is not null,
         ["writeProtected"] = drive.Media?.WriteProtected ?? false,

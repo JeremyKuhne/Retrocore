@@ -161,7 +161,7 @@ public sealed class SolNorthStarTests
         {
             ["romDirectory"] = romDir,
             ["diskController"] = "tarbell"
-        }).Should().Contain("northStar, northStarDoubleDensity or none");
+        }).Should().Contain("northStar, northStarDoubleDensity, helios or none");
 
         Refuse(new JsonObject
         {
@@ -526,7 +526,7 @@ public sealed class SolNorthStarTests
         MachineCatalog.Value(controllerChoice, solZipDisk).Should().Be("northStar");
         MachineCatalog.Refusal(sol20.Label, solZipDisk, controllerChoice, "northStar").Should().BeNull();
         MachineCatalog.StartChoices(sol20).Single(choice => choice.Kind == StartKind.Disk).Detail
-            .Should().Be("Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
+            .Should().Be("Puts it in drive 1 of the North Star MDS-A (EXEC E900), MDS-A-D (EXEC E800) for a double-density disk, or Helios II (.raw)");
     }
 
     /// <summary>

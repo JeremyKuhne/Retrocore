@@ -378,6 +378,8 @@ internal static class StartFile
                 return image.Length == NorthStarDisk.DoubleDensityImageBytes ? "sol20" : "altair";
             case "ent" or "svt":
                 return "sol20";
+            case "raw" when Retrocore.Machines.Sol.HeliosDiskCodec.IsHeliosRaw(image):
+                return "sol20";
             case "do" when image.Length != AppleFloppy:
                 return "trs80-model100";
         }

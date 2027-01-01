@@ -94,9 +94,11 @@ public sealed class SolBus : IS100Bus
     private readonly byte[] _s100Memory = new byte[0x10000];
     private readonly SolMemoryArea[] _s100Areas = new SolMemoryArea[0x100];
     private readonly IS100Card?[] _pageCards = new IS100Card?[0x100];
+    private readonly IS100Card?[] _portCards = new IS100Card?[0x100];
     private readonly IS100Card[] _cards;
     private readonly byte[] _personalityRom = new byte[PersonalitySize];
     private readonly byte[] _systemRam = new byte[SystemRamSize];
+    private bool _hasPortCards;
 
     // Set at T1 by SolMachine when a CPU memory cycle targets onboard Display RAM so T3 does not shift MEM GO by 21 dots.
     private bool _inMachineDisplayCycle;
@@ -298,44 +300,46 @@ public sealed class SolBus : IS100Bus
     /// <inheritdoc/>
     public byte Read(ushort address)
     {
-        byte value;
-        if (IsOnboardMemory(address))
-        {
-            int offset = address & 0x0FFF;
-            if (offset < PersonalitySize)
-            {
-                value = _personalityRom[offset];
-            }
-            else if (offset < PersonalitySize + SystemRamSize)
-            {
-                value = _systemRam[offset - PersonalitySize];
-            }
-            else
-            {
-                int displayOffset = offset - (PersonalitySize + SystemRamSize);
-                if (_inMachineDisplayCycle)
-                {
-                    _inMachineDisplayCycle = false;
-                    value = Display.PeekRam(displayOffset);
-                }
-                else
-                {
-                    value = Display.ReadRam(displayOffset);
-                }
-            }
-        }
-        else
-        {
-            int page = address >> 8;
-            value = _pageCards[page] is { } card ? card.Read(address) : _s100Memory[address];
-        }
-
+        byte value = ReadCore(address, fromCpu: true);
         if (PhantomReadsRemaining > 0)
         {
             PhantomReadsRemaining--;
         }
 
         return value;
+    }
+
+    /// <inheritdoc/>
+    public byte ReadDma(ushort address) => ReadCore(address, fromCpu: false);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private byte ReadCore(ushort address, bool fromCpu)
+    {
+        if (IsOnboardMemory(address))
+        {
+            int offset = address & 0x0FFF;
+            if (offset < PersonalitySize)
+            {
+                return _personalityRom[offset];
+            }
+
+            if (offset < PersonalitySize + SystemRamSize)
+            {
+                return _systemRam[offset - PersonalitySize];
+            }
+
+            int displayOffset = offset - (PersonalitySize + SystemRamSize);
+            if (fromCpu && _inMachineDisplayCycle)
+            {
+                _inMachineDisplayCycle = false;
+                return Display.PeekRam(displayOffset);
+            }
+
+            return Display.ReadRam(displayOffset);
+        }
+
+        int page = address >> 8;
+        return _pageCards[page] is { } card ? card.Read(address) : _s100Memory[address];
     }
 
     /// <inheritdoc/>
@@ -408,8 +412,9 @@ public sealed class SolBus : IS100Bus
     public byte In(ushort port)
     {
         // U23 (74LS20, 102002 Sheet 2, p. X-15; §8.5.2 p. VIII-16) takes ADR14-15 from U22's PHANTOM XOR gates,
-        // swapping $F8-$FF with $38-$3F while PHANTOM is active.
-        byte effectivePort = IsPhantomActive ? (byte)((byte)port ^ 0xC0) : (byte)port;
+        // swapping onboard $F8-$FF with $38-$3F while PHANTOM is active. S-100 A0-A7 carries (byte)port unmodified.
+        byte rawPort = (byte)port;
+        byte effectivePort = IsPhantomActive ? (byte)(rawPort ^ 0xC0) : rawPort;
         byte value = effectivePort switch
         {
             SerialStatusPort => Serial.Status,
@@ -420,7 +425,7 @@ public sealed class SolBus : IS100Bus
             ParallelDataPort => Parallel.ReadData(),
             DisplayControlPort => Display.Status,
             SenseSwitchPort => Configuration.SenseSwitches,
-            _ => 0xFF,
+            _ => _hasPortCards && _portCards[rawPort] is { } card ? card.ReadPort(rawPort) : (byte)0xFF,
         };
 
         // U76 (74LS175) clocks on every trailing edge of DBIN, which fires on IN cycles as well as memory reads.
@@ -435,7 +440,8 @@ public sealed class SolBus : IS100Bus
     /// <inheritdoc/>
     public void Out(ushort port, byte value)
     {
-        byte effectivePort = IsPhantomActive ? (byte)((byte)port ^ 0xC0) : (byte)port;
+        byte rawPort = (byte)port;
+        byte effectivePort = IsPhantomActive ? (byte)(rawPort ^ 0xC0) : rawPort;
         switch (effectivePort)
         {
             case SerialStatusPort:
@@ -460,6 +466,13 @@ public sealed class SolBus : IS100Bus
             case DisplayControlPort:
                 Display.WriteControl(value);
                 break;
+            default:
+                if (_hasPortCards && _portCards[rawPort] is { } card)
+                {
+                    card.WritePort(rawPort, value);
+                }
+
+                break;
         }
     }
 
@@ -477,7 +490,7 @@ public sealed class SolBus : IS100Bus
             ParallelDataPort => Parallel.PeekData(),
             DisplayControlPort => Display.Status,
             SenseSwitchPort => Configuration.SenseSwitches,
-            _ => 0xFF,
+            _ => _hasPortCards && _portCards[port] is { } card ? card.PeekPort(port) : (byte)0xFF,
         };
     }
 
@@ -522,6 +535,10 @@ public sealed class SolBus : IS100Bus
         Cassette.Reset();
         Keyboard.Reset();
         Display.Reset();
+        for (int index = 0; index < _cards.Length; index++)
+        {
+            _cards[index].Reset();
+        }
     }
 
     // Port $FA system status (Table 8-1, p. VIII-20; SolosEquates.asm):
@@ -592,6 +609,31 @@ public sealed class SolBus : IS100Bus
             };
 
             _pageCards[page] = card;
+        }
+
+        for (int port = 0; port < _portCards.Length; port++)
+        {
+            if (!card.AnswersPort((byte)port))
+            {
+                continue;
+            }
+
+            if (port >= SerialStatusPort)
+            {
+                throw new ArgumentException(
+                    "An S-100 card cannot overlap the Sol's onboard $F8-$FF ports.",
+                    "cards");
+            }
+
+            if (_portCards[port] is not null)
+            {
+                throw new ArgumentException(
+                    $"Two S-100 cards cannot answer port ${port:X2}.",
+                    "cards");
+            }
+
+            _portCards[port] = card;
+            _hasPortCards = true;
         }
     }
 }

@@ -38,7 +38,13 @@ internal sealed record RomSymbolSet(
         SdkModules.Apple2Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
-        JupiterAceSdkModules.Symbols
+        JupiterAceSdkModules.Symbols,
+        Trs80SdkModules.Symbols,
+        Trs80Model100SdkModules.Symbols,
+        KayproSdkModules.Symbols,
+        SolSdkModules.Symbols,
+        AltairSdkModules.CardSymbols,
+        ImsaiSdkModules.Symbols
     ];
 
     /// <summary>

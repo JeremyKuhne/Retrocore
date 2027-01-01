@@ -209,26 +209,22 @@ internal sealed partial class Trs80Model2DebugTarget
     /// <remarks>
     ///  <para>
     ///   The source is the build of <c>Model2Boot.asm</c> whose bytes are the running boot ROM's, so a dump the
-    ///   source does not build (MAME's <c>cpu_fc86</c>) gets none.
+    ///   source does not build (MAME's <c>cpu_fc86</c>) gets none. A source of the user's is used for any.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string source = Path.Join(Trs80DebugTarget.SdkDirectory(directory), "Model2Boot.asm");
-        if (!SdkFiles.Exists(source)) { return; }
-        Func<AssemblyResult>[] builds =
-        [
-            () => Trs80SdkModules.AssembleModel2Boot(source, 5),
-            () => Trs80SdkModules.AssembleModel2Boot(source, 3),
-            () => Trs80SdkModules.AssembleModel2Boot(source, 3, fill11Be: true),
-            () => Trs80SdkModules.AssembleModel2Boot(source, 2),
-            () => Trs80SdkModules.AssembleModel2Boot(source, 1)
-        ];
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Trs80SdkModules.Symbols,
+            Trs80SdkModules.SourceDirectory(directory),
+            "Model2Boot.asm",
+            Trs80SdkModules.Model2BootVersions,
+            static (path, version) => Trs80SdkModules.AssembleModel2Boot(path, version.Version, version.Fill11Be),
+            Trs80Model2MemoryArea.Rom,
+            BootRomImage);
 
-        if (Trs80SdkModules.Matching(BootRomImage, builds) is { } result)
-        {
-            debug.Add(new SourceMapModule(result, Trs80Model2MemoryArea.Rom));
-        }
+        if (result is not null) { debug.Add(new SourceMapModule(result, Trs80Model2MemoryArea.Rom)); }
     }
 
     /// <summary>

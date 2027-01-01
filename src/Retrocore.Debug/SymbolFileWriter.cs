@@ -211,10 +211,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
             if (isValue && !isLinked) { continue; }
+
+            // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
             int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            bool isOutside = !symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size);
             if (symbol.Value < 0
                 || symbol.Value > 0xFFFF_FFFF
-                || (!symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size)))
+                || (isOutside && !IsSpace(Lines(location.Path), location.Line)))
             {
                 continue;
             }
@@ -642,6 +645,21 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
+
+    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does.
+    private static bool IsSpace(string[] lines, int line)
+    {
+        while (line < lines.Length - 1 && LabelAlone().IsMatch(lines[line])) { line++; }
+        return Reserved().IsMatch(lines[line]);
+    }
+
+    // A line that has only a label, and maybe a comment.
+    [GeneratedRegex(@"^\s*\w+:\s*(;.*)?$")]
+    private static partial Regex LabelAlone();
+
+    // A line that names space.
+    [GeneratedRegex(@"^\s*\w+:?\s+\.res\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Reserved();
 
     // A line that gives a variable of the assembler's a value.
     [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]

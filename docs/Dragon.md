@@ -209,6 +209,16 @@ list of names of DragonDOS was found, so most of its labels are our own.
 - `DSKINIT` and a reset spoil `USR9`'s address.
 - `ERL` of a line past 32767 is negative.
 
+### ROMs with symbols and no source
+
+BASIC and DragonDOS have symbol files too, among the Color Computer's
+[`Symbols`](../src/Retrocore.Machines.Coco/Roms/Symbols), for the 32, the 64, the 200-E and SuperDOS: the 200's and the
+Tano's BASIC shares the 64's. The 64K mode's ROM has files of its own, as it runs at other addresses.
+[The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how they work and where a source of your own goes:
+here it is `DragonBasic.asm` or `DragonDos.asm`, with the files it includes, in `Sdk\Roms\Coco\Dragon` in Retrocore's
+data folder. Both include files of the Color Computer's, in the folder above. `CharacterGenerator.asm` stays, as the 200-E's
+character ROM is built from it.
+
 ## Sources and checks
 
 *Inside the Dragon* (Smeed and Sommerville, 1983), the *Dragon 64 Supplement* and Dragon Data's drawings SA2120 and CD

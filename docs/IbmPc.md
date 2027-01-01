@@ -51,6 +51,7 @@ adapter's ROM, which the EGA and the VGA have.
 | `sound` | `speaker` (the default) or `off` |
 | `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
 | `midiCard` | `none` (the default) or `mpu401`, [Roland's MIDI interface](Mpu401.md) |
+| `midiOut` | `none` (the default), `auto` or a part of a name: [the computer's MIDI device](Mpu401.md#launching) that the MIDI card plays on |
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, 6 with a VGA, or 0 with no program |

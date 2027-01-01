@@ -63,6 +63,11 @@ public sealed class Mpu401Card : IPcCard
     /// </summary>
     public OutputDevice Device { get; }
 
+    /// <summary>
+    ///  Gets or sets what to do after a reset, which ends what the unit was sending in the middle.
+    /// </summary>
+    public Action? WasReset { get; set; }
+
     /// <inheritdoc/>
     public bool IsReady => true;
 
@@ -111,5 +116,9 @@ public sealed class Mpu401Card : IPcCard
     public void Advance(int ticks) => Unit.Advance(ticks);
 
     /// <inheritdoc/>
-    public void Reset() => Unit.Reset();
+    public void Reset()
+    {
+        Unit.Reset();
+        WasReset?.Invoke();
+    }
 }

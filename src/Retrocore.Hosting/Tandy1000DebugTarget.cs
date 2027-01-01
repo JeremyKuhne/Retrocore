@@ -391,7 +391,7 @@ internal sealed partial class Tandy1000DebugTarget
             SoundMode == "off" ? "off" : "SN76489-type generator and speaker",
             "Three tones and noise, and the timer's beeps; the launch's sound option: speaker or off."),
         .. _machine.Bus.AdLib is { } card ? (HardwareRow[])[PcLaunch.SoundCardRow(card)] : [],
-        .. _machine.Bus.Midi is { } midi ? (HardwareRow[])[PcLaunch.MidiCardRow(midi)] : [],
+        .. _machine.Bus.Midi is { } midi ? (HardwareRow[])[PcLaunch.MidiCardRow(midi, MidiOut)] : [],
         new(
             "joysticks",
             "Joysticks",
@@ -512,9 +512,19 @@ internal sealed partial class Tandy1000DebugTarget
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _joysticks.Dispose(); }
+        if (disposing)
+        {
+            _joysticks.Dispose();
+            MidiOut?.Dispose();
+        }
+
         base.Dispose(disposing);
     }
+
+    /// <summary>
+    ///  Gets the host's device that the MIDI card plays on, or null.
+    /// </summary>
+    internal MidiOutput? MidiOut { get; set; }
 
     private bool IsSx => _machine.Model == Tandy1000Model.Tandy1000Sx;
 

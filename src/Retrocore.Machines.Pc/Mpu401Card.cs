@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Pc;
 ///   was found: these are the ones that PC software expects unless told otherwise.
 ///  </para>
 ///  <para>
-///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. The device holds none of what comes
-///   before, as the unit's clocks never stop and nobody waits for them.
+///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. At other times
+///   it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
 ///  </para>
 /// </remarks>
 public sealed class Mpu401Card : IPcCard
@@ -69,6 +69,11 @@ public sealed class Mpu401Card : IPcCard
     /// </summary>
     public Action? WasReset { get; set; }
 
+    /// <summary>
+    ///  Gets or sets what to do when the computer gives the unit a command, which a program does before it plays.
+    /// </summary>
+    public Action? WasCommanded { get; set; }
+
     /// <inheritdoc/>
     public bool IsReady => true;
 
@@ -104,7 +109,11 @@ public sealed class Mpu401Card : IPcCard
     public void WritePort(int port, byte value)
     {
         if ((port & 1) == 0) { Unit.WriteData(value); }
-        else { Unit.WriteCommand(value); }
+        else
+        {
+            Unit.WriteCommand(value);
+            WasCommanded?.Invoke();
+        }
     }
 
     private void Record(byte value)

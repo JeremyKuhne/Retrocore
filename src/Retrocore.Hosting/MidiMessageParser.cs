@@ -10,8 +10,8 @@ namespace Retrocore.Hosting;
 /// <param name="take">Takes each message, with its status.</param>
 internal sealed class MidiMessageParser(Action<byte[]> take)
 {
-    // The longest exclusive message that is kept: longer than any that a synthesizer's bank needs.
-    private const int LongestExclusive = 1 << 20;
+    // The longest exclusive message that is kept, which takes 21 seconds on a cable.
+    private const int LongestExclusive = 1 << 16;
 
     private readonly List<byte> _message = [];
     private byte _status;

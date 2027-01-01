@@ -23,9 +23,10 @@ namespace Retrocore.Hosting;
 ///   stands still, as one that is stopped in the debugger.
 ///  </para>
 ///  <para>
-///   The thread and the device are left until the first message, as many a device serves one program at a time: a
-///   machine that is off, or that is only looked at, doesn't hold it, nor does the next machine miss it while the last
-///   one still has it. A device that can't be opened is tried again now and then, and what it would have played is lost.
+///   The thread and the device are left until <see cref="Prepare"/> or the first message, as many a device serves one
+///   program at a time: a machine that is off, or that is only looked at, doesn't hold it, nor does the next machine
+///   miss it while the last one still has it. A device that can't be opened is tried again now and then, and what it
+///   would have played is lost.
 ///  </para>
 /// </remarks>
 internal sealed class MidiPlayer : DisposableBase
@@ -74,6 +75,14 @@ internal sealed class MidiPlayer : DisposableBase
     ///  Gets why the device couldn't be opened, or null.
     /// </summary>
     internal string? Error => _error;
+
+    /// <summary>
+    ///  Opens the device ahead of the first message, as that can take a third of a second.
+    /// </summary>
+    internal void Prepare()
+    {
+        if (_thread is null) { Enqueue([]); }
+    }
 
     /// <summary>
     ///  Takes a byte that MIDI OUT has sent.
@@ -173,7 +182,7 @@ internal sealed class MidiPlayer : DisposableBase
 
     private void Play(byte[] message)
     {
-        if (!IsOpen()) { return; }
+        if (!IsOpen() || message.Length == 0) { return; }
         if (message[0] < 0xF0)
         {
             int channel = message[0] & 0x0F;

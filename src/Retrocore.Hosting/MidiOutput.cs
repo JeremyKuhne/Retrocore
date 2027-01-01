@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.ComponentModel;
+using System.Runtime.Versioning;
 using Touki;
 
 namespace Retrocore.Hosting;
@@ -61,7 +63,16 @@ internal sealed class MidiOutput : DisposableBase
                 names.Length == 0 ? "this computer has no MIDI device" : $"no MIDI device is named {name}");
         }
 
-        return new(new(() => WindowsMidiPort.Open(index), machineSeconds), names[index]);
+        string device = names[index];
+        return new(new(() => OpenDevice(device), machineSeconds), device);
+    }
+
+    // Its place may have changed since the machine was made, as others come and go.
+    [SupportedOSPlatform("windows")]
+    private static WindowsMidiPort OpenDevice(string device)
+    {
+        int index = Array.IndexOf(WindowsMidiPort.GetNames(), device);
+        return index >= 0 ? WindowsMidiPort.Open(index) : throw new Win32Exception("it isn't there any more");
     }
 
     /// <summary>

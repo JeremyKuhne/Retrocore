@@ -136,6 +136,7 @@ internal static class PcLaunch
         {
             card.Unit.Transmitted += player.Send;
             card.WasReset = player.Silence;
+            card.WasCommanded = player.Prepare;
         }
 
         return output;

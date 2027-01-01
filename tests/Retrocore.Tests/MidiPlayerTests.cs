@@ -88,6 +88,29 @@ public partial class MidiPlayerTests
     }
 
     /// <summary>
+    ///  Preparing opens the device and sends it nothing.
+    /// </summary>
+    [TestMethod]
+    public void PreparingOpensTheDevice()
+    {
+        using Port port = new();
+        using ManualResetEventSlim opened = new();
+        using MidiPlayer player = new(
+            () =>
+            {
+                opened.Set();
+                return port;
+            },
+            () => 1);
+
+        player.Prepare();
+        opened.Wait(TimeSpan.FromSeconds(20)).Should().BeTrue();
+        player.Send(0xFA);
+        port.WaitFor(1);
+        port.Messages.Select(message => message.Text).Should().Equal("FA");
+    }
+
+    /// <summary>
     ///  Notes end when the machine's time stands still, when it is reset and when the player goes.
     /// </summary>
     /// <param name="how">What happens.</param>

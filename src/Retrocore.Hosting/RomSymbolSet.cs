@@ -37,6 +37,8 @@ internal sealed record RomSymbolSet(
     [
         SdkModules.Apple2Symbols,
         .. CommodoreSymbols.All,
+        Apple1SdkModules.Symbols,
+        Osi400SdkModules.Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
         JupiterAceSdkModules.Symbols

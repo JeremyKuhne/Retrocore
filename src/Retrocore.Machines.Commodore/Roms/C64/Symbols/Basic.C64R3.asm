@@ -109,6 +109,7 @@ SPACED_ERROR_SUFFIX = 1
 ;; The standard kernal's jump table, which the VIC-20 and the 64 share.
 STANDARD_KERNAL = 1
 
+;; time-output selection in MsBasic.FloatOutput.asm, not a full clock switch
 TIME = 1
 
 ;; The `USR` jump at $0310.

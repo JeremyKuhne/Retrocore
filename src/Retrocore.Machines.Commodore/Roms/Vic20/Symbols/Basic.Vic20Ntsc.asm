@@ -117,6 +117,7 @@ NUMBERED_ERRORS = 1
 ;; The VIC-20's kernal.
 STANDARD_KERNAL = 1
 
+;; time-output selection in MsBasic.FloatOutput.asm, not a full clock switch
 TIME = 1
 
 ;; Input buffer page: 0 for page zero or 2 for page two.

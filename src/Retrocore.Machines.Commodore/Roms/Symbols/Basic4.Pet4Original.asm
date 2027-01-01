@@ -123,6 +123,7 @@ EXTENDED_DISK_VECTORS = 1
 ;; 1 reserves the Control-O output-suppression flag where the disk-status string does not replace it.
 OUTPUT_SUPPRESSION_FLAG = 1
 
+;; time-output selection in MsBasic.FloatOutput.asm, not a full clock switch
 TIME = 1
 
 ;; Input buffer page: 0 for page zero or 2 for page two.

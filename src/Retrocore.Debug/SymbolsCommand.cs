@@ -22,6 +22,8 @@ internal static partial class SymbolsCommand
     [
         ("apple2", WriteApple2),
         ("commodore", WriteCommodore),
+        ("apple1", WriteApple1),
+        ("osi", WriteOsi),
         ("spectrum", WriteSpectrum),
         ("zx81", WriteZx81),
         ("jupiterace", WriteJupiterAce)

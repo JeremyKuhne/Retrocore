@@ -30,6 +30,7 @@ internal static partial class SymbolsCommand
             Directory.CreateDirectory(symbols);
             return new(symbols, roms)
             {
+                HasLineComments = true,
                 Shared = ["PetEquates.asm"],
                 Include = ("PetEquates.asm", "../PetEquates.asm"),
 

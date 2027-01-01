@@ -13,10 +13,13 @@
 
 .include "../PetEquates.asm"
 
+;; the test's check of the retrace's rate, <BSYI1>
 IRQ_TIMETEST = 0
 
+;; a program's header, which <Kernal1:LOAD> and <Kernal1:VER> look for
 TAPE_PROGRAM = 1
 
+;; a block of a data file
 TAPE_DATA = 2
 
 ;; The first byte of BASIC's input buffer, 80 bytes in page zero at $0A-$59.
@@ -25,6 +28,7 @@ TAPE_DATA = 2
 ;; kernal's reset (<Editor1:CINT>) sets them to $7F.
 BUF = 10
 
+;; the tape read, <READ>
 IRQ_READ = 14
 
 ;; The first of BASIC's page-zero flags, the delimiter its string scanner looks for. BASIC's other page-zero
@@ -93,8 +97,10 @@ PULS = 58987
 ;; Inherit: <Editor1:KEY>
 KEY = 59013
 
+;; the factory test's pointer into the RAM it checks, over BASIC's page zero
 DIAG_PTR = $00
 
+;; the factory test's pattern, exclusive-ORed into each byte it writes
 DIAG_PATTERN = $02
 
 ;; BASIC's line number, or an address: <Kernal1:SYS> jumps through it.
@@ -379,6 +385,7 @@ INIT = $E0D2
 ;; Inherit: <Editor1:CINT>
 CINT = $E1E1
 
+;; <CINT> with X the bytes of page 2 to clear plus one, for the factory test
 CINT_PAGE2 = $E1F0
 
 ;; Inherit: <Editor1:LP2>

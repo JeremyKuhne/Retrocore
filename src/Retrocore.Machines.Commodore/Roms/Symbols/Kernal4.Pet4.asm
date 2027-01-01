@@ -13,71 +13,103 @@
 
 .include "../PetEquates.asm"
 
+;; No device took a byte from the IEEE-488 bus in time.
 ST_WRITE_TIMEOUT = 1
 
+;; A header for a program, whose data block follows.
 TAPE_PROGRAM = 1
 
+;; No device put a byte on the IEEE-488 bus in time.
 ST_READ_TIMEOUT = 2
 
+;; A block of a data file.
 TAPE_DATA = 2
 
+;; A header for a data file, whose blocks follow.
 TAPE_DATA_HEADER = 4
 
+;; A header that marks the end of the tape.
 TAPE_END_OF_TAPE = 5
 
+;; The index of <WRTZ>, writing a tape leader.
 IRQV_LEADER = 8
 
+;; The index of <WRTN>, writing a tape block's bytes.
 IRQV_WRITE = 10
 
+;; The index of <KEY>, the editor's interrupt handler.
 IRQV_NORMAL = 12
 
+;; The index of <READ>, reading a tape block.
 IRQV_READ = 14
 
+;; The end of the file: EOI on the IEEE-488 bus, or a zero after a tape file's data.
 ST_EOI = 64
 
+;; The program-text pointer inside CHRGET, two bytes; its high byte is 2 in direct mode.
 TXTPTR = 119
 
+;; Added to a key typed with SHIFT.
 KEY_SHIFTED = 128
 
+;; No device answered on the IEEE-488 bus.
 ST_NOT_PRESENT = 128
 
+;; The key-table index of the key found down at the last scan, or $FF for none.
 LSTX = 151
 
+;; 1 while a SHIFT key is down during a keyboard scan.
 SHFLAG = 152
 
+;; Nonzero while the screen prints reversed characters.
 RVS = 159
 
+;; The key-table index of the key the current scan found down, or $FF.
 SFDX = 166
 
+;; Zero while the cursor blinks, that is, while no key is waiting.
 BLNSW = 167
 
+;; The address of the cursor's line in video RAM, two bytes.
 PNT = 196
 
+;; Bit 0 set inside quotes, where cursor keys print as reversed characters.
 QTSW = 205
 
+;; The number of characters INST has made room for that are still to be typed.
 INSRT = 220
 
+;; The screen line link table, 25 bytes: each row's video RAM page, bit 7 clear for a row continuing the row above.
 LDTB1 = 224
 
 ;; The byte that makes the chip's checksum $F0, its page: the sum of its bytes, adding each carry back in.
 CHECKSUM_BYTE = 245
 
+;; BASIC's input buffer, where TXTPTR points in direct mode.
 BUF = 512
 
+;; The keyboard buffer, 10 keys.
 KEYD = 623
 
+;; Cassette 1's buffer, 192 bytes.
 TBUFFR1 = 634
 
+;; Cassette 2's buffer, 192 bytes.
 TBUFFR2 = 826
 
+;; The business editor's tab stops, 10 bytes: a bit for each of 80 columns, column 0 in bit 0 of the first.
 TAB_STOPS = 1006
 
+;; The business editor's REPEAT flag: 3 once a scan finds REPEAT down, shifted right as it is tested.
 REPEAT_KEY = 1016
 
+;; Prints READY. and enters BASIC's direct mode, the main loop.
 READY = 46079
 
+;; Enters the monitor from BRK, showing "B*" and the registers.
 BRKE = 54392
 
+;; Prints "?" and returns to the monitor's prompt, for a command it couldn't read.
 ERROPR = 55204
 
 ;; Inherit: <Editor4:PULS>
@@ -89,204 +121,304 @@ KEY = 58453
 ;; The length of a day on the jiffy clock, plus one: when <CQTIMR> reaches it, <UDTIM> sets the clock to zero.
 JIFFIES_PER_DAY = 5184001
 
+;; BASIC's current I/O channel: the logical file of a CMD, or 0 for the screen.
 CHANNL = $10
 
+;; BASIC's integer result, two bytes: SYS jumps through it.
 LINNUM = $11
 
+;; BASIC's string pointer, two bytes: where a string evaluated for a file name is.
 INDEX = $1F
 
+;; The start of the BASIC program, two bytes: where LOAD and SAVE begin.
 TXTTAB = $28
 
+;; The end of the BASIC program (its variables' start), two bytes: where SAVE stops.
 VARTAB = $2A
 
+;; BASIC's routine in page zero that rereads the current character of the program text.
 CHRGOT = $76
 
+;; The jiffy clock TI, three bytes, high byte first: sixtieths of a second since midnight.
 CQTIMR = $8D
 
+;; The IRQ vector, two bytes: <Editor4:KEY> normally, a tape handler while the tape runs.
 CINV = $90
 
+;; The BRK vector, two bytes: the monitor's <BRKE>, in BASIC's ROM.
 CBINV = $92
 
+;; The NMI vector, two bytes: BASIC's <READY> after reset.
 NMINV = $94
 
+;; The I/O status ST: the ST_ bits of the last operation.
 CQSTAT = $96
 
+;; Jiffies since <CQTIMR> last skipped one, two bytes; it skips one in 623 to keep time.
 SKIP_COUNT = $99
 
+;; Keyboard row 9 as last read, low bits for keys down: $EF when only STOP is.
 STKEY = $9B
 
+;; While reading tape, the signed drift of the pulse lengths from <TAPE_SPEED>.
 TAPE_DRIFT = $9C
 
+;; 0 to load, 1 to verify: whether tape and disk data is stored or compared.
 VERCK = $9D
 
+;; The number of keys waiting in <KEYD>.
 NDX = $9E
 
+;; $FF while a byte for the IEEE-488 bus waits in <BSOUR>, so the next can mark it last.
 C3PO = $A0
 
+;; The column just past the last nonblank character of the logical line being read.
 INDX = $A1
 
+;; The row where the current INPUT began, or negative when none did.
 INPUT_ROW = $A3
 
+;; The column where the current INPUT began, just past its prompt.
 INPUT_COLUMN = $A4
 
+;; The byte waiting to go out on the IEEE-488 bus.
 BSOUR = $A5
 
+;; While reading tape, the count of short pulses once a leader long enough is found.
 LEADER_SEEN = $AB
 
+;; Nonzero while input comes from the line on the screen instead of the keyboard.
 CRSW = $AC
 
+;; X, saved while <Kernal4:BASIN> reads a byte from tape.
 XSAV = $AD
 
+;; The number of open files in <LAT>, <FAT> and <SAT>.
 LDTND = $AE
 
+;; The input device: 0 the keyboard, 1-2 a cassette, 3 the screen, 4 up the bus.
 DFLTN = $AF
 
+;; The output device: 3 the screen, 1-2 a cassette, 4 up the bus.
 DFLTO = $B0
 
+;; The parity of the tape byte being read or written.
 PRTY = $B1
 
+;; While reading tape, nonzero once a byte marker has been seen.
 DPSW = $B2
 
+;; Work byte: the byte going to tape, a file name index, a header's type.
 WORKA = $B4
 
+;; Work byte: a tape header's index while a file name is compared or stored.
 WORKB = $B5
 
+;; The tape bits left in the byte being read or written, counting down from 8.
 BITCI = $B7
 
+;; 1 between the first and second pulses of a tape bit.
 PULSE_PHASE = $B9
 
+;; While writing tape, the sync bytes left before the block's data, from 9.
 SYNC_COUNT = $BA
 
+;; Reading tape, the copies of the block left (2, 1); writing, the pulses left in the leader's group.
 PASSES = $BD
 
+;; Reading tape, nonzero for a bad pulse; writing, nonzero once a byte marker's long pulse is out.
 PULSE_ERROR = $BE
 
+;; Reading tape, the leader's pulse count, or bit errors; writing, nonzero once the marker's medium pulse is out.
 SEQUENCE = $BF
 
+;; Reading tape, the next free entry of <BAD>, the bad bytes of the first copy.
 PTR1 = $C0
 
+;; Reading tape, the next entry of <BAD> the second copy corrects.
 PTR2 = $C1
 
+;; Reading tape: 0 waiting for sync, 1-15 sync bytes to come, $40 reading data, $80 done.
 BLOCK_STATE = $C2
 
+;; Reading tape, the block's checksum; writing, the leader's groups still to go, counted down until negative.
 CHECKSUM = $C3
 
+;; The cursor's column in its logical line, 0-79.
 PNTR = $C6
 
+;; A pointer, two bytes: the byte the tape reads or writes, or the source when scrolling.
 SAL = $C7
 
+;; The end of the memory a tape block or a SAVE covers, two bytes.
 EAL = $C9
 
+;; While reading tape, the timing base the pulse lengths are compared with.
 TAPE_SPEED = $CB
 
+;; While reading tape, the length of the last pulse, in units of 4 microseconds.
 PULSE_WIDTH = $CC
 
+;; While reading tape, nonzero once the VIA's timer 1 watches for the gap after a block.
 TIMER_ON = $CE
 
+;; While reading tape, nonzero once the gap after a block is found.
 END_SEEN = $CF
 
+;; While reading tape, nonzero when the byte just read is bad.
 BYTE_ERROR = $D0
 
+;; The length of the file name at <FNADR>.
 FNLEN = $D1
 
+;; The current logical file number.
 LA = $D2
 
+;; The current secondary address, with $60 added once the file is open.
 SA = $D3
 
+;; The current device: 0 the keyboard, 1-2 a cassette, 3 the screen, 4 up the bus.
 FA = $D4
 
+;; The last column of the cursor's logical line: 39, or 79 for a line of two rows.
 LNMX = $D5
 
+;; The address of the current cassette's buffer, <TBUFFR1> or <TBUFFR2>, two bytes.
 TAPE1 = $D6
 
+;; The cursor's row, 0-24: the first row of its logical line.
 TBLX = $D8
 
+;; The character being printed or read; reading tape, a bit's first pulse; writing, the checksum.
 CHAR_TEMP = $D9
 
+;; The address of the file name, two bytes.
 FNADR = $DA
 
+;; The tape byte being written, or the byte just read.
 TAPE_BYTE = $DD
 
+;; The copies of a tape block left to read or write.
 FSBLK = $DE
 
+;; While reading tape, the bits of the byte coming in.
 MYCH = $DF
 
+;; Nonzero while the kernal runs cassette 1's motor, so the keys don't stop it.
 CAS1 = $F9
 
+;; Nonzero while the kernal runs cassette 2's motor, so the keys don't stop it.
 CAS2 = $FA
 
+;; The start address of a load or save, two bytes.
 STAL = $FB
 
+;; The tape read's error log: the address of each bad byte of a block's first copy, up to 31.
 BAD = $0100
 
+;; The open files' logical numbers, 10 bytes.
 LAT = $0251
 
+;; The open files' devices, 10 bytes.
 FAT = $025B
 
+;; The open files' secondary addresses, 10 bytes.
 SAT = $0265
 
+;; The monitor's vector for commands it doesn't know, two bytes: BASIC's <ERROPR> normally.
 USRCMD = $03FA
 
+;; With bit 7 set, the IEEE-488 handshake waits for a slow device until STOP instead of timing out.
 BOB = $03FC
 
+;; Resets the stack and prints " ERROR", the line number in a program, then READY.
 TYPERR = $B3ED
 
+;; Clears the variables, relinks the program and enters the main loop, after a direct LOAD.
 FINI = $B4AD
 
+;; Restores DATA and resets the stack, continuing a program after a LOAD from it.
 FLOAD = $B60B
 
+;; Sets TXTPTR to just before the start of the program.
 STXTPT = $B622
 
+;; Zero and carry set, as <Kernal4:STOP1> leaves them for the STOP key, end the program with BREAK; zero set and carry clear end it as END does; zero clear returns.
 STOP = $B7C6
 
+;; Evaluates a numeric expression into the floating-point accumulator.
 FRMNUM = $BD84
 
+;; Evaluates an expression of either type.
 FRMEVL = $BD98
 
+;; Skips a comma in the program text, or gives a syntax error.
 CHKCOM = $BEF5
 
+;; Gives the ?SYNTAX ERROR.
 SNERR = $BF00
 
+;; Frees the string just evaluated: A = its length, INDEX = its address.
 FRESTR = $C7B5
 
+;; Evaluates an expression into a byte in X.
 GETBYT = $C8D4
 
+;; Converts the floating-point accumulator to a 16-bit address in LINNUM.
 GETADR = $C92D
 
+;; BASIC's cold start: sets up page zero, sizes memory and prints the sign-on message.
 INIT = $D3B6
 
+;; Enters the monitor at reset, showing "C*" and the registers.
 CALLE = $D472
 
+;; RECORD: positions a relative file at a record.
 RECORD = $D7AF
 
+;; CATALOG and DIRECTORY: lists a disk's directory.
 CATLOG = $D873
 
+;; DOPEN: opens a disk file.
 DOPEN = $D942
 
+;; APPEND: opens a sequential disk file to add to its end.
 APPEND = $D977
 
+;; Makes room for DS$ and reads the disk's error channel into it.
 GETDS = $D995
 
+;; HEADER: formats a disk.
 FORMAT = $D9D2
 
+;; DCLOSE: closes a disk file, or all of a unit's files.
 DCLOSE = $DA07
 
+;; COLLECT: validates a disk, freeing the blocks no file uses.
 COLECT = $DA65
 
+;; BACKUP: copies a whole disk to the other drive.
 BACKUP = $DA7E
 
+;; COPY: copies a file, or all of a disk's files to the other drive.
 DCOPY = $DAA7
 
+;; CONCAT: adds one disk file to the end of another.
 CONCAT = $DAC7
 
+;; DSAVE: saves the program to disk.
 DSAVE = $DB0D
 
+;; DLOAD: loads a program from disk.
 DLOAD = $DB3A
 
+;; RENAME: renames a disk file.
 RENAME = $DB55
 
+;; SCRATCH: deletes disk files.
 DSCRTC = $DB66
 
+;; Forgets the disk status DS$ last read, so that the next use reads it again, and clears ST.
 OLDCLR = $DBE1
 
 ;; Inherit: <Editor4:CINT>
@@ -304,6 +436,7 @@ PRT = $E202
 ;; Inherit: <Editor4:PREND>
 PREND = $E600
 
+;; Error: <OPEN> with ten files open.
 MS1 = $F000
 
 ;; The kernal's messages. Each ends at a character with bit 7 set, and <MSG> prints one from its offset here, so a
@@ -311,48 +444,70 @@ MS1 = $F000
 ;; <MS20>, and an error prints <MS22> or <MS12>, the last letters of another message, before " ERROR".
 MSG1 = $F000
 
+;; Error: <OPEN> of a logical file already open.
 MS2 = $F00E
 
+;; Error: <CHKIN> or <CHKOUT> of a file not open.
 MS3 = $F017
 
+;; Error: no tape header with the name, before the end of the tape.
 MS4 = $F024
 
+;; "SEARCHING", ended by <MS20>.
 MS5 = $F032
 
+;; The end of "SEARCHING", "LOADING" and "VERIFYING".
 MS20 = $F039
 
+;; Before the name searched for.
 MS6 = $F03D
 
+;; Asks for a cassette's PLAY key.
 MS7 = $F041
 
+;; Follows <MS7> to write.
 MS8 = $F04D
 
+;; Follows the request, before the cassette's number.
 MS9 = $F056
 
+;; "LOADING", from <MS22> and <MS20>.
 MS10 = $F05F
 
+;; "LOAD", also the ?LOAD ERROR's.
 MS22 = $F060
 
+;; Before the name of a file being saved to tape.
 MS11 = $F064
 
+;; "VERIFYING", from <MS12> and <MS20>.
 MS21 = $F06D
 
+;; "VERIFY", also the ?VERIFY ERROR's.
 MS12 = $F06E
 
+;; Error: no device answered on the bus, or none can do it.
 MS13 = $F074
 
+;; Error: <CHKIN> of a file only written.
 MS15 = $F086
 
+;; Error: <CHKOUT> of a file only read, or of the keyboard.
 MS16 = $F094
 
+;; Before the name of each tape header found.
 MS17 = $F0A3
 
+;; After the cassette's key is down.
 MS18 = $F0AA
 
+;; After a LOAD in direct mode.
 MS19 = $F0AE
 
+;; BASIC's question before HEADER or SCRATCH in direct mode.
 MSG30 = $F0B6
 
+;; BASIC's report of a HEADER that failed, in direct mode.
 MSG31 = $F0C5
 
 ;; Commands the device in <FA> to talk, under ATN.

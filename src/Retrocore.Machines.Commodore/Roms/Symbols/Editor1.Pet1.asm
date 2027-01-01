@@ -9,8 +9,10 @@
 
 .include "../PetEquates.asm"
 
+;; a program's header, which <Kernal1:LOAD> and <Kernal1:VER> look for
 TAPE_PROGRAM = 1
 
+;; a block of a data file
 TAPE_DATA = 2
 
 ;; BASIC's line number, or an address: <Kernal1:SYS> jumps through it.
@@ -24,6 +26,7 @@ LINNUM = 8
 ;; kernal's reset (<Editor1:CINT>) sets them to $7F.
 BUF = 10
 
+;; the keys in the keyboard matrix: 10 rows of 8
 KEY_COUNT = 80
 
 ;; The first of BASIC's page-zero flags, the delimiter its string scanner looks for. BASIC's other page-zero

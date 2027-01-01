@@ -119,6 +119,7 @@ STATUS_IN_PAGE2 = 1
 ;; Place terminal storage before general scratch.
 TERMINAL_FIRST = 1
 
+;; time-output selection in MsBasic.FloatOutput.asm, not a full clock switch
 TIME = 1
 
 ;; Share the variable-list and input-line pointers.

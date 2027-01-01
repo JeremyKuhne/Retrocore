@@ -94,6 +94,7 @@ RST_SCREEN_FUNCTION = $10
 ;; RST $18, with a function number in the next byte: jumps to that entry of FUNCTION_TABLE (the RJMP macro).
 RST_FUNCTION = $18
 
+;; where the sectors go, from AT_DMA
 DMA_POINTER = $20
 
 ;; Picks the 40-column entry, two on, when FUN_OFFSET is nonzero.
@@ -528,6 +529,7 @@ BOTTOM_ROW_40 = $09FD
 
 SCROLL_UP_40 = $0A02
 
+;; the kernal's fast serial flag: bit 6 set when the drive is a fast one
 SERIAL = $0A1C
 
 CURSOR_LEFT_40 = $0A31
@@ -883,10 +885,12 @@ VIC_IRQ_FLAGS = $D019
 
 VIC_IRQ_MASK = $D01A
 
+;; the fast serial bus's data
 CIA1_SDR = $DC0C
 
 CIA1_ICR = $DC0D
 
+;; bit 4: the serial bus's clock line out
 CIA2_PRA = $DD00
 
 CIA2_ICR = $DD0D
@@ -943,6 +947,7 @@ MMU_LCRA = $FF01
 ;; Writing it loads preconfiguration C into the configuration register.
 MMU_LCRC = $FF03
 
+;; the kernal's jump table
 SETBNK = $FF68
 
 READSS = $FFB7

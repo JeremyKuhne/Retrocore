@@ -1,10 +1,10 @@
-# Retrocore Desktop for Windows, as an installer that keeps itself up to date and as a zip: the native program, which
-# needs no .NET installed, and the LaunchBox plugin. Started by hand, from the Actions tab or with
-# `gh workflow run desktop.yml [-f publish=true]`. A run keeps both as artifacts; with publish, on main, it also makes the
-# release desktop-0.1.0-preview.<run> with them. It is the repository's latest release, as installed copies look for newer
-# versions in that one's files (AppUpdates): no other release may be made the latest. The program's file
-# says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull request that changes this workflow
-# runs it too, and publishes nothing.
+# Retrocore Desktop, the native program, which needs no .NET installed: for Windows as an installer and, with the
+# LaunchBox plugin, as a zip, and for Linux as an AppImage. The installed copies and the AppImage keep themselves up to
+# date. Started by hand, from the Actions tab or with `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of
+# it as artifacts; with publish, on main, it also makes the release desktop-0.1.0-preview.<run> with them. It is the
+# repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other release may
+# be made the latest. The program's file says the version (0.1.0.<run>, and 0.1.0-preview.<run> as the product's). A pull
+# request that changes this workflow or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
 
 name: Desktop
 
@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Make a release of the installer and the zip (main only)
+        description: Make a release of it all (main only)
         type: boolean
         default: false
   pull_request:
-    paths: [.github/workflows/desktop.yml]
+    paths: [.github/workflows/desktop.yml, tools/Pack-Desktop.ps1]
 
 permissions:
   contents: read
@@ -131,42 +131,11 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      # Velopack's own tool, of the version the program has. Its identifier names the installed copy's folder, which must
-      # not be Retrocore: the person's machines are there.
       - name: Make the installer
-        run: |
-          $project = [xml](Get-Content src/Retrocore.Desktop/Retrocore.Desktop.csproj)
-          $velopack = $project.SelectSingleNode("//PackageReference[@Include='Velopack']").Version
-          dotnet tool install vpk --version $velopack --tool-path "$env:RUNNER_TEMP/tools"
-          if ($LASTEXITCODE -ne 0) { throw 'Velopack did not install.' }
-          $vpk = Join-Path $env:RUNNER_TEMP 'tools/vpk.exe'
-          $packages = Join-Path $env:RUNNER_TEMP 'packages'
-
-          # An update downloads only what changed since the copy's version: this release's changes, and those of the ten
-          # before it. A copy older than those downloads the whole app, as Velopack uses ten at most. The first release
-          # has none before it.
-          $latest = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download"
-          & $vpk download http --url $latest --channel win --outputDir $packages --allowEmptyChannel
-          if ($LASTEXITCODE -ne 0) { throw 'The release before could not be downloaded.' }
-          if (Test-Path (Join-Path $packages '*-full.nupkg')) {
-              $feed = Join-Path $env:RUNNER_TEMP 'releases-before.json'
-              Invoke-WebRequest "$latest/releases.win.json" -OutFile $feed
-              (Get-Content $feed -Raw | ConvertFrom-Json).Assets | Where-Object Type -EQ 'Delta' |
-                  Sort-Object { [semver]$_.Version } -Descending | Select-Object -First 10 |
-                  ForEach-Object { Invoke-WebRequest "$latest/$($_.FileName)" -OutFile (Join-Path $packages $_.FileName) }
-          }
-
-          & $vpk pack --packId RetrocoreDesktop --packVersion $env:VERSION --packTitle Retrocore --packAuthors Retrocore `
-              --packDir (Join-Path $env:RUNNER_TEMP 'Retrocore') --mainExe retrocore-desktop.exe `
-              --icon src/Retrocore.Desktop/Assets/app.ico --shortcuts StartMenuRoot --runtime win-x64 --channel win `
-              --noPortable --outputDir $packages
-          if ($LASTEXITCODE -ne 0) { throw 'The installer was not made.' }
-
-          $installer = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'installer')
-          Copy-Item (Join-Path $packages 'RetrocoreDesktop-win-Setup.exe'), (Join-Path $packages 'releases.win.json'), `
-              (Join-Path $packages "RetrocoreDesktop-$env:VERSION-full.nupkg") $installer
-          Copy-Item (Join-Path $packages '*-delta.nupkg') $installer
-          Get-ChildItem $installer | Select-Object Length, Name | Format-Table -AutoSize
+        run: >
+          ./tools/Pack-Desktop.ps1 -Folder "$env:RUNNER_TEMP/Retrocore" -Runtime win-x64 -Version $env:VERSION
+          -Output "$env:RUNNER_TEMP/installer"
+          -Latest "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download"
 
       # It installs for the user, installs this version, and leaves nothing of the program when it is removed.
       - name: Check the installer
@@ -196,8 +165,68 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  # Linked here, the program needs glibc 2.38 or later, as its SDL does, so an older runner would
+  # only give a program without sound.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the program
+        run: |
+          folder="$RUNNER_TEMP/Retrocore"
+          dotnet publish src/Retrocore.Desktop/Retrocore.Desktop.csproj -c Release -r linux-x64 \
+            -p:Version="$VERSION" -p:FileVersion="$FILE_VERSION" -o "$folder"
+          find "$folder" \( -name '*.dbg' -o -name '*.pdb' -o -name '*.xml' \) -delete
+          cp LICENSE "$folder/LICENSE.txt"
+          cp THIRD-PARTY-NOTICES "$folder/THIRD-PARTY-NOTICES.txt"
+          # What the native program and its libraries have in them, by their packages' own notices.
+          mkdir "$folder/Licenses"
+          notice() {
+            local found=("$HOME/.nuget/packages/$2"/*/"$3")
+            test "${#found[@]}" = 1 && cp "${found[0]}" "$folder/Licenses/$1"
+          }
+          notice dotnet-LICENSE.txt microsoft.netcore.app.runtime.nativeaot.linux-x64 LICENSE.TXT
+          notice dotnet-THIRD-PARTY-NOTICES.txt microsoft.netcore.app.runtime.nativeaot.linux-x64 THIRD-PARTY-NOTICES.TXT
+          notice SkiaSharp-THIRD-PARTY-NOTICES.txt skiasharp.nativeassets.linux THIRD-PARTY-NOTICES.txt
+          notice HarfBuzzSharp-THIRD-PARTY-NOTICES.txt harfbuzzsharp.nativeassets.linux THIRD-PARTY-NOTICES.txt
+          ls -lR "$folder"
+
+      - name: Make the AppImage
+        shell: pwsh
+        run: >
+          ./tools/Pack-Desktop.ps1 -Folder "$env:RUNNER_TEMP/Retrocore" -Runtime linux-x64 -Version $env:VERSION
+          -Output "$env:RUNNER_TEMP/appimage"
+          -Latest "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download"
+
+      # It runs a machine, with no display. The AppImage extracts itself for it, as the runner can't mount it.
+      - name: Check the AppImage
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          cd "$RUNNER_TEMP"
+          timeout 300 appimage/RetrocoreDesktop.AppImage --benchmark 1 | tee check.txt
+          grep -qF 'RunCycles ends where stepping does: yes' check.txt
+
+      - name: Keep the AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-appimage
+          path: ${{ runner.temp }}/appimage
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
   release:
-    needs: build
+    needs: [build, linux]
     if: ${{ inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -219,15 +248,26 @@ jobs:
           name: retrocore-desktop-${{ env.VERSION }}-installer
           path: installer
 
+      - name: Get the AppImage
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-appimage
+          path: appimage
+
       - name: Make the release
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
           cat > notes.md <<NOTES
-          Retrocore Desktop for 64-bit Windows, on a processor with AVX2. Run RetrocoreDesktop-win-Setup.exe to install it. It installs at once, for your Windows account only, and asks for no administrator. Settings, About Retrocore then offers newer versions. Or extract the zip and run retrocore-desktop.exe; that copy does not update itself. Neither needs .NET. Windows can warn about them, as they aren't signed. The other files are what installed copies update from.
+          Retrocore Desktop, for a 64-bit PC with AVX2. It needs no .NET. Settings, About Retrocore offers newer versions. Windows can warn about it, as it isn't signed.
 
-          Settings, Launchers adds it to ES-DE. For LaunchBox 14 or later, close LaunchBox, copy the zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
+          - **Windows**: run RetrocoreDesktop-win-Setup.exe. It installs at once, for your Windows account only, and asks for no administrator. Or extract the zip and run retrocore-desktop.exe; that copy does not update itself.
+          - **Linux**, with glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 40): make RetrocoreDesktop.AppImage executable and run it.
+
+          The other files are what copies update from.
+
+          Settings, Launchers adds it to ES-DE. For LaunchBox 14 or later, close LaunchBox, copy the Windows zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
 
           It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
           NOTES
-          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* \
+          gh release create "desktop-$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* \
             --target "$GITHUB_SHA" --title "Retrocore Desktop $VERSION" --notes-file notes.md --latest

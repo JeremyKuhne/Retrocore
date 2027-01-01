@@ -100,15 +100,14 @@ internal sealed class SdkIndex
     }
 
     /// <summary>
-    ///  Gets the roots to index: the SDK's, with the user's own sources of the II, II Plus, IIe and IIc's ROMs in place of the SDK's or of their
-    ///  symbol files.
+    ///  Gets the roots to index: the SDK's, with the user's own sources of ROMs that have symbol files in place of the SDK's or of those files.
     /// </summary>
     /// <param name="roms">The SDK's ROM source directory.</param>
     /// <returns>The roots, in one order on every PC, as a link to a name of several is to the first.</returns>
     internal static IEnumerable<string> Roots(string roms)
     {
         List<string> roots = Directory.Exists(roms) ? SourceIncludes.Roots(roms) : [];
-        foreach (string path in SdkModules.SystemSources(roms).Select(Path.GetFullPath))
+        foreach (string path in RomSymbolSet.All.SelectMany(set => set.Sources(roms)).Select(Path.GetFullPath))
         {
             string own = SdkFiles.Chosen(path);
             if (!SdkFiles.IsUsers(own)) { continue; }

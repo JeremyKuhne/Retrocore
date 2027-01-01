@@ -141,7 +141,7 @@ internal static partial class SourceIncludes
 
     /// <summary>
     ///  Gets whether a file is a ROM's symbol file, such as <c>System/Symbols/Monitor.Enhanced.asm</c>, that stands for a
-    ///  source: one of the same module in its machine's folder, which is above <c>System</c>. The source is for the
+    ///  source: one of the same module in the folder above <c>Symbols</c> or <c>System/Symbols</c>. The source is for the
     ///  same model, or for both. A symbol file's first line names its ROM.
     /// </summary>
     /// <param name="symbols">The file.</param>
@@ -152,12 +152,19 @@ internal static partial class SourceIncludes
         return IsInSymbols(symbols)
             && !IsInSymbols(source)
             && string.Equals(SourceAnalysis.ModuleOf(symbols), SourceAnalysis.ModuleOf(source), StringComparison.OrdinalIgnoreCase)
-            && (SourceAnalysis.ModelOf(source) is not { } model || model == SourceAnalysis.ModelOf(symbols))
-            && source.StartsWith(Path.GetFullPath(Path.Join(symbols, "..", "..", "..")) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            && (RomSymbolSet.VariantOf(source) is not { } model || model == RomSymbolSet.VariantOf(symbols))
+            && source.StartsWith(FamilyOf(symbols) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             && NamesRom(symbols);
 
         static bool IsInSymbols(string path) =>
             string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "Symbols", StringComparison.OrdinalIgnoreCase);
+
+        // The folder above Symbols, or above System where that has it.
+        static string FamilyOf(string path)
+        {
+            string above = Path.GetFullPath(Path.Join(path, "..", ".."));
+            return Path.GetFileName(above) == "System" ? Path.GetFullPath(Path.Join(above, "..")) : above;
+        }
 
         static bool NamesRom(string path)
         {

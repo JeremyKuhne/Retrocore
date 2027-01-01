@@ -64,7 +64,21 @@ internal sealed partial class MachinePane
     /// </summary>
     internal void PowerOn()
     {
-        Try(_session.Start);
+        try
+        {
+            _session.Start();
+        }
+        catch (MissingRomsException) when (_session.Host.MissingRoms is not null)
+        {
+            SayMissingRoms();
+            return;
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            _window.Notify(exception.Message);
+        }
+
+        Refresh();
         if (_session.Running) { _window.Screen.Focus(); }
     }
 

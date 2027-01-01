@@ -148,6 +148,10 @@ the target lacks is an error.
 DOSes and PC DOS or MS-DOS are the user's own disks, which the build and a launch find by their hashes, in the target's
 `bootImage` and `RETROCORE_CACHE` among other places ([boot media](../sdk/1/README.md#environments)).
 
+**ROMs.** A target whose `kind` is `rom` has no machine or environment: it builds a ROM for [the ROM
+library](Roms.md#building-a-rom), from the SDK's sources with the project's changes. `retrocore build` leaves it out, as a
+machine that has the ROM builds it when it starts.
+
 ## Headers and defines
 
 A target's angle-bracket includes search its own folders first, so the same three lines resolve to that target's files:

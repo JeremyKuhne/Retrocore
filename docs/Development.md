@@ -233,7 +233,7 @@ Code, and normal terminals.
 | Variable | Holds |
 | --- | --- |
 | `RETROCORE_CACHE` | Base folder for cached external files (default `%USERPROFILE%\Retrocore`, shown as `<cache>` below). |
-| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps (default `<cache>\apple2-roms\APPLE IIe` for the debug host, which also looks there). Optional for debugging, which otherwise builds from the SDK (`roms` chooses); required by the IIe chip/oracle tests; `extension`'s full `npm test` uses the dumps the debug host finds and otherwise ROMs built from the SDK. |
+| `RETROCORE_IIE_ROMS` | Apple IIe CD, EF, and video ROM dumps (default `<cache>\apple2-roms\APPLE IIe`). The debug host looks there only when a launch's `roms` is `auto` or `dumps`, and otherwise uses [the ROM library](Roms.md); required by the IIe chip/oracle tests; `extension`'s full `npm test` uses the ROM library. |
 | `RETROCORE_IIC_ROMS` | MAME's Apple IIc sets, `apple2c`, `apple2c0`, `apple2c3` and `apple2c4`, and the IIc Plus's `apple2cp`, each unzipped in its folder (default `<cache>\apple2c-roms\extract` for the debug host; the plans repository's `RetroCore/assets/apple2c-roms/extract`). Optional for debugging, which otherwise builds from the SDK (`roms` chooses), and for the tests that run a IIc, which do too. |
 | `RETROCORE_IIC_DISKS` | Apple's service diagnostics and System Utilities for the IIc and IIc Plus (the plans repository's `RetroCore/assets/apple2c-disks`), for its tests. |
 | `RETROCORE_IIPLUS_ROMS`, `RETROCORE_II_ROMS` | Apple II Plus and Apple II 2716 chip dumps (defaults `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II`, where the debug host also looks); optional for debugging, which otherwise builds from the SDK (`roms` chooses). |
@@ -396,6 +396,9 @@ The dumps come from:
 
 Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
 build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
+
+The Apple IIe and its Disk II cards take their ROMs from [the ROM library](Roms.md) instead, unless the launch gives
+`roms` as one of those three or a `romDirectory`. It doesn't look in `RETROCORE_IIE_ROMS` or the cache.
 
 ### Media format oracles
 

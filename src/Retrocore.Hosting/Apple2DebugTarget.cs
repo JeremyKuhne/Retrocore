@@ -10,6 +10,7 @@ using Retrocore.Machines.Chips.ProFile;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
+using Retrocore.Hosting.Roms;
 
 namespace Retrocore.Hosting;
 
@@ -132,8 +133,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are the dumps or the SDK's build of the same chips from its sources in <c>sdkRoms</c>, or beside
-    ///   the host, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, the model's
+    ///   An IIe's ROMs, and its Disk II cards', come from the ROM library unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. The others are the dumps or the SDK's build of the same chips from its sources in
+    ///   <c>sdkRoms</c>, or beside the host, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, the model's
     ///   variable (<see cref="RomVariable"/>) or the cache's folder for the model (<see cref="RomFolder"/>).
     ///   <c>basicSource</c> chooses the native source by default or the MACRO-10 overlay for the SDK's build.
     ///  </para>
@@ -202,11 +204,6 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         int dosYear = args.Int("dosYear") ?? 1983;
         if (dosYear is not (1983 or 1980)) { throw new ArgumentException("dosYear must be 1983 or 1980."); }
 
-        // A DOS launch boots a disk built later, once the program is known, in the SDK's 16- or 13-sector card.
-        DiskIIFirmware? firmware = dos is null
-            ? DiskFirmware(args, diskImage, thirteenSectors, sdk)
-            : SdkModules.BuildDiskII(dos == "3.2" ? 13 : 16, sdk);
-
 
         // The II's Monitor is the original or the Autostart ROM; the other models' Monitors are their own.
         string? monitor = args.String("monitor");
@@ -229,14 +226,26 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 : new(directory, model, autostart);
         }
 
-        (Apple2Roms roms, string? dumps) = LaunchRoms.Choose(
-            args,
-            RomVariable(model),
-            RomFolder(model),
-            folder => LaunchRoms.Load(
-                () => Apple2Roms.LoadFromDirectory(model, folder, autostart),
-                $"the {ModelName(model)}'s chip dumps"),
-            () => SdkModules.BuildRoms(model, sdk, autostart, basicSource, launchSources));
+        // An IIe's ROMs, and its Disk II cards', come from the ROM library.
+        RomSelector? selector = RomsFor(args, model, sdk, basicSource, launchSources);
+        RomSelection? board = selector?.Select(RomsOf(model));
+        LaunchRoms.Require(args, board);
+        (Apple2Roms roms, string? dumps) = board is not null
+            ? (RomsIn(board), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable(model),
+                RomFolder(model),
+                folder => LaunchRoms.Load(
+                    () => Apple2Roms.LoadFromDirectory(model, folder, autostart),
+                    $"the {ModelName(model)}'s chip dumps"),
+                () => SdkModules.BuildRoms(model, sdk, autostart, basicSource, launchSources));
+
+        // A DOS launch boots a disk built later, once the program is known, in the 16- or 13-sector card.
+        RomSelection? diskRoms = null;
+        DiskIIFirmware? firmware = dos is null
+            ? DiskFirmware(args, diskImage, thirteenSectors, BuildDiskII)
+            : BuildDiskII(dos == "3.2" ? 13 : 16);
 
         // Programmer's Aid #1 in the II's D0 socket, which is otherwise empty.
         bool programmersAid = args.Bool("programmersAid") ?? false;
@@ -275,6 +284,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         Apple2DebugTarget target = new(machine, model)
         {
             _launchRomSources = launchSources,
+            _romSelector = selector,
+            _mayMissRoms = LaunchRoms.MayMiss(args),
+            _boardRoms = board,
             SdkRoms = sdk,
             BasicSource = basicSource,
             Dos = dos,
@@ -284,6 +296,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             RomDumps = dumps,
             FirmwareRoms = model.IsIIe() ? null : FirmwareRomDirectory(args, model, dumps)
         };
+
+        if (diskRoms is not null) { target._diskRoms[6] = diskRoms; }
 
         // Slot 0 of a II or II Plus: the II Plus's language card unless the launch says otherwise, or the firmware
         // card with the other model's BASIC.
@@ -370,6 +384,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }
         target.StartControllers(args);
         return target;
+
+        DiskIIFirmware BuildDiskII(int sectors)
+        {
+            if (selector is null) { return SdkModules.BuildDiskII(sectors, sdk); }
+            diskRoms = SelectDiskII(selector, slot: 6, sectors);
+            LaunchRoms.Require(args, diskRoms);
+            return DiskFirmwareIn(diskRoms);
+        }
     }
 
     /// <summary>
@@ -696,8 +718,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     // diskBootRom or a floppy image, else the Retrocore Block Controller in slot seven for a .po, .hdv, .2mg or
     // .chd image.
     // With no image, the Disk II goes in empty; the launch installs the empty Block Controller itself. The Disk II's
-    // ROMs are the given dumps, or the SDK's 16- or 13-sector sources.
-    private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, bool thirteenSectors, string? sdk)
+    // ROMs are the given dumps, or the 16- or 13-sector ones it is built with.
+    private static DiskIIFirmware? DiskFirmware(JsonObject args, string? diskImage, bool thirteenSectors, Func<int, DiskIIFirmware> build)
     {
         bool blockImage = diskImage is not null && ProFileMedia.IsBlockImage(diskImage);
 
@@ -736,7 +758,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         // A 13-sector image needs the 13-sector card; anything else defaults to the 16-sector one.
         int sectors = args.Int("diskSectors") ?? (thirteenSectors ? 13 : 16);
         return sectors is 13 or 16
-            ? SdkModules.BuildDiskII(sectors, sdk)
+            ? build(sectors)
             : throw new ArgumentException("diskSectors must be 16 or 13.");
     }
 
@@ -1347,6 +1369,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             return;
         }
 
+        AddFolderModules(debug);
         if (directory is not null || SdkModules.DefaultDirectory is not null) { _launchRomSources = null; }
 
         _appleSoft.SetSource(
@@ -2140,7 +2163,21 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case "addDiskII" when slot > 0 && _machine.Bus.IsSlotFree(slot):
                 int sectors = args.Int("sectors") ?? 16;
                 if (sectors is not (13 or 16)) { throw new ArgumentException("sectors must be 16 or 13."); }
-                _machine.Bus.InstallDiskII(slot, SdkModules.BuildDiskII(sectors, SdkRoms));
+                DiskIIFirmware diskFirmware;
+                if (_romSelector is { } selector)
+                {
+                    // A machine that is off, in the Desktop, has the card with an empty socket, and says so when it is started.
+                    RomSelection chosen = SelectDiskII(selector, slot, sectors);
+                    if (!_mayMissRoms && chosen.Missing() is { } missing) { throw new MissingRomsException(missing); }
+                    diskFirmware = DiskFirmwareIn(chosen);
+                    _diskRoms[slot] = chosen;
+                }
+                else
+                {
+                    diskFirmware = SdkModules.BuildDiskII(sectors, SdkRoms);
+                }
+
+                _machine.Bus.InstallDiskII(slot, diskFirmware);
                 _diskSectors[slot] = sectors;
                 break;
             case "addMouse" when _machine.Bus.MouseSlot != 0:
@@ -2250,6 +2287,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
             case "removeCard" when slot > 0 && _machine.Bus.DiskIIIn(slot) is not null:
                 _machine.Bus.RemoveDiskII(slot);
                 _diskSectors.Remove(slot);
+                _diskRoms.Remove(slot);
                 break;
             default:
                 throw new ArgumentException($"The {id} hardware does not support {action}.");
@@ -2348,7 +2386,11 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                         HardwareAction(id, "addFirmwareCard", []);
                         break;
                     case "diskII16" or "diskII13":
-                        HardwareAction(id, "addDiskII", new JsonObject { ["sectors"] = card == "diskII13" ? 13 : 16 });
+                        if (RestoreDiskII(id, slot, card == "diskII13" ? 13 : 16) is { } missing)
+                        {
+                            problems.Add(missing);
+                        }
+
                         break;
                     case "empty":
                         break;

@@ -232,6 +232,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 **How the machines work**
 
+- [The ROM library](docs/Roms.md): where ROMs come from, ROM sets, and building and debugging ROMs of your own
 - [Cycles and bus arbitration](docs/MachineTiming.md) and the [Disk II controller](docs/DiskII.md)
 - Processors: [8080 and 8085](docs/I8080.md), [6809 and 6309](docs/M6809.md)
 - Hardware documents and findings: [Apple IIc](docs/Apple2cHardware.md), [Apple IIgs](docs/AppleIIgsHardware.md),

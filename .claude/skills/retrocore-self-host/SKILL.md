@@ -34,7 +34,7 @@ the first time and prints one line when the window opens.
 | --- | --- |
 | Open other files, such as what the user is working on | `-File sample\iie\main.s, src\Retrocore.Machines.Trs80\Roms\Level2.asm` |
 | Relaunch quickly when nothing needs building | `-SkipBuild` |
-| Debug the IIe with ROM dumps rather than the SDK-built ROMs | `-RomDirectory <dir>`, or set `RETROCORE_IIE_ROMS` first |
+| Debug the IIe with ROM dumps rather than the SDK-built ROMs | No option: add their folder to the ROM library's places ([Roms.md](../../../docs/Roms.md)) |
 
 No ROM dumps are needed. Without them every machine's ROMs, the IIe's included, are assembled from the SDK's sources,
 byte-identical to the originals, so every launch configuration works as it is.
@@ -65,7 +65,7 @@ focus or command; for dialogs or stopped/off-machine actions, test the visible c
 Do not claim real-editor validation if only a Node or fake-DOM test ran. If the needed ROM or VS Code fixture is
 unavailable, report the specific scenario as not run and rely only on the tests that did execute.
 
-Use the existing editor test suite where it covers the behavior. Its full run may require `RETROCORE_IIE_ROMS`;
+Use the existing editor test suite where it covers the behavior. Its full run needs a Release debug host;
 check the test's prerequisites before treating a skipped or failed setup as product evidence.
 
 ## After changing the extension

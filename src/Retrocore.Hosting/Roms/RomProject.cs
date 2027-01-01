@@ -1,0 +1,163 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Retrocore.Assembler;
+using Retrocore.Hosting.Project;
+
+namespace Retrocore.Hosting.Roms;
+
+/// <summary>
+///  An SDK folder: one whose <c>retrocore.json</c> has targets that build ROMs.
+/// </summary>
+/// <remarks>
+///  <code>
+///   {
+///     "sdk": "1", "name": "my-iie-fixes", "cpu": "6502",
+///     "targets": {
+///       "firmware": {
+///         "kind": "rom",
+///         "title": "Enhanced IIe EF ROM with my fixes",
+///         "fits": ["apple2-iie/ef"],
+///         "sources": ["&lt;Roms/Apple2/AppleSoft/AppleSoft.asm&gt;", { "path": "&lt;Roms/Apple2/System/Monitor.asm&gt;", "address": "$F800" }]
+///       }
+///     }
+///   }
+///  </code>
+/// </remarks>
+/// <param name="Folder">The folder's full path.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Targets">The ROMs it builds.</param>
+/// <param name="Problem">What is wrong with its <c>retrocore.json</c>, or null.</param>
+internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomTarget> Targets, string? Problem)
+{
+    /// <summary>
+    ///  The name of the file that makes a folder an SDK folder.
+    /// </summary>
+    internal const string FileName = "retrocore.json";
+
+    /// <summary>
+    ///  The <c>kind</c> of a target that builds a ROM.
+    /// </summary>
+    internal const string RomKind = "rom";
+
+    private static readonly JsonDocumentOptions s_json = new()
+    {
+        AllowTrailingCommas = true,
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowDuplicateProperties = false
+    };
+
+    // Each folder's, as long as its file's date stays the same.
+    private static readonly ConcurrentDictionary<string, (DateTime Written, RomProject? Project)> s_read = new();
+
+    /// <summary>
+    ///  Reads a folder's <c>retrocore.json</c>.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <returns>The project, or null when it has no such file or the file builds no ROM.</returns>
+    internal static RomProject? In(string folder)
+    {
+        string file = Path.Join(folder, FileName);
+        if (!File.Exists(file)) { return null; }
+        DateTime written = File.GetLastWriteTimeUtc(file);
+        if (s_read.TryGetValue(folder, out (DateTime Written, RomProject? Project) kept) && kept.Written == written)
+        {
+            return kept.Project;
+        }
+
+        RomProject? project = Read(folder, file);
+        s_read[folder] = (written, project);
+        return project;
+    }
+
+    private static RomProject? Read(string folder, string file)
+    {
+        string name = Path.GetFileName(folder);
+        try
+        {
+            JsonNode? json = JsonNode.Parse(File.ReadAllText(file), documentOptions: s_json);
+            name = json.String("name") ?? name;
+            List<RomTarget> targets = [];
+            foreach ((string target, JsonNode? node) in json.Object("targets") ?? [])
+            {
+                if (node.String("kind") == RomKind) { targets.Add(Target(folder, name, target, node, json)); }
+            }
+
+            return targets.Count == 0 ? null : new(folder, name, targets, Problem: null);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException || LaunchRoms.IsUnreadable(exception))
+        {
+            return new(folder, name, [], exception.Message);
+        }
+    }
+
+    private static RomTarget Target(string folder, string project, string name, JsonNode? node, JsonNode? json)
+    {
+        string[] fits = [.. (node.Array("fits") ?? []).Select(fit => (string?)fit ?? "")];
+        RomSocket socket = fits.Length != 0 && RomCatalog.BuiltIn.SocketOf(fits[0]) is { } known
+            ? known
+            : throw Wrong("'fits' must name a socket of the ROM library, such as \"apple2-iie/ef\"");
+
+        string cpu = node.String("cpu") ?? json.String("cpu") ?? ProjectCpu.Mos6502.Name;
+        RomSource[] sources = [.. (node.Array("sources") ?? []).Select(Source)];
+        if (sources.Length == 0) { throw Wrong("it has no 'sources'"); }
+        int size = node.Int("size") ?? socket.Size;
+        if (size <= 0) { throw Wrong("'size' must be more than 0"); }
+        Dictionary<string, long> defines = [];
+        foreach (JsonObject given in new[] { json.Object("defines"), node.Object("defines") }.OfType<JsonObject>())
+        {
+            foreach ((string symbol, JsonNode? value) in given)
+            {
+                // As a project's are: a number, true or false, or text such as "$C000".
+                string text = value?.GetValueKind() switch
+                {
+                    JsonValueKind.True => "1",
+                    JsonValueKind.False => "0",
+                    _ => value?.ToString() ?? "",
+                };
+
+                defines[symbol] = DefineArgument.TryParse($"{symbol}={text}", out _, out long parsed)
+                    ? parsed
+                    : throw Wrong($"its define {symbol} = {text} isn't a symbol and a number");
+            }
+        }
+
+        return new(
+            folder,
+            project,
+            name,
+            node.String("title") ?? name,
+            node.String("description"),
+            fits,
+            ProjectCpu.Named(cpu) ?? throw Wrong($"there is no CPU '{cpu}'"),
+            Address(node.String("address")) ?? socket.Address,
+            size,
+            node.String("sha256")?.ToUpperInvariant(),
+            sources,
+            defines);
+
+        RomSource Source(JsonNode? source)
+        {
+            string path = (source as JsonValue)?.GetValue<string>() ?? source.String("path") ?? throw Wrong("a source has no 'path'");
+            AssemblyDialect? dialect = source.String("dialect") is { } given ? SourceBuild.Dialect(given) : null;
+            return new(path, Address(source.String("address")), dialect);
+        }
+
+        int? Address(string? text)
+        {
+            if (text is null) { return null; }
+            return text.StartsWith('$')
+                && int.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int address)
+                && address is >= 0 and <= 0xFFFF
+                    ? address
+                    : throw Wrong($"'{text}' isn't an address such as \"$E000\"");
+        }
+
+        InvalidDataException Wrong(string problem) => new($"{FileName}: target {name}: {problem}.");
+    }
+}

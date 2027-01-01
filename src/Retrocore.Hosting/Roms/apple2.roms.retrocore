@@ -1,0 +1,73 @@
+{
+  "hardware": {
+    "apple2-iie": {
+      "name": "Apple IIe",
+      "defaultSet": "apple2-iie-original",
+      "sockets": {
+        "cd": { "name": "CD", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: the 80-column firmware, the self test and the start of AppleSoft." },
+        "ef": { "name": "EF", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the rest of AppleSoft and the Monitor." },
+        "video": { "name": "Video", "size": 4096, "description": "The shapes of the characters on the screen." }
+      }
+    },
+    "apple2-iie-enhanced": {
+      "name": "Apple IIe",
+      "board": "apple2-iie",
+      "defaultSet": "apple2-iie-enhanced"
+    },
+    "disk2": {
+      "name": "Disk II",
+      "defaultSet": "disk2-16",
+      "sockets": {
+        "p5": { "name": "P5", "size": 256, "address": "$C600", "description": "The boot ROM, which reads a disk's first sector." },
+        "p6": { "name": "P6", "size": 256, "kind": "logic", "description": "The logic sequencer's PROM, which turns a disk's magnetic changes into bytes." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "342-0135-B", "title": "Original IIe CD ROM", "size": 8192, "sha256": "F119063639C04770EA4A8E6515304560C348CA9BD10DA4055623EFBBDC198C65", "fits": ["apple2-iie/cd"], "names": ["342-0135-b.64", "APPLE IIe - CD UNENHANCED - 342-0135 - B - 2764.bin"], "sdk": "apple2-iie/cd" },
+    { "id": "342-0134-A", "title": "Original IIe EF ROM", "size": 8192, "sha256": "CA06C6E6921D5709538FB1A60D3ECBB4623F13C69FCA828985963753C95B6285", "fits": ["apple2-iie/ef"], "names": ["342-0134-a.64", "APPLE IIe - EF UNENHANCED - 342-0134 - A - 2764.bin"], "sdk": "apple2-iie/ef" },
+    { "id": "342-0133-A", "title": "Original IIe Video ROM", "size": 4096, "sha256": "ED5BDD4AFA509134E85F1D020685AF7FF50E279226EB869A17825B471CC1634C", "fits": ["apple2-iie/video"], "names": ["342-0133-a.chr", "APPLE IIe - VIDEO UNENHANCED - 342-0133 - A - 2732.bin"], "sdk": "apple2-iie/video" },
+    { "id": "342-0304-A", "title": "Enhanced IIe CD ROM", "size": 8192, "sha256": "F5255E59B335E738A53E768CB04401738289642FBCE5E4229D08D67F9EB3A246", "fits": ["apple2-iie/cd"], "names": ["342-0304-a.e10", "APPLE IIe - CD ENHANCED - 342-0304 - A - 2764.bin"], "sdk": "apple2-iie-enhanced/cd" },
+    { "id": "342-0303-A", "title": "Enhanced IIe EF ROM", "size": 8192, "sha256": "3CCFD0BF9F2C87B4555CF6763BE14AAB0A725339195AC3465AFA586037A646BE", "fits": ["apple2-iie/ef"], "names": ["342-0303-a.e8", "APPLE IIe - EF ENHANCED - 342-0303 - A - 2764.bin"], "sdk": "apple2-iie-enhanced/ef" },
+    { "id": "342-0265-A", "title": "Enhanced IIe Video ROM", "description": "Adds the MouseText characters.", "size": 4096, "sha256": "52C3B87900AC939F6525402CAB1CCFD8F8259290FC6DF54DA48FB4C98AE3ED0F", "fits": ["apple2-iie/video"], "names": ["342-0265-a.chr", "APPLE IIe - VIDEO ENHANCED - 342-0265 - A - 2732.bin"], "sdk": "apple2-iie-enhanced/video" },
+    { "id": "341-0027", "title": "Disk II 16-sector boot ROM", "size": 256, "sha256": "DE1E3E035878BAB43D0AF8FE38F5839C527E9548647036598EE6FE7EC74D2A7D", "fits": ["disk2/p5"], "names": ["341-0027-a.p5", "Apple Disk II 16 Sector Interface Card ROM P5 - 341-0027.bin"], "sdk": "disk2-16/p5" },
+    { "id": "341-0028", "title": "Disk II 16-sector sequencer", "size": 256, "sha256": "E5E30615040567C1E7A2D21599681F8DAC820EDBDCDA177B816A64D74B3A12F2", "fits": ["disk2/p6"], "names": ["341-0028-a.rom", "Apple Disk II 16 Sector Interface Card ROM P6 - 341-0028.bin"], "sdk": "disk2-16/p6" },
+    { "id": "341-0009", "title": "Disk II 13-sector boot ROM", "size": 256, "sha256": "2D2599521FC5763D4E8C308C2EE7C5C4D5C93785B8FB9A4F7D0381DFD5EB60B6", "fits": ["disk2/p5"], "names": ["Apple Disk II 13 Sector Interface Card ROM P5 - 341-0009.bin"], "sdk": "disk2-13/p5" },
+    {
+      "id": "341-0010",
+      "title": "Disk II 13-sector sequencer",
+      "size": 256,
+      "sha256": "4234AED053C622B266014C4E06AB1CE9E0E085D94A28512AA4030462BE0A3CB9",
+      "fits": ["disk2/p6"],
+      "names": ["Apple Disk II 13 Sector Interface Card ROM P6 - 341-0010.bin"],
+      "sdk": "disk2-13/p6",
+      "readings": [{ "sha256": "383C55F5333CBFDE39DD41528186631E5ACA2EDDFEC30716344F03B6A4D44655", "order": "disk2-p5-socket", "description": "The usual dump, which was read in the boot ROM's socket." }]
+    }
+  ],
+  "sets": {
+    "apple2-iie-original": {
+      "name": "Original IIe",
+      "description": "The IIe as it came out in 1983, for its 6502.",
+      "hardware": ["apple2-iie"],
+      "roms": { "cd": "342-0135-B", "ef": "342-0134-A", "video": "342-0133-A" }
+    },
+    "apple2-iie-enhanced": {
+      "name": "Enhanced IIe",
+      "description": "Apple's 1985 enhancement, for the 65C02: MouseText, lowercase AppleSoft and fixes to the 80-column firmware.",
+      "hardware": ["apple2-iie-enhanced"],
+      "roms": { "cd": "342-0304-A", "ef": "342-0303-A", "video": "342-0265-A" }
+    },
+    "disk2-16": {
+      "name": "16-sector",
+      "description": "For DOS 3.3, ProDOS and Pascal disks.",
+      "hardware": ["disk2"],
+      "roms": { "p5": "341-0027", "p6": "341-0028" }
+    },
+    "disk2-13": {
+      "name": "13-sector",
+      "description": "The first Disk II cards, for DOS 3.1 and 3.2 disks.",
+      "hardware": ["disk2"],
+      "roms": { "p5": "341-0009", "p6": "341-0010" }
+    }
+  }
+}

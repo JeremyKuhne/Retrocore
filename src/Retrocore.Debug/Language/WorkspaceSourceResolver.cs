@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Retrocore.Debug.Language;
@@ -15,6 +16,7 @@ internal sealed class WorkspaceSourceResolver : IAssemblySourceResolver, IAssemb
 {
     private readonly Func<string, string?> _openText;
     private readonly SourceFileCache _texts;
+    private readonly string? _sdkFolder;
     private readonly FileAssemblySourceResolver _files = new();
 
     /// <summary>
@@ -22,8 +24,10 @@ internal sealed class WorkspaceSourceResolver : IAssemblySourceResolver, IAssemb
     /// </summary>
     /// <param name="openText">The text of an open document by full path, or null when it is not open.</param>
     /// <param name="texts">The files read from disk, read once and shared with the analysis.</param>
-    internal WorkspaceSourceResolver(Func<string, string?> openText, SourceFileCache texts)
+    /// <param name="sdkFolder">An SDK folder whose files go before Retrocore's SDK's, or null.</param>
+    internal WorkspaceSourceResolver(Func<string, string?> openText, SourceFileCache texts, string? sdkFolder = null)
     {
+        _sdkFolder = sdkFolder;
         _openText = openText;
         _texts = texts;
     }
@@ -37,6 +41,7 @@ internal sealed class WorkspaceSourceResolver : IAssemblySourceResolver, IAssemb
     public bool TryResolve(string fromPath, string request, [NotNullWhen(returnValue: true)] out AssemblySource? source)
     {
         string path = LanguagePaths.Resolve(fromPath, request);
+        if (_sdkFolder is not null) { path = RomSourceResolver.Chosen(_sdkFolder, path); }
         if (_openText(path) is { } text)
         {
             Resolved.Add(path);

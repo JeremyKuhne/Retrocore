@@ -3,6 +3,10 @@
 
 ; Scan codes.
 
+;; The Esc key.
+SCAN_ESCAPE = $01
+;; The Tab key.
+SCAN_TAB = $0F
 ;; The left Shift key.
 SCAN_LEFT_SHIFT = $2A
 ;; The right Shift key.
@@ -312,7 +316,9 @@ SETTING_LAMPS = $40
     mov ah,al
     sub bh,bh
     cmp al,SCAN_AFTER_SPACE
-    jae NotPlain
+    jb IsPlain
+    jmp NotPlain
+    IsPlain:
     test bl,ALT_KEY
     jnz Alt
     mov si,ControlKeys - ROM_BASE
@@ -351,6 +357,14 @@ SETTING_LAMPS = $40
     clc
     ret
     NotPrint:
+    cmp al,SCAN_TAB
+    jne NotTab
+    test bl,CTRL_KEY
+    jz NotTab
+    mov ax,CTRL_TAB
+    clc
+    ret
+    NotTab:
     mov bl,al
     cs
     mov al,[bx+si]
@@ -370,20 +384,32 @@ SETTING_LAMPS = $40
     mov bl,al
     cs
     mov dl,[bx + PlainKeys - ROM_BASE]
-    cmp al,$02
-    jb Nothing
+    cmp dl,NO_KEY
+    je Nothing
+    cmp al,SCAN_ESCAPE
+    je AltNew
     cmp al,$0D
     ja NotDigit
     add ah,$76
     jmps NoCharacter
     NotDigit:
+    cmp al,SCAN_TAB
+    je AltTab
     mov al,' '
     cmp dl,al
     je Found
+    mov al,NEW_KEY
     cmp dl,'a'
-    jb Nothing
+    jb Found
     cmp dl,'z'
-    ja Nothing
+    ja Found
+    jmps NoCharacter
+    AltNew:
+    mov al,NEW_KEY
+    clc
+    ret
+    AltTab:
+    mov ah,ALT_TAB
     NoCharacter:
     mov al,0
     clc
@@ -427,7 +453,7 @@ SETTING_LAMPS = $40
     cmp al,'-'
     je Found
     cmp al,'+'
-    je Found
+    je Digit
     test dl,NUM_LOCK
     jz NoNumLock
     test dl,SHIFT_KEYS
@@ -438,28 +464,30 @@ SETTING_LAMPS = $40
     jnz Digit
     Direction:
     cmp al,'5'
-    je NoKey
     mov al,0
+    jne Digit
+    mov al,NEW_KEY
     Digit:
     clc
     ret
 
-    ; With Ctrl, four directions and two pages have codes of their own.
+    ; With Ctrl, each has a code of its own.
     ControlKeypad:
     cs
     mov ah,[bx + ControlKeypadKeys - ROM_BASE]
     mov al,0
-    or ah,ah
-    jz NoKey
+    clc
     ret
     NoKey:
     stc
     ret
 
-    ; With Alt, the digits make a character's number.
+    ; With Alt, the digits make a character's number, and the signs are new keys.
     AltKeypad:
+    cmp al,'.'
+    je NoKey
     sub al,'0'
-    jb NoKey
+    jb NewKey
     cmp al,9
     ja NoKey
     mov dl,al
@@ -469,6 +497,10 @@ SETTING_LAMPS = $40
     add al,dl
     mov [AltNumber],al
     stc
+    ret
+    NewKey:
+    mov al,NEW_KEY
+    clc
     ret
 .endproc
 
@@ -578,9 +610,9 @@ SETTING_LAMPS = $40
 
     ; AH 0 and 10h: take the next key, and wait for it.
     Read:
-    mov ax,$9002
     call FindKey
     jnz Take
+    mov ax,$9002
     int $15
     Wait:
     sti
@@ -590,13 +622,7 @@ SETTING_LAMPS = $40
     Take:
     call FindKey
     mov [bp+Caller::AL_BYTE],ax
-    inc bx
-    inc bx
-    cmp bx,[BufferEnd]
-    jb NotEnd
-    mov bx,[BufferStart]
-    NotEnd:
-    mov [BufferHead],bx
+    call RemoveKey
     jmps Done
 
     ; AH 1 and 11h: the next key, which stays, or the zero flag.
@@ -650,16 +676,74 @@ SETTING_LAMPS = $40
     LeaveService
 .endproc
 
-;; Looks for a key in the buffer, with interrupts off after it.
+;; The character of a key that the first PC's keyboard gave nothing for, such as Alt and Esc.
+NEW_KEY = $F0
+
+;; The character of the 101-key keyboard's second arrows and the like, and the code of its second Enter and slash.
+SECOND_KEY = $E0
+
+;; The last code that programs written for the first keyboards know.
+LAST_OLD_CODE = $84
+
+;; Looks for a key in the buffer, with interrupts off after it. The services from 10h on get each key, and the first
+;; ones only those that the first keyboards have: the others are taken out.
+;; In: BP = the <Caller>, whose AH has the service
 ;; Out: zero = set when there is none
 ;;      AX = the key
-;;      BX = its offset
 .proc FindKey
     cli
+    Next:
     mov bx,[BufferHead]
     cmp bx,[BufferTail]
     jz None
     mov ax,[bx]
+
+    ; A character that Alt and the keypad made has no code, and any value.
+    or ah,ah
+    jz Found
+    test byte [bp+Caller::AH_BYTE],$10
+    jnz New
+    cmp ah,SECOND_KEY
+    je SecondCode
+    cmp ah,LAST_OLD_CODE
+    ja Remove
+    cmp al,NEW_KEY
+    je Remove
+    cmp al,SECOND_KEY
+    jne Found
+    NoCharacter:
+    mov al,0
+    Found:
+    or bx,bx
     None:
+    ret
+    New:
+    cmp al,NEW_KEY
+    je NoCharacter
+    jmps Found
+    Remove:
+    call RemoveKey
+    jmps Next
+
+    ; The second Enter gives 13, or 10 with Ctrl.
+    SecondCode:
+    mov ah,$35
+    cmp al,'/'
+    je Found
+    mov ah,$1C
+    jmps Found
+.endproc
+
+;; Takes the first key out of the buffer.
+;; Keeps: AX, CX, DX
+.proc RemoveKey
+    mov bx,[BufferHead]
+    inc bx
+    inc bx
+    cmp bx,[BufferEnd]
+    jb NotEnd
+    mov bx,[BufferStart]
+    NotEnd:
+    mov [BufferHead],bx
     ret
 .endproc

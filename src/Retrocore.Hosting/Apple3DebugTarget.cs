@@ -616,7 +616,8 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <remarks>
     ///  <para>
     ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped and has the source's bytes. A dump that
-    ///   differs, and a boot ROM whose source isn't there, have its symbol file's names. SOS's kernel,
+    ///   differs only in the copyright notice, and a boot ROM whose source isn't there, have the symbol file's names, and a
+    ///   source of the user's own comes before both. SOS's kernel,
     ///   <c>Sos/SosKernel.asm</c>, 1.3, 1.1 of either date or 1.0, applies wherever memory holds its bytes: the loader
     ///   and INIT while they run, and the rest of the kernel in the system bank once the loader has moved it there.
     ///   Business BASIC's interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.0, 1.1, 1.2 or 1.3, applies where

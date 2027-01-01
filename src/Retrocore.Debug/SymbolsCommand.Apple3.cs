@@ -20,6 +20,9 @@ internal static partial class SymbolsCommand
             Include = ("Apple3Equates.asm", "../Apple3Equates.asm"),
             HasLineComments = true,
             HasIndexBases = true,
+
+            // The denibblizing table's start less its first index, which is an instruction's address.
+            Elsewhere = ["DNIBL"],
             Historical = IndexedLocations(["ADR", "CSSTV", "PCH", "ROWTEMP", "SCRNLOC"], bootRom),
 
             // The copyright notice, mostly behind the VIAs, in which dumps differ.

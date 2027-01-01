@@ -14,6 +14,7 @@
 ; equate: BNKSW
 ; equate: CB2CTRL
 ; equate: CB2INT
+; equate: DNIBL
 ; equate: DPCR
 ; equate: ENVIRON
 ; equate: INTERUPT

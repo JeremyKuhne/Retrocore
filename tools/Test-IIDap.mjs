@@ -57,7 +57,7 @@ try {
 
     // The AppleSoft firmware card goes in slot 0 while running.
     const changed = await request("retro/hardware", { id: "slot0", action: "addFirmwareCard" });
-    assert.equal(changed.hardware.find(row => row.id === "slot0").value, "AppleSoft firmware card (on)");
+    assert.equal(changed.hardware.find(row => row.id === "slot0").value, "Applesoft firmware card (on)");
     // The program's document is named for the BASIC in memory now, so its stops open the right editor.
     let named = await document();
     for (const end = performance.now() + 5000; named.endsWith("integer.bas") && performance.now() < end;) {

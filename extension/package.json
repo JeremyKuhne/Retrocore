@@ -132,7 +132,7 @@
       {
         "id": "retrocore-applesoft",
         "aliases": [
-          "AppleSoft BASIC",
+          "Applesoft BASIC",
           "applesoft"
         ],
         "extensions": [
@@ -4887,7 +4887,7 @@
                   "The original (unenhanced) Apple IIe: an NMOS 6502.",
                   "The Apple IIc: a 65C02, 128 KB, two serial ports, a mouse or joystick port and the built-in 5.25-inch drive, with no slots (see romVersion for its ROMs).",
                   "The Apple IIc Plus: a IIc with a 3.5-inch drive built in and an accelerator that runs its 65C02 at 4 MHz.",
-                  "The Apple II Plus: AppleSoft and the Autostart Monitor, an NMOS 6502, 48 KB and a language card in slot 0.",
+                  "The Apple II Plus: Applesoft and the Autostart Monitor, an NMOS 6502, 48 KB and a language card in slot 0.",
                   "The Apple II: Integer BASIC and the original Monitor (or, with monitor autostart, the Autostart Monitor), an NMOS 6502 and 48 KB.",
                   "The Apple III.",
                   "The Apple III Plus of 1983: an Apple III whose video can be interlaced.",
@@ -4997,7 +4997,7 @@
                 ],
                 "enumDescriptions": [
                   "A language card: 16 KB of RAM at $D000-$FFFF, which DOS 3.3 loads the other BASIC into. The II Plus's default.",
-                  "A firmware card with the other model's BASIC and Monitor in ROM: AppleSoft on a II, Integer BASIC on a II Plus. $C080 selects it and $C081 the board's ROM, as DOS 3.3's FP and INT do.",
+                  "A firmware card with the other model's BASIC and Monitor in ROM: Applesoft on a II, Integer BASIC on a II Plus. $C080 selects it and $C081 the board's ROM, as DOS 3.3's FP and INT do.",
                   "Nothing. The II's default."
                 ],
                 "description": "Apple II and II Plus: the card in slot 0. The IIe's language card is built in."

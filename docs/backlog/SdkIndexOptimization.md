@@ -9,7 +9,7 @@ round starts from evidence.
 ## How it is measured
 
 - **Benchmark:** `SdkIndexBenchmarks` in `tests/Retrocore.Perf`. `Index` builds the index as `SdkIndex` does, every
-  root or AppleSoft's alone; `Assemble` is the assembly and analysis without parsing the documentation. Its cleanup
+  root or Applesoft's alone; `Assemble` is the assembly and analysis without parsing the documentation. Its cleanup
   checks each root's success, resolved symbols and topic count against setup.
 
   ```powershell
@@ -56,7 +56,7 @@ images and source maps. Measure again before choosing a candidate.
   (any, once types are declared) with an upper-cased copy of that; `ExpandCa65Functions` copies the name before each `(`.
 - **The rest of macro expansion**: each invocation's argument list, parameter dictionary and a location for every
   body line, and `Emit`.
-- **Shared files preprocessed per root.** AppleSoft and each PET BASIC root preprocess the shared BASIC sources again;
+- **Shared files preprocessed per root.** Applesoft and each PET BASIC root preprocess the shared BASIC sources again;
   the result depends on each root's definitions and branches.
 
 Touki is already a dependency of the assembler. The source generator compiles the assembler's and documentation's

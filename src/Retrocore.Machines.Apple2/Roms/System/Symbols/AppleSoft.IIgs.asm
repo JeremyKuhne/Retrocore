@@ -35,7 +35,7 @@
 ; data: $F5B2-$F5CA
 ; data: $F6F6-$F6FD
 ; data: $F7D1-$F7D1
-;; The names of the Apple IIgs's AppleSoft II, $D000-$F7FF
+;; The names of the Apple IIgs's Applesoft II, $D000-$F7FF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
 ;; ROM comes from a file, or from a full source where there is one.

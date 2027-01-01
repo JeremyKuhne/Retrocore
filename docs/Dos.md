@@ -132,7 +132,7 @@ order (`.dsk`, `.do`) store sectors in DOS's numbering.
 | Track 17, sectors 15 down to 1 | The catalog: a chain of sectors, each with seven file entries |
 | Everywhere else | Files |
 
-A catalog entry gives a file's type (text, Integer BASIC, AppleSoft, binary, and a few rarer ones; the top bit
+A catalog entry gives a file's type (text, Integer BASIC, Applesoft, binary, and a few rarer ones; the top bit
 marks it locked), its name (30 characters), its length in sectors, and the track and sector of its
 track/sector list. That list is a chain of sectors holding the track and sector of each of the file's data
 sectors, 122 to a list sector.
@@ -181,7 +181,7 @@ changes. The rest differs:
 `DosDisk` in `Retrocore.Media` builds DOS disk images: `Dos33Tracks` and `Dos32Tracks` place a DOS memory image on
 tracks 0 to 2 as INIT or a System Master does, and `Create` adds an initialized VTOC and catalog on track 17 and the
 files, each with its track/sector list. `DosFile` makes files as DOS stores them: binary (address and length first),
-AppleSoft and Integer BASIC (length first) and text. A 16-sector image comes out in DOS order (`.dsk`, `.do`),
+Applesoft and Integer BASIC (length first) and text. A 16-sector image comes out in DOS order (`.dsk`, `.do`),
 which `SectorDiskConverter.Convert` turns into a disk; a 13-sector one in sector order (`.d13`), which
 `SectorDiskConverter.ConvertThirteenSector` turns into 5-and-3 nibbles. `DosDiskTests` boots disks built both
 ways, for both years, and runs a HELLO that BRUNs a binary.
@@ -189,9 +189,9 @@ ways, for both years, and runs a HELLO that BRUNs a binary.
 Two front ends use it:
 
 - **`tools/DosDisk`**, a command-line tool, assembles DOS from the sources beside it and writes a `.dsk`, `.do`
-  or `.woz` image. Files come from a folder: `NAME.bas` is an AppleSoft listing it tokenizes, `NAME.txt` a text
+  or `.woz` image. Files come from a folder: `NAME.bas` is an Applesoft listing it tokenizes, `NAME.txt` a text
   file, and `NAME#TTAAAA` a file named in CiderPress II's style, with its ProDOS type and auxiliary type (04
-  text, FA Integer BASIC, FC AppleSoft, 06 binary at address AAAA). `--run NAME` writes a HELLO that runs it;
+  text, FA Integer BASIC, FC Applesoft, 06 binary at address AAAA). `--run NAME` writes a HELLO that runs it;
   `--master` writes the master's relocatable DOS; `--year 1980` the 1980 DOS.
 
   ```text

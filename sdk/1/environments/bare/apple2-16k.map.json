@@ -13,6 +13,6 @@
     { "start": "$0400", "end": "$07FF", "why": "text and lo-res page 1, the screen, with the screen holes the cards use", "writable": true },
     { "start": "$4000", "end": "$BFFF", "why": "addresses with no RAM, as the machine has 16K" },
     { "start": "$C000", "end": "$CFFF", "why": "the soft switches, the I/O and the slots' ROMs", "writable": true },
-    { "start": "$D000", "end": "$FFFF", "why": "the ROMs: AppleSoft, or Integer BASIC on the Apple II, and the Monitor" }
+    { "start": "$D000", "end": "$FFFF", "why": "the ROMs: Applesoft, or Integer BASIC on the Apple II, and the Monitor" }
   ]
 }

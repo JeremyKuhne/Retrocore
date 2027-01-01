@@ -55,7 +55,7 @@ internal sealed class AppleSoftDialect : BasicDialect
     public override string Name => "applesoft";
 
     /// <inheritdoc/>
-    public override string DisplayName => _fold ? "AppleSoft" : "AppleSoft (original IIe)";
+    public override string DisplayName => _fold ? "Applesoft" : "Applesoft (original IIe)";
 
     /// <inheritdoc/>
     public override IReadOnlyList<string> Keywords => s_keywords;

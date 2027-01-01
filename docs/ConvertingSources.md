@@ -112,7 +112,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
 
 - **Rename everything to the style**, even an Apple name that already reads well (`HOME` becomes `Home`), so a
   source reads one way; the old name goes in `Also:`. Names a source defines for another source not yet converted
-  (DOS's equates for the BASICs, the firmware's for AppleSoft's page zero) keep that source's names until it is
+  (DOS's equates for the BASICs, the firmware's for Applesoft's page zero) keep that source's names until it is
   converted.
 - **Same job, same name** across models and versions (the original and Enhanced IIe, DOS 3.3 and 3.2); each
   definition carries its lineage's historical names (below), and the tools resolve an old name to the definition
@@ -168,7 +168,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
       ;; Applies `NOT` to <Fac>.
       ;;
       ;; Where `bitwiseNot` is 1 (the PET), the result is the signed 16-bit complement of the integer; where it is 0
-      ;; (AppleSoft), it is 1 for zero and 0 otherwise.
+      ;; (Applesoft), it is 1 for zero and 0 otherwise.
       ;; In: Fac = the operand
       ;; Out: Fac = numeric result
       ;; Errors: ILLEGAL QUANTITY where `bitwiseNot` is 1 and the operand is outside -32768 to 32767
@@ -226,7 +226,7 @@ These held across the Monitor, IIeEquates, the IIe firmware and DOS; the logs sa
 
 ## Code several sources share
 
-Microsoft's 6502 BASIC is the first source whose code several vendors inherited: AppleSoft and PET BASIC 1, 2 and
+Microsoft's 6502 BASIC is the first source whose code several vendors inherited: Applesoft and PET BASIC 1, 2 and
 4 are built from the shared modules in
 [Microsoft6502Basic](../src/Retrocore.Basic/Roms/Microsoft6502Basic) and each vendor's own files. A source with a
 common ancestor follows these rules.
@@ -254,7 +254,7 @@ common ancestor follows these rules.
   [BasicWorkspaceConversionTests](../tests/Retrocore.Tests/BasicWorkspaceConversionTests.cs).
 - **On a definition only one vendor's builds assemble, the lineage stays within that vendor's line.** A routine
   every PET build has, even in two versions, cites the whole PET line, but not Apple's documents: BASIC 4's string
-  allocator doesn't cite AppleSoft's ASTIL for GETSPA. Where a routine has two versions that are different code
+  allocator doesn't cite Applesoft's ASTIL for GETSPA. Where a routine has two versions that are different code
   (BASIC's two string allocators and two collectors), the routine's own name still cites the whole line (GETSPA,
   GARBA2), but the labels inside each version cite only the documents of the builds that have it (Basic.md, E4 and
   E8a).
@@ -302,7 +302,7 @@ cover the rest.
 Load the assembled bytes, prepare memory and registers as the routine's `In:` says, run that one routine until it
 returns or reaches an error exit, and assert its documented `Out:` and `Keeps:`, error exits included. Use them for
 routines whose contract a boot doesn't exercise: a debugger run checks only the paths it takes. From
-[BasicExpressionRoutineTests](../tests/Retrocore.Tests/BasicExpressionRoutineTests.cs), run in AppleSoft and PET
+[BasicExpressionRoutineTests](../tests/Retrocore.Tests/BasicExpressionRoutineTests.cs), run in Applesoft and PET
 BASIC 4:
 
 ```csharp
@@ -374,7 +374,7 @@ Run these by script after every change, rather than by eye:
 - **Links per build**: a link in a comment must name a definition in every build that assembles the comment. A check
   that resolves a conditional source's links against all its builds at once can accept a definition some builds lack, so
   check each build; [BuildLinkTests](../tests/Retrocore.Tests/BuildLinkTests.cs) does for the twelve BASIC builds
-  (AppleSoft's three, the PET's five, the VIC-20's one and the 64's three) and the VIC-20 kernal's two.
+  (Applesoft's three, the PET's five, the VIC-20's one and the 64's three) and the VIC-20 kernal's two.
 - **Citations**: every key in the bibliography, every name in the document it cites, and each lineage complete
   (`FirmwareLineagesCiteBothListings` and `DosLineagesCiteBothVersions` in
   [ConvertedSourceTests](../tests/Retrocore.Tests/ConvertedSourceTests.cs), the conversion tests above, and

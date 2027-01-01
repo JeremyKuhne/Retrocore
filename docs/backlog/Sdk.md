@@ -39,7 +39,7 @@ Within a major the SDK only adds, so none of this is needed until something has 
   file as its loader would. It only builds now.
 - **The bare Apple III** shows no text until a program loads a character set, so the adventure's `apple3` target builds
   but is not played. It is played under SOS.
-- **ProDOS's BASIC form** has the system form's zero page in its map, not yet checked against AppleSoft's use of it.
+- **ProDOS's BASIC form** has the system form's zero page in its map, not yet checked against Applesoft's use of it.
 
 ## Headers and languages
 

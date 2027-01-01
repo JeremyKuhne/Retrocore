@@ -78,7 +78,7 @@ The current numbers, the headroom and every candidate tried, kept or rejected, a
 [docs/CoreOptimization.md](../../../docs/CoreOptimization.md). Add to it as the experiment ledger
 when you try something, and quote the before number you measured yourself, on this machine, in the same harness.
 For the 6502, use Klaus's `6502_functional_test.bin` below about 90 M cycles (it then sits in its success loop),
-and for a machine loop, the IIe running an AppleSoft program.
+and for a machine loop, the IIe running an Applesoft program.
 
 ## Measuring on this machine
 

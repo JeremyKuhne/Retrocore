@@ -350,7 +350,7 @@ public sealed class BbcBasicDialectTests
 
         // AppleSoft still warns of a word it lacks wherever it is, as it reads the name by its first two letters.
         BasicSource appleSoft = BasicSource.Analyze("10 X=ELSE\n", BasicDialect.AppleSoft);
-        appleSoft.Diagnostics.Select(diagnostic => diagnostic.Message).Should().Contain("AppleSoft has no ELSE; it reads it as the variable EL.");
+        appleSoft.Diagnostics.Select(diagnostic => diagnostic.Message).Should().Contain("Applesoft has no ELSE; it reads it as the variable EL.");
     }
 
     /// <summary>

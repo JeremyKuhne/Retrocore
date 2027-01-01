@@ -107,7 +107,7 @@ internal sealed partial class Apple2gsDebugTarget
 
     /// <inheritdoc/>
     public override string? BasicAwayMessage =>
-        BasicPagedIn ? null : "AppleSoft is switched out: another program is running in the language card's RAM.";
+        BasicPagedIn ? null : "Applesoft is switched out: another program is running in the language card's RAM.";
 
     /// <inheritdoc/>
     /// <remarks>

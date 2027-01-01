@@ -484,7 +484,7 @@ const locomotiveBasic = [...locomotiveWords.map(match => match[1]), "+", "-", "*
 const locomotiveFunctions = locomotiveWords.filter(match => parseInt(match[2], 16) < 0x80).map(match => match[1]);
 const union = [...appleSoft, ...level2.filter(word => !appleSoft.includes(word))];
 const outputs = [
-    ["applesoft.tmLanguage.json", grammar("applesoft", "AppleSoft BASIC", appleSoft)],
+    ["applesoft.tmLanguage.json", grammar("applesoft", "Applesoft BASIC", appleSoft)],
     ["level2.tmLanguage.json", grammar("level2", "Level II BASIC", level2)],
     ["level1.tmLanguage.json", grammar("level1", "Level I BASIC", level1, { names: "[A-Za-z]\\$?", wholeLineData: true, abbreviated: abbreviations(level1) })],
     ["integer.tmLanguage.json", grammar("integer", "Integer BASIC", integer, { names: "[A-Za-z][A-Za-z0-9]*\\$?" })],
@@ -514,5 +514,5 @@ for (const [file, content] of outputs) {
     const output = resolve(extension, "syntaxes", file);
     writeGenerated(output, JSON.stringify(content, null, 2) + "\n", `${file} is stale. Run npm run generate:grammar.`);
 }
-console.log(`BASIC grammars: ${appleSoft.length} AppleSoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
+console.log(`BASIC grammars: ${appleSoft.length} Applesoft, ${level2.length} Level II, ${level1.length} Level I, ${integer.length} Integer BASIC, `
     + `${business.length} Business BASIC, ${colorBasic.length} Color BASIC, ${dragonBasic.length} Dragon BASIC, ${mbasic.length} MBASIC, ${model100.length} Model 100 BASIC, ${petBasic.length} PET BASIC, ${basic7.length} BASIC 7.0, ${bbcBasic.words.length} BBC BASIC, ${atari.length} Atari BASIC, ${smartBasic.length} SmartBASIC, ${tiBasic.length} TI BASIC, ${tiExtendedBasic.length} TI Extended BASIC, ${altair4K.length} Altair 4K BASIC, ${altair8K.length} Altair 8K BASIC, ${altairExtended.length} Altair Extended BASIC, ${altairDisk.length} Altair Disk Extended BASIC, ${msxBasic.length} MSX BASIC, ${spectrumBasic.length} Spectrum BASIC, ${zx81Basic.length} ZX81 BASIC and ${locomotiveBasic.length} Locomotive BASIC reserved words.`);

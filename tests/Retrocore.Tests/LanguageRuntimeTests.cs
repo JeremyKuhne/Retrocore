@@ -26,7 +26,7 @@ public sealed class LanguageRuntimeTests
         IBasicRuntime basic = target.Runtimes[0].Should().BeAssignableTo<IBasicRuntime>().Subject;
         basic.Language.Should().Be("basic");
         basic.Dialect.Should().BeSameAs(target.Basic);
-        basic.Name.Should().Be("AppleSoft");
+        basic.Name.Should().Be("Applesoft");
         basic.Host.Should().BeSameAs(target);
         basic.Reads.Should().ContainSingle().Which.Should().BeSameAs(target.Memory);
         basic.Active.Should().BeTrue();

@@ -12,7 +12,7 @@ with MAME.
 
 **Retrocore: Start Machine…** in the editor lists it as Apple IIgs (ROM 01) and Apple IIgs (ROM 03), and Start Machine
 in the desktop app as Apple IIgs, with a button for each ROM. They start as they are or with a disk, and in the editor
-with a source, a binary program or an AppleSoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
+with a source, a binary program or an Applesoft program too. A launch configuration with `"machine": "apple2gs"` does the same:
 
 ```json
 {
@@ -113,9 +113,9 @@ and sets its button with `pressed`.
   `slot5disk35d1`. Its own 65C02 isn't a thread here, as it is on the [Apple II](Apple2.md#apples-card-in-full). A
   3.5-inch disk that the machine ejects is kept for you to save.
 
-## AppleSoft
+## Applesoft
 
-The SDK has the source of the ROM's AppleSoft II, which is the same in ROM 00, 01 and 03
+The SDK has the source of the ROM's Applesoft II, which is the same in ROM 00, 01 and 03
 ([`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) with `APPLE2GS` as 1), so the debugger
 has a BASIC thread, with breakpoints on lines and statements, steps, GOSUB frames, FOR loops, variables and errors, as
 on the [Apple II](Apple2.md), and stopping in the interpreter shows its source. A launch with `basic` loads a `.bas`
@@ -126,9 +126,9 @@ file and runs it:
 ```
 
 With no disk to start from, the firmware stops at **Check startup device!**, and the launch presses Control-Reset, which
-goes from there to AppleSoft. With a ProDOS 8 disk the program runs under BASIC.SYSTEM.
+goes from there to Applesoft. With a ProDOS 8 disk the program runs under BASIC.SYSTEM.
 
-It is the enhanced IIe's AppleSoft with two differences. With 80 columns and 80STORE on and annunciator 3 off, `GR`,
+It is the enhanced IIe's Applesoft with two differences. With 80 columns and 80STORE on and annunciator 3 off, `GR`,
 `PLOT`, `HLIN`, `VLIN` and `SCRN(` work in double low resolution, 80 columns across: `PR#3` and `POKE 49246,0` turn it
 on. `SCRN(` there loses the lowest bit of the color in an even column, so 9 reads as 8, and in ordinary low resolution
 it takes a column up to 79 too. And there is no cassette port: `LOAD`, `SAVE`, `STORE`, `RECALL` and `SHLOAD` jump to

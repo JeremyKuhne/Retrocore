@@ -371,7 +371,7 @@ What prints from each:
   screen, and `PRINT CHR$(9);"S"` the text one. The card sends text with the eighth bit clear.
   With a DMP-100, `PRINT CHR$(9);"K";` leaves out the card's line feeds after the lines that a program prints, though
   not after the text screen's.
-- **Apple IIgs.** `PR#1` from AppleSoft. Its characters have the eighth bit set, which is italics on an Epson
+- **Apple IIgs.** `PR#1` from Applesoft. Its characters have the eighth bit set, which is italics on an Epson
   and symbols on the Gemini-10X: `PRINT CHR$(27);"="` has the printer clear the bit. An ImageWriter ignores it, the
   DMP-100 passes over such characters, and the Microlines print block graphics for them.
 - **Macintosh.** Every program that prints, with Apple's ImageWriter driver ([Macintosh guide](Macintosh.md#printing)).
@@ -606,7 +606,7 @@ Technical Reference Manual*:
 - It says what it is when a program asks (`ESC ?`), by which the Macintosh's driver knows it.
 
 The first line is an inch from the top, as with the paper under its bail, and the Macintosh turns the paper back by
-about half an inch before it prints. From AppleSoft on an Apple IIgs, this prints in near letter quality and orange:
+about half an inch before it prints. From Applesoft on an Apple IIgs, this prints in near letter quality and orange:
 
 ```
 PR#1

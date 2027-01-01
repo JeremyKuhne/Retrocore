@@ -340,6 +340,8 @@ internal static class BuildCommand
         {
             // Target throws an invalid target's problem.
             1 => [named[0].Project.Target(named[0].Name)],
+            _ when given.Count == 0 => throw new ProjectException(
+                "There is no target to build: the project's are ROMs, which a machine that has them builds when it starts."),
             _ when name is null => throw new ProjectException($"Give --target name or --all; the targets are {names}."),
             0 => throw new ProjectException($"There is no target '{name}'; the targets are {names}."),
             _ => throw new ProjectException(

@@ -4,6 +4,7 @@
 
 using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
+using Retrocore.Hosting.Roms;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -334,6 +335,8 @@ internal sealed class RetrocoreProject
 
         foreach ((string targetName, JsonNode? target) in targets)
         {
+            // The ROM library builds these, not a machine's launch.
+            if (target.String("kind") == RomProject.RomKind) { continue; }
             project._names.Add(targetName);
             try
             {

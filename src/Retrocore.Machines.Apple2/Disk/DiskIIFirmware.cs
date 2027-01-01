@@ -67,7 +67,7 @@ public sealed class DiskIIFirmware
     /// <param name="dump">The dump.</param>
     /// <param name="address">The address on the sequencer's own pins.</param>
     /// <returns>The byte on the sequencer's own pins.</returns>
-    internal static byte FromBootSocket(ReadOnlySpan<byte> dump, int address)
+    public static byte FromBootSocket(ReadOnlySpan<byte> dump, int address)
     {
         int value = dump[(address & 0x5F) | ((address >> 2) & 0x20) | ((address << 2) & 0x80)];
         int next = value >> 4;

@@ -119,8 +119,61 @@
           "minProperties": 1,
           "description": "The project's targets by name. The name also names the target's output folders.",
           "propertyNames": { "pattern": "^(?!\\.\\.?$)[A-Za-z0-9._-]+$" },
-          "additionalProperties": { "$ref": "#/definitions/target" }
+          "additionalProperties": {
+            "if": { "type": "object", "required": ["kind"] },
+            "then": { "$ref": "#/definitions/romTarget" },
+            "else": { "$ref": "#/definitions/target" }
+          }
         }
+      }
+    },
+    "romTarget": {
+      "type": "object",
+      "description": "A ROM that the folder's sources build, for the ROM library: with the folder in the list that ROMs are looked for in, a machine can have it in a socket. A source that isn't in the folder comes from Retrocore's SDK, so the folder needs only the files it changes, at the paths they have in the SDK.",
+      "required": ["kind", "fits", "sources"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["rom"], "description": "A ROM, and not a program for a machine." },
+        "title": { "type": "string", "minLength": 1, "description": "What the ROM is, as a machine's settings show it. The target's name by default." },
+        "description": { "type": "string", "description": "More about it." },
+        "fits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+          "description": "The sockets it is for, such as \"apple2-iie/ef\". The first gives the ROM's size and address unless the target does."
+        },
+        "cpu": { "$ref": "#/definitions/cpu", "description": "The CPU the sources start in. The project's by default." },
+        "address": { "$ref": "#/definitions/address", "description": "The address of the chip's first byte. The socket's by default." },
+        "size": { "type": "integer", "minimum": 1, "description": "The chip's size in bytes. The socket's by default." },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{64}$",
+          "description": "The SHA-256 of the finished ROM. With it, the folder supplies the ROM of that size and hash wherever a set has it, as long as the sources still build it."
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The sources, each assembled by itself. What they have at the chip's addresses is the ROM, and the rest is $FF.",
+          "items": {
+            "oneOf": [
+              { "type": "string", "minLength": 1, "description": "A file from the folder, or one in angle brackets from the SDK, such as \"<Roms/Apple2/AppleSoft/AppleSoft.asm>\"." },
+              {
+                "type": "object",
+                "required": ["path"],
+                "additionalProperties": false,
+                "properties": {
+                  "path": { "type": "string", "minLength": 1, "description": "A file from the folder, or one in angle brackets from the SDK." },
+                  "address": { "$ref": "#/definitions/address", "description": "Where it starts, for a source that doesn't say." },
+                  "dialect": {
+                    "enum": ["native", "ca65", "merlin", "macro10"],
+                    "description": "The file's dialect; native by default."
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "defines": { "$ref": "#/definitions/defines", "description": "Symbols the sources are given, over the project's." }
       }
     },
     "target": {

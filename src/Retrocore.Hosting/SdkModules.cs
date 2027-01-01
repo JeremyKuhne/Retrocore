@@ -652,6 +652,20 @@ internal static class SdkModules
     }
 
     /// <summary>
+    ///  Builds one of the Disk II controller's chips from its source.
+    /// </summary>
+    /// <param name="sectors">16 or 13.</param>
+    /// <param name="boot">Whether it is the boot ROM (P5) rather than the sequencer (P6).</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>Its 256 bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] AssembleDiskIIChip(int sectors, bool boot, string? directory = null) =>
+        AssembleDiskII(DiskIIPath($"{(boot ? "Boot" : "Sequencer")}{sectors}.asm", directory), boot ? DiskIIOrigin : 0)
+            .Sections[0]
+            .Bytes
+            .ToArray();
+
+    /// <summary>
     ///  Builds the EPROM of Apple's 3.5 controller (341-0438-A), from the source that assembles to the same bytes.
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>

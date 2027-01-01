@@ -245,6 +245,15 @@ the person decides. Stop, Restart and closing the app keep the changed disks and
 about what it cannot keep. Stop then says what it kept, with **Save All**, **Review** and **Discard**. After a run that
 did not end cleanly, the machine waits, off, with **Recover**, **Review** and **Discard**.
 
+**Several windows.** Each copy of the app that is open has a machine of its own. When the machine shown last is open in
+another window or in VS Code, a new window opens in the Machine Library instead, with the most recent quick start that
+is free, or a new one, behind it. The library marks a machine that another has as **open in another window**, and
+choosing it, or opening its file, brings that window forward (`WindowCaller`). One that VS Code has is marked the same
+way and does not open from the library. Its file, opened from outside the app, does, with a notice that its changed
+disks and tapes are lost unless they are saved before it stops. The recent images and what each drive held last are
+shared: each window adds its own changes to what the others saved. The places ROMs come from are shared too, and read
+again before each change.
+
 **Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
 folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
 The machine's **...** menu has **Check Out Disks...** for later. The file then names them relative to its folder, so the

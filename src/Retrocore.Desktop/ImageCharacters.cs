@@ -21,7 +21,7 @@ internal static class ImageCharacters
     internal static Task<MachineCharacters?> Of(MediaImage image, MachineSession session)
     {
         CatalogMachine? shown = session.CatalogMachine;
-        IReadOnlyList<string> folders = session.RomFolders;
+        IReadOnlyList<string> folders = [.. session.RomFolders];
 
         // The first time a machine is built for them, which takes a moment.
         return Task.Run(() =>

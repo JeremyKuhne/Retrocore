@@ -304,10 +304,12 @@ public sealed class DesktopRecoveryTests
             client.Request("launch", Launch(woz, settings));
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeTrue("the debug session has the journal");
 
-            using MachineSession second = Session(woz, settings);
+            // Its file, opened from outside the app, opens all the same, as no window of the app has it to show.
+            using MachineSession second = new(settings.Settings, settings.Machines, open: settings.Machines.MachineFile);
+            second.Host.SoundOn = false;
             second.Host.HasJournal.Should().BeFalse();
             second.KeepsChanges.Should().BeFalse("so Stop and closing ask about its changed disks");
-            second.Problems.Should().Contain(problem => problem.Contains("Another Retrocore session keeps this machine's recovery journal", StringComparison.Ordinal));
+            second.Problems.Should().Contain(problem => problem.Contains("This machine is also open in another window", StringComparison.Ordinal));
             second.Start();
             second.Host.HasJournal.Should().BeFalse();
             client.Request("disconnect", []);
@@ -577,6 +579,64 @@ public sealed class DesktopRecoveryTests
         Lock(session);
         session.Host.CheckpointNow();
         session.Host.Abandon();
+    }
+
+    /// <summary>
+    ///  A second window takes a machine of its own while the first has the last one, and neither's save loses the
+    ///  images, drives and folder of ES-DE that the other kept.
+    /// </summary>
+    [TestMethod]
+    public void SecondWindowHasItsOwnMachineAndKeepsTheFirstsLists()
+    {
+        DesktopUser user = Settings();
+        string Image(string name) => Path.Join(user.Places.LocalData, name);
+        using MachineSession first = new(user.Settings, user.Machines, named: IIPlus());
+        string firstFile = first.MachineFile ?? throw new InvalidOperationException("No machine shown.");
+        using MachineSession second = new(user.Settings, user.Machines);
+        second.MachineFile.Should().NotBe(firstFile);
+        second.Host.HasJournal.Should().BeTrue();
+        MachineSession.ElsewhereId(firstFile).Should().Be(first.Id);
+        second.ElsewhereIn(second.ListMachines()).Should().Equal(first.Id);
+        user.Machines.MachineFile.Should().Be(second.MachineFile);
+        user.Machines.SetAside.Should().Equal([firstFile], "what it may keep as it closes is still offered");
+
+        first.AddRecentImage(Image("one.dsk"));
+        second.AddRecentImage(Image("two.dsk"));
+        first.AddRecentImage(Image("three.dsk"));
+        user.Machines.RecentImages.Should().Equal(Image("three.dsk"), Image("two.dsk"), Image("one.dsk"));
+        user.Machines.MachineFile.Should().Be(firstFile);
+        user.Machines.SetAside.Should().Equal(second.MachineFile);
+
+        DesktopMachines one = user.Machines;
+        DesktopMachines other = user.Machines;
+        one.LastMedia.Remember("a", "s6d1", Image("one.dsk"));
+        one.Save(user.Machines).Should().BeTrue();
+        other.LastMedia.Remember("b", "s6d1", Image("two.dsk"));
+        other.Save(user.Machines).Should().BeTrue();
+        user.Machines.LastMedia.Paths().Should().Equal(Image("two.dsk"), Image("one.dsk"));
+
+        DesktopMachines launcher = DesktopMachines.ForLauncher(user.Places);
+        other.EsDeFolder = Image("es-de");
+        other.Save(user.Machines).Should().BeTrue();
+        launcher.Save(user.Machines).Should().BeTrue();
+        user.Machines.EsDeFolder.Should().Be(Image("es-de"));
+    }
+
+    /// <summary>
+    ///  A copy of the machine shown has its id and its journal, so the one it was copied from is not set aside for it.
+    /// </summary>
+    [TestMethod]
+    public void CopyOfTheMachineShownDoesNotSetItAside()
+    {
+        DesktopUser user = Settings();
+        using MachineSession session = new(user.Settings, user.Machines, named: IIPlus());
+        string shown = session.MachineFile ?? throw new InvalidOperationException("No machine shown.");
+        string copy = Path.Join(Directory.CreateDirectory(Path.Join(user.Places.LocalData, "Copy")).FullName, Path.GetFileName(shown));
+        File.Copy(shown, copy);
+        session.Show(copy);
+        session.Host.HasJournal.Should().BeTrue();
+        user.Machines.MachineFile.Should().Be(copy);
+        user.Machines.SetAside.Should().BeEmpty();
     }
 
     // The app's machine, the one it showed last, or an enhanced IIe with the WOZ in its first drive, made a quick start,

@@ -184,8 +184,9 @@ $env:RETROCORE_DAP_HOST = "$PWD\artifacts\aot\Retrocore.Debug.exe"; node tools/T
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
-[`desktop.yml`](../.github/workflows/desktop.yml), started by hand, builds that on GitHub into a zip that needs no .NET
-installed, with the [LaunchBox plugin](Desktop.md#launchbox). It publishes the zip as a release only when told to.
+[`desktop.yml`](../.github/workflows/desktop.yml), started by hand, builds that on GitHub into a zip and an
+[installer](Desktop.md#updates) that need no .NET installed, with the [LaunchBox plugin](Desktop.md#launchbox). It
+publishes them as a release only when told to.
 
 The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other
 machines ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set

@@ -183,7 +183,7 @@ public class BbcClockTraceTests
     /// <summary>
     ///  Matches the hash of the interrupts in each cycle and the rest at uneven times, as when every device runs, or the
     ///  video is drawn, on every cycle. The hashes were recorded so at ff7d80301, and again as the 6522, the 6845 and the
-    ///  ULA changed to do what was measured.
+    ///  ULA changed to do what was measured, and as the beam's row came to show the last frame from the beam on.
     /// </summary>
     /// <param name="mode">The screen mode.</param>
     /// <param name="model">The model.</param>
@@ -191,13 +191,13 @@ public class BbcClockTraceTests
     ///  The trace's hash, of a picture that is drawn as it is asked for or on every cycle.
     /// </param>
     [TestMethod]
-    [DataRow(0, BbcModel.ModelB, "51EDE753339B89F4")]
-    [DataRow(2, BbcModel.ModelB, "460E0BE8BAA8E982")]
-    [DataRow(3, BbcModel.ModelB, "5D14AC27229D7897")]
-    [DataRow(4, BbcModel.ModelA, "F980AF40AB573D59")]
-    [DataRow(5, BbcModel.ModelB, "37B28BE7CEF79CAA")]
-    [DataRow(7, BbcModel.ModelA, "E514485038DE6FD5")]
-    [DataRow(7, BbcModel.ModelB, "2353167FE3ACD8BC")]
+    [DataRow(0, BbcModel.ModelB, "8A2B9E1C4FB69457")]
+    [DataRow(2, BbcModel.ModelB, "1717C6AD3BC97C36")]
+    [DataRow(3, BbcModel.ModelB, "0F9138C8ACA2D966")]
+    [DataRow(4, BbcModel.ModelA, "619EDC4AD3D55FF7")]
+    [DataRow(5, BbcModel.ModelB, "947713A006567E62")]
+    [DataRow(7, BbcModel.ModelA, "216947C865AF4555")]
+    [DataRow(7, BbcModel.ModelB, "14B1E61E26D3EED2")]
     public void ClockTrace(int mode, BbcModel model, string expected)
     {
         Parallel.For(0, 2, watched => Trace(mode, model, watched != 0).Should().Be(expected));

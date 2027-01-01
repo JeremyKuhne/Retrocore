@@ -578,16 +578,16 @@ public class BbcMachineTests
     /// <param name="raster">The last raster line of each character row.</param>
     /// <param name="expected">The combined frame hash prefix.</param>
     [TestMethod]
-    [DataRow(0xFC, 7, "2336EDBA15BA5B2427A61B6302B2613FF7173A47", DisplayName = "Mode 0")]
-    [DataRow(0xF8, 7, "E9D1D5F791314106EC99BBC4531C04390795D77E", DisplayName = "Mode 1")]
-    [DataRow(0xF4, 7, "EB6D34AEEBFD7DC2BA6E13E465AFFABF7641A2ED", DisplayName = "Mode 2")]
-    [DataRow(0xFC, 9, "4183EDABBACE4BDD3E85E9E2FA3158A99D822431", DisplayName = "Mode 3")]
-    [DataRow(0xE8, 7, "AE081DEA9FAD44E60252F3B2130964A8BCA174FF", DisplayName = "Mode 4")]
-    [DataRow(0xE4, 7, "3C77C41A7A15B6F8AAF412CCA19256154CB4AA87", DisplayName = "Mode 5")]
-    [DataRow(0xE8, 9, "BB907911A8004170374AD1605CB7D53BED86CF4B", DisplayName = "Mode 6")]
-    [DataRow(0xEB, 18, "4A03953C80B208808121A798D636500E3E313407", DisplayName = "Mode 7")]
-    [DataRow(0xFB, 18, "A53A1B76766EF93A45699BD373F336D0C5FA6124", DisplayName = "Fast teletext")]
-    [DataRow(0xE0, 7, "17E559F11DA40527853F01303D3E1009921FDB92", DisplayName = "2 MHz pixel clock")]
+    [DataRow(0xFC, 7, "A5FD9D55523D1A18566304ED8A8015AA3D7C9C57", DisplayName = "Mode 0")]
+    [DataRow(0xF8, 7, "EBB6FF6CA67FD8A14B19F78BC04EC0358532C7A0", DisplayName = "Mode 1")]
+    [DataRow(0xF4, 7, "E09A5DA75B6E41D76C4468C00345A30E143A0ABD", DisplayName = "Mode 2")]
+    [DataRow(0xFC, 9, "F9AD1B156683C0D312FBF15DF8A15840834A5255", DisplayName = "Mode 3")]
+    [DataRow(0xE8, 7, "E72A7261959BA94AB5B439430F88B61D30C5EFFE", DisplayName = "Mode 4")]
+    [DataRow(0xE4, 7, "8698F03E629CEBFD8479D781B362FD5992FD8114", DisplayName = "Mode 5")]
+    [DataRow(0xE8, 9, "4672595A3C57D6C5C71525753FB4F4B44D4678E0", DisplayName = "Mode 6")]
+    [DataRow(0xEB, 18, "FDAA9B9F54F62FC9CB7A7CA5BB6A752483A18AF0", DisplayName = "Mode 7")]
+    [DataRow(0xFB, 18, "ECDDC158E18C02DC3EE2D32EC085E1564E448EAE", DisplayName = "Fast teletext")]
+    [DataRow(0xE0, 7, "7C7CBA3FC9D931CC74C75654FF6507025F5336DD", DisplayName = "2 MHz pixel clock")]
     public void FramePixelsMatchBeforeAndAfterMidlineChanges(int control, int raster, string expected)
     {
         byte[] ram = new byte[0x8000];
@@ -625,7 +625,7 @@ public class BbcMachineTests
         }
 
         // Golden bytes come from the scalar renderer, before specializing character drawing, but for the halves of
-        // characters in which the ULA is written, and mode 7's added line.
+        // characters in which the ULA is written, mode 7's added line, and the last frame's pixels from the beam on.
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] frame = video.RenderBitmap();
         hash.AppendData(frame);
@@ -666,6 +666,56 @@ public class BbcMachineTests
         video.Render(frame, scanned: true);
         hash.AppendData(frame);
         Convert.ToHexString(hash.GetHashAndReset().AsSpan(0, 20)).Should().Be(expected);
+    }
+
+    /// <summary>
+    ///  A picture that doesn't change looks the same wherever the beam is: the line that the beam is on shows the last
+    ///  frame's pixels from there on.
+    /// </summary>
+    /// <param name="control">The ULA control byte.</param>
+    /// <param name="interlace">R8.</param>
+    [TestMethod]
+    [DataRow(0xF4, 0x01, DisplayName = "Mode 2, interlaced")]
+    [DataRow(0xF4, 0x00, DisplayName = "Mode 2")]
+    [DataRow(0xE4, 0x01, DisplayName = "Mode 5, interlaced")]
+    [DataRow(0xEB, 0x93, DisplayName = "Mode 7")]
+    public void SteadyPictureHasNoGapAtTheBeam(int control, int interlace)
+    {
+        byte[] ram = new byte[0x8000];
+        byte[] rom = new byte[960];
+        ram.AsSpan().Fill(0x21);
+        rom.AsSpan().Fill(0x1F);
+        BbcVideo video = new(ram, rom);
+        video.Write(0, (byte)control);
+        for (int index = 0; index < 16; index++) { video.Write(1, (byte)((index << 4) | (index & 1))); }
+        bool fast = video.FastClock;
+        ReadOnlySpan<byte> registers = video.Teletext
+            ? [63, 40, 51, 0x24, 30, 2, 25, 27, (byte)interlace, 18, 0x20, 0, 0x28, 0]
+            : [(byte)(fast ? 127 : 63), (byte)(fast ? 80 : 40), (byte)(fast ? 98 : 49), (byte)(fast ? 0x28 : 0x24),
+                38, 0, 32, 34, (byte)interlace, 7, 0x20, 0, 0x06, 0];
+
+        for (int register = 0; register < registers.Length; register++)
+        {
+            video.Crtc.Write(0, (byte)register);
+            video.Crtc.Write(1, registers[register]);
+        }
+
+        int cycle = 0;
+        Run(BbcTiming.CyclesPerFrame * 6);
+        byte[] settled = video.RenderBitmap();
+        MemoryMarshal.Cast<byte, uint>(settled).Count(BbcVideo.BlackRgba).Should().BeLessThan(BbcVideo.FrameWidth * BbcVideo.FrameHeight);
+
+        // Two fields, at places all along the lines.
+        for (int place = 0; place < 80; place++)
+        {
+            Run(1013);
+            video.RenderBitmap().AsSpan().SequenceEqual(settled).Should().BeTrue($"cycle {cycle} shows the same picture");
+        }
+
+        void Run(int cycles)
+        {
+            for (int end = cycle + cycles; cycle < end; cycle++) { video.Advance((cycle & 1) != 0); }
+        }
     }
 
     /// <summary>

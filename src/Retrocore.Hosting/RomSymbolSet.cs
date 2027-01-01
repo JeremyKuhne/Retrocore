@@ -42,6 +42,7 @@ internal sealed record RomSymbolSet(
         Tandy1000SdkModules.Symbols,
         Ti99SdkModules.Symbols,
         Apple1SdkModules.Symbols,
+        Apple3SdkModules.Symbols,
         Osi400SdkModules.Symbols,
         BbcSdkModules.Symbols,
         AtariSdkModules.Symbols,

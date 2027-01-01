@@ -26,7 +26,7 @@ configuration names it with `"machine": "apple3"`:
 | `interlace` | The Apple III Plus's interlace switch, `false` by default. |
 | `ramKilobytes` | 128, 256 (the default) or 512 (third-party upgrades). |
 | `disks` | Images for .D1, the built-in drive, then the external .D2-.D4: DOS-order (`.dsk`, `.do`), ProDOS-order (`.po`), WOZ or `.nib`, or [flux captures](DiskImages.md#flux-captures). Disks load with their images' locks ([the default lock](Devices.md#the-default-lock)); the machine writes an unlocked one in memory, and **Save** saves it. |
-| `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs without `BootRom.asm`'s source, and the Machine view's ROM row says so. |
+| `roms` | `auto` (the default): MAME's `apple3` set when it is found, else the SDK's build of the same chip; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. A dump whose bytes differ from the build, as MAME's archived sets do at `$FFC0-$FFEF`, runs with the ROM's symbols in place of `BootRom.asm`'s source, and the Machine view's ROM row says so. |
 | `romDirectory` | MAME's `apple3` set (`apple3.rom`, and `341-0028-a.rom` where it is there), else `RETROCORE_APPLE3_ROMS`, else the cache's `apple3-roms/mame/apple3` when the set loads from it. Without it the ROM comes from the SDK, and the Machine view's ROM row says so. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `sound` | `speaker` (the default) or `off`. |
@@ -195,6 +195,14 @@ The Apple III debugs as the Apple II does: source breakpoints, the call stack, s
 source, [`BootRom.asm`](../src/Retrocore.Machines.Apple3/Roms/BootRom.asm), is a ROM module, so a breakpoint in it stops
 there. Its hardware names are in [`Apple3Equates.asm`](../src/Retrocore.Machines.Apple3/Roms/Apple3Equates.asm), and SOS's entry points for drivers in
 [`SosEntries.asm`](../src/Retrocore.Machines.Apple3/Roms/Sos/SosEntries.asm).
+
+The boot ROM also has a symbol file, [`BootRom.Apple3.asm`](../src/Retrocore.Machines.Apple3/Roms/Symbols/BootRom.Apple3.asm),
+which the debugger and the editor use when the source isn't there, and the debugger also for a dump that differs from
+the source only in the copyright notice at `$FFC0-$FFEF`, as MAME's archived sets do.
+[The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how symbol files work and where a source of your
+own goes: here it is `BootRom.asm` in `Sdk\Roms\Apple3` in Retrocore's data folder. `Apple3Equates.asm` stays, as the symbol
+file includes it. `Retrocore.Debug --symbols apple3 <folder>` makes the file again after a change to the source. SOS, its
+drivers and Business BASIC come from disks and have no symbol files.
 
 Memory references can name a bank:
 

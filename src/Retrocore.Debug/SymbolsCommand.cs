@@ -27,6 +27,7 @@ internal static partial class SymbolsCommand
         ("tandy1000", WriteTandy1000),
         ("ti99", WriteTi99),
         ("apple1", WriteApple1),
+        ("apple3", WriteApple3),
         ("osi", WriteOsi),
         ("bbc", WriteBbc),
         ("atari", WriteAtari),

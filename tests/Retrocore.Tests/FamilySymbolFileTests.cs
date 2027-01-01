@@ -14,7 +14,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The symbol files of the Apple-1's, the OSI Model 400's, the BBC Micro's, the 8-bit Atari's, the Color Computer's
+///  The symbol files of the Apple-1's, the Apple III's, the OSI Model 400's, the BBC Micro's, the 8-bit Atari's, the Color Computer's
 ///  and the Dragon's ROMs stand in for the sources: the names, the documentation, and a listing made from the ROM that is
 ///  installed.
 /// </summary>
@@ -25,6 +25,7 @@ public sealed class FamilySymbolFileTests
     private static readonly Dictionary<string, string[]> s_kept = new()
     {
         ["Apple1"] = ["CharacterGenerator.asm"],
+        ["Apple3"] = ["Apple3Equates.asm"],
         ["Osi"] = ["Monitor65V.asm", "Hardware.asm"],
         ["Acorn"] = ["MosEquates.asm", "MosEntries.asm", "Saa5050.asm"],
         ["Atari"] = ["OsEquates.asm", "OsEntries.asm", "FloatingPointEntries.asm"],
@@ -76,6 +77,7 @@ public sealed class FamilySymbolFileTests
     /// <param name="family">The folder of its sources.</param>
     [TestMethod]
     [DataRow("apple1", "Apple1")]
+    [DataRow("apple3", "Apple3")]
     [DataRow("osi", "Osi")]
     [DataRow("bbc", "Acorn")]
     [DataRow("atari", "Atari")]
@@ -112,6 +114,7 @@ public sealed class FamilySymbolFileTests
     /// <param name="family">The folder of the family's sources.</param>
     [TestMethod]
     [DataRow("Apple1")]
+    [DataRow("Apple3")]
     [DataRow("Osi")]
     [DataRow("Acorn")]
     [DataRow("Atari")]
@@ -278,6 +281,40 @@ public sealed class FamilySymbolFileTests
         }
 
         CheckListing(debug, target, basic, 0xA000, 0x2000);
+    }
+
+    /// <summary>
+    ///  Without its source, or with a dump whose copyright notice differs, an Apple III's boot ROM has its names and a
+    ///  listing. A ROM that differs elsewhere has neither.
+    /// </summary>
+    /// <param name="hasSource">Whether the source is there.</param>
+    /// <param name="change">The address of a byte of the ROM that is changed, or 0 for none.</param>
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(false, 0xFFD5)]
+    [DataRow(true, 0xFFD5)]
+    [DataRow(false, 0xF800)]
+    public void AnAppleIIIWithoutSourcesHasNamesAndAListing(bool hasSource, int change)
+    {
+        string sources = Apple3SdkModules.Directory(directory: null);
+        byte[] rom = Apple3SdkModules.AssembleBootRom(Path.Join(sources, Apple3SdkModules.BootRomSource)).Sections[0].Bytes.ToArray();
+        if (change != 0) { rom[change - Apple3SdkModules.BootRomOrigin] ^= 1; }
+        byte[] sequencer = SdkModules.AssembleDiskII(SdkModules.DiskIIPath("Sequencer16.asm"), origin: 0).Sections[0].Bytes.ToArray();
+        Apple3DebugTarget target = new(new(new(rom, sequencer)));
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, hasSource ? sources : s_withoutSources["Apple3"]);
+        if (change == 0xF800)
+        {
+            debug.Position(target, 0xF901).Should().BeNull();
+            return;
+        }
+
+        debug.Resolve("REGRWTS").Should().Be(0xF000);
+
+        // The listing leaves the notice out.
+        rom.AsSpan(0xFC0, 0x30).Clear();
+        string listing = CheckListing(debug, target, "BootRom.Apple3.asm", 0xF000, 0x1000, rom);
+        listing.Should().Contain("sta ENVIRON ").And.Contain("lda MOTOROFF,X ");
     }
 
     /// <summary>

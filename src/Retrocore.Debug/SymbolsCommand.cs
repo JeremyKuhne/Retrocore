@@ -33,7 +33,9 @@ internal static partial class SymbolsCommand
         ("sol", WriteSol),
         ("imsai", WriteImsai),
         ("coleco", WriteColeco),
-        ("msx", WriteMsx)
+        ("msx", WriteMsx),
+        ("altair", WriteAltair),
+        ("cpc", WriteCpc)
     ];
 
     /// <summary>

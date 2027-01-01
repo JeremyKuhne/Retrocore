@@ -51,6 +51,15 @@ internal static class AltairSdkModules
     internal const string NorthStarDoubleDensitySource = "NorthStarDoubleDensityBoot.asm";
 
     /// <summary>
+    ///  Gets the symbol files of the Altair's own boot PROMs.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["AltairProm"],
+        static directory => [.. AltairProm.All.Select(prom => prom.SourceIn(directory))],
+        new() { ["altair"] = "AltairProm" });
+
+    /// <summary>
     ///  Gets the symbol files of the S-100 cards' boot PROMs, which more than one machine can have.
     /// </summary>
     internal static RomSymbolSet CardSymbols { get; } = new(
@@ -149,13 +158,34 @@ internal static class AltairSdkModules
             NorthStarDoubleDensityController.BootAddress,
             NorthStarDoubleDensityController.PromSize);
 
-    // A card's source, which is missing from a folder that has only the symbol files.
-    private static string NamesIn(string? directory, string source)
+    /// <summary>
+    ///  Gets the assembly whose lines and names are for one of the Altair's own PROMs.
+    /// </summary>
+    /// <inheritdoc cref="FindNorthStar(DebugInfo, string?, NorthStarController, Enum)"/>
+    /// <param name="prom">The PROM.</param>
+    /// <param name="bytes">What the machine has in it.</param>
+    internal static AssemblyResult? FindProm(DebugInfo debug, string? directory, AltairProm prom, ReadOnlySpan<byte> bytes)
     {
-        string within = Path.Join(directory, "S100");
+        string source = NamesIn(directory, prom.Source, "Altair");
+        return SdkRomPart.Find(
+            debug,
+            Symbols,
+            Path.GetDirectoryName(source) ?? "",
+            prom.Source,
+            prom.Assemble,
+            prom.Area,
+            bytes,
+            prom.Address,
+            I8080Isa.Name);
+    }
+
+    // A PROM's source, which is missing from a folder that has only the symbol files.
+    private static string NamesIn(string? directory, string source, string folder = "S100")
+    {
+        string within = Path.Join(directory, folder);
         return directory is not null
             && !SdkFiles.Exists(Path.Join(directory, source))
-            && SdkFiles.DirectoryExists(Path.Join(within, CardSymbols.Folder))
+            && SdkFiles.DirectoryExists(Path.Join(within, Symbols.Folder))
                 ? Path.Join(within, source)
                 : SourceIn(directory, source);
     }

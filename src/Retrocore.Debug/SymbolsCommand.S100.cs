@@ -32,6 +32,21 @@ internal static partial class SymbolsCommand
             banked: true);
     }
 
+    private static void WriteAltair(string folder)
+    {
+        SymbolFileWriter writer = new(folder, AltairSdkModules.RomDirectory);
+        foreach (AltairProm prom in AltairProm.All)
+        {
+            writer.Write(
+                $"Altair 8800's {prom.Name} PROM",
+                prom.Assemble(prom.SourceIn(directory: null)),
+                prom.Address,
+                prom.Size,
+                $"{Path.GetFileNameWithoutExtension(prom.Source)}.AltairProm.asm",
+                banked: true);
+        }
+    }
+
     private static void WriteSol(string folder) => new SymbolFileWriter(folder, SolSdkModules.RomDirectory).Write(
         "Sol's SOLOS ROM",
         SolSdkModules.AssembleSolos(),

@@ -28,6 +28,17 @@ log](conversions/AmstradCpc.md)).
 | `664` | `cpc664` | `cpc664.rom`, `cpcados.rom` |
 | `6128` | `cpc6128` | `cpc6128.rom`, `cpcados.rom` |
 
+### ROMs with symbols and no source
+
+Each ROM also has a **symbol file**, in [`Roms/Symbols`](../src/Retrocore.Machines.Cpc/Roms/Symbols), with its names,
+documentation and addresses but none of its instructions. Where the source isn't there, the debugger makes a listing
+from the file and the installed ROM, and stops, steps and sets breakpoints in it. The part of the firmware that it
+copies to the RAM has its names and lines there. A source of your own, such as `Sdk\Roms\Cpc\Basic\Basic.asm` with the
+files it includes in Retrocore's data folder, is used in place of either. [The Apple II
+guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols cpc <folder>` makes the files again after a change to a source.
+
 ## Launching
 
 `"machine": "cpc"` starts the 6128, and with another `model` that one. Start Machine and the Desktop's machine list have

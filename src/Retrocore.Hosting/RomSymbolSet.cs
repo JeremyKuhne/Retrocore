@@ -48,7 +48,9 @@ internal sealed record RomSymbolSet(
         AltairSdkModules.CardSymbols,
         ImsaiSdkModules.Symbols,
         ColecoSdkModules.Symbols,
-        MsxSdkModules.Symbols
+        MsxSdkModules.Symbols,
+        AltairSdkModules.Symbols,
+        CpcSdkModules.Symbols
     ];
 
     /// <summary>

@@ -24,7 +24,7 @@ public sealed class Z80SymbolFileTests
     [
         ("spectrum", "Spectrum"), ("zx81", "Zx81"), ("jupiterace", "JupiterAce"), ("trs80", "Trs80"),
         ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai"),
-        ("coleco", "Coleco"), ("msx", "Msx")
+        ("coleco", "Coleco"), ("msx", "Msx"), ("altair", "Altair"), ("cpc", "Cpc")
     ];
 
     // ROM folders with the families' symbol files and no source.
@@ -73,6 +73,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("imsai", "Imsai")]
     [DataRow("coleco", "Coleco")]
     [DataRow("msx", "Msx")]
+    [DataRow("altair", "Altair")]
+    [DataRow("cpc", "Cpc")]
     public void SymbolFilesFollowTheSources(string family, string folder)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, folder, SymbolsFolder);
@@ -132,6 +134,13 @@ public sealed class Z80SymbolFileTests
     [DataRow("sol", """{"diskController": "northStar"}""", "Solos.SolosRom", "NorthStarBoot.NorthStarMdsA")]
     [DataRow("sol", """{"diskController": "northStarDoubleDensity"}""", "Solos.SolosRom", "NorthStarDoubleDensityBoot.NorthStarMdsAD")]
     [DataRow("altair", """{"diskController": "northStar"}""", "NorthStarBoot.NorthStarMdsA")]
+    [DataRow("altair", """{"proms": ["dbl", "mbl", "hdbl"]}""", "Dbl.AltairProm", "Dbl.AltairProm", "Mbl.AltairProm", "Hdbl.AltairProm")]
+    [DataRow("altair", """{"diskController": "minidisk"}""", "Mdbl.AltairProm", "Mdbl.AltairProm")]
+    [DataRow("altair", """{"startProm": "dbl33", "diskController": true}""", "Dbl33.AltairProm", "Dbl33.AltairProm")]
+    [DataRow("cpc", """{"model": "464"}""", "Firmware.Cpc464", "Firmware.Cpc464", "Basic.Cpc464")]
+    [DataRow("cpc", """{"model": "464", "diskInterface": true}""", "Firmware.Cpc464", "Firmware.Cpc464", "Basic.Cpc464", "Amsdos.Cpc464")]
+    [DataRow("cpc", """{"model": "664"}""", "Firmware.Cpc664", "Firmware.Cpc664", "Basic.Cpc664", "Amsdos.Cpc464")]
+    [DataRow("cpc", "{}", "Firmware.Cpc6128", "Firmware.Cpc6128", "Basic.Cpc6128", "Amsdos.Cpc464")]
     [DataRow("imsai", """{"vio": true, "diskController": true}""", "Viorom.ImsaiVio", "Fifware.ImsaiFif")]
     [DataRow("coleco", "{}", "Os7.ColecoRom")]
     [DataRow("coleco", """{"video": "pal"}""", "Os7.ColecoRom")]
@@ -402,6 +411,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("sol10", "SolosRom", "SolosRom")]
     [DataRow("adam", "AdamRom", "ColecoRom")]
     [DataRow("cx5m", "MsxCx5m", "MsxSvi728")]
+    [DataRow("altair", "AltairProm", "AltairProm")]
+    [DataRow("cpc664", "Cpc664", "Cpc6128")]
     public void AProjectsNamesAreItsMachines(string machine, string variant, string next)
     {
         RomSymbolSet.VariantFor(machine).Should().Be(variant);
@@ -428,6 +439,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("Imsai")]
     [DataRow("Coleco")]
     [DataRow("Msx")]
+    [DataRow("Altair")]
+    [DataRow("Cpc")]
     public void DocumentationIsCleanWithoutTheSources(string folder)
     {
         string without = Path.Join(s_withoutSources, folder);
@@ -467,6 +480,7 @@ public sealed class Z80SymbolFileTests
             "kaypro" => KayproDebugTarget.Launch(args),
             "sol" => SolDebugTarget.Launch(args),
             "altair" => AltairDebugTarget.Launch(args),
+            "cpc" => CpcDebugTarget.Launch(args),
             "imsai" => ImsaiDebugTarget.Launch(args),
             "coleco" => ColecoDebugTarget.Launch(args),
             "adam" => AdamDebugTarget.Launch(args),

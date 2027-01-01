@@ -713,11 +713,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         comment.RemoveRange(first, (next < 0 ? comment.Count : next) - first);
     }
 
-    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does.
+    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does. Space
+    // after code that runs elsewhere can be what fills the rest of the ROM.
     private static bool IsSpace(string[] lines, int line)
     {
         while (line < lines.Length - 1 && LabelAlone().IsMatch(lines[line])) { line++; }
-        return Reserved().IsMatch(lines[line]);
+        return Reserved().IsMatch(lines[line])
+            || (line < lines.Length - 1 && EndOfCopy().IsMatch(lines[line]) && Fill().IsMatch(lines[line + 1]));
     }
 
     // A line that has only a label, and maybe a comment.
@@ -727,6 +729,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A line that names space.
     [GeneratedRegex(@"^\s*\w+:?\s+\.res\b", RegexOptions.IgnoreCase)]
     private static partial Regex Reserved();
+
+    // A line that ends code that runs elsewhere.
+    [GeneratedRegex(@"^\s*\.logicalorg\s*(;.*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex EndOfCopy();
+
+    // A line that only reserves space.
+    [GeneratedRegex(@"^\s*\.res\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Fill();
 
     // A line that gives a variable of the assembler's a value.
     [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]

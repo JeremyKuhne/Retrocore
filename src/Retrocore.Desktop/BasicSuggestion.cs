@@ -53,7 +53,7 @@ internal sealed class BasicSuggestion(BasicCompletion item, double scale) : ICom
         {
             if (item.Help is not { } help) { return null; }
 
-            // How the word is written comes first, and is shown as code. A * or \ is BASIC's, and not Markdown's.
+            // How the word is written comes first, and is shown as code. None of it is Markdown.
             string[] lines =
             [
                 .. help.Split('\n')

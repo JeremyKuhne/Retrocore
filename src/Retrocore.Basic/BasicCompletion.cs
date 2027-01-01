@@ -91,7 +91,7 @@ public sealed partial record BasicCompletion(
         ArgumentNullException.ThrowIfNull(dialect);
         int digits = column;
         while (digits > 0 && char.IsAsciiDigit(line[digits - 1])) { digits--; }
-        if (digits < column && Jump(dialect).IsMatch(line[..digits])) { return digits; }
+        if (digits < column && JumpEnds(line[..digits], dialect)) { return digits; }
 
         int start = column;
         while (start > 0 && IsWord(line[start - 1], dialect)) { start--; }
@@ -115,6 +115,21 @@ public sealed partial record BasicCompletion(
         || (dialect is LocomotiveBasicDialect && LocomotiveBasicDialect.IsNameCharacter(character))
         || (dialect is BbcBasicDialect && BbcBasicDialect.IsNameCharacter(character))
         || (dialect is TiBasicDialect && TiBasicCruncher.IsNameCharacter(character));
+
+    // In a BASIC whose names are words of their own, the DEL in model1 is no jump.
+    private static bool JumpEnds(string before, BasicDialect dialect)
+    {
+        Match jump = Jump(dialect).Match(before);
+        if (!jump.Success) { return false; }
+        bool isOwnWord = dialect is BbcBasicDialect or TiBasicDialect
+            || dialect == BasicDialect.BusinessBasic
+            || dialect == BasicDialect.Mbasic;
+
+        return !isOwnWord
+            || jump.Index == 0
+            || char.IsAsciiDigit(before[jump.Index - 1])
+            || !IsWord(before[jump.Index - 1], dialect);
+    }
 
     private static Regex Jump(BasicDialect dialect) => dialect switch
     {

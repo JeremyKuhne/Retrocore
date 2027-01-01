@@ -18,9 +18,50 @@
 ; data: $21F9-$2326
 ; data: $2452-$2453
 ; data: $2459-$245A
-; data: $245C-$3DFF
+; data: $2460-$2461
+; data: $2465-$2466
+; data: $25F8-$25F9
+; data: $264C-$264D
+; data: $27FA-$29D9
+; data: $2A08-$2A09
+; data: $2A0C-$2C54
+; data: $2CBA-$3DFF
 ; data: $3E41-$3EFF
 ; data: $3F63-$3FFF
+; runs: $245C-$2F00 at $6000
+; label: $245C FactoryDiskTest
+; label: $2494 TestDrives
+; label: $24FD TestDrive
+; label: $2651 TestSpeed
+; label: $26BA AddOne
+; label: $26C5 CheckTrack
+; label: $2704 FormatTestTrack
+; label: $2722 MakeIdentifiers
+; label: $273A Measure
+; label: $274E CountLoops
+; label: $27AF SendTestByte
+; label: $27C6 TestReady
+; label: $27ED PrintTestText
+; label: $27FA DiskTestTexts
+; label: $297D SpeedNumber
+; label: $29A0 PassedText
+; label: $29BD FailedText
+; label: $29DA GoToCornerStale
+; label: $29E4 PrintDosError
+; label: $29F4 PrintNumberedText
+; label: $2A00 PrintTestLine
+; label: $2A0C DosErrorTexts
+; label: $2C55 WaitForTestKey
+; label: $2C64 ResetFromTest
+; label: $2C73 UseDosRom
+; label: $2C96 UseSyntaxRom
+; label: $2CBA MeasuredLoops
+; label: $2CBC TestByte
+; label: $2CBD TestSector
+; label: $2EBD TestDriveBlock
+; label: $2ED7 TestIdentifiers
+; label: $2EFF LastTestDrive
+; label: $2F00 TestedUnit
 ; equate: Basic48::AssignExpression
 ; equate: Basic48::Beep
 ; equate: Basic48::BeepStatement
@@ -4017,6 +4058,134 @@ LastPhysicalByte = $5CB4
 
 ;; The channels, at the start.
 ChannelData = $5CB6
+
+;; The test, with its questions.
+;; Out: carry = set if the drive works
+FactoryDiskTest = $6000
+
+;; Tests drive A, and drive B if there is one.
+;; Out: carry = set if they work; or else A = the error, or <TEST_FAILED> if it is on the screen already
+TestDrives = $6038
+
+;; Tests a drive: writes six tracks and reads them, twice, measures the speed, and reads the disk's second side.
+;; In: TestedUnit = the unit
+;; Out: carry = set if it works; or else A = the error, or <TEST_FAILED> if it is on the screen already
+TestDrive = $60A1
+
+;; Measures how fast the disk turns, and shows the difference from the right speed.
+;; Out: carry = set if it is less than 3%; or else A = <TEST_FAILED>
+TestSpeed = $61F5
+
+;; Adds 1 to a number in a text.
+;; In: HL = its last digit
+;; Keeps: BC, DE
+AddOne = $625E
+
+;; Tests that a track's first sector has the byte <TestByte> everywhere.
+;; In: D = the track, TestedUnit = the unit
+;; Out: carry = set if so; or else A = the error, or <TEST_FAILED>
+CheckTrack = $6269
+
+;; Formats a track with the byte <TestByte>.
+;; In: D = the track, TestedUnit = the unit
+;; Out: carry = set if it worked; or else A = the error
+FormatTestTrack = $62A8
+
+;; Makes the identifiers of a track's nine sectors.
+;; In: D = the track, HL = the place for them
+;; Keeps: AF, BC, DE, HL
+MakeIdentifiers = $62C6
+
+;; Measures how long the controller looks for a sector that isn't there.
+;; Out: HL, DE = the count, as <CountLoops> has it
+Measure = $62DE
+
+;; Has the controller look for sector 254 on track 0, which it does until the disk has turned twice, and counts the
+;; loops.
+;; Out: HL = the loops, DE = the higher part of the number
+CountLoops = $62F2
+
+;; Sends a byte to the controller.
+;; In: A = the byte
+;; Out: D = the byte
+;; Keeps: E, HL
+SendTestByte = $6353
+
+;; Tests whether there is a disk in the drive.
+;; Out: zero = clear if there is one
+TestReady = $636A
+
+;; Prints one of the test's texts.
+;; In: A = its number, one of `DiskTestText`
+PrintTestText = $6391
+
+;; The texts, each up to a 0, as `DiskTestText` has them. The one with the speed gets its number there.
+DiskTestTexts = $639E
+
+;; The number in that text: a sign and two digits.
+SpeedNumber = $6521
+
+;; What the test ends with if the drive works.
+PassedText = $6544
+
+;; What it ends with if not.
+FailedText = $6561
+
+;; Goes to the screen's upper left corner. Nothing calls it.
+;; Keeps: AF
+GoToCornerStale = $657E
+
+;; Prints what an error of +3DOS is.
+;; In: A = the error, a `DosError`
+PrintDosError = $6588
+
+;; Prints a text of a list.
+;; In: HL = the list, A = the text's number, from 0 on
+PrintNumberedText = $6598
+
+;; Prints a text up to a 0 or $FF.
+;; In: HL = the text
+;; Out: HL = the place after it
+PrintTestLine = $65A4
+
+;; What the errors of +3DOS are, each up to a 0: 0 to 9, and then from 20 on.
+DosErrorTexts = $65B0
+
+;; Waits for a new key.
+;; Out: A = the key
+WaitForTestKey = $67F9
+
+;; Starts the machine again. Nothing calls it.
+ResetFromTest = $6808
+
+;; Puts ROM 2 and page 7 in place, for +3DOS.
+;; Keeps: AF, BC, DE, HL, IX
+UseDosRom = $6817
+
+;; Puts ROM 1 and page 0 in place, for BASIC.
+;; Keeps: AF, BC, DE, HL, IX
+UseSyntaxRom = $683A
+
+;; What <TestSpeed> has measured.
+MeasuredLoops = $685E
+
+;; The byte for the sectors.
+TestByte = $6860
+
+;; The sector that is read.
+TestSector = $6861
+
+;; The drive's `DriveBlock`, up to <DriveBlock::COMMAND_BITS>. The identifiers go over its last byte's place.
+TestDriveBlock = $6A61
+
+;; The identifiers for a track's sectors.
+TestIdentifiers = $6A7B
+
+;; The last drive's letter.
+LastTestDrive = $6AA3
+
+;; The unit that is tested.
+TestedUnit = $6AA4
 
 ;; The bank register: the page at $C000 in <BANK_PAGE>, <OTHER_SCREEN>, <ROM_LOW> and <PAGING_OFF>. It can't be read, so
 ;; <BankSwitch> has what was written.

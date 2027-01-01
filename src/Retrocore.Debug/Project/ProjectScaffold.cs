@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Hosting.Project;
-using System.Reflection;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -50,9 +50,14 @@ internal static class ProjectScaffold
     };
 
     /// <summary>
-    ///  Gets the tool's own version, which a new project pins: the package's, without any build metadata.
+    ///  Gets what the tool was built from: the package's version, and the commit.
     /// </summary>
-    internal static string ToolVersion { get; } = ReadToolVersion();
+    internal static BuildVersion Build { get; } = BuildVersion.Of(typeof(ProjectScaffold).Assembly);
+
+    /// <summary>
+    ///  Gets the tool's own version, which a new project pins: the package's, without the commit.
+    /// </summary>
+    internal static string ToolVersion => Build.Number;
 
     /// <summary>
     ///  Chooses a project's targets: one per machine named, with the environment named with it (<c>apple2:prodos</c>),
@@ -482,13 +487,5 @@ internal static class ProjectScaffold
         }
 
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
-    }
-
-    private static string ReadToolVersion()
-    {
-        Assembly assembly = typeof(ProjectScaffold).Assembly;
-        string version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
-        int metadata = version.IndexOf('+');
-        return metadata < 0 ? version : version[..metadata];
     }
 }

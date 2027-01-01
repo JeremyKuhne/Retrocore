@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Commodore;
@@ -94,10 +95,11 @@ internal sealed partial class PetDebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
 
         // BASIC's page-zero addresses, which loading a program needs before the session adds the SDK's modules.
-        if (SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, basicSource))))
-        {
-            target.SetBasicSymbols(PetSdkModules.AssembleBasic(sdk, model, original, basicSource).SymbolsWithHistoricalNames);
-        }
+        AssemblyResult? basic = SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, basicSource)))
+            ? PetSdkModules.AssembleBasic(sdk, model, original, basicSource)
+            : target.Listing(sdk, "Basic");
+
+        if (basic is not null) { target.SetBasicSymbols(basic.SymbolsWithHistoricalNames); }
 
         // The drives' sources beside the PET's, as the SDK and the repository lay them out.
         string drives = Path.Join(sdk, "Ieee488");

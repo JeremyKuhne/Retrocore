@@ -394,8 +394,8 @@ internal sealed class DiskMapView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_map is null || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control)) { return; }
-        bool control = e.KeyModifiers == KeyModifiers.Control;
+        if (_map is null || e.AppModifiers is not (KeyModifiers.None or KeyModifiers.Control)) { return; }
+        bool control = e.AppModifiers == KeyModifiers.Control;
         int rows = Fit().Rows;
         int column = Selected / rows;
         int? to = (e.Key, control) switch

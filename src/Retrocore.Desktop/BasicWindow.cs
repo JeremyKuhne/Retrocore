@@ -158,7 +158,7 @@ internal sealed partial class BasicWindow : Window
             PointerWheelChangedEvent,
             (_, e) =>
             {
-                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                if ((e.AppModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
                 ZoomAsked?.Invoke(this, _settings.NextZoom(larger: e.Delta.Y > 0));
                 e.Handled = true;
             },
@@ -621,7 +621,7 @@ internal sealed partial class BasicWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is { } zoom)
+        if (_settings.ZoomFor(e.Key, e.AppModifiers) is { } zoom)
         {
             ZoomAsked?.Invoke(this, zoom);
             e.Handled = true;
@@ -632,11 +632,10 @@ internal sealed partial class BasicWindow : Window
 
         // A dialog has its own keys.
         if (_overlay.Children.Count != 0) { return; }
-        KeyModifiers command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
-        if ((e.Key, e.KeyModifiers) == (Key.S, command)) { Sync(); }
-        else if ((e.Key, e.KeyModifiers) == (Key.S, command | KeyModifiers.Shift)) { _ = SaveFile(); }
-        else if ((e.Key, e.KeyModifiers) == (Key.O, command)) { _ = OpenFile(); }
-        else if ((e.Key, e.KeyModifiers) == (Key.F, command)) { Find(); }
+        if ((e.Key, e.AppModifiers) == (Key.S, KeyModifiers.Control)) { Sync(); }
+        else if ((e.Key, e.AppModifiers) == (Key.S, KeyModifiers.Control | KeyModifiers.Shift)) { _ = SaveFile(); }
+        else if ((e.Key, e.AppModifiers) == (Key.O, KeyModifiers.Control)) { _ = OpenFile(); }
+        else if ((e.Key, e.AppModifiers) == (Key.F, KeyModifiers.Control)) { Find(); }
         else if ((e.Key, e.KeyModifiers) == (Key.Space, KeyModifiers.Control)) { Suggest(isAsked: true); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.None)) { Run(); }
         else if ((e.Key, e.KeyModifiers) == (Key.F5, KeyModifiers.Shift)) { Stop(); }

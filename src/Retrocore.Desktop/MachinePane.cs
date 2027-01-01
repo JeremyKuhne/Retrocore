@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Volumes;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
@@ -2187,9 +2188,11 @@ internal sealed partial class MachinePane : ScrollViewer
         string? own = output || device.Kind != DeviceKind.TapeDrive ? null : OwnFolder(device);
         IStorageFile? file = await InMediaFolder(own, async start => await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = output ? $"Save {device.Info.Name} Output" : $"Record {device.Info.Name} To",
+            Title = HasPages(RecordFormats(device)) ? $"Save {device.Info.Name} Pages"
+                : output ? $"Save {device.Info.Name} Output" : $"Record {device.Info.Name} To",
+            SuggestedFileName = output ? OutputName(_session.Name, RecordFormats(device)) : null,
             SuggestedStartLocation = start,
-            FileTypeChoices = Filters(output ? $"{device.Info.Name} output" : $"{device.Info.Name} images", RecordFormats(device)),
+            FileTypeChoices = output ? OutputFilters(RecordFormats(device)) : Filters($"{device.Info.Name} images", RecordFormats(device)),
         }));
 
         if (file?.TryGetLocalPath() is { } path) { Act(device, "record", RecordRequest(device, path, generation)); }
@@ -2363,6 +2366,43 @@ internal sealed partial class MachinePane : ScrollViewer
 
     // What a Save As dialog's title says of a file it replaces.
     private const string BackupNote = "a file it replaces is kept as a backup";
+
+    /// <summary>
+    ///  Gets whether what a device records is pages, which are saved as a PDF among others, and not the bytes that a
+    ///  machine sends to a port with no printer on it.
+    /// </summary>
+    /// <param name="formats">The extensions it can be saved with.</param>
+    /// <returns>Whether it is pages.</returns>
+    internal static bool HasPages(IReadOnlyList<string> formats) => formats.Contains("pdf");
+
+    /// <summary>
+    ///  Gets the name suggested for a printer's or serial port's file: the machine's, as the usual kind of file.
+    /// </summary>
+    /// <param name="machine">The machine's name.</param>
+    /// <param name="formats">The extensions it can be saved with, the usual one first.</param>
+    /// <returns>The file's name.</returns>
+    internal static string OutputName(string machine, IReadOnlyList<string> formats) =>
+        formats.Count == 0 ? HostFile.SafeName(machine) : $"{HostFile.SafeName(machine)}.{formats[0]}";
+
+    /// <summary>
+    ///  Gets the kinds of file a printer's or serial port's output can be saved as, each by its own name, so the dialog
+    ///  says what there is.
+    /// </summary>
+    /// <param name="formats">The extensions, the usual one first.</param>
+    /// <returns>The kinds, in the same order.</returns>
+    internal static List<FilePickerFileType> OutputFilters(IReadOnlyList<string> formats) =>
+        [.. formats.Select(format => new FilePickerFileType(format switch
+        {
+            "pdf" => "PDF",
+            "docx" => "Word document",
+            "txt" => "Text",
+            "prn" => "Raw printer data",
+            "bin" => "Raw data",
+            _ => format.ToUpperInvariant()
+        })
+        {
+            Patterns = [$"*.{format}"]
+        })];
 
     private static List<FilePickerFileType> Filters(string name, IReadOnlyList<string> formats) =>
         formats.Count == 0 ? [] : [new FilePickerFileType(name)

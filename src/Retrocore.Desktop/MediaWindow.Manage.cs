@@ -172,7 +172,7 @@ internal sealed partial class MediaWindow
                 return;
             }
 
-            Notify("Something was changed after that. Ctrl+Z takes back the last change first.", "info");
+            Notify(AppKeys.Say("Something was changed after that. Ctrl+Z takes back the last change first."), "info");
         }
     }
 

@@ -261,7 +261,7 @@ internal sealed class HexFileEditor : FileEditor
         base.OnKeyDown(e);
         if (e.Handled) { return; }
         e.Handled = true;
-        switch (e.Key, e.KeyModifiers)
+        switch (e.Key, e.AppModifiers)
         {
             case (Key.G, KeyModifiers.Control):
                 _ = GoTo();

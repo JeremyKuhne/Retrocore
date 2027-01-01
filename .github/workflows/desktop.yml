@@ -3,9 +3,11 @@
 # AppImage keep themselves up to date. Started by hand, from the Actions tab or with
 # `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of it as artifacts; with publish, on main, it also
 # makes the release of the number in the VERSION file with them, and its tag, v0.1.0 for 0.1.0, on the commit built. It
-# is the repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other release
-# may be made the latest. Without publish the version is <VERSION>-preview.<run>. The Windows program's file says
-# <VERSION>.<run> either way. A pull request that changes this workflow or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
+# is the repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other
+# release may be made the latest. Without publish the version is <VERSION>-preview.<run>. The Windows program's file
+# says <VERSION>.<run> either way. A release also carries the retrocore tool and the VS Code extension, which
+# preview.yml builds and stores.yml sends to their stores. A pull request that changes this workflow, preview.yml or
+# tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
 
 name: Desktop
 
@@ -17,7 +19,7 @@ on:
         type: boolean
         default: false
   pull_request:
-    paths: [.github/workflows/desktop.yml, tools/Pack-Desktop.ps1]
+    paths: [.github/workflows/desktop.yml, .github/workflows/preview.yml, tools/Pack-Desktop.ps1]
 
 permissions:
   contents: read
@@ -68,6 +70,13 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "file=$number.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  # The retrocore tool and the VS Code extension, of the same commit and number. A release carries them, for stores.yml.
+  packages:
+    needs: version
+    uses: ./.github/workflows/preview.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
 
   build:
     needs: version
@@ -327,7 +336,7 @@ jobs:
           overwrite: true
 
   release:
-    needs: [version, build, linux, macos]
+    needs: [version, packages, build, linux, macos]
     if: ${{ inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -362,6 +371,18 @@ jobs:
           name: retrocore-desktop-${{ env.VERSION }}-macos
           path: mac
 
+      - name: Get the retrocore tool
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-tool-${{ env.VERSION }}
+          path: packages
+
+      - name: Get the extension
+        uses: actions/download-artifact@v8
+        with:
+          name: retrocore-extension-${{ env.VERSION }}
+          path: packages
+
       - name: Make the release
         run: |
           # A paragraph is one line, as GitHub keeps line breaks in a release's notes.
@@ -372,11 +393,11 @@ jobs:
           - **Linux**, with glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 40): make RetrocoreDesktop.AppImage executable and run it.
           - **macOS** 14 or later: open RetrocoreDesktop-osx-Setup.pkg. When macOS says that it was not opened, choose Open Anyway in System Settings, Privacy & Security, if you trust it.
 
-          The other files are what copies update from.
+          retrocore-$VERSION.vsix is the VS Code extension, and retrocore.$VERSION.nupkg the command line, a .NET tool. Both need .NET 11. The other files are what copies update from.
 
           Settings, Launchers adds it to ES-DE. For LaunchBox 14 or later, close LaunchBox, copy the Windows zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
 
           It needs no ROM files: without them, the machines run ROMs built from the repository's own sources.
           NOTES
-          gh release create "v$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* mac/* \
-            --target "$GITHUB_SHA" --title "Retrocore Desktop $VERSION" --notes-file notes.md --latest
+          gh release create "v$VERSION" "retrocore-desktop-$VERSION-win-x64.zip" installer/* appimage/* mac/* packages/* \
+            --target "$GITHUB_SHA" --title "Retrocore $VERSION" --notes-file notes.md --latest

@@ -137,8 +137,9 @@ internal sealed class PartitionsView : Grid
             foreach ((PartitionAction action, string text, string tip) in actions)
             {
                 FlatButton button = FlatButton.Text(text, primary: action == PartitionAction.Save);
-                AutomationProperties.SetName(button, tip);
-                ToolTip.SetTip(button, tip);
+                string said = AppKeys.Say(tip);
+                AutomationProperties.SetName(button, said);
+                ToolTip.SetTip(button, said);
                 button.Click += (_, _) => Ask(action);
                 _buttons[action] = button;
                 row.Children.Add(button);
@@ -378,7 +379,7 @@ internal sealed class PartitionsView : Grid
     private void OnKey(object? sender, KeyEventArgs e)
     {
         bool list = _list.IsFocused;
-        switch (e.Key, e.KeyModifiers)
+        switch (e.Key, e.AppModifiers)
         {
             case (Key.Up or Key.Left, KeyModifiers.None) when list:
                 Select(_selected - 1);

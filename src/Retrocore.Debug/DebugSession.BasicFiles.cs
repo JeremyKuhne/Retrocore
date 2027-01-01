@@ -13,7 +13,7 @@ namespace Retrocore.Debug;
 // labels and no line numbers debugs as written.
 internal sealed partial class DebugSession
 {
-    private const string NoBasicSource = "The debugger has no source for this machine's BASIC ROM, so it cannot load a BASIC file.";
+    private const string NoBasicSource = "The debugger has neither the source nor the symbols of this machine's BASIC ROM, so it cannot load a BASIC file.";
 
     private readonly Dictionary<string, BasicFile> _basicFiles = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, JsonObject> _basicFileBreakpoints = [with(StringComparer.OrdinalIgnoreCase)];

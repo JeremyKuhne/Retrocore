@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using Retrocore.Hosting;
 using System.Diagnostics;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Velopack;
@@ -85,9 +84,9 @@ internal sealed class AppUpdates
     }
 
     /// <summary>
-    ///  Gets the version of this copy, such as <c>0.2.0</c>.
+    ///  Gets the version of this copy, and the commit it was built from.
     /// </summary>
-    internal static string Version { get; } = ReadVersion();
+    internal static BuildVersion Version { get; } = BuildVersion.Of(typeof(AppUpdates).Assembly);
 
     /// <summary>
     ///  Gets what is known of a newer version.
@@ -390,15 +389,6 @@ internal sealed class AppUpdates
         }
 
         return found;
-    }
-
-    private static string ReadVersion()
-    {
-        string version = typeof(AppUpdates).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-
-        // Without the commit it was built from.
-        int plus = version.IndexOf('+', StringComparison.Ordinal);
-        return plus < 0 ? version : version[..plus];
     }
 
     private void ReadRecord()

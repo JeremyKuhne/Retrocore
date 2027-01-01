@@ -88,7 +88,7 @@ internal sealed class AppleSoftInterpreter(DebugTargetBase target)
     private bool _returnedFromInterrupt;
 
     /// <summary>
-    ///  Gets the ROM's addresses, or null when its source was not assembled.
+    ///  Gets the ROM's addresses, or null when it has neither its source nor its symbol file.
     /// </summary>
     internal BasicRom? Rom { get; private set; }
 

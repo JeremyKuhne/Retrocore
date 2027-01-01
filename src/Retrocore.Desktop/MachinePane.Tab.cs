@@ -111,7 +111,7 @@ internal sealed partial class MachinePane
             + (!running
                 ? $"*{Tip.Escape(name)}* · Off"
                 : host.Stopped is { } why
-                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press Ctrl+F12 to reset it."
+                    ? $"*{Tip.Escape(name)}* · Stopped ({Tip.Escape(why)}). Press {AppKeys.NameKeys("Ctrl+F12", AppKeys.IsMac)} to reset it."
                     : $"*{Tip.Escape(name)}* · Running")
             + (unsaved ? $"\n\n{UnsavedTip}" : "");
 
@@ -291,7 +291,10 @@ internal sealed partial class MachinePane
 
         if (_session.Running && device.Can(MediaOperations.Record))
         {
-            inline.Add(new("record", "Send to File...", () => _ = Record(device)));
+            // A port with no printer on it has only the bytes the machine sends, and no pages.
+            inline.Add(HasPages(RecordFormats(device))
+                ? new("save", "Save Pages As...", () => _ = Record(device))
+                : new("record", "Send to File...", () => _ = Record(device)));
         }
 
         if (device.Media is not null && device.Can(MediaOperations.Eject))

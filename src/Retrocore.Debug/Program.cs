@@ -58,7 +58,7 @@ if (args.Length > 0 && args[0] == "bcpl")
 
 if (args is ["--version"])
 {
-    Console.WriteLine(Retrocore.Debug.Project.ProjectScaffold.ToolVersion);
+    Console.WriteLine(Retrocore.Debug.Project.ProjectScaffold.Build);
     return;
 }
 

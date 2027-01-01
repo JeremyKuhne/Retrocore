@@ -361,7 +361,7 @@ function isPureNonCodeFile(path) {
     if (path.startsWith("docs/")) return true;
     if (path.startsWith(".claude/")) return true;
     if (path === ".github/workflows/fresh-clone.yml" || path === ".github/workflows/preview.yml"
-        || path === ".github/workflows/desktop.yml"
+        || path === ".github/workflows/desktop.yml" || path === ".github/workflows/stores.yml"
         || path === ".github/workflows/printer-fonts.yml") return true;
     return path === "README.md"
         || path === "AGENTS.md"

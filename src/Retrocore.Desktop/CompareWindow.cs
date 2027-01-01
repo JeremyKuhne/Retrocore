@@ -60,7 +60,7 @@ internal sealed class CompareWindow : Window
             PointerWheelChangedEvent,
             (_, e) =>
             {
-                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                if ((e.AppModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
                 ZoomAsked?.Invoke(this, _settings.NextZoom(larger: e.Delta.Y > 0));
                 e.Handled = true;
             },
@@ -95,7 +95,7 @@ internal sealed class CompareWindow : Window
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is { } zoom)
+        if (_settings.ZoomFor(e.Key, e.AppModifiers) is { } zoom)
         {
             ZoomAsked?.Invoke(this, zoom);
             e.Handled = true;
@@ -104,7 +104,7 @@ internal sealed class CompareWindow : Window
 
         // A dialog has its own keys.
         if (_overlay.Children.Count != 0) { return; }
-        switch (e.Key, e.KeyModifiers)
+        switch (e.Key, e.AppModifiers)
         {
             case (Key.F8, KeyModifiers.None):
                 View.Step(1);

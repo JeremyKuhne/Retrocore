@@ -386,7 +386,7 @@
     ;; Parses `OPEN`'s and `CLOSE`'s parameters, a logical file number, then an optional device, secondary address
     ;; and name, and gives them to the kernal: no name, the tape, and secondary address 0, or $FF for a device from the
     ;; screen up, unless given.
-    ;; Out: <FileParameter> = the logical file number
+    ;; Out: FileParameter = the logical file number
     ;; Errors: SYNTAX for a missing file number or a comma with nothing after it, TYPE MISMATCH for a name that is not
     ;;   a string, ILLEGAL QUANTITY for a number outside 0-255
     ;; Entry:

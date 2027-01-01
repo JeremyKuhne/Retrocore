@@ -475,46 +475,61 @@ internal sealed partial class Apple2DebugTarget
     // loads into RAM.
     private void AddModulesIIc(DebugInfo debug, string? directory)
     {
+        const int BankSize = 0x4000;
+        const int SystemRomOrigin = 0xC000;
         byte version = _machine.Bus.Roms.Version;
-        string path = SdkModules.AppleSoftPath(directory);
+        byte[] system = _machine.Bus.Roms.System.ToArray();
+
+        // The first ROM has one bank, which a dump of a larger chip can have twice.
+        ReadOnlyMemory<byte> first = system.AsMemory(0, BankSize);
+        ReadOnlyMemory<byte> second = system.AsMemory(BankSize);
+        if (version == 0xFF || second.Span.SequenceEqual(first.Span)) { second = default; }
+        string roms = SdkModules.Apple2Directory(directory);
+        Apple2RomParts parts = new(debug, roms, ProcessorVariant.Wdc65C02, (first, SystemRomOrigin), (second, SystemRomOrigin));
+
+        // A changed ROM with a version of its own still has AppleSoft, but no other source.
         bool hasSource = version is 0xFF or 0 or 3 or NewestVersion or PlusVersion;
-        if (hasSource && SdkFiles.Exists(path) && SdkFiles.Exists(SdkModules.Apple2cFirmwarePath(directory)))
-        {
-            (AssemblyResult firmware, AssemblyResult basic, AssemblyResult monitor, AssemblyResult? second) =
-                SdkModules.AssembleApple2c(version, directory);
+        Func<AssemblyResult?> none = () => null;
+        AssemblyResult?[] built = ParallelRomBuild.InOrder(
+            hasSource
+                ? parts.Build(SdkModules.Apple2cFirmwarePath(roms), path => SdkModules.AssembleApple2cFirmware(path, version))
+                : none,
+            parts.Build(SdkModules.AppleSoftPath(roms), path => SdkModules.AssembleApple2cAppleSoft(path, version)),
+            hasSource
+                ? parts.Build(Path.Join(roms, "System", "Monitor.asm"), path => SdkModules.AssembleApple2cMonitor(path, version))
+                : none,
+            hasSource && !second.IsEmpty
+                ? parts.Build(SdkModules.Apple2cSecondBankPath(roms), path => SdkModules.AssembleApple2cSecondBank(path, version))
+                : none);
 
-            // Some code is in both banks at the same addresses, so the bytes of a statement don't tell the bank.
-            int mark = second is null ? 0 : BankMark(firmware, second);
-            Func<IDebugMemory, uint, bool>? isFirst = second is null ? null : (memory, _) => !IsSecond(memory);
-            debug.Add(new SourceMapModule(firmware, Apple2MemoryArea.SystemRom, condition: isFirst));
-            debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true, condition: isFirst));
-            debug.Add(new SourceMapModule(monitor, Apple2MemoryArea.SystemRom, condition: isFirst));
-            if (second is not null)
-            {
-                debug.Add(new SourceMapModule(second, Apple2MemoryArea.SystemRom, condition: (memory, _) => IsSecond(memory)));
-            }
-
-            _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
-
-            bool IsSecond(IDebugMemory memory) =>
-                memory.Peek((uint)(SdkModules.FirmwareOrigin + mark)) == second.Sections[0].Bytes.Span[mark];
-        }
-        else if (SdkFiles.Exists(path))
-        {
-            // A changed ROM with a version of its own still has AppleSoft.
-            AssemblyResult basic = SdkModules.AssembleApple2cAppleSoft(path, version);
-            debug.Add(new SourceMapModule(basic, Apple2MemoryArea.SystemRom, collapseSingleStatementMacros: true));
-            _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
-        }
+        // Some code is in both banks at the same addresses, so the bytes of a statement don't tell the bank. The first place
+        // where the banks differ below $CC00, which always reads the ROM, does: above are the IIc Plus's MIG, and the language
+        // card. A look at it tells which bank a memory shows, the processor's or a bank's own.
+        int mark = second.IsEmpty ? 0 : first.Span[0x100..0xC00].CommonPrefixLength(second.Span[0x100..]) + 0x100;
+        Func<IDebugMemory, uint, bool>? isFirst = second.IsEmpty ? null : (memory, _) => !IsSecond(memory);
+        Add(built[0], "Apple2cFirmware", isFirst);
+        AssemblyResult? basic = Add(built[1], "AppleSoft", isFirst);
+        Add(built[2], "Monitor", isFirst);
+        if (!second.IsEmpty) { Add(built[3], "Apple2cSecondBank", (memory, _) => IsSecond(memory)); }
+        _appleSoft.SetSource(basic?.SymbolsWithHistoricalNames);
 
         AssemblyResult? integer = SdkModules.AddLoadedTo(debug, directory);
         _integerRom = IntegerBasicRom(integer?.SymbolsWithHistoricalNames);
-    }
 
-    // The first place where the banks differ below $CC00, which always reads the ROM: above are the IIc Plus's MIG, and the
-    // language card. A look at it tells which bank a memory shows, the processor's or a bank's own.
-    private static int BankMark(AssemblyResult first, AssemblyResult second) =>
-        first.Sections[0].Bytes.Span[..0xB00].CommonPrefixLength(second.Sections[0].Bytes.Span);
+        bool IsSecond(IDebugMemory memory) => memory.Peek((uint)(SystemRomOrigin + mark)) == second.Span[mark];
+
+        AssemblyResult? Add(AssemblyResult? source, string part, Func<IDebugMemory, uint, bool>? condition)
+        {
+            if (source is null) { return parts.AddSymbols(part); }
+            debug.Add(new SourceMapModule(
+                source,
+                Apple2MemoryArea.SystemRom,
+                collapseSingleStatementMacros: part == "AppleSoft",
+                condition: condition));
+
+            return source;
+        }
+    }
 
     private string RomNameIIc => _machine.Bus.Roms.Version switch
     {

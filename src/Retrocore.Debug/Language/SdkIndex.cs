@@ -100,7 +100,7 @@ internal sealed class SdkIndex
     }
 
     /// <summary>
-    ///  Gets the roots to index: the SDK's, with the user's own sources of the II, II Plus and IIe's ROMs in place of the SDK's or of their
+    ///  Gets the roots to index: the SDK's, with the user's own sources of the II, II Plus, IIe and IIc's ROMs in place of the SDK's or of their
     ///  symbol files.
     /// </summary>
     /// <param name="roms">The SDK's ROM source directory.</param>

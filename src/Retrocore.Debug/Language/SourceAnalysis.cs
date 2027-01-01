@@ -1348,11 +1348,14 @@ internal sealed partial class SourceAnalysis
     ///  Gets the Apple II model a root file is written for, from a name such as <c>Firmware.Enhanced.asm</c>.
     /// </summary>
     /// <param name="path">The root's path.</param>
-    /// <returns><c>Enhanced</c> or <c>Original</c> for the IIe's, <c>II</c>, <c>IIPlus</c>, or null.</returns>
+    /// <returns>
+    ///  <c>Enhanced</c> or <c>Original</c> for the IIe's, <c>II</c>, <c>IIPlus</c>, <c>IIcPlus</c>, <c>IIc4</c> and such for a IIc's ROM
+    ///  version, or null.
+    /// </returns>
     internal static string? ModelOf(string path)
     {
         string[] parts = Path.GetFileName(path).Split('.');
-        return ((string[])["Enhanced", "Original", "II", "IIPlus"])
+        return ((string[])["Enhanced", "Original", "II", "IIPlus", "IIc255", "IIc0", "IIc3", "IIc4", "IIcPlus"])
             .FirstOrDefault(model => parts.Skip(1).Any(part => part.Equals(model, StringComparison.OrdinalIgnoreCase)));
     }
 

@@ -162,6 +162,8 @@ internal static partial class RomListing
             for (int at = from; at <= to; at++) { data[at] = true; }
         }
 
+        HashSet<string> equates = Equates(symbolsText);
+
         // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels.
         SortedDictionary<int, List<(string Scope, string Name, List<string> Comment)>> labels = [];
         StringBuilder locations = new();
@@ -182,7 +184,8 @@ internal static partial class RomListing
                 int value = Hex(equate.Groups[2].ValueSpan);
                 string scope = string.Join("::", scopes);
                 locationNames.Add(equate.Groups[1].Value);
-                if (value >= first && value < first + rom.Length)
+                string full = scope.Length == 0 ? equate.Groups[1].Value : $"{scope}::{equate.Groups[1].Value}";
+                if (value >= first && value < first + rom.Length && !equates.Contains(full))
                 {
                     if (!labels.TryGetValue(value, out var here)) { labels[value] = here = []; }
                     here.Add((scope, equate.Groups[1].Value, [.. comment]));
@@ -209,17 +212,23 @@ internal static partial class RomListing
 
         // The names an operand can take: a place in the ROM by its first label, and a location that has one name.
         Dictionary<int, string> names = [];
+
+        // The equates at the ROM's addresses, which only some operands mean.
+        Dictionary<int, string> others = [];
         foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
         {
-            if (symbol.Value is < 0 or > 0xFFFF || (symbol.Value >= first && symbol.Value < first + rom.Length))
+            if (symbol.Value is < 0 or > 0xFFFF) { continue; }
+            int value = (int)symbol.Value;
+            if (value >= first && value < first + rom.Length)
             {
+                if (equates.Contains(symbol.Name)) { others[value] = others.ContainsKey(value) ? "" : symbol.Name; }
                 continue;
             }
 
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
             bool own = string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase);
             if (!LocationName().IsMatch(plain) && !(own && locationNames.Contains(plain))) { continue; }
-            names[(int)symbol.Value] = names.ContainsKey((int)symbol.Value) ? "" : symbol.Name;
+            names[value] = names.ContainsKey(value) ? "" : symbol.Name;
         }
 
         foreach ((int address, var here) in labels)
@@ -253,10 +262,14 @@ internal static partial class RomListing
             }
         }
 
+        HashSet<int> named = [.. names.Keys];
         HashSet<int> starts = [.. statements.Select(statement => statement.Address)];
         foreach ((_, _, DisassembledInstruction? instruction) in statements)
         {
-            if (instruction?.DirectTarget is { } target && starts.Contains((int)target) && !names.ContainsKey((int)target))
+            if (instruction is { DirectTarget: { } target } jump
+                && starts.Contains((int)target)
+                && !names.ContainsKey((int)target)
+                && !(IsJump(jump) && others.ContainsKey((int)target)))
             {
                 names[(int)target] = $"L_{target:X4}";
             }
@@ -286,7 +299,7 @@ internal static partial class RomListing
                     source.Append(name).Append(":\n");
                 }
             }
-            else if (names.TryGetValue(address, out string? made) && made.Length != 0)
+            else if (!named.Contains(address) && names.TryGetValue(address, out string? made))
             {
                 // A made name is outside every scope, so that any part of the ROM reaches it.
                 Enter(source, ref current, "", opened);
@@ -302,6 +315,26 @@ internal static partial class RomListing
         Enter(source, ref current, "", opened);
         return source.ToString();
 
+        static bool IsJump(DisassembledInstruction instruction) => instruction.ToString().StartsWith('J');
+
+        // The name an operand has for an address, or null. Where an equate has one too, a branch still means this ROM's own; a
+        // JMP or JSR to code can be for either bank, so it gets none; and another operand means the equate, unless the
+        // symbol file has a label in the code there.
+        string? NameOf(int address, DisassembledInstruction instruction)
+        {
+            string? name = names.TryGetValue(address, out string? own) && own.Length != 0 ? own : null;
+            bool isJump = IsJump(instruction);
+            bool isBranch = instruction.DirectTarget is not null && !isJump;
+            if (isBranch || !others.TryGetValue(address, out string? other)) { return name; }
+            if (!data[address - first])
+            {
+                if (isJump) { return null; }
+                if (named.Contains(address)) { return name; }
+            }
+
+            return other.Length != 0 ? other : name;
+        }
+
         string Instruction(DisassembledInstruction instruction)
         {
             string text = instruction.ToString();
@@ -311,7 +344,7 @@ internal static partial class RomListing
             if (!operand.StartsWith('#'))
             {
                 operand = Number().Replace(operand, match =>
-                    names.TryGetValue(Hex(match.Groups[1].ValueSpan), out string? name) && name.Length != 0 ? $"::{name}" : match.Value);
+                    NameOf(Hex(match.Groups[1].ValueSpan), instruction) is { } name ? $"::{name}" : match.Value);
             }
 
             return $"{text[..space].ToLowerInvariant()} {Local(operand, current)}";
@@ -351,6 +384,15 @@ internal static partial class RomListing
         current = scope;
     }
 
+    /// <summary>
+    ///  Gets the names of a symbol file that are equates at its ROM's addresses and name no statement of the ROM's own: the
+    ///  other bank's of an Apple IIc's ROM, other memory's, or a table's start less an index.
+    /// </summary>
+    /// <param name="symbolsText">The symbol file's text.</param>
+    /// <returns>The names, with their scopes.</returns>
+    internal static HashSet<string> Equates(string symbolsText) =>
+        [.. EquateName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
+
     private static int Hex(ReadOnlySpan<char> digits) => int.Parse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"^([A-Za-z_]\w*) = \$([0-9A-F]+)$")]
@@ -361,6 +403,9 @@ internal static partial class RomListing
 
     [GeneratedRegex(@"^; data: \$([0-9A-F]{4})-\$([0-9A-F]{4})", RegexOptions.Multiline)]
     private static partial Regex DataRange();
+
+    [GeneratedRegex(@"^; equate: ([\w:]+)", RegexOptions.Multiline)]
+    private static partial Regex EquateName();
 
     [GeneratedRegex(@"\$([0-9A-F]+)")]
     private static partial Regex Number();

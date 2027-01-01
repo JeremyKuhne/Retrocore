@@ -4,7 +4,8 @@ The ROM library knows ROMs by their bytes: a file's size and SHA-256 say which R
 ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folders of ROM files, in SDK folders and in
 Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
 
-The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it. The other machines still follow
+The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the Commodore 64 and its 1541
+and 1581 drives. The other machines still follow
 [the older rule](Development.md#roms-dumps-or-the-sdks-build).
 
 ## Where ROMs come from
@@ -26,13 +27,13 @@ the places, which are looked in from the top. Each ROM comes from the first plac
   date changes. A path can also be one file's.
 - **A published ROM** is a `.zip` that [Publish](#publishing-a-rom) wrote. Its ROM joins the library.
 - **An SDK folder** has a `retrocore.json` that [builds ROMs](#building-a-rom). It can have ROM files too.
-- **Retrocore's SDK** (`"sdk": true`) builds every ROM of the IIe and the Disk II from source, with the chips' own bytes. It
+- **Retrocore's SDK** (`"sdk": true`) builds every ROM of its own in the library from source, with the chips' own bytes. It
   is last until it is moved, and comes back at the end of a list that doesn't have it, so switch it off with
   `"off": true` rather than take it out.
 
 A machine whose ROMs are not all found doesn't start. The message names each socket, its ROM's id, usual file name,
 size and hash, and the places that were looked in. No other ROM is put in its place. In VS Code, a saved machine
-starts without the ROMs of a Disk II card that was added to it, and gives the same message.
+starts without the ROMs of a card or drive that was added to it, and gives the same message.
 
 In the Desktop, **Settings → ROMs** opens the **ROM Library** window, as does the button beside **ROMs** in a machine's
 pane. It has the hardware, the places, every set and ROM, where each was found, and which machines use a set. Folders
@@ -40,8 +41,14 @@ and `.zip` files are added there, moved up and down, switched off and taken out.
 
 ## Sets
 
-A set has a ROM for each socket of a piece of hardware. Retrocore has four: **Original IIe**, **Enhanced IIe**, and the
-Disk II's **16-sector** and **13-sector**. Hardware with no set of its own has its default one, which **Make Default** in
+A set has a ROM for each socket of a piece of hardware. Retrocore has:
+
+- **Original IIe** and **Enhanced IIe**, and the Disk II's **16-sector** and **13-sector**;
+- **Kernal revision 1**, **2** and **3** for the Commodore 64;
+- **DOS 2.6** for the 1541, in 901229's revisions 01, 02, 03, 05 and 06, and **DOS 10** for the 1581, in 318045's
+  revisions 01 and 02.
+
+The last revision is the default of the 64 and its drives. Hardware with no set of its own has its default one, which **Make Default** in
 the library window changes. A Disk II card for disks of the other kind than the default **16-sector** or **13-sector**
 set, or than the one yours is based on, has the set for its own.
 
@@ -85,12 +92,16 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | Apple IIe | `apple2-iie` | `cd`, `ef`, `video` |
 | Apple IIe, enhanced | `apple2-iie-enhanced` | `cd`, `ef`, `video` |
 | Disk II, in any slot, or in one as `disk2@6` | `disk2` | `p5` (the boot ROM), `p6` (the sequencer) |
+| Commodore 64 | `c64` | `basic`, `kernal` (BASIC's last part too), `characters` |
+| 1541, any on a 64, or one by its device as `c1541@8` | `c1541` | `c000`, `e000` |
+| 1581, likewise | `c1581` | `dos` |
 
 A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
 size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
 
-A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library.
-[Apple2.md](Apple2.md#roms) has those options.
+A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library. On a Commodore 64, the
+drives alone take their ROMs from a `driveRomDirectory`.
+[Apple2.md](Apple2.md#roms) and [C64.md](C64.md#roms) have those options.
 
 ## Building a ROM
 
@@ -117,6 +128,23 @@ A target of `retrocore.json` whose `kind` is `rom` builds one:
 The folder needs only the files it changes, at the paths they have in the SDK, such as
 `Roms/Apple2/System/Monitor/Commands.asm`. The others come from Retrocore's SDK. Each source is assembled by itself. What the
 sources have at the chip's addresses is the ROM, and the rest of it is `$FF`.
+
+A Commodore 64's kernal chip has the last part of BASIC, with the title, so it needs both sources:
+
+```json
+"kernal": {
+  "kind": "rom",
+  "title": "C64 kernal ROM with my title",
+  "fits": ["c64/kernal"],
+  "sources": [
+    { "path": "<Roms/Commodore/C64/Basic.asm>", "address": "$A000" },
+    { "path": "<Roms/Commodore/C64/Kernal.asm>", "address": "$E4B7" }
+  ],
+  "defines": { "REVISION": 3 }
+}
+```
+
+`REVISION` is the kernal's, `1`, `2` or `3`; for `1`, the kernal's source is at `$E4AD`.
 
 A machine that has the ROM by name builds it again each time it starts: it is **live**. With a `sha256`, the target
 also supplies the ROM of that size and hash to any set that has it, for as long as its sources build exactly that.

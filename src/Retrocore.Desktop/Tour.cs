@@ -51,6 +51,25 @@ internal static class Tour
         }
         """;
 
+    // One with one changed file of the 64's BASIC, whose title is in the kernal's chip.
+    private const string Sample64Sdk = """
+        {
+          "sdk": "1", "name": "my-64", "cpu": "6502",
+          "targets": {
+            "kernal": {
+              "kind": "rom",
+              "title": "C64 kernal ROM with my title",
+              "fits": ["c64/kernal"],
+              "sources": [
+                { "path": "<Roms/Commodore/C64/Basic.asm>", "address": "$A000" },
+                { "path": "<Roms/Commodore/C64/Kernal.asm>", "address": "$E4B7" }
+              ],
+              "defines": { "REVISION": 3 }
+            }
+          }
+        }
+        """;
+
     /// <summary>
     ///  Starts the tour.
     /// </summary>
@@ -592,6 +611,43 @@ internal static class Tour
                 Until(() => window.CrashText is not null, "the disk's program loads and runs again");
             }),
             ("11l-pal-crashed", () => Expect(window.CrashText?.Contains("try it as NTSC", StringComparison.Ordinal) == true, "the crash offers NTSC")),
+            ("11la-64-roms", () =>
+            {
+                window.CloseOverlays();
+                session.Stop();
+                window.Reveal(PaneView.Machine);
+                window.Pane.BuiltIn.Open = false;
+                window.Pane.RomSection.Open = true;
+                session.SetRoms("sets", "c1541@8", "c1541-05");
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                Expect(session.Host.Roms.Select(roms => roms.Name).SequenceEqual(["Commodore 64", "1541, device 8"]), "the 64 and its drive have ROMs");
+            }),
+            ("11lb-64-live", () =>
+            {
+                string changed = Path.Join(folder, "my-64", "Roms", "Commodore", "C64", "Basic.asm");
+                Directory.CreateDirectory(Path.GetDirectoryName(changed) ?? folder);
+                string source = SdkFiles.ReadAllText(Path.Join(SdkModules.SdkDirectory, "Roms", "Commodore", "C64", "Basic.asm"));
+                File.WriteAllText(changed, source.Replace("**** COMMODORE 64 BASIC V2 ****", "****  MY OWN 64, BASIC V2  ****", StringComparison.Ordinal));
+                File.WriteAllText(Path.Join(folder, "my-64", RomProject.FileName), Sample64Sdk);
+                session.AddRomPlace(Path.Join(folder, "my-64"));
+                session.LookForRoms();
+                session.SetRoms("chips", "c64/kernal", new JsonObject { ["sdk"] = "my-64/kernal" });
+                window.Pane.PowerOn();
+                Expect(session.Host.HasLiveRoms && session.Host.Running, "the 64 runs with an SDK folder's kernal");
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("MY OWN 64", StringComparison.Ordinal), "the 64 starts with the folder's title");
+            }),
+            ("11lc-64-library", () => window.ShowRomLibrary().Select("live/my-64/kernal")),
+            ("11ld-64-again", () =>
+            {
+                window.ShowRomLibrary().Close();
+                session.Stop();
+                session.SetRoms("chips", "c64/kernal", value: null);
+                window.Pane.PowerOn();
+
+                // Closed again, as the steps after this expect.
+                window.ShowView(PaneView.Machine);
+            }),
             ("11m-one-port", () =>
             {
                 window.CloseOverlays();

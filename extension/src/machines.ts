@@ -2669,8 +2669,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort("A joystick", "the control port"), vic20Sound]
     },
-    // The 64 runs MAME's c64 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
-    // 1541 (a .d81 in a 1581) as device 8, a tape in the Datasette and a cartridge in the expansion port.
+    // The 64's ROMs come from the ROM library, which has the SDK's build. A disk goes in a 1541 (a .d81 in a 1581) as device 8, a tape in the Datasette and a cartridge in the expansion port.
     {
         id: "c64",
         label: "Commodore 64",

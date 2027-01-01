@@ -16,6 +16,7 @@
     },
     "disk2": {
       "name": "Disk II",
+      "place": "slot",
       "defaultSet": "disk2-16",
       "sockets": {
         "p5": { "name": "P5", "size": 256, "address": "$C600", "description": "The boot ROM, which reads a disk's first sector." },

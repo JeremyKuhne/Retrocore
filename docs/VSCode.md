@@ -94,7 +94,7 @@ a separate VS Code window running the in-repo extension, on
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
 without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. An IIe uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
+from theirs. An IIe or a Commodore 64 uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -1818,18 +1818,17 @@ changed disk, which saves back to its D64 or G64 image.
 ## Debugging on the Commodore 64
 
 `"machine": "c64"` debugs a 64, with the same source debugging, 6502 call stack, cycle
-counts and `Keeps:` checks. Its ROMs are MAME's `c64` set when the debug host finds it
-(BASIC 901226-01, the kernal 901227-01, -02 or -03, and the characters 901225-01), from `romDirectory`,
-`RETROCORE_C64_ROMS` or the cache's `c64-roms/extract`, in the folder or its `c64`
-folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the
-PET. Debugging steps into BASIC's source,
+counts and `Keeps:` checks. Its ROMs (BASIC 901226-01, the
+kernal 901227-01, -02 or -03, and the characters 901225-01) come from
+[the ROM library](Roms.md), unless `roms` is `auto`, `sdk` or `dumps` or there is a
+`romDirectory` ([C64.md](C64.md#roms) has those). Debugging steps into BASIC's source,
 `C64/Basic.asm` and the shared modules (its chip's part while BASIC is mapped, and its
 part of the kernal's chip while the kernal is), and the kernal's, `C64/Kernal.asm`, while
 the kernal is mapped, when their builds are the machine's ROMs. The machine is configured by:
 
 - `video`: `ntsc` (the default: the 6567R8 and a 1.02 MHz 6510) or `pal` (the 6569 and a
   0.99 MHz 6510), and `vicModel` `6567r56a` for the first NTSC VIC-II;
-- `kernal`: the kernal's revision, `1`, `2` or `3` (the default);
+- `kernal`: the kernal's revision, `1`, `2` or `3` (the default), when `roms` chooses neither a set nor a kernal;
 - `sid`: `6581` (the default) or `8580`, and `sound`: `speaker` (the default; the SID)
   or `off`;
 - `cia`: `6526` (the default) or `8521`;
@@ -1839,9 +1838,9 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   `cartridgeUltimax` for a raw 4K or 8K Ultimax one. Unsupported CRT hardware is refused; cartridges with volatile
   RAM or freezer state remain launch-only and are not saved back; EasyFlash's flash is read as ROM;
 - `diskUnits`, `disks` and `diskModel`: 1541s (the default) or 1581s on the serial bus as devices 8 to 11, and `.d64` or
-  `.g64` images for the 1541s, as on the VIC-20 (the 64 takes no 1540), running MAME's
-  `c1541` set from `driveRomDirectory`, else beside the 64's dumps, else the SDK's build
-  of its DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, and runs MAME's `c1581` set or the SDK's build likewise;
+  `.g64` images for the 1541s, as on the VIC-20 (the 64 takes no 1540), with the
+  library's ROMs, or those in `driveRomDirectory`; a `.d81` puts a 1581 at its device
+  whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `controllers` (on by default) and `joystickPort`: the first game controller's left
   stick or d-pad is the joystick in control port 2, or the port `joystickPort` names,

@@ -23,6 +23,9 @@ internal sealed partial class C64DebugTarget
 
     private Cbm1581Roms? _roms1581;
 
+    // Whether the drives' ROMs come from the ROM library.
+    private bool _isDriveLibrary;
+
     // Looks for the 1581's ROM as the launch says; run only once a drive needs it, so a bad chip stops no other launch.
     private Func<Cbm1581Roms?>? _find1581;
 
@@ -41,7 +44,8 @@ internal sealed partial class C64DebugTarget
     ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c> or <c>.d81</c>) for those drives in the order
     ///   <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1541</c> (the default) or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581
-    ///   whatever it says. The 1541's ROMs are MAME's <c>c1541</c> set (325302-01 and
+    ///   whatever it says. The drives' ROMs come from the ROM library, unless <c>romDirectory</c> or
+    ///   <c>roms</c>' text says otherwise or there is a <c>driveRomDirectory</c>. Then the 1541's are MAME's <c>c1541</c> set (325302-01 and
     ///   901229-06) in <c>driveRomDirectory</c>, else the folders the 64's dumps are looked for in
     ///   (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs, or their <c>c64</c> folders, each searched as the
     ///   VIC-20 searches its own; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>. The
@@ -58,6 +62,32 @@ internal sealed partial class C64DebugTarget
     ///  MAME's set is missing and the SDK's DOS source cannot be read.
     /// </exception>
     internal void LaunchDisks(JsonObject args, List<string> folders)
+    {
+        _isDriveLibrary = _romSelector is not null && string.IsNullOrWhiteSpace(args.String("driveRomDirectory"));
+        if (!_isDriveLibrary) { FindDumps(args, folders); }
+
+        string model = args.String("diskModel") ?? DiskModel;
+        if (model is not (DiskModel or Cbm1581Drives.Model))
+        {
+            throw new ArgumentException("diskModel is 1541 or 1581 on the 64.");
+        }
+
+        string?[] disks = args.ImagePaths("disks", "game.d64");
+        List<int> units = Vic20DebugTarget.DiskUnits(args, disks.Length);
+        List<ISerialDrive> added = [];
+        foreach ((int index, int address) in units.Index())
+        {
+            added.Add(AddDisk(Cbm1581Drives.ModelFor(disks.ElementAtOrDefault(index), model), address));
+        }
+
+        for (int index = 0; index < disks.Length; index++)
+        {
+            if (disks[index] is { } path) { Vic20DebugTarget.Insert(added[index].Drive, path); }
+        }
+    }
+
+    // Finds the drives' dumps, for a launch that names its ROMs the old way.
+    private void FindDumps(JsonObject args, List<string> folders)
     {
         DiskRoms = Load(args.String("driveRomDirectory")) ?? folders
             .Select(folder => LaunchRoms.LoadFrom(
@@ -80,31 +110,16 @@ internal sealed partial class C64DebugTarget
                 LaunchRoms.IsNamed(args, variable, folder),
                 from => Cbm1581Drives.Load(from) ?? Cbm1581Drives.Load(DumpFolder(from))))
             .FirstOrDefault(roms => roms is not null);
-
-        string model = args.String("diskModel") ?? DiskModel;
-        if (model is not (DiskModel or Cbm1581Drives.Model))
-        {
-            throw new ArgumentException("diskModel is 1541 or 1581 on the 64.");
-        }
-
-        string?[] disks = args.ImagePaths("disks", "game.d64");
-        List<int> units = Vic20DebugTarget.DiskUnits(args, disks.Length);
-        List<ISerialDrive> added = [];
-        foreach ((int index, int address) in units.Index())
-        {
-            added.Add(AddDisk(Cbm1581Drives.ModelFor(disks.ElementAtOrDefault(index), model), address));
-        }
-
-        for (int index = 0; index < disks.Length; index++)
-        {
-            if (disks[index] is { } path) { Vic20DebugTarget.Insert(added[index].Drive, path); }
-        }
     }
 
     // Connects a drive of a model.
-    private ISerialDrive AddDisk(string model, int address) => model == Cbm1581Drives.Model
-        ? _machine.AddDisk(_roms1581 ??= Roms1581(), address)
-        : _machine.AddDisk(Roms1541(), address);
+    private ISerialDrive AddDisk(string model, int address)
+    {
+        if (_isDriveLibrary && _romSelector is { } selector) { return AddLibraryDisk(selector, model, address); }
+        return model == Cbm1581Drives.Model
+            ? _machine.AddDisk(_roms1581 ??= Roms1581(), address)
+            : _machine.AddDisk(Roms1541(), address);
+    }
 
     // The 1581's ROM: MAME's chip where the launch's folders have it, else the SDK's build of 318045-02.
     private Cbm1581Roms Roms1581() =>
@@ -209,7 +224,7 @@ internal sealed partial class C64DebugTarget
             if (card is not { } model || model == "empty" || present is not null) { continue; }
             try
             {
-                AddDisk(model, address);
+                if (RestoreDisk(model, address) is { } missing) { problems.Add(missing); }
             }
             catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {

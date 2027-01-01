@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 BASIC through the debug adapter, on the ROMs the debug host chooses (MAME's c64 set in
-// RETROCORE_C64_ROMS or the cache's c64-roms/extract, never committed, or the SDK's build of the same chips), on NTSC
-// and PAL, with BASIC's addresses taken from the SDK's
+// Commodore 64 BASIC through the debug adapter, on the ROM library's ROMs, which the SDK builds from its
+// sources, on NTSC and PAL, with BASIC's addresses taken from the SDK's
 // C64/Basic.asm: a file launched on the BASIC thread, stopping on its first statement; stepping statement by statement
 // through colons; a breakpoint inside a GOSUB, with the GOSUB's frame below it; the variables and the FOR loop; the
 // program in memory read and written as text; an error with BASIC's message, found by number; Step Into on SYS stopping

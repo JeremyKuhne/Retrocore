@@ -1,0 +1,107 @@
+{
+  "hardware": {
+    "c64": {
+      "name": "Commodore 64",
+      "defaultSet": "c64-3",
+      "sockets": {
+        "basic": { "name": "BASIC", "size": 8192, "address": "$A000", "description": "$A000-$BFFF: BASIC 2, but for its last part, which is in the Kernal chip." },
+        "kernal": { "name": "Kernal", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the last part of BASIC, and the kernal: the screen, the keyboard, the tape and the serial bus." },
+        "characters": { "name": "Characters", "size": 4096, "description": "The shapes of the characters on the screen." }
+      }
+    },
+    "c1541": {
+      "name": "1541",
+      "place": "device",
+      "defaultSet": "c1541-06",
+      "sockets": {
+        "c000": { "name": "C000", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: the first half of the drive's DOS: the commands, the files and the relative files." },
+        "e000": { "name": "E000", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the rest of its DOS: the serial bus, start-up, the directory and the disk controller." }
+      }
+    },
+    "c1581": {
+      "name": "1581",
+      "place": "device",
+      "defaultSet": "c1581-02",
+      "sockets": {
+        "dos": { "name": "DOS", "size": 32768, "address": "$8000", "description": "$8000-$FFFF: the drive's whole DOS." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "901226-01", "title": "C64 BASIC ROM", "description": "Every Commodore 64 has this one.", "size": 8192, "sha256": "89878CEA0A268734696DE11C4BAE593EAAA506465D2029D619C0E0CBCCDFA62D", "fits": ["c64/basic"], "names": ["901226-01.u3"], "sdk": "c64/basic" },
+    { "id": "901227-01", "title": "C64 kernal ROM, revision 1", "description": "The first kernal, which takes every 64 for an NTSC one.", "size": 8192, "sha256": "F585600A2E47D0224459E878184D3F4CCE2665BFCCE65E61732530C6D89C4269", "fits": ["c64/kernal"], "names": ["901227-01.u4"], "sdk": "c64/kernal-1" },
+    { "id": "901227-02", "title": "C64 kernal ROM, revision 2", "description": "Tells a PAL 64 from an NTSC one, and has BASIC's repair of PRINT#.", "size": 8192, "sha256": "675CF19A3E04BF68E41CC7A9010B353E51845ED9069DB65496C52B79F1E1385F", "fits": ["c64/kernal"], "names": ["901227-02.u4"], "sdk": "c64/kernal-2" },
+    { "id": "901227-03", "title": "C64 kernal ROM, revision 3", "description": "The last kernal, with more repairs to the screen editor and RS-232.", "size": 8192, "sha256": "83C60D47047D7BEAB8E5B7BF6F67F80DAA088B7A6A27DE0D7E016F6484042721", "fits": ["c64/kernal"], "names": ["901227-03.u4"], "sdk": "c64/kernal-3" },
+    { "id": "901225-01", "title": "C64 character ROM", "size": 4096, "sha256": "FD0D53B8480E86163AC98998976C72CC58D5DD8EB824ED7B829774E74213B420", "fits": ["c64/characters"], "names": ["901225-01.u5"], "sdk": "c64/characters" },
+    { "id": "325302-01", "title": "1541 DOS ROM at $C000", "description": "Every 1541 and 1540 has this one.", "size": 8192, "sha256": "6FA7B07AFF92DA66B0A28A52BB3C82FFE310AB0FAD2CC473B40137A8D299C7E5", "fits": ["c1541/c000"], "names": ["325302-01.uab4"], "sdk": "c1541/c000" },
+    { "id": "901229-01", "title": "1541 DOS ROM at $E000, revision 1", "size": 8192, "sha256": "1B216F85C6FDD91B91BFD256AFFD9661D79FA411441A57D728D113ECF5B5451B", "fits": ["c1541/e000"], "names": ["901229-01.uab5"], "sdk": "c1541/e000-1" },
+    { "id": "901229-02", "title": "1541 DOS ROM at $E000, revision 2", "size": 8192, "sha256": "765212AD9B8C44E9304C67536A9256A9D938DC65BCB0C10D2EAEEF15716AB67E", "fits": ["c1541/e000"], "names": ["901229-02.uab5"], "sdk": "c1541/e000-2" },
+    { "id": "901229-03", "title": "1541 DOS ROM at $E000, revision 3", "size": 8192, "sha256": "D1E08432D9256124F812D1DA93E199E1A50EAEE42CA1E40731492AF47E3D5961", "fits": ["c1541/e000"], "names": ["901229-03.uab5"], "sdk": "c1541/e000-3" },
+    { "id": "901229-05", "title": "1541 DOS ROM at $E000, revision 5", "size": 8192, "sha256": "F973FE75AA79EFC863A2F24E3BF7A90DBA802A2049A32283182C2924A3D45935", "fits": ["c1541/e000"], "names": ["901229-05 ae.uab5"], "sdk": "c1541/e000-5" },
+    { "id": "901229-06", "title": "1541 DOS ROM at $E000, revision 6", "size": 8192, "sha256": "9C2AE82314E1D32E4E22018EECE9EF1BB22114AB3A83DE4D1F725C98D4A2EFC0", "fits": ["c1541/e000"], "names": ["901229-06 aa.uab5"], "sdk": "c1541/e000-6" },
+    { "id": "318045-01", "title": "1581 DOS ROM, revision 1", "size": 32768, "sha256": "C4F79A344E3289522B6EA6D87BABA2B8998CF2CAF4B62EDB0734DE82092BE650", "fits": ["c1581/dos"], "names": ["318045-01.u2"], "sdk": "c1581/dos-1" },
+    { "id": "318045-02", "title": "1581 DOS ROM, revision 2", "size": 32768, "sha256": "8F689277F36BE357F5F105E6E606C35C42E73C581CDEEC14B58F31850DFBCFCB", "fits": ["c1581/dos"], "names": ["318045-02.u2"], "sdk": "c1581/dos-2" }
+  ],
+  "sets": {
+    "c64-3": {
+      "name": "Kernal revision 3",
+      "description": "The last, for NTSC and PAL 64s.",
+      "hardware": ["c64"],
+      "roms": { "basic": "901226-01", "kernal": "901227-03", "characters": "901225-01" }
+    },
+    "c64-2": {
+      "name": "Kernal revision 2",
+      "description": "The first for both NTSC and PAL 64s.",
+      "hardware": ["c64"],
+      "roms": { "basic": "901226-01", "kernal": "901227-02", "characters": "901225-01" }
+    },
+    "c64-1": {
+      "name": "Kernal revision 1",
+      "description": "The first 64s, for NTSC televisions.",
+      "hardware": ["c64"],
+      "roms": { "basic": "901226-01", "kernal": "901227-01", "characters": "901225-01" }
+    },
+    "c1541-06": {
+      "name": "DOS 2.6, 901229-06",
+      "description": "The last with these two chips, with a repair to formatting.",
+      "hardware": ["c1541"],
+      "roms": { "c000": "325302-01", "e000": "901229-06" }
+    },
+    "c1541-05": {
+      "name": "DOS 2.6, 901229-05",
+      "description": "Has repairs to start-up and the serial bus, and no boot loader.",
+      "hardware": ["c1541"],
+      "roms": { "c000": "325302-01", "e000": "901229-05" }
+    },
+    "c1541-03": {
+      "name": "DOS 2.6, 901229-03",
+      "description": "Leaves a longer gap after each sector's header than -02.",
+      "hardware": ["c1541"],
+      "roms": { "c000": "325302-01", "e000": "901229-03" }
+    },
+    "c1541-02": {
+      "name": "DOS 2.6, 901229-02",
+      "description": "Reads the serial bus's clock and data lines at once.",
+      "hardware": ["c1541"],
+      "roms": { "c000": "325302-01", "e000": "901229-02" }
+    },
+    "c1541-01": {
+      "name": "DOS 2.6, 901229-01",
+      "description": "The 1541's first DOS.",
+      "hardware": ["c1541"],
+      "roms": { "c000": "325302-01", "e000": "901229-01" }
+    },
+    "c1581-02": {
+      "name": "DOS 10, 318045-02",
+      "description": "The last, with repairs to start-up and the disk controller.",
+      "hardware": ["c1581"],
+      "roms": { "dos": "318045-02" }
+    },
+    "c1581-01": {
+      "name": "DOS 10, 318045-01",
+      "description": "The 1581's first DOS.",
+      "hardware": ["c1581"],
+      "roms": { "dos": "318045-01" }
+    }
+  }
+}

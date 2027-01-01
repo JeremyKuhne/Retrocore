@@ -291,7 +291,8 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   BASIC debugs against <c>C64/Basic.asm</c> when its build for the machine's kernal revision is the machine's
+    ///   The sources of chips that an SDK folder built come first. BASIC debugs against <c>C64/Basic.asm</c>, the SDK's or
+    ///   the folder's own, when its build for the machine's kernal revision is the machine's
     ///   BASIC, as two modules over the one assembly: its chip at <c>$A000-$BFFF</c>, which applies while the PLA maps
     ///   BASIC there, and its part of the kernal's chip from <c>$E000</c>, which applies while the PLA maps the kernal.
     ///   So a breakpoint on a line of BASIC's source stops only while the chip that holds the line is mapped, not in a
@@ -307,6 +308,7 @@ internal sealed partial class C64DebugTarget
     {
         string sdk = SdkDirectory(directory);
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
+        AddFolderModules(debug);
         if (_basicAssembly is { } basic)
         {
             SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
@@ -487,9 +489,13 @@ internal sealed partial class C64DebugTarget
             new(
                 "rom",
                 "ROM",
-                $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
-                "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's "
-                    + "build of the same chips; the launch's roms option chooses, and its kernal option the revision."),
+                _boardRoms is { } board
+                    ? $"{board.Set.Name}: {string.Join(", ", board.Chips.Select(chip => chip.Name ?? "empty"))}"
+                    : $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
+                _boardRoms is not null
+                    ? "The set the machine has from the ROM library; the launch's roms option chooses it and each chip."
+                    : "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's "
+                        + "build of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(
                 "memory",
                 "Memory",

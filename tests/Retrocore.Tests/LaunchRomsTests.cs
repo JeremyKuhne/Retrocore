@@ -205,7 +205,10 @@ public sealed class LaunchRomsTests
                 target.DiskRoms.Should().ContainKey("1541");
             }
 
-            using (C64DebugTarget target = C64DebugTarget.Launch(Args("c64")))
+            // A 64 that asks for dumps the old way, as its ROMs otherwise come from the ROM library.
+            JsonObject c64 = Args("c64");
+            c64["roms"] = "auto";
+            using (C64DebugTarget target = C64DebugTarget.Launch(c64))
             {
                 target.DiskRoms.Should().NotBeNull();
             }

@@ -14,8 +14,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The 64 under the debugger, on the ROMs the host chooses (MAME's <c>c64</c> set, or the SDK's build of the same
-///  chips): its launch options, the keys that type nothing, its BASIC's source, its errors and screen, the banks the
+///  The 64 under the debugger, on the ROM library's ROMs, which the SDK builds: its launch options, the keys that type nothing, its BASIC's source, its errors and screen, the banks the
 ///  PLA maps, the chips' registers, the joysticks, the drives on its serial bus and what the Machine view says.
 /// </summary>
 /// <remarks>
@@ -605,7 +604,7 @@ public sealed class C64DebugTargetTests
         rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cia", "joysticks", .. media, .. serial]);
         rows["video"].Should().Be("PAL, the 6569");
         rows["cpu"].Should().Be("6510 at 0.99 MHz");
-        rows["rom"].Should().StartWith("BASIC 2 901226-01 and kernal 901227-02", "from the dumps or the SDK's build");
+        rows["rom"].Should().StartWith("Kernal revision 2: 901226-01, 901227-02, 901225-01", "they come from the ROM library");
         rows["sound"].Should().Be("SID 8580");
         rows["cia"].Should().Be("Two 8521s");
         rows["joysticks"].Should().Be("controllers off; port 1 centred, port 2 centred");
@@ -920,7 +919,7 @@ public sealed class C64DebugTargetTests
 
     private static C64DebugTarget Launch(JsonObject args)
     {
-        // The ROMs the host chooses, MAME's dumps or the SDK's build, and no controller thread.
+        // The ROM library's ROMs, which the SDK builds, and no controller thread.
         args["controllers"] = false;
         return C64DebugTarget.Launch(args);
     }

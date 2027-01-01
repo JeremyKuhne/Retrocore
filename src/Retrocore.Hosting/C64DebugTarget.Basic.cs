@@ -194,7 +194,8 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Assembles the SDK's source of the 64's BASIC for the machine's kernal revision and, when it builds the BASIC
     ///  the machine runs, takes BASIC's addresses from it: its page zero, and where it runs statements, stops and
-    ///  reports errors. Another BASIC, or none in the SDK, gets no BASIC thread.
+    ///  reports errors. A BASIC that an SDK folder built takes them from the folder's source. Another BASIC, or none in the
+    ///  SDK, gets no BASIC thread.
     /// </summary>
     /// <param name="sdk">The 64's sources' directory.</param>
     internal void SetBasicSymbols(string sdk)
@@ -203,9 +204,16 @@ internal sealed partial class C64DebugTarget
         _basicAssembly = null;
         _basicSymbols = null;
         _basicRom = null;
-        if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
-        AssemblyResult basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);
-        if (!BuildsTheRom(basic)) { return; }
+
+        // A live BASIC's names come from the folder that builds it.
+        AssemblyResult? basic = FolderSources().Select(source => source.Built).FirstOrDefault(BuildsTheRom);
+        if (basic is null)
+        {
+            if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
+            basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);
+            if (!BuildsTheRom(basic)) { return; }
+        }
+
         _basicAssembly = basic;
         SetBasicSymbols(basic.SymbolsWithHistoricalNames);
     }

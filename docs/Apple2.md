@@ -648,7 +648,7 @@ and is written again when it is missing.
 A stop where there is neither source nor a listing opens VS Code's Disassembly view, with the names of the places that
 have one.
 
-`Retrocore.Debug --symbols <folder>` makes the symbol files from the sources. Make them again after a change to one of
+`Retrocore.Debug --symbols apple2 <folder>` makes the symbol files from the sources. Make them again after a change to one of
 those sources; `SymbolFilesFollowTheSources` fails until then. `; data:` lines give the ranges that hold no
 instructions, and `; equate:` lines the names that have an address in the ROM but aren't for a statement of its own,
 such as the IIc's other bank's. Addresses are in hexadecimal, and values such as flags are in decimal.

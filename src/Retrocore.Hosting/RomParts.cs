@@ -3,44 +3,33 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
-using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Finds the names of the parts of an Apple II's installed ROM: from the user's source, the SDK's, or a symbol file.
+///  Finds the names of the parts of a machine's installed ROM: from the user's source, the SDK's, or a symbol file.
 /// </summary>
 /// <param name="debug">The session's modules.</param>
-/// <param name="directory">The folder of the Apple II's ROM sources.</param>
+/// <param name="set">The symbol files of the machine's family.</param>
+/// <param name="directory">The folder of the family's ROM sources.</param>
+/// <param name="area">The memory area the ROM is in.</param>
 /// <param name="processor">The CPU whose instructions the ROM has.</param>
 /// <param name="first">
-///  The system ROM, or a IIc's first bank, with its first address; empty when it isn't known.
+///  The ROM, or its first bank, with its first address; empty when it isn't known. A variant of a part is found by its
+///  digest, as a machine can have another model's ROM.
 /// </param>
 /// <param name="second">
-///  Another ROM at the same addresses, a firmware card's or a IIc's second bank, with its first address; or empty.
+///  Another ROM at the same addresses, such as a firmware card's or a second bank, with its first address; or empty.
 /// </param>
-internal sealed class Apple2RomParts(
+internal sealed class RomParts(
     DebugInfo debug,
+    RomSymbolSet set,
     string directory,
-    ProcessorVariant processor,
+    Enum area,
+    string processor,
     (ReadOnlyMemory<byte> Rom, int Origin) first,
     (ReadOnlyMemory<byte> Rom, int Origin) second)
 {
-    // The names that the symbol files of the models' ROMs have. A ROM's digest finds its own, as a II can have a II Plus's
-    // Monitor, and either the other's ROM on a firmware card.
-    private static readonly string[] s_variants =
-    [
-        "II",
-        "IIPlus",
-        "Original",
-        "Enhanced",
-        "IIc255",
-        "IIc0",
-        "IIc3",
-        "IIc4",
-        "IIcPlus"
-    ];
-
     /// <summary>
     ///  Gets the build of a part, from the user's source or the SDK's. An error in the user's own is told, and leaves the
     ///  part to the SDK's source or its symbols.
@@ -50,7 +39,7 @@ internal sealed class Apple2RomParts(
     /// <returns>Gives the assembly, or null when there is no source.</returns>
     internal Func<AssemblyResult?> Build(string path, Func<string, AssemblyResult> assemble) => () =>
     {
-        string chosen = SdkModules.SystemSources(directory).Contains(path) ? SdkFiles.Chosen(path) : path;
+        string chosen = set.Sources(directory).Contains(path) ? SdkFiles.Chosen(path) : path;
         if (!SdkFiles.IsUsers(chosen)) { return Sdks(); }
         try
         {
@@ -75,9 +64,9 @@ internal sealed class Apple2RomParts(
     internal AssemblyResult? AddSymbols(string part)
     {
         AssemblyResult? names = null;
-        foreach (string variant in s_variants)
+        foreach (string variant in set.Variants)
         {
-            string path = Path.Join(directory, "System", "Symbols", $"{part}.{variant}.asm");
+            string path = Path.Join(directory, set.Folder, $"{part}.{variant}.asm");
             Add(path, first, second);
             Add(path, second, first);
         }
@@ -88,7 +77,7 @@ internal sealed class Apple2RomParts(
         {
             SymbolModule? symbols = SymbolModule.Read(
                 path,
-                Apple2MemoryArea.SystemRom,
+                area,
                 installed.Rom.Span,
                 installed.Origin,
                 processor,

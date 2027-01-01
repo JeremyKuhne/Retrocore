@@ -485,7 +485,14 @@ internal sealed partial class Apple2DebugTarget
         ReadOnlyMemory<byte> second = system.AsMemory(BankSize);
         if (version == 0xFF || second.Span.SequenceEqual(first.Span)) { second = default; }
         string roms = SdkModules.Apple2Directory(directory);
-        Apple2RomParts parts = new(debug, roms, ProcessorVariant.Wdc65C02, (first, SystemRomOrigin), (second, SystemRomOrigin));
+        RomParts parts = new(
+            debug,
+            SdkModules.Apple2Symbols,
+            roms,
+            Apple2MemoryArea.SystemRom,
+            nameof(ProcessorVariant.Wdc65C02),
+            (first, SystemRomOrigin),
+            (second, SystemRomOrigin));
 
         // A changed ROM with a version of its own still has AppleSoft, but no other source.
         bool hasSource = version is 0xFF or 0 or 3 or NewestVersion or PlusVersion;

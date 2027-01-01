@@ -38,10 +38,12 @@ internal sealed partial class SymbolModule : IDebugModule
         AssemblyResult result,
         AssemblyResult? listing,
         HashSet<string> equates,
+        HashSet<string> locations,
         Enum area,
         uint first,
         uint last,
-        Func<IDebugMemory, uint, bool>? condition)
+        Func<IDebugMemory, uint, bool>? condition,
+        IsaDescription cpu)
     {
         _listing = listing is null ? null : new(listing, area, condition: condition);
         _condition = condition;
@@ -49,7 +51,7 @@ internal sealed partial class SymbolModule : IDebugModule
         Result = result;
         _first = first;
         _last = last;
-        _names = new(result, area, equates: M6502Isa.Description);
+        _names = new(result, area, equates: cpu);
         _labels =
         [
             .. _names.AddressConstants
@@ -65,7 +67,7 @@ internal sealed partial class SymbolModule : IDebugModule
         _constants =
         [
             .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last || equates.Contains(name.Name))
-                && Location().IsMatch(name.Name)
+                && (Location().IsMatch(name.Name) || locations.Contains(name.Name))
                 && addressed?.Contains((uint)name.Value) != false)
         ];
     }
@@ -95,7 +97,7 @@ internal sealed partial class SymbolModule : IDebugModule
         Enum area,
         ReadOnlySpan<byte> rom,
         int origin,
-        ProcessorVariant processor,
+        string processor,
         ReadOnlySpan<byte> other = default,
         int otherOrigin = 0)
     {
@@ -103,6 +105,37 @@ internal sealed partial class SymbolModule : IDebugModule
         AssemblySource source = new(SdkFiles.ReadAllText(path), path);
         if (Installed(source.Text, rom, origin) is not { } range) { return null; }
         (int first, int last) = range;
+        AssemblyResult result = Assemble(source);
+        ReadOnlySpan<byte> bytes = rom.Slice(first - origin, last - first + 1);
+        AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
+        HashSet<string> equates = RomListing.Equates(source.Text);
+        HashSet<string> locations = RomListing.Locations(source.Text);
+        IsaDescription cpu = CpuCatalog.InstructionSets[processor].Description;
+        if (other.IsEmpty)
+        {
+            return new(result, listing, equates, locations, area, (uint)first, (uint)last, condition: null, cpu);
+        }
+
+        // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
+        // where the two differ does.
+        int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
+        if (mark == bytes.Length)
+        {
+            return new(result, listing, equates, locations, area, (uint)first, (uint)last, condition: null, cpu);
+        }
+
+        byte expected = bytes[mark];
+        return new(result, listing, equates, locations, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected, cpu);
+    }
+
+    /// <summary>
+    ///  Assembles a symbol file.
+    /// </summary>
+    /// <param name="source">The symbol file.</param>
+    /// <returns>The assembly, which has names and no bytes.</returns>
+    /// <exception cref="InvalidDataException">It has errors.</exception>
+    internal static AssemblyResult Assemble(AssemblySource source)
+    {
         AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
         {
             SourceResolver = new SdkSourceResolver()
@@ -114,33 +147,34 @@ internal sealed partial class SymbolModule : IDebugModule
             throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
         }
 
-        ReadOnlySpan<byte> bytes = rom.Slice(first - origin, last - first + 1);
-        AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
-        HashSet<string> equates = RomListing.Equates(source.Text);
-        if (other.IsEmpty) { return new(result, listing, equates, area, (uint)first, (uint)last, condition: null); }
-
-        // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
-        // where the two differ does.
-        int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
-        if (mark == bytes.Length)
-        {
-            return new(result, listing, equates, area, (uint)first, (uint)last, condition: null);
-        }
-
-        byte expected = bytes[mark];
-        return new(result, listing, equates, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
+        return result;
     }
 
-    // The addresses of the ROM that a symbol file is for and that is the one installed.
-    private static (int First, int Last)? Installed(string text, ReadOnlySpan<byte> rom, int origin)
+    /// <summary>
+    ///  Gets the addresses of the ROM that a symbol file is for, if that ROM is the one installed.
+    /// </summary>
+    /// <param name="text">The symbol file's text.</param>
+    /// <param name="rom">The installed ROM.</param>
+    /// <param name="origin">The address of the ROM's first byte.</param>
+    /// <returns>The first and last addresses, or null for another ROM.</returns>
+    internal static (int First, int Last)? Installed(string text, ReadOnlySpan<byte> rom, int origin)
     {
         foreach (Match heading in Heading().Matches(text))
         {
             int first = int.Parse(heading.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             int last = int.Parse(heading.Groups[2].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             if (first < origin || last >= origin + rom.Length) { continue; }
-            string digest = Convert.ToHexStringLower(SHA256.HashData(rom.Slice(first - origin, last - first + 1)));
-            if (digest == heading.Groups[3].Value) { return (first, last); }
+
+            // What is in a gap is another part's, and counts as zeros.
+            byte[] bytes = rom.Slice(first - origin, last - first + 1).ToArray();
+            foreach (Match gap in Gap().Matches(text))
+            {
+                int from = int.Parse(gap.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                int to = int.Parse(gap.Groups[2].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                bytes.AsSpan(from - first, to - from + 1).Clear();
+            }
+
+            if (Convert.ToHexStringLower(SHA256.HashData(bytes)) == heading.Groups[3].Value) { return (first, last); }
         }
 
         return null;
@@ -208,8 +242,11 @@ internal sealed partial class SymbolModule : IDebugModule
     /// <inheritdoc/>
     public DocumentationSet Documentation => _names.Documentation;
 
-    [GeneratedRegex(@"^; rom: \$([0-9A-F]{4})-\$([0-9A-F]{4}) sha256=([0-9a-f]{64})", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^; rom: \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8}) sha256=([0-9a-f]{64})", RegexOptions.Multiline)]
     private static partial Regex Heading();
+
+    [GeneratedRegex(@"^; gap: \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8})", RegexOptions.Multiline)]
+    private static partial Regex Gap();
 
     [GeneratedRegex("((^|::)[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*|^LOC1|^CV)$")]
     private static partial Regex Location();

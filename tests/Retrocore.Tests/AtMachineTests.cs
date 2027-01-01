@@ -958,6 +958,36 @@ public class AtMachineTests
         tenths.Should().BeInRange(980, 1010, "the BIOS waits for 103 of the clock's 1,024ths of a second, the first early");
     }
 
+    /// <summary>
+    ///  A clone's BIOS sets the time of day by the clock chip wherever in the chip's second it starts, though it may have
+    ///  to wait a whole one for the update.
+    /// </summary>
+    [TestMethod]
+    public void AClonesBiosSetsTheTimeOfDay()
+    {
+        const int Hertz = 25_000_000;
+        AtRoms roms = PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga);
+        byte[] image = new byte[360 * 1024];
+        Convert.FromHexString("31C08ED8C60609065AEBFE").CopyTo(image, 0);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        for (int quarter = 0; quarter < 4; quarter++)
+        {
+            AtMachine machine = new(roms, CloneOptions(Hertz));
+            machine.Run((ulong)Hertz / 4 * (ulong)quarter);
+            machine.Reset();
+            Insert(machine, image);
+            Poke(machine, 0x609, 0);
+            for (int step = 0; step < 600 && machine.Bus.Peek(0x609) != 0x5A; step++) { machine.Run(Hertz / 10); }
+            machine.Bus.Peek(0x609).Should().Be(0x5A, string.Join('\n', Screen(machine)));
+
+            // The clock starts at 05:06:07, and a day has 1,573,040 ticks.
+            int ticks = machine.Bus.Peek(0x46C) | (machine.Bus.Peek(0x46D) << 8) | (machine.Bus.Peek(0x46E) << 16);
+            double seconds = ticks * 86_400.0 / 1_573_040;
+            seconds.Should().BeInRange((5 * 3600) + (6 * 60) + 7, (5 * 3600) + (6 * 60) + 67, $"it started {quarter} quarters into a second");
+        }
+    }
+
     private static void CheckStartsADisk(AtMachine machine)
     {
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error

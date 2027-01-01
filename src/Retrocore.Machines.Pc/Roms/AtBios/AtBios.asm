@@ -16,6 +16,7 @@
 ;;
 ;; With <ANY_SPEED> 1, version 3 is for a machine at any speed, such as a clone with a faster 80286: the test of
 ;; the speed passes, and the waits that count loops count more. IBM made no such ROM.
+;; What comes after <SetTimeOfDay> is eight bytes further in it than the addresses below.
 ;;
 ;; The code's addresses are those of the 80286's first megabyte, 20 bits. The BIOS runs with CS = <BIOS_SEGMENT>, where
 ;; an offset is an address less <ROM_BASE>. Its variables are in <BIOS_DATA>, at $00400.

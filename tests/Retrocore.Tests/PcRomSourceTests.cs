@@ -88,7 +88,7 @@ public sealed class PcRomSourceTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
         debug.Modules.Should().HaveCount(2);
-        Path.GetFileName(debug.Modules[0].Position(target, 0xF_3366)?.Chain[0].Path).Should().Be("Keyboard.asm");
+        Path.GetFileName(debug.Modules[0].Position(target, 0xF_336E)?.Chain[0].Path).Should().Be("Keyboard.asm");
     }
 
     /// <summary>

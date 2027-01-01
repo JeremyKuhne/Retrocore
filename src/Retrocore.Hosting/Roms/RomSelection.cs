@@ -104,6 +104,11 @@ internal sealed record RomSelection(
     private static string Describe(RomEntry rom, bool brief)
     {
         string name = rom.Names.Count == 0 ? "" : $", usually {rom.Names[0]}";
+        if (rom.Patch is { } patch)
+        {
+            return $"{rom.Id}, {rom.Title}, is a patch for {patch.BaseId}, which isn't found";
+        }
+
         if (brief) { return $"{rom.Id}{name}"; }
         return $"{rom.Id}, {rom.Title}{name} ({rom.Key.Size:N0} bytes, SHA-256 {rom.Key.Sha256})";
     }

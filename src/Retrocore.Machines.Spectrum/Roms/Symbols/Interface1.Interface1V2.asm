@@ -458,6 +458,10 @@ RECORD_PREAMBLE = 55
 ;; Also: NCIRIS (SPECMD)
 STATION = 11
 
+;; the bytes of data that have come, or 0
+;; Also: NCIBL (SPECMD)
+INPUT_LENGTH = 20
+
 .endscope
 
 .scope SyntaxClass

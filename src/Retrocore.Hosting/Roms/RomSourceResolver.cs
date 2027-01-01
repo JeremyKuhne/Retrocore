@@ -12,9 +12,23 @@ namespace Retrocore.Hosting.Roms;
 ///  file of Retrocore's SDK takes its place, and Retrocore's SDK has the rest.
 /// </summary>
 /// <param name="folder">The SDK folder's full path.</param>
-internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver, IAssemblyBinaryResolver
+/// <param name="isConfined">
+///  Whether a file in neither is refused without looking for it, as for sources that someone else published.
+/// </param>
+internal sealed class RomSourceResolver(string folder, bool isConfined) : IAssemblySourceResolver, IAssemblyBinaryResolver
 {
     private readonly OverlayBaseResolver _files = new(OverlayBaseResolver.SdkFallback);
+    private readonly SortedDictionary<string, byte[]> _read = [with(StringComparer.Ordinal)];
+
+    /// <summary>
+    ///  Gets the files of the folder that were read, and what was in each.
+    /// </summary>
+    internal IReadOnlyDictionary<string, byte[]> Files => _read;
+
+    /// <summary>
+    ///  Gets the first file read that is neither in the folder nor in Retrocore's SDK, or null for none.
+    /// </summary>
+    internal string? Outside { get; private set; }
 
     /// <summary>
     ///  Opens a source that a ROM's target names.
@@ -58,7 +72,12 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
     {
         foreach (string path in Candidates(fromPath, request))
         {
-            if (_files.TryResolve(fromPath, path, out source)) { return true; }
+            if (_files.TryResolve(fromPath, path, out source))
+            {
+                // Not always the one asked for, as the base of an overlay comes from the SDK when it isn't there.
+                Note(source.Path);
+                return true;
+            }
         }
 
         source = null;
@@ -70,11 +89,33 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
     {
         foreach (string path in Candidates(fromPath, request))
         {
-            if (_files.TryResolveBinary(fromPath, path, out data)) { return true; }
+            if (_files.TryResolveBinary(fromPath, path, out data))
+            {
+                Note(AssemblySourcePaths.Resolve(fromPath, path));
+                return true;
+            }
         }
 
         data = null;
         return false;
+    }
+
+    /// <summary>
+    ///  Gets whether a file that a published source asks for is in neither its own folder nor Retrocore's SDK, so that the
+    ///  editor doesn't read it.
+    /// </summary>
+    /// <param name="fromPath">The full path of the source that asks for it.</param>
+    /// <param name="path">The file's full path.</param>
+    /// <returns>Whether it is. A file of another source never is.</returns>
+    internal static bool IsRefused(string fromPath, string path) => RomPackage.FolderOf(fromPath) is { } folder
+        && Below(folder, path) is null
+        && Below(SdkModules.SdkDirectory, path) is null;
+
+    private void Note(string file)
+    {
+        string path = Path.GetFullPath(file);
+        if (Below(folder, path) is not null) { _read.TryAdd(path, File.ReadAllBytes(path)); }
+        else if (Below(SdkModules.SdkDirectory, path) is null) { Outside ??= path; }
     }
 
     // The folder's file, then the SDK's at the same path, then the request as it is.
@@ -85,6 +126,10 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
         {
             yield return Path.GetFullPath(name, folder);
             yield return Path.GetFullPath(name, SdkModules.SdkDirectory);
+        }
+        else if (isConfined)
+        {
+            yield break;
         }
 
         yield return request;

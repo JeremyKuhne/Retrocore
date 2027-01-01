@@ -64,11 +64,26 @@ internal sealed partial class Apple2DebugTarget : IRomHost
         bool isOld = args["roms"] is not (null or JsonObject) || !string.IsNullOrWhiteSpace(args.String("romDirectory"));
         if (!model.IsIIe() || isOld) { return null; }
         bool isOwn = sdk is not null || SdkModules.DefaultDirectory is not null;
-        Dictionary<string, Apple2Roms> boards = [];
-        Dictionary<string, DiskIIFirmware> cards = [];
+        Func<string, byte[]> build = SdkRomBuilder(sdk, basicSource, launchSources);
         return new(LaunchRoms.Catalog(args), args.Object("roms"), [.. LaunchRoms.Places(args).Select(Source)]);
 
-        IRomSource Source(RomPlace place) => place.Path is { } path ? new RomFolderSource(path, RomScanner.BuiltIn) : new RomSdkSource(Build, isOwn);
+        IRomSource Source(RomPlace place) => place.Path is { } path ? new RomFolderSource(path, RomScanner.BuiltIn) : new RomSdkSource(build, isOwn);
+    }
+
+    /// <summary>
+    ///  Gets what builds the library's ROMs of the IIe and the Disk II from the SDK's sources.
+    /// </summary>
+    /// <param name="sdk">The folder of ROM sources, or null for the SDK's own.</param>
+    /// <param name="basicSource">Which AppleSoft source is used.</param>
+    /// <param name="launchSources">Where a launch's changed sources are, or null.</param>
+    /// <returns>Builds a ROM by the name its entry has, such as <c>apple2-iie-enhanced/ef</c>.</returns>
+    internal static Func<string, byte[]> SdkRomBuilder(
+        string? sdk = null,
+        BasicSourceKind basicSource = BasicSourceKind.Native,
+        Apple2LaunchRomSources? launchSources = null)
+    {
+        Dictionary<string, Apple2Roms> boards = [];
+        return Build;
 
         byte[] Build(string name)
         {

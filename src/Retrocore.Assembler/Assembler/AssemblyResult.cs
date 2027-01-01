@@ -122,6 +122,53 @@ public sealed class AssemblyResult
         SkippedLines = result.SkippedLines;
     }
 
+    private AssemblyResult(AssemblyResult result, int first, int size, int origin) : this(result)
+    {
+        AssemblySection whole = result.Sections[0];
+        Sections = [new(whole.Name, origin, whole.Bytes.Slice(first, size).ToArray())];
+        Retrocore.Isa.InstructionSet? cpu = result.SourceMap
+            .Where(entry => entry.AddressMode.Length != 0 && entry.Offset >= first && entry.Offset < first + size)
+            .GroupBy(entry => entry.InstructionSet)
+            .OrderByDescending(entries => entries.Count())
+            .FirstOrDefault()?.Key;
+
+        AssemblySourceMapEntry[] own = [.. result.SourceMap
+            .Where(entry => entry.Section == 0
+                && entry.Offset >= first
+                && entry.Offset < first + size
+                && entry.Address - origin == entry.Offset - first
+                && (entry.InstructionSet == cpu || entry.AddressMode.Length == 0))];
+
+        SourceMap = [.. own.Select(entry => new AssemblySourceMapEntry(entry, first))];
+        HashSet<(string?, int?)> others = [.. result.SourceMap
+            .Where(entry => cpu is not null && entry.InstructionSet is not null && entry.InstructionSet != cpu)
+            .Select(entry => (entry.Location?.Path, entry.Location?.Line))];
+
+        HashSet<(string?, int?)> places = [.. own.Select(entry => (entry.Location?.Path, entry.Location?.Line))];
+        bool IsOwn(AssemblySymbol symbol) => places.Contains((symbol.Location?.Path, symbol.Location?.Line));
+        SymbolDefinitions = [.. result.SymbolDefinitions
+            .Where(symbol => symbol.IsConstant
+                || IsOwn(symbol)
+                || ((symbol.Value < origin || symbol.Value >= origin + size)
+                    && !others.Contains((symbol.Location?.Path, symbol.Location?.Line))))
+            .Select(symbol => symbol.IsConstant || IsOwn(symbol)
+                ? symbol
+                : new AssemblySymbol(symbol.Name, symbol.Value, constant: true, symbol.IsExported, symbol.Location))];
+    }
+
+    /// <summary>
+    ///  Gets one part of an image whose parts run at the same addresses, such as a bank, as an assembly of its own.
+    /// </summary>
+    /// <param name="first">The offset of the part's first byte in the first section.</param>
+    /// <param name="size">The part's size.</param>
+    /// <param name="origin">The address of its first byte.</param>
+    /// <returns>
+    ///  The part's bytes, the statements that are for the place they are at and for the CPU that most of the part's are, and
+    ///  the labels of those with the image's constants. A label of another part's for
+    ///  the same CPU, outside this one's addresses, is a constant.
+    /// </returns>
+    internal AssemblyResult Part(int first, int size, int origin) => new(this, first, size, origin);
+
     /// <summary>
     ///  Keeps the status, names and conditional and scope information needed by SDK lookup, but not the emitted image.
     /// </summary>

@@ -24,6 +24,7 @@ the places, which are looked in from the top. Each ROM comes from the first plac
 - **A folder of ROM files** is looked through with the folders below it and the `.zip` files in them. Nothing in it is
   changed or copied. A file, or one in a `.zip`, is read only when a known ROM has its size, and again when its size or
   date changes. A path can also be one file's.
+- **A published ROM** is a `.zip` that [Publish](#publishing-a-rom) wrote. Its ROM joins the library.
 - **An SDK folder** has a `retrocore.json` that [builds ROMs](#building-a-rom). It can have ROM files too.
 - **Retrocore's SDK** (`"sdk": true`) builds every ROM of the IIe and the Disk II from source, with the chips' own bytes. It
   is last until it is moved, and comes back at the end of a list that doesn't have it, so switch it off with
@@ -35,7 +36,7 @@ starts without the ROMs of a Disk II card that was added to it, and gives the sa
 
 In the Desktop, **Settings → ROMs** opens the **ROM Library** window, as does the button beside **ROMs** in a machine's
 pane. It has the hardware, the places, every set and ROM, where each was found, and which machines use a set. Folders
-are added there, moved up and down, switched off and taken out.
+and `.zip` files are added there, moved up and down, switched off and taken out.
 
 ## Sets
 
@@ -125,3 +126,48 @@ Add the folder to the list of places, and choose its ROM for a socket, or start 
 - The debugger stops and steps in the folder's files, and in the SDK's for the rest.
 - The editor checks each file as part of the ROM it is in, so a file that is only a piece of a larger source has no
   false errors.
+
+## Publishing a ROM
+
+**Publish...** in the library window makes one `.zip` of a ROM that an SDK folder builds, for other people to use. It is
+shared as one of:
+
+- **A patch**: only the changed bytes, and the size and hash of the ROM they go in. Whoever uses it needs that
+  original, which comes from any of their own places, Retrocore's SDK included. It can have the folder's source files
+  too, for debugging.
+- **A built ROM**: all of its bytes, so it works by itself.
+- **Source**: the folder's files that the ROM is built from and its `retrocore.json`. Retrocore builds it where it is used.
+
+To use one, add the `.zip` to the places and choose its ROM for a socket, or in a set. The bytes are checked against
+the published hash each time, and a ROM that comes out different isn't used. When the file has source, it is unpacked
+in local data's `Published ROMs`, and the debugger stops and steps in it. Building it reads only the
+`.zip`'s files and the SDK's, never others on the computer. A copy in `Published ROMs` that someone changes is set aside,
+and the file is unpacked again.
+
+Publishing writes the title, the description, the `version` and the `sha256` in the folder's `retrocore.json`, and leaves
+its comments and layout as they are. The next time, it offers the version after that one.
+
+The `.zip` has a `roms.retrocore`, which describes the ROM:
+
+```json
+{
+  "roms": [
+    {
+      "id": "my-iie-fixes-1.0",
+      "title": "Enhanced IIe EF ROM with my title",
+      "version": "1.0",
+      "size": 8192,
+      "sha256": "...",
+      "fits": ["apple2-iie/ef"],
+      "names": ["my-iie-fixes-1.0.rom"],
+      "patch": {
+        "rom": "342-0303-A",
+        "sha256": "...",
+        "changes": [{ "at": "$1B11", "bytes": "CDF9" }]
+      }
+    }
+  ]
+}
+```
+
+`at` is the place in the ROM's file. A built ROM has no `patch`, and its `.rom` file is in the `.zip`. Source has neither.

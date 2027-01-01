@@ -175,19 +175,27 @@ internal sealed partial class LanguageWorkspace
             "apple2-ii" => "II",
             "apple2-iiplus" => "IIPlus",
             "apple2-iie" => "Original",
+            "apple2-iic" => "IIc4",
+            "apple2-iic-plus" => "IIcPlus",
             _ => "Enhanced"
         };
     }
 
     /// <summary>
     ///  Gets the place of a model's symbol files among those a name is looked up in: the source's own model's first, and
-    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too.
+    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too, and for a IIc its other ROMs'.
     /// </summary>
     /// <param name="other">The model of a source, or null for a source for every model.</param>
     /// <param name="model">The model the name is looked up for, as <see cref="ModelFor"/> gives it.</param>
     /// <returns>The place, from 0.</returns>
-    internal static int ModelOrder(string? other, string model) =>
-        other is null || other == model ? 0 : other == "Original" && model is ("II" or "IIPlus") ? 1 : 2;
+    internal static int ModelOrder(string? other, string model) => other switch
+    {
+        null => 0,
+        _ when other == model => 0,
+        "Original" when model is "II" or "IIPlus" => 1,
+        _ when other.StartsWith("IIc", StringComparison.Ordinal) && model.StartsWith("IIc", StringComparison.Ordinal) => 1,
+        _ => 2
+    };
 
     /// <summary>
     ///  Finds the documentation of a definition.

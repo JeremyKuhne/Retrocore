@@ -616,23 +616,24 @@ AppleSoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests`
 
 The debugger and the editor work with a ROM whose source is not there, from its **symbol file**. They are in
 [`System/Symbols`](../src/Retrocore.Machines.Apple2/Roms/System/Symbols): the IIe's Monitor, internal firmware and
-AppleSoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; and the II Plus's AppleSoft,
-whose names are the original IIe's. A firmware card's ROM has its own too, if the card is in when the session starts.
-Each file is a source of equates alone, with every routine and table's address, documentation and historical names,
-and it assembles to nothing. The names of a ROM come from the first of these that is there:
+AppleSoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; the II Plus's AppleSoft,
+whose names are the original IIe's; and the same parts and the second bank of the IIc's four ROMs and the IIc Plus's,
+where one file serves each version whose names are the same. A firmware card's ROM has its own too, if the card is in
+when the session starts. Each file is a source of equates alone, with every routine and table's address, documentation
+and historical names, and it assembles to nothing. The names of a ROM come from the first of these that is there:
 
 1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
-   `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm` or
-   `Firmware.Enhanced.asm` in `Sdk\Roms\Apple2\System`, or `AppleSoft\AppleSoft.asm`, `IntegerBasic\IntegerBasic.asm`
-   or `ProgrammersAid\ProgrammersAid.asm` in `Sdk\Roms\Apple2`. It can include the SDK's files, and other files of
-   yours come before them. The debug console says that it is in use, and how many of its bytes differ from the
-   installed ROM. If it doesn't assemble, the console says why, and the debugger uses the next of these. The debugger
-   uses your source for the II, II Plus and IIe, not the IIc. Integer BASIC's and Programmer's Aid's are for the ROM
+   `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm`,
+   `Firmware.Enhanced.asm`, `Apple2cFirmware.asm` or `Apple2cSecondBank.asm` in `Sdk\Roms\Apple2\System`, or
+   `AppleSoft\AppleSoft.asm`, `IntegerBasic\IntegerBasic.asm` or `ProgrammersAid\ProgrammersAid.asm` in
+   `Sdk\Roms\Apple2`. It can include the SDK's files, and other files of yours come before them. The debug console
+   says that it is in use, and how many of its bytes differ from the installed ROM. If it doesn't assemble, the
+   console says why, and the debugger uses the next of these. Integer BASIC's and Programmer's Aid's are for the ROM
    of a II, or of a II or II Plus's firmware card, not for the copies a disk loads into RAM. The editor's links go to
    it. It doesn't change the ROM that is installed. A launch whose `sdkRoms` names another folder doesn't look here.
 2. **The SDK's source.**
 3. **The symbol file**, if the installed ROM is the one it was made from. Its first line has the ROM's addresses and
-   the SHA-256 of its bytes, and a second line has those of another ROM with the same names. A changed ROM gets no
+   the SHA-256 of its bytes, and further lines have those of other ROMs with the same names. A changed ROM gets no
    names.
 
 From a symbol file and the installed ROM, Retrocore writes a listing, an assembly source with the ROM's instructions and

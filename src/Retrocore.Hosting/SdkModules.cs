@@ -240,6 +240,13 @@ internal static class SdkModules
         AssemblyResult? basic = null;
         monitorImage = firmwareImage = null;
         string roms = Apple2Directory(directory);
+        Apple2RomParts parts = new(
+            debug,
+            roms,
+            model == Apple2Model.IIeEnhanced ? ProcessorVariant.Wdc65C02 : ProcessorVariant.Mos6502,
+            (systemRom, SystemRomOrigin),
+            (cardRom, BoardRomOrigin));
+
         if (launchSources?.Matches(roms, model, autostart, basicSource) != true) { launchSources = null; }
         string[] cards = ["Mouse.rom.asm", "ProFile.rom.asm", "Disk35.rom.asm"];
         int[] sectors = [16, 13];
@@ -251,12 +258,12 @@ internal static class SdkModules
             Optional(Path.Join(roms, "BlockController.rom.asm"), AssembleRom),
             .. cards.Select(card => Optional(Path.Join(roms, card), AssembleRom)),
             .. sectors.Select(count => Optional(DiskIIPath($"Boot{count}.asm", roms), path => AssembleDiskII(path, DiskIIOrigin))),
-            Part(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
-            Part(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
+            parts.Build(appleSoft, path => AssembleAppleSoft(path, model, launchSources?.AppleSoft)),
+            parts.Build(monitor, path => AssembleSystem(path, MonitorOrigin, MonitorSize, model, autostart, launchAssembly: launchSources?.Monitor)),
             .. LoadedBuilds(roms, launchSources),
             UsersBoardPart(IntegerBasicPath(roms), path => AssembleIntegerBasic(path)),
             UsersBoardPart(ProgrammersAidPath(roms), path => AssembleProgrammersAid(path)),
-            model.IsIIe() ? Part(firmware, path => AssembleSystem(path, FirmwareOrigin, FirmwareSize, model)) : () => null
+            model.IsIIe() ? parts.Build(firmware, path => AssembleSystem(path, FirmwareOrigin, FirmwareSize, model)) : () => null
         ]);
 
         int index = 0;
@@ -299,7 +306,7 @@ internal static class SdkModules
         }
         else
         {
-            basic = AddSymbols("AppleSoft");
+            basic = parts.AddSymbols("AppleSoft");
         }
 
         monitorImage = built[index++];
@@ -309,7 +316,7 @@ internal static class SdkModules
         }
         else
         {
-            AddSymbols("Monitor");
+            parts.AddSymbols("Monitor");
         }
 
         ReadOnlySpan<AssemblyResult?> loaded = built.AsSpan(index..^3);
@@ -324,12 +331,12 @@ internal static class SdkModules
                 debug.Add(new SourceMapModule(integerRom, Apple2MemoryArea.SystemRom));
 
                 // The user's addresses are for an installed ROM that it builds, not for the copy a disk loads.
-                (int same, int different) = InstalledAgreement(integerRom);
+                (int same, int different) = parts.Agreement(integerRom);
                 if (integer is null || same > different) { integer = integerRom; }
             }
             else
             {
-                integer = AddSymbols("IntegerBasic");
+                integer = parts.AddSymbols("IntegerBasic");
             }
 
             if ((built[^2] ?? loaded[5]) is { } aid)
@@ -338,7 +345,7 @@ internal static class SdkModules
             }
             else
             {
-                AddSymbols("ProgrammersAid");
+                parts.AddSymbols("ProgrammersAid");
             }
 
             return basic;
@@ -351,112 +358,14 @@ internal static class SdkModules
         }
         else
         {
-            AddSymbols("Firmware");
+            parts.AddSymbols("Firmware");
         }
 
         return basic;
 
-        // A part of the system ROM, from the user's source or the SDK's. An error in the user's
-        // own is told, and leaves the part to the SDK's source or its symbols.
-        Func<AssemblyResult?> Part(string path, Func<string, AssemblyResult> assemble) => () =>
-        {
-            string chosen = SystemSources(roms).Contains(path) ? SdkFiles.Chosen(path) : path;
-            if (!SdkFiles.IsUsers(chosen)) { return Sdks(); }
-            try
-            {
-                AssemblyResult result = assemble(chosen);
-                Tell($"Using your source for {Path.GetFileName(chosen)}: {chosen}. {Compared(result)}");
-                return result;
-            }
-            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                Tell($"Your source {chosen} doesn't assemble, so it is not used: {exception.Message.Split('\n')[0]}");
-                return Sdks();
-            }
-
-            AssemblyResult? Sdks() => SdkFiles.Exists(path) ? assemble(path) : null;
-        };
-
         // The user's source of a part of the II's ROM that a disk also loads into RAM, for which the SDK's is built anyway.
         Func<AssemblyResult?> UsersBoardPart(string path, Func<string, AssemblyResult> assemble) =>
-            !model.IsIIe() && SdkFiles.IsUsers(SdkFiles.Chosen(path)) ? Part(path, assemble) : () => null;
-
-        void Tell(string notice)
-        {
-            lock (debug.Notices) { debug.Notices.Add(notice); }
-        }
-
-        // How a source's build compares with the ROM that is installed.
-        string Compared(AssemblyResult result)
-        {
-            if (systemRom.IsEmpty) { return ""; }
-            (int same, int different) = InstalledAgreement(result);
-            if (same != 0 && different == 0) { return "It builds exactly this ROM."; }
-            string count = $"{different} of its {same + different} bytes differ from this ROM";
-            return same < different
-                ? $"{count}, so the machine may have another ROM there, or none."
-                : $"{count}; its lines show where the two agree.";
-        }
-
-        // The board's ROM or the firmware card's, whichever a build is closer to.
-        (int Same, int Different) InstalledAgreement(AssemblyResult result)
-        {
-            if (systemRom.IsEmpty) { return default; }
-            (int same, int different) = Agreement(result, systemRom.Span, SystemRomOrigin);
-            if (!cardRom.IsEmpty)
-            {
-                (int sameCard, int differentCard) = Agreement(result, cardRom.Span, BoardRomOrigin);
-                if (sameCard > same) { (same, different) = (sameCard, differentCard); }
-            }
-
-            return (same, different);
-        }
-
-        static (int Same, int Different) Agreement(AssemblyResult result, ReadOnlySpan<byte> rom, int origin)
-        {
-            int same = 0, different = 0;
-            foreach (AssemblySourceMapEntry entry in result.SourceMap)
-            {
-                // Space the source only reserves is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
-                if (entry.Size == 0
-                    || entry.Operation == ".RES"
-                    || entry.Address < origin
-                    || entry.Address + entry.Size > origin + rom.Length)
-                {
-                    continue;
-                }
-
-                ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
-                bool agrees = rom.Slice(entry.Address - origin, entry.Size).SequenceEqual(bytes);
-                same += agrees ? entry.Size : 0;
-                different += agrees ? 0 : entry.Size;
-            }
-
-            return (same, different);
-        }
-
-        // The names of a part that has no source.
-        AssemblyResult? AddSymbols(string part)
-        {
-            ProcessorVariant processor = model == Apple2Model.IIeEnhanced ? ProcessorVariant.Wdc65C02 : ProcessorVariant.Mos6502;
-            AssemblyResult? names = null;
-            foreach (string variant in SymbolVariants)
-            {
-                string path = Path.Join(roms, "System", "Symbols", $"{part}.{variant}.asm");
-                AddRom(path, systemRom.Span, SystemRomOrigin, cardRom.Span, BoardRomOrigin);
-                AddRom(path, cardRom.Span, BoardRomOrigin, systemRom.Span, SystemRomOrigin);
-            }
-
-            return names;
-
-            void AddRom(string path, ReadOnlySpan<byte> rom, int origin, ReadOnlySpan<byte> other, int otherOrigin)
-            {
-                SymbolModule? symbols = SymbolModule.Read(path, Apple2MemoryArea.SystemRom, rom, origin, processor, other, otherOrigin);
-                if (symbols is null) { return; }
-                debug.Add(symbols);
-                names ??= symbols.Result;
-            }
-        }
+            !model.IsIIe() && SdkFiles.IsUsers(SdkFiles.Chosen(path)) ? parts.Build(path, assemble) : () => null;
     }
 
     /// <summary>
@@ -643,7 +552,7 @@ internal static class SdkModules
         Path.Join(Apple2Directory(directory), "IntegerBasic", "IntegerBasic.asm");
 
     /// <summary>
-    ///  Gets the sources of the II, II Plus and IIe's system ROMs, in place of which a user can have their own (<see cref="SdkFiles.UserFolder"/>).
+    ///  Gets the sources of the II, II Plus, IIe and IIc's system ROMs, in place of which a user can have their own (<see cref="SdkFiles.UserFolder"/>).
     /// </summary>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The source paths.</returns>
@@ -654,12 +563,10 @@ internal static class SdkModules
         FirmwarePath(Apple2Model.IIeEnhanced, directory),
         AppleSoftPath(directory),
         IntegerBasicPath(directory),
-        ProgrammersAidPath(directory)
+        ProgrammersAidPath(directory),
+        Apple2cFirmwarePath(directory),
+        Apple2cSecondBankPath(directory)
     ];
-
-    // The names the symbol files of the models' ROMs have. A ROM's digest finds its own, as a II can have a II Plus's
-    // Monitor, and either the other's ROM on a firmware card.
-    private static string[] SymbolVariants => ["II", "IIPlus", "Original", "Enhanced"];
 
     /// <summary>
     ///  Gets the native AppleSoft source or the selectable MACRO-10 overlay.
@@ -1132,7 +1039,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             MonitorOrigin,
             MonitorSize,
-            new SdkSourceResolver(),
+            new SdkSourceResolver(SdkFiles.IsUsers(path)),
             predefined,
             launchAssembly: null);
     }
@@ -1160,7 +1067,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             FirmwareSize,
-            new SdkSourceResolver(),
+            new SdkSourceResolver(SdkFiles.IsUsers(path)),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 
@@ -1186,7 +1093,7 @@ internal static class SdkModules
             Path.GetFullPath(path),
             FirmwareOrigin,
             Apple2cSecondBankSize,
-            new SdkSourceResolver(),
+            new SdkSourceResolver(SdkFiles.IsUsers(path)),
             new Dictionary<string, long> { ["ROM_VERSION"] = romVersion },
             launchAssembly: null);
 

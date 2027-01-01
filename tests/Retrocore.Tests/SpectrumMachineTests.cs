@@ -5,6 +5,7 @@
 using Retrocore.Cpu.Z80;
 using Retrocore.Machines;
 using Retrocore.Machines.Spectrum;
+using System.Text;
 
 namespace Retrocore.Tests;
 
@@ -375,6 +376,90 @@ public class SpectrumMachineTests
         while (machine.Bus.Typing.IsActive) { machine.StepCycle(); }
         ScreenText(machine, 0).Should().Be("42");
         ScreenText(machine, 23).Should().Be("0 OK, 0:1");
+    }
+
+    /// <summary>
+    ///  A program typed without a pause arrives whole. BASIC takes longer over each line as the screen fills, and a
+    ///  48K machine loses keys only if it is full of long ones.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="lines">The program's lines.</param>
+    /// <param name="text">What each is a REM of, up to its number.</param>
+    [TestMethod]
+    [DataRow(SpectrumModel.Spectrum48K, 20, "0123456789 0123456789 012345 0123456789 0123456789 ")]
+    [DataRow(SpectrumModel.Spectrum128, 8, "line ")]
+    [DataRow(SpectrumModel.Plus2, 8, "line ")]
+    [DataRow(SpectrumModel.Plus3, 8, "line ")]
+    public void AProgramTypedWithoutAPauseArrives(SpectrumModel model, int lines, string text)
+    {
+        const byte Rem = 0xEA;
+        SpectrumMachine machine = new(model, SpectrumMameTraces.LoadRoms(model));
+        SpectrumBus bus = machine.Bus;
+        machine.Run((ulong)bus.Ula.CyclesPerFrame * 150);
+
+        // E is REM where a statement starts; the later ones choose BASIC in their menu, and have it typed.
+        bool hasMenu = model != SpectrumModel.Spectrum48K;
+        string typed = hasMenu ? "\u001F\r" : "";
+        List<byte> expected = [];
+        for (int line = 10; line < 10 + lines; line++)
+        {
+            string remark = text + line;
+            typed += $"{line}{(hasMenu ? "rem " : "e")}{remark}\r";
+            expected.AddRange([0, (byte)line, (byte)(remark.Length + 2), 0, Rem, .. Encoding.ASCII.GetBytes(remark), 0x0D]);
+        }
+
+        foreach (char character in typed) { bus.Typing.Type(character).Should().BeTrue(); }
+        while (bus.Typing.IsActive) { machine.StepCycle(); }
+        machine.Run((ulong)bus.Ula.CyclesPerFrame * 50);
+
+        // From PROG to VARS, which BASIC keeps after the program.
+        int start = Word(0x5C53);
+        int end = Word(0x5C4B);
+        Enumerable.Range(start, end - start).Select(address => bus.Read((ushort)address)).Should().Equal(expected);
+
+        int Word(ushort address) => bus.Read(address) | (bus.Read((ushort)(address + 1)) << 8);
+    }
+
+    /// <summary>
+    ///  A key queued behind ENTER waits while BASIC is busy, but not for ever, and not once a program runs, which may
+    ///  look for keys itself. One pressed later doesn't wait.
+    /// </summary>
+    [TestMethod]
+    public void TheKeyAfterEnterWaitsForBasicOnly()
+    {
+        const int Frame = 10;
+        SpectrumKeyboard keyboard = new();
+        bool isBusy = true;
+        SpectrumTyping typing = new(keyboard, Frame) { IsBasicBusy = () => isBusy };
+        TicksToKey().Should().Be((SpectrumTyping.EnterFrames + SpectrumTyping.LongestWaitFrames) * Frame);
+        typing.Type('\r').Should().BeTrue();
+        while (typing.IsActive) { typing.Tick(); }
+        typing.Type('a').Should().BeTrue();
+        typing.Tick();
+        keyboard.IsDown(SpectrumKey.A).Should().BeTrue();
+        while (typing.IsActive) { typing.Tick(); }
+        isBusy = false;
+        TicksToKey().Should().Be(SpectrumTyping.EnterFrames * Frame);
+
+        // 10 GO TO 10, which is G, and RUN, which is R.
+        SpectrumMachine machine = new(SpectrumModel.Spectrum48K, SpectrumMameTraces.LoadRoms());
+        machine.Run((ulong)machine.Bus.Ula.CyclesPerFrame * 120);
+        foreach (char character in "10g10\rr\ra") { machine.Bus.Typing.Type(character).Should().BeTrue(); }
+        while (machine.Bus.Typing.Pending > 1) { machine.StepCycle(); }
+        machine.Run((ulong)(machine.Bus.Ula.CyclesPerFrame * (SpectrumTyping.EnterFrames + 1)));
+        machine.Bus.Keyboard.IsDown(SpectrumKey.A).Should().BeTrue();
+
+        int TicksToKey()
+        {
+            typing.Type('\r').Should().BeTrue();
+            typing.Type('a').Should().BeTrue();
+            while (!keyboard.IsDown(SpectrumKey.Enter)) { typing.Tick(); }
+            while (keyboard.IsDown(SpectrumKey.Enter)) { typing.Tick(); }
+            int ticks = 0;
+            for (; !keyboard.IsDown(SpectrumKey.A); typing.Tick()) { ticks++; }
+            while (typing.IsActive) { typing.Tick(); }
+            return ticks;
+        }
     }
 
     /// <summary>

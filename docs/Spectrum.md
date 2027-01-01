@@ -213,6 +213,9 @@ A PC's letters, digits and signs type the Spectrum's, with the shift each needs,
 cursor: at **K**, where a line starts, a letter is a whole word, so `j` is `LOAD`, `p` is `PRINT` and `r` is `RUN`, and
 at **L** it is the letter. `LOAD ""` is typed `j""`.
 
+Pasted text is typed a key at a time. After each line of a program, the next waits until BASIC has stored that one and shown
+the program, which takes about a second on a 128, and for 2 seconds at most.
+
 | PC | Spectrum |
 | --- | --- |
 | Esc | BREAK |

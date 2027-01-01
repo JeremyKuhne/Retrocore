@@ -64,6 +64,7 @@ public sealed class SpectrumMachine
         Model = Enum.IsDefined(model) ? model : throw new ArgumentOutOfRangeException(nameof(model));
         Bus = new(model, roms, timing);
         Processor = new(Bus);
+        Bus.Typing.IsBasicBusy = () => IsBasicBusy;
     }
 
     /// <summary>
@@ -204,6 +205,31 @@ public sealed class SpectrumMachine
         }
 
         if (signals != current) { Processor.Signals = signals; }
+    }
+
+    // Whether BASIC may be taking a line that was typed, or showing the program after it, and so doesn't look for a key.
+    // Its editors look for one where they test FLAGS' bit for a new key: with BIT 5,(IY+$01) in the 48K's KEY_INPUT, and
+    // BIT 5,(HL) in the 128's. It isn't taking a line while it runs a program or a command, nor in another interrupt mode
+    // or with another IY. Other code can be taken for it, such as the 128's tape tester, which reads the keyboard's port.
+    private bool IsBasicBusy
+    {
+        get
+        {
+            const ushort ErrorNumber = 0x5C3A;
+            const ushort Flags = 0x5C3B;
+            const byte NewKey = 1 << 5;
+            const byte Running = 1 << 7;
+            byte flags = Bus.Read(Flags);
+            if ((flags & Running) != 0) { return false; }
+            Z80Registers registers = Processor.Registers;
+            if (registers.InterruptMode != 1 || registers.IY != ErrorNumber) { return false; }
+            if ((flags & NewKey) != 0 || !Processor.IsInstructionBoundary) { return true; }
+            ushort address = registers.PC;
+            ReadOnlySpan<byte> opcode =
+                [Bus.Read(address), Bus.Read(++address), Bus.Read(++address), Bus.Read(++address)];
+
+            return opcode is not [0xFD, 0xCB, 0x01, 0x6E] && (opcode is not [0xCB, 0x6E, ..] || registers.HL != Flags);
+        }
     }
 
     /// <summary>

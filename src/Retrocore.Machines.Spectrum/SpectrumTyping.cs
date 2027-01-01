@@ -13,8 +13,14 @@ namespace Retrocore.Machines.Spectrum;
 ///   The ROM reads the keyboard in each frame's interrupt. It takes a key once, and won't take the same one again until
 ///   it has been up for four readings, nor a third within five of the first of two others (<i>The Complete Spectrum ROM
 ///   Disassembly</i>, "The 'keyboard' subroutine"), so a key is down for <see cref="DownFrames"/> frames and up for
-///   <see cref="UpFrames"/>, with a little to spare. After ENTER it is up for
-///   <see cref="EnterFrames"/>, as the ROM keeps one key only while it takes the line.
+///   <see cref="UpFrames"/>, with a little to spare.
+///  </para>
+///  <para>
+///   After ENTER it is up for <see cref="EnterFrames"/>. If another key waits by then, as one of a pasted program does,
+///   that waits on until BASIC looks for a key again, for at most <see cref="LongestWaitFrames"/>. The ROM keeps one key
+///   only while it stores a line and shows the program, which takes 128 BASIC's editor about a second, and the 48K
+///   machine's 0.6 s with a screen full of long lines. A key pressed later goes at once, as what runs by then may read
+///   the keyboard itself.
 ///  </para>
 ///  <para>
 ///   A shift is down for <see cref="ShiftFrames"/> before its key, as it is under a person's fingers. The ROM reads CAPS
@@ -51,6 +57,11 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
     public const int EnterFrames = 20;
 
     /// <summary>
+    ///  The most frames that the key after ENTER then waits for BASIC, which are 2 seconds.
+    /// </summary>
+    public const int LongestWaitFrames = 100;
+
+    /// <summary>
     ///  The code of the first key without a character, <see cref="SpectrumKey.Edit"/>, which the others to
     ///  <see cref="SpectrumKey.ExtendMode"/> follow.
     /// </summary>
@@ -66,6 +77,14 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
     private bool _shifting;
     private bool _lastReturn;
     private int _remaining;
+
+    // The T-states that a key queued behind ENTER may still wait for BASIC; 0 for another.
+    private int _patience;
+
+    /// <summary>
+    ///  Gets or sets what says that BASIC may be busy with a line and lose a key, or null for a keyboard without BASIC.
+    /// </summary>
+    internal Func<bool>? IsBasicBusy { get; set; }
 
     /// <summary>
     ///  Gets the keys typed that have not yet been let go, the one held among them.
@@ -114,7 +133,7 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
 
     /// <summary>
     ///  Runs one T-state: lets go of the key held when its time is up, and presses the next, its shift first, when the
-    ///  last has been let go long enough.
+    ///  last has been let go long enough, and behind ENTER once BASIC is ready or has had its time.
     /// </summary>
     public void Tick()
     {
@@ -130,11 +149,25 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
             if (down.With is { } with) { keyboard.Hold(with, down: false); }
             keyboard.Hold(down.Key, down: false);
             _down = null;
-            _remaining = (down.Key == SpectrumKey.Enter ? EnterFrames : UpFrames) * cyclesPerFrame;
+            bool isEnter = down.Key == SpectrumKey.Enter;
+            _remaining = (isEnter ? EnterFrames : UpFrames) * cyclesPerFrame;
+            _patience = isEnter ? LongestWaitFrames * cyclesPerFrame : 0;
             return;
         }
 
-        if (!_keys.TryDequeue(out (SpectrumKey Key, SpectrumKey? With) next)) { return; }
+        if (_keys.Count == 0)
+        {
+            _patience = 0;
+            return;
+        }
+
+        if (_patience > 0 && IsBasicBusy?.Invoke() == true)
+        {
+            _patience--;
+            return;
+        }
+
+        (SpectrumKey Key, SpectrumKey? With) next = _keys.Dequeue();
         _down = next;
         (SpectrumKey first, SpectrumKey? second) = SpectrumKeyboard.Contacts(next.Key);
         if (next.With is null && second is null)

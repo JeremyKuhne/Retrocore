@@ -200,6 +200,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             // What the assembler has itself, as <ascii.inc>, is no file here.
             if (!SdkFiles.Exists(location.Path)) { continue; }
 
+            // A variable (.set) has only the last value it was given.
+            if (Variable().IsMatch(Lines(location.Path)[location.Line])) { continue; }
+
             paths.Add(location.Path);
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
             bool isLinked = Keep.Contains(symbol.Name)
@@ -639,6 +642,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
+
+    // A line that gives a variable of the assembler's a value.
+    [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]
+    private static partial Regex Variable();
 
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")]
     private static partial Regex Identifier();

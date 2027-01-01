@@ -41,9 +41,70 @@ internal static class SpectrumSdkModules
     private static readonly string[] s_twoRoms = [EditorSource, Source];
     private static readonly string[] s_fourRoms = ["Plus3Editor.asm", "Plus3Syntax.asm", "Plus3Dos.asm", Source];
 
+    private static readonly SpectrumModel[] s_symbolModels =
+        [SpectrumModel.Spectrum48K, SpectrumModel.Spectrum128, SpectrumModel.Plus2, SpectrumModel.Plus3];
+
     // Where each is in memory.
     private static readonly SpectrumMemoryArea[] s_areas =
         [SpectrumMemoryArea.Rom, SpectrumMemoryArea.Rom1, SpectrumMemoryArea.Rom2, SpectrumMemoryArea.Rom3];
+
+    /// <summary>
+    ///  Gets the symbol files of the models' ROMs and of the ZX Interface 1's two versions.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        [
+            .. s_symbolModels.Select(SymbolVariant),
+            .. Enumerable.Range(1, Interface1Versions).Select(Interface1Variant)
+        ],
+        static directory =>
+        [
+            .. s_symbolModels.SelectMany(Sources).Append(Interface1Source).Distinct()
+                .Select(source => Path.Join(SourceDirectory(directory), source))
+        ],
+        new()
+        {
+            ["spectrum"] = "Spectrum48K",
+            ["spectrum16"] = "Spectrum48K",
+            ["spectrum128"] = "Spectrum128K",
+            ["spectrumplus2"] = "SpectrumPlus2",
+            ["spectrumplus2a"] = "SpectrumPlus3",
+            ["spectrumplus3"] = "SpectrumPlus3"
+        })
+    {
+        // The +2's 48 BASIC has the 128's names, and its file, and a ZX Interface 1 has version 2 of its ROM by default.
+        Nearness = static (other, variant) => other switch
+        {
+            "Spectrum128K" when variant is "SpectrumPlus2" => 1,
+            "Interface1V1" => 3,
+            _ => 2
+        }
+    };
+
+    /// <summary>
+    ///  Gets the models whose ROMs differ from each other's.
+    /// </summary>
+    internal static IReadOnlyList<SpectrumModel> SymbolModels => s_symbolModels;
+
+    /// <summary>
+    ///  Gets the name that a model's ROMs' symbol files have for it.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The name.</returns>
+    internal static string SymbolVariant(SpectrumModel model) => ModelNumber(model) switch
+    {
+        0 => "Spectrum48K",
+        1 => "Spectrum128K",
+        2 => "SpectrumPlus2",
+        _ => "SpectrumPlus3"
+    };
+
+    /// <summary>
+    ///  Gets the name that the symbol file of a version of the ZX Interface 1's ROM has for it.
+    /// </summary>
+    /// <param name="version">The source's <c>VERSION</c>.</param>
+    /// <returns>The name.</returns>
+    internal static string Interface1Variant(int version) => FormattableString.Invariant($"Interface1V{version}");
 
     /// <summary>
     ///  Gets the SDK's Spectrum ROM source directory beside the host.
@@ -63,15 +124,17 @@ internal static class SpectrumSdkModules
     };
 
     /// <summary>
-    ///  Gets the directory that holds the Spectrum's sources: the one given if it holds them, else its <c>Spectrum</c>
-    ///  folder.
+    ///  Gets the directory that holds the Spectrum's sources: the one given if it holds them or their symbol files,
+    ///  else its <c>Spectrum</c> folder.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <returns>The directory.</returns>
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Spectrum");
+        return SdkFiles.Exists(Path.Join(directory, Source)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? directory
+            : Path.Join(directory, "Spectrum");
     }
 
     /// <summary>
@@ -126,7 +189,8 @@ internal static class SpectrumSdkModules
         AssembleInterface1(Path.Join(SourceDirectory(directory), Interface1Source), version).Sections[0].Bytes.ToArray();
 
     /// <summary>
-    ///  Adds the sources to a session's debug information, each when the machine has the ROM it assembles to.
+    ///  Adds the names and lines of the machine's ROMs to a session's debug information, each from the user's source, the
+    ///  SDK's or a listing (<see cref="SdkRomPart"/>).
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -137,29 +201,40 @@ internal static class SpectrumSdkModules
         IReadOnlyList<string> sources = Sources(machine.Model);
         for (int index = 0; index < sources.Count; index++)
         {
-            string source = Path.Join(folder, sources[index]);
-            if (!SdkFiles.Exists(source)) { continue; }
-            AssemblyResult result = Assemble(source, machine.Model);
-            if (result.Sections[0].Bytes.Span.SequenceEqual(machine.Bus.RomImage(index)))
+            AssemblyResult? result = SdkRomPart.Find(
+                debug,
+                Symbols,
+                folder,
+                sources[index],
+                path => Assemble(path, machine.Model),
+                s_areas[index],
+                machine.Bus.RomImage(index));
+
+            if (result is not null)
             {
                 // +3DOS's test of the disk drive has the addresses in RAM that it is copied to.
                 debug.Add(new SourceMapModule(result, s_areas[index], range: (0, SpectrumRoms.RomSize - 1)));
             }
         }
 
-        string interfaceSource = Path.Join(folder, Interface1Source);
-        if (machine.Bus.Interface1 is not { } interface1 || !SdkFiles.Exists(interfaceSource)) { return; }
-        for (int version = 1; version <= Interface1Versions; version++)
+        if (machine.Bus.Interface1 is not { } interface1) { return; }
+        AssemblyResult? built = SdkRomPart.Find(
+            debug,
+            Symbols,
+            folder,
+            Interface1Source,
+            [.. Enumerable.Range(1, Interface1Versions)],
+            AssembleInterface1,
+            SpectrumMemoryArea.Interface1,
+            interface1.Rom);
+
+        if (built is not null)
         {
-            AssemblyResult result = AssembleInterface1(interfaceSource, version);
-            if (result.Sections[0].Bytes.Span.SequenceEqual(interface1.Rom))
-            {
-                // A few instructions have the addresses in RAM that they are copied to.
-                debug.Add(new SourceMapModule(
-                    result,
-                    SpectrumMemoryArea.Interface1,
-                    range: (0, SpectrumInterface1.RomSize - 1)));
-            }
+            // A few instructions have the addresses in RAM that they are copied to.
+            debug.Add(new SourceMapModule(
+                built,
+                SpectrumMemoryArea.Interface1,
+                range: (0, SpectrumInterface1.RomSize - 1)));
         }
     }
 
@@ -168,7 +243,7 @@ internal static class SpectrumSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", origin: 0, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = new Dictionary<string, long> { [symbol] = value }
         };
 

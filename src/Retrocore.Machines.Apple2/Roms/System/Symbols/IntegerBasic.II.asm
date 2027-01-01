@@ -513,14 +513,6 @@ Register0High = $01
 
 .endscope
 
-.scope Verbs continued
-
-ArrivingBits = $01
-
-WaitingBits = $01
-
-.endscope
-
 ;; The routines of the statement tokens: each token the verb tables (<Verbs::RoutinesLow>) give a routine runs it
 ;; when the interpreter (<Interpreter::RunLine>) reaches it, taking its operands off the noun stack.
 ;;

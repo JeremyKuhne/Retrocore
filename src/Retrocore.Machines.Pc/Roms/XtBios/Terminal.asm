@@ -32,7 +32,7 @@
     mov al, [DisplayMode]
     cmp al, 4
     jc ReadAttribute
-    cmp al, BELL
+    cmp al, 7                           ; the monochrome adapter's
     mov bh, 0                           ; doesn't change the flags
     jne ScrollLine
     ReadAttribute:

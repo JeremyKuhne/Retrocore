@@ -195,7 +195,7 @@ DiskData = $0320
 ;; isn't data; 3, busy; 4, it asks for DMA; 5, it interrupts. Any write resets it.
 DiskStatus = $0321
 
-;; Read: the switches, which `FindParameters` has the meaning of. Any write selects the controller.
+;; Read: the switches, which say what the drives are. Any write selects the controller.
 DiskSwitches = $0322
 
 ;; Bit 0 lets the controller's DMA through, and bit 1 its interrupt.
@@ -537,7 +537,8 @@ TestDrive = $C8545
 TestController = $C854B
 
 ;; Runs the command without DMA.
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: NDMA_OPN (XTTR83)
 RunWithoutData = $C854F
 
@@ -547,7 +548,8 @@ DataTooLong = $C8558
 
 ;; Runs the command with DMA.
 ;; In: AL = <DMA_DISK_READ> or <DMA_DISK_WRITE>, ES:BX = the memory
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: DMA_OPN (XTTR83)
 RunWithData = $C855E
 
@@ -587,7 +589,8 @@ NextByte = $C85A2
 ;; After an error, asks the controller what it was. It answers four bytes: in the first one, bits 4 and 5 are the kind
 ;; of error, and bits 0 to 3 its number.
 ;; In: DS = <BIOS_DATA>, BP = the end of the command
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: ERROR_CHK (XTTR83), SENSE_ABORT (XTTR83)
 ReadError = $C85AD
 

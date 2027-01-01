@@ -152,7 +152,7 @@ no cassette to save to.
 
 - **The BIOS** of May 9, 1986. It knows 720K drives and the new keyboard, and has most of the services of the PC AT's.
 - **The 101-key keyboard**, with F11 and F12, a second Ctrl, Alt and Enter, and keys of their own for the cursor, which
-  stay cursor keys with Num Lock on. A program reads F11 and F12 by `INT 16h`'s functions `10h` to `12h`. VS Code has no
+  stay cursor keys with Num Lock on. A program reads F11 and F12 by `INT 16h`'s functions `10h` and `11h`. VS Code has no
   buttons for those two, and the Desktop has the keys.
 - **720K drives**: a disk of 80 tracks gets one, unless `floppyDrives` says otherwise. PC DOS knows such disks from 3.20 on.
 - **The fixed disk adapter's BIOS** of October 28, 1985, whose drives are of 10 and 20 MB.
@@ -255,8 +255,8 @@ cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, wher
 | Keys | What they do |
 | --- | --- |
 | Ctrl+Pause or Ctrl+Scroll Lock | Break, which stops a program |
-| Ctrl+Num Lock | Pause |
-| Shift+Print Screen, or Shift+`*` on the keypad | PrtSc |
+| Ctrl+Num Lock, or with 101 keys only the Pause key | Pause |
+| Shift+Print Screen, or with 83 keys Shift+`*` on the keypad | PrtSc |
 | F1 to F10, or VS Code's buttons | F1 to F10 |
 
 Text that is pasted, or typed through the debugger, takes the key and shift that make each character, and waits

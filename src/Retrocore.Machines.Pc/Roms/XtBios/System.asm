@@ -38,8 +38,7 @@
 .endproc
 
 ;; Interrupt 2: shows a memory's parity error, finds its segment if it can, and halts. The memory on the board and the
-;; memory on the expansion bus have a message each. The segment has `(S)` after it, and `?????` stands for one that
-;; isn't found.
+;; memory on the expansion bus have a message each. `?????` stands for a segment that isn't found.
 ;; Keeps: AX
 ;; Also: NMI_INT_1 (PCAT86)
 .proc NmiInterrupt

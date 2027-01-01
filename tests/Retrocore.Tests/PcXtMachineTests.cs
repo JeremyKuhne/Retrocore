@@ -110,6 +110,8 @@ public sealed class PcXtMachineTests
     [DataRow(new[] { PcKey.NumLock }, PcKey.Up, "E02AE048", "E0C8E0AA")]
     [DataRow(new[] { PcKey.LeftShift }, PcKey.Up, "E0AAE048", "E0C8E02A")]
     [DataRow(new[] { PcKey.LeftShift, PcKey.RightShift }, PcKey.Delete, "E0AAE0B6E053", "E0D3E02AE036")]
+    [DataRow(new[] { PcKey.NumLock, PcKey.LeftShift }, PcKey.Up, "E048", "E0C8")]
+    [DataRow(new[] { PcKey.NumLock, PcKey.LeftShift }, PcKey.KeypadSlash, "E0AAE035", "E0B5E02A")]
     [DataRow(new[] { PcKey.NumLock }, PcKey.KeypadSlash, "E035", "E0B5")]
     [DataRow(new[] { PcKey.RightShift }, PcKey.KeypadSlash, "E0B6E035", "E0B5E036")]
     [DataRow(new PcKey[0], PcKey.PrintScreenKey, "E02AE037", "E0B7E0AA")]

@@ -6,7 +6,9 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  A key of the IBM PC's 83-key keyboard, by its position's number, which is the code it sends, or one that only the PC XT's
-///  101-key keyboard has. Of those, the ones from <see cref="KeypadEnter"/> on send the code without bit 7, after <c>E0h</c>.
+///  101-key keyboard has. Of those, the ones from <see cref="KeypadEnter"/> on but
+///  <see cref="Pause"/> send the code without bit 7, after <c>E0h</c>, or with Alt
+///  <see cref="PrintScreenKey"/> one of its own.
 /// </summary>
 public enum PcKey : byte
 {

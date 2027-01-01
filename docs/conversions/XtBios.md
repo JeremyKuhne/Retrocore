@@ -52,7 +52,11 @@ Most of these are in the code as it is, and the comments at their places say so.
   again while the machine is paused.
 - The startup takes `$EA` for a 101-key keyboard's answer to its reset, while the keyboard's own manual says `$AA`, as of any other.
   The first code that only such a keyboard sends corrects that.
-- On a fault of the display, the number for the factory goes to a wrong place, as in 1982.
+- On a fault of the display, January's puts the number for the factory in a wrong place, as the one of 1982 does. May's doesn't.
+- Setting a medium of 18 sectors to format looks past the end of the table of media, so it fails.
+- When the diskette controller doesn't take the first bytes of a move of the head, the track is on the stack where the
+  address to go on at should be.
+- The adapter's ROM waits for every drive as long as the table's first entry says, as in 1982. Here they are the shortest.
 - The BIOS looks for the word that Ctrl+Alt+Del leaves, `$1234`, in memory each time, where the one of 1982 kept it in BP.
 - The adapter's table has three drives of 20 MB: two with four heads, of 612 and 615 cylinders, of which the second is the
   XT's own, and one with eight. That one has just as many sectors as the drive of 612.

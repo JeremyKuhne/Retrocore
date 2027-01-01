@@ -56,9 +56,10 @@ public sealed partial class PcKeyboard
                 return Write(codes, (byte)(code | up));
         }
 
-        // The cursor keys and the keypad's slash are their older keys without Shift, which is let go of for them, and
-        // but for the slash, without Num Lock, which a shift turns around.
-        if (IsShiftDown)
+        // These are the older keys without Shift and Num Lock. Shift is let go of for them, and with Num Lock a shift is
+        // pressed, as it turns Num Lock around. A cursor key with both needs neither. The slash doesn't mind Num Lock.
+        bool isNumLocked = _numLock && key != PcKey.KeypadSlash;
+        if (IsShiftDown && !isNumLocked)
         {
             Span<byte> shifts = stackalloc byte[2];
             int count = 0;
@@ -67,7 +68,7 @@ public sealed partial class PcKeyboard
             return WithShifts(codes, code, down, shifts[..count]);
         }
 
-        return _numLock && key != PcKey.KeypadSlash
+        return isNumLocked && !IsShiftDown
             ? WithShifts(codes, code, down, [(byte)PcKey.LeftShift])
             : Write(codes, Extended, (byte)(code | up));
     }

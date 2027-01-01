@@ -925,8 +925,8 @@ const tandyKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',Bracke
 [11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{tandyKeys['Digit'+i]=String(code);});
 [82,79,80,81,75,76,77,71,72,73].forEach((code,i)=>{tandyKeys['Numpad'+i]=String(code);});
 // The IBM PC's keys by their names, as the scan codes its keyboard sends, or the PCjr's keys for them. The keys that only the 101-key keyboard of
-// a PC XT of 1986 has are the codes of their older ones with 128 more, which the debug host makes of them for the other machines: the keypad's for
-// the cursor keys, Home, End, the Page keys, Insert and Delete, where Num Lock makes them digits, and Scroll Lock for Pause, which is Break with Ctrl.
+// a PC XT of 1986 has are 128 more than an older key's code. For the other machines the debug host makes them that one, the keypad's for the cursor
+// keys, Home, End, the Page keys, Insert and Delete, where Num Lock makes them digits, and Pause Scroll Lock, which is Break with Ctrl.
 const pcKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLeft:'26',BracketRight:'27',Enter:'28',
     ControlLeft:'29',ControlRight:'157',Semicolon:'39',Quote:'40',Backquote:'41',ShiftLeft:'42',Backslash:'43',Comma:'51',
     Period:'52',Slash:'53',ShiftRight:'54',PrintScreen:'183',AltLeft:'56',AltRight:'184',Space:'57',CapsLock:'58',NumLock:'69',
@@ -1103,7 +1103,7 @@ const hints={
     'vic20':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Ctrl+F12: Reset',
     'atari800':'Esc: ESC · Backspace: BACK S · Home: CLEAR · Pause: BREAK · Numpad: joystick · Ctrl+F12: Power cycle',
     'atarist':'Page Up: Help · Page Down: Undo · Home: Clr Home · Alt: Alternate · Buttons: F1–F10 · Numpad: keypad or joystick · Ctrl+F12: Reset',
-    'ibmpc':'Ctrl+Pause: Break · Ctrl+Num Lock: Pause · Buttons: F1–F10 · Numpad: keypad or joystick · Shift+Insert: paste · Ctrl+F12: Reset',
+    'ibmpc':'Ctrl+Pause: Break · Ctrl+Num Lock, or on 101 keys only Pause: Pause · Buttons: F1–F10 · Numpad: keypad or joystick · Shift+Insert: paste · Ctrl+F12: Reset',
     'pcjr':'Ctrl+Pause: Break · Ctrl+Num Lock: Pause · Buttons: Fn, F1–F10 · Numpad: keypad or joystick · Shift+Insert: paste · Ctrl+F12: Reset',
     'tandy1000':'Pause: BREAK · Scroll Lock: HOLD · Backslash and accent: keypad 7 and 2 · Buttons: F1–F12 · Numpad: keypad or joystick · Ctrl+F12: Reset',
     'adam':'Insert: MOVE/COPY · Home: STORE/GET · Page Up: CLEAR · Delete: INSERT · End: PRINT · Page Down: DELETE · Caps Lock: LOCK · Ctrl+F12: Reset',

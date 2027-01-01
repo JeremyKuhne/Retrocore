@@ -27,7 +27,6 @@ DriveMedia:
 ;;     CL = the first sector, DH = the head, DL = the drive, 0 to 3, ES:BX = the memory
 ;; Out: AH = <DisketteStatus>, or the drive's kind for function $15, carry = set after an error, AL = the sectors that
 ;;     were moved
-;;     were moved
 ;; Keeps: SI, BP, DS
 ;;
 ;; BX, CX, DX, DI and ES stay too, unless <ReadDriveParameters> or <SetFormatMedium> gives something back in them.
@@ -570,7 +569,7 @@ DisketteFunctions:
     mov bl, 6
     cmp byte [bp+0], 15                 ; the sectors of a track
     je HaveEntry
-    mov bl, 18
+    mov bl, 18                          ; past the table's end: 15 was meant
     cmp byte [bp+0], 18
     je HaveEntry
     mov bl, 12
@@ -1589,7 +1588,6 @@ DisketteFunctions:
 .endproc
 
 ;; Waits for the head to settle after a move. For writing, a time below 15 milliseconds in the table counts as 15.
-;; In: DI = the drive
 ;; Also: HD_WAIT (PCAT86)
 .proc WaitForHead
     mov dl, 9
@@ -1665,7 +1663,7 @@ DisketteFunctions:
 .proc MoveHead
     mov bx, di
     mov dx, Failed-ROM_BASE             ; where <SendToDiskette> goes on after an error
-    push dx
+    push dx                             ; but the first two at <Step> find the track there
     mov al, 1
     xchg cl, bl
     rol al, cl
@@ -1769,7 +1767,7 @@ DisketteFunctions:
     jmps PopAndEnd
 .endproc
 
-;; Waits up to about a second for the diskette's interrupt.
+;; Waits up to about two seconds for the diskette's interrupt.
 ;; Out: carry = set after a time out
 ;; Also: WAIT_INT (PCAT86)
 .proc WaitForDiskette
@@ -1873,7 +1871,7 @@ DisketteFunctions:
     call MoveHead
     jc PopAndEnd
     mov ax, Done-ROM_BASE
-    push ax
+    push ax                             ; after an error, which leaves the track on the stack
     mov ah, 4
     call SendToDiskette
     mov ax, di
@@ -1919,7 +1917,7 @@ DisketteFunctions:
     iret
 .endproc
 
-;; Finds out what the two diskette drives are, for the startup.
+;; Finds out what the diskette drives are, for the startup.
 ;; Keeps: AX, BX, CX, DX, DI, DS
 ;; Also: DSKETTE_SETUP (PCAT86)
 .proc SetUpDiskettes

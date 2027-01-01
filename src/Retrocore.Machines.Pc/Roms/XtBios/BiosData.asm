@@ -156,7 +156,8 @@ LastDataRate = $008B
 ;; Also: HF_CNTRL (PCAT86)
 DriveKinds = $008F
 
-;; What is known of each of the two diskette drives and its diskette, a byte each.
+;; What is known of each diskette drive and its diskette, a byte each: two with the AT's adapter, up to four with the
+;; PC's.
 ;; Also: DSK_STATE (PCAT86)
 DriveStates = $0090
 

@@ -36,9 +36,9 @@ namespace Retrocore.Desktop;
 ///   Page keys are the keypad's 1, 9 and 3, Pause is BREAK and Scroll Lock HOLD.
 ///  </para>
 ///  <para>
-///   The IBM PC's, as the panel's <c>pcKeys</c> have them, are the host's too. Its keyboard has the cursor keys, Home,
-///   End, the Page keys, Ins and Del only on the keypad, where Num Lock makes them digits. Pause is its Scroll Lock,
-///   which is Break with Ctrl.
+///   The IBM PC's, as the panel's <c>pcKeys</c> have them, are the host's too. Only the 101-key keyboard of a PC XT of
+///   1986 has cursor keys, Home, End, the Page keys, Ins and Del beside the keypad, and Pause. On the others the debug
+///   host makes them the keypad's, where Num Lock makes them digits, and Pause Scroll Lock, which is Break with Ctrl.
 ///  </para>
 ///  <para>
 ///   The Alto's keyboard is typed, and its keyset's five keys are host keys that type nothing on it, as the display

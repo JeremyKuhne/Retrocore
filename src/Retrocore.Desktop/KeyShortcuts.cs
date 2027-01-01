@@ -146,7 +146,7 @@ internal static class KeyShortcuts
         [
             new("F1 to F10", "F1 to F10"),
             new("Ctrl+Pause", "Break, which stops a program"),
-            new("Ctrl+Num Lock", "Pause"),
+            new("Ctrl+Num Lock", "Pause, which on a PC XT's 101 keys is only the Pause key"),
             new("Shift+Print Screen", "PrtSc"),
             new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on, but on a PC XT's 101 keys their own"),
             .. s_joystick,

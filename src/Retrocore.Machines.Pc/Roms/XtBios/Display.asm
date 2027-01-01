@@ -2,8 +2,8 @@
 
 ;; The display's services: modes, the cursor, pages, characters and strings.
 
-;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
-;; display in DI, <BIOS_DATA> in DS and the display's memory in ES, but <WriteString> the caller's ES. They end at
+;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH,
+;; <BIOS_DATA> in DS and the segment of the display's memory in DI and ES. They end at
 ;; <ReturnFromDisplay>, or by themselves when they give something back in BX, CX or DX.
 ;; Also: M1 (PCAT86)
 DisplayFunctions:
@@ -81,7 +81,7 @@ DisplayFunctions:
 ;; adapter becomes mode 0 when <Equipment> says 40 columns, and else mode 2. Version 1 has these two the wrong way
 ;; round.
 ;; In: AL = the mode: 0 and 1, 40 columns; 2 and 3, 80 columns; 4 and 5, 320 by 200 dots; 6, 640 by 200 dots; 7, the
-;;     monochrome adapter. Modes 0, 2 and 5 send no color burst
+;;     monochrome adapter. Modes 0, 2, 5 and 6 send no color burst
 ;; Also: SET_MODE (PCAT86)
 .proc SetMode
     mov dx, COLOR_CRTC

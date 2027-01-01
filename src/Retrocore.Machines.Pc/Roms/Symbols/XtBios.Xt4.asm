@@ -499,7 +499,8 @@ LastDataRate = $8B
 ;; Also: HF_CNTRL (PCAT86)
 DriveKinds = $8F
 
-;; What is known of each of the two diskette drives and its diskette, a byte each.
+;; What is known of each diskette drive and its diskette, a byte each: two with the AT's adapter, up to four with the
+;; PC's.
 ;; Also: DSK_STATE (PCAT86)
 DriveStates = $90
 
@@ -584,7 +585,6 @@ DriveMedia = $F0050
 ;;     set the kind of diskette to format, $18 to set the medium to format, AL = the number of sectors, CH = the track,
 ;;     CL = the first sector, DH = the head, DL = the drive, 0 to 3, ES:BX = the memory
 ;; Out: AH = <DisketteStatus>, or the drive's kind for function $15, carry = set after an error, AL = the sectors that
-;;     were moved
 ;;     were moved
 ;; Keeps: SI, BP, DS
 ;;
@@ -1231,7 +1231,6 @@ IsOn = $F0A0E
 
 
 ;; Waits for the head to settle after a move. For writing, a time below 15 milliseconds in the table counts as 15.
-;; In: DI = the drive
 ;; Also: HD_WAIT (PCAT86)
 WaitForHead = $F0A11
 
@@ -1310,7 +1309,7 @@ Done = $F0B0B
 .endscope
 
 
-;; Waits up to about a second for the diskette's interrupt.
+;; Waits up to about two seconds for the diskette's interrupt.
 ;; Out: carry = set after a time out
 ;; Also: WAIT_INT (PCAT86)
 WaitForDiskette = $F0B14
@@ -1366,7 +1365,7 @@ PopAndEnd = $F0BCC
 ;; Also: DISK_INT_1 (PCAT86)
 DisketteInterrupt = $F0BCE
 
-;; Finds out what the two diskette drives are, for the startup.
+;; Finds out what the diskette drives are, for the startup.
 ;; Keeps: AX, BX, CX, DX, DI, DS
 ;; Also: DSKETTE_SETUP (PCAT86)
 SetUpDiskettes = $F0BE5
@@ -1595,8 +1594,8 @@ Done = $F1445
 .endscope
 
 
-;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH, the switches of the
-;; display in DI, <BIOS_DATA> in DS and the display's memory in ES, but <WriteString> the caller's ES. They end at
+;; What <DisplayServices> jumps to, by AH. Each gets the caller's AL, BX, CX and DX, the mode in AH,
+;; <BIOS_DATA> in DS and the segment of the display's memory in DI and ES. They end at
 ;; <ReturnFromDisplay>, or by themselves when they give something back in BX, CX or DX.
 ;; Also: M1 (PCAT86)
 DisplayFunctions = $F1446
@@ -1624,7 +1623,7 @@ HaveSegment = $F1493
 ;; adapter becomes mode 0 when <Equipment> says 40 columns, and else mode 2. Version 1 has these two the wrong way
 ;; round.
 ;; In: AL = the mode: 0 and 1, 40 columns; 2 and 3, 80 columns; 4 and 5, 320 by 200 dots; 6, 640 by 200 dots; 7, the
-;;     monochrome adapter. Modes 0, 2 and 5 send no color burst
+;;     monochrome adapter. Modes 0, 2, 5 and 6 send no color burst
 ;; Also: SET_MODE (PCAT86)
 SetMode = $F14A5
 
@@ -2469,7 +2468,7 @@ ResumeMessage = $FE769
 
 ;; Shows a number of kilobytes as three digits, and <MemoryGoodMessage>.
 ;; In: AX = the number
-;; Keeps: AX, SI
+;; Keeps: AX
 ShowMemorySize = $FE785
 
 .scope ShowMemorySize
@@ -2580,9 +2579,9 @@ Wait = $FECAA
 ;; Also: PRT_SEG (PCAT86)
 PrintSegment = $FECBD
 
-;; Tests memory: writes each number to its first byte, fills it, and goes over it five times, down and up by turns,
-;; reading what the last pass wrote and writing something else. The words are $55AA, $AA55, $FFFE, $0201 and at last 0,
-;; and in version 1 $FFFF and $0101 in place of the third and the fourth.
+;; Tests memory: writes each number (but 0 in version 2) to its first byte, fills it, and goes over it five times, down
+;; and up by turns, reading what the last pass wrote and writing something else. The words are $55AA, $AA55, $FFFE, $0201
+;; and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
 ;; In: CX = the number of words, DS = the memory's segment, ES = the same
 ;; Out: zero = set when it is good, AL = the bits that were wrong, or 0 after a parity error
 ;; Also: STGTST_CNT (XTTR83)
@@ -2674,8 +2673,7 @@ ReadEquipment = $FF84D
 OldSystem = $FF859
 
 ;; Interrupt 2: shows a memory's parity error, finds its segment if it can, and halts. The memory on the board and the
-;; memory on the expansion bus have a message each. The segment has `(S)` after it, and `?????` stands for one that
-;; isn't found.
+;; memory on the expansion bus have a message each. `?????` stands for a segment that isn't found.
 ;; Keeps: AX
 ;; Also: NMI_INT_1 (PCAT86)
 NmiInterrupt = $FF85C

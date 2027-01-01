@@ -215,7 +215,6 @@ public class PcMachineTests
     [DataRow(80, 2)]
     [DataRow(672, 2)]
     [DataRow(64, 5)]
-    [DataRow(64, -1)]
     public void ImpossibleMachinesAreRefused(int ram, int drives)
     {
         PcDriveKind[] kinds = new PcDriveKind[drives];

@@ -102,7 +102,7 @@ public sealed class DesktopBlankDiskTests
                 {
                     // The drives of a pair are alike.
                     if (!tried.Add($"{drive.Info.Description} {disk.Kind.Id} {format}")) { continue; }
-                    string path = Path.Join(s_root, $"{id} {card} {disk.Kind.Id} {tried.Count}.{format}");
+                    string path = Path.Join(s_root, $"{id} {drive.Id} {(setting is null ? "" : "set")} {card} {disk.Kind.Id} {tried.Count}.{format}");
                     int? kilobytes = disk.AsksSize ? disk.Kind.Kilobytes?.Most : disk.Kilobytes;
                     NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
                     session.Device(drive.Id, "insert", new JsonObject { ["path"] = path });

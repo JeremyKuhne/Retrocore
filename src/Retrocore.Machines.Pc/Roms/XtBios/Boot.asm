@@ -105,7 +105,7 @@ ResumeMessage:
 
 ;; Shows a number of kilobytes as three digits, and <MemoryGoodMessage>.
 ;; In: AX = the number
-;; Keeps: AX, SI
+;; Keeps: AX
 .proc ShowMemorySize
     push ax
     mov bx, 10

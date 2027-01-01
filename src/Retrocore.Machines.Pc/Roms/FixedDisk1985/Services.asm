@@ -86,7 +86,7 @@
     pop bx
     add sp, 8                           ; <COMMAND_SPACE>
     pop bp
-    cmp ah, 1                           ; carry = set for 0
+    cmp ah, 1                           ; carry = set for 0, and then only for an error
     cmc
     retf 2
 .endproc
@@ -329,7 +329,7 @@ MAX_DRIVES = 8
     jmps Done
 .endproc
 
-;; The parameters of a drive, in the order from <Cylinders> on. The last three bytes are for programs, and nothing here
+;; The parameters of a drive, in the order from <Cylinders> on. The last four bytes are for programs, and nothing here
 ;; reads them.
 ;; Parameters:
 ;;     cylinders = the cylinders
@@ -567,7 +567,8 @@ DriveTable:
 .endproc
 
 ;; Runs the command without DMA.
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: NDMA_OPN (XTTR83)
 .proc RunWithoutData
     mov al, ENABLE_INTERRUPT
@@ -585,7 +586,8 @@ DriveTable:
 
 ;; Runs the command with DMA.
 ;; In: AL = <DMA_DISK_READ> or <DMA_DISK_WRITE>, ES:BX = the memory
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: DMA_OPN (XTTR83)
 .proc RunWithData
     call SetDma
@@ -655,7 +657,8 @@ DriveTable:
 ;; After an error, asks the controller what it was. It answers four bytes: in the first one, bits 4 and 5 are the kind
 ;; of error, and bits 0 to 3 its number.
 ;; In: DS = <BIOS_DATA>, BP = the end of the command
-;; Out: AL = the length of an error that was corrected, DiskResult = the error, 0 for none
+;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;;     error, 0 for none
 ;; Also: ERROR_CHK (XTTR83), SENSE_ABORT (XTTR83)
 .proc ReadError
     mov al, [DiskResult]
@@ -914,7 +917,7 @@ DriveTable:
     les si, [DriveTableVector]
     mov ds, bx
 
-    ; The limits are the same for all kinds, and come from the first one.
+    ; The limits are the first kind's, whichever the drive is, though the others have longer ones.
     sub bh, bh
     es
     mov bl, [si+TimeLimit]

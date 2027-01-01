@@ -30,10 +30,11 @@ namespace Retrocore.Machines.Pc;
 ///  </para>
 ///  <para>
 ///   The 101-key keyboard is from "101/102-Key Keyboard" in the <i>IBM Personal Computer XT and Portable Personal Computer
-///   Technical Reference</i> (6280089, March 1986), with its times. The keys the other doesn't have send <c>E0h</c> and the
-///   code of the key they stand for, with the codes of a shift key going up or down around it, so that an older BIOS or
+///   Technical Reference</i> (6280089, March 1986), with its times. F11 and F12 have codes of their own. The other keys
+///   that it adds send <c>E0h</c> and the code of the key they stand for, and Pause those of Ctrl and Num Lock, with
+///   the codes of a shift key going up or down around it, so that an older BIOS or
 ///   program takes them for that key. A sequence that has no room for all of its codes is lost and leaves the overrun code
-///   in the 17th place. The manual doesn't say what such a key repeats; here it is its own two codes, without the shift's.
+///   in its place. Such a key repeats its own two codes, without the shift's.
 ///  </para>
 /// </remarks>
 /// <param name="model">The keyboard.</param>
@@ -213,7 +214,13 @@ public sealed partial class PcKeyboard(PcKeyboardModel model = PcKeyboardModel.K
         _held = 0;
         if (_testing != 0)
         {
-            if (--_testing == 0) { _codes.Enqueue(Passed); }
+            if (--_testing != 0) { return; }
+
+            // It looks at its keys only from here on.
+            _codes.Clear();
+            _isOverrun = false;
+            _numLock = false;
+            _codes.Enqueue(Passed);
             return;
         }
 

@@ -202,7 +202,7 @@ DiskData = $0320
 ;; isn't data; 3, busy; 4, it asks for DMA; 5, it interrupts. Any write resets it.
 DiskStatus = $0321
 
-;; Read: the switches, which <FindParameters> has the meaning of. Any write selects the controller.
+;; Read: the switches, which say what the drives are. Any write selects the controller.
 DiskSwitches = $0322
 
 ;; Bit 0 lets the controller's DMA through, and bit 1 its interrupt.

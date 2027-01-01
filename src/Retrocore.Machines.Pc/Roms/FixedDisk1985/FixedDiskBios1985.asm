@@ -6,7 +6,7 @@
 ;; the XT of 1986 and its 20 MB disk. It does what the one of 1982 does, whose source is in the folder `FixedDisk`, with
 ;; the same commands for the same controller, but IBM wrote much of it again:
 ;;
-;; - The drives are others: 10 MB, 20 MB with two kinds of heads, and 20 MB with eight heads.
+;; - The drives are others: 10 MB, two of 20 MB with four heads, and one of 20 MB with eight.
 ;; - A command is on the stack and not in the BIOS's variables, so that the diskettes' services can work at the same
 ;;   time. BP is its end, and <Command> to <ControlNow> are from there.
 ;; - It waits for just the state of the controller that it needs next, by <WaitForState>, not for any byte at all.

@@ -177,6 +177,38 @@ internal sealed partial class MachineSession : DisposableBase
     }
 
     /// <summary>
+    ///  Gets which machines of a list other windows or VS Code have.
+    /// </summary>
+    /// <param name="list">The list, as <see cref="ListMachines"/> gives it.</param>
+    /// <returns>Their ids, without this window's own machine.</returns>
+    internal HashSet<string> ElsewhereIn(JsonObject list)
+    {
+        IEnumerable<JsonObject> entries = (list["dataFolders"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .SelectMany(folder => folder["machines"] as JsonArray ?? [])
+            .Concat(list["recent"] as JsonArray ?? [])
+            .Concat(list["opened"] as JsonArray ?? [])
+            .Concat(list["launched"] as JsonArray ?? [])
+            .OfType<JsonObject>();
+
+        string? own = Id;
+        HashSet<string> elsewhere = [];
+        foreach (string id in entries.Select(entry => RecoveryJournal.Text(entry, "id")).OfType<string>().Distinct())
+        {
+            try
+            {
+                if (id != own && RecoveryJournal.IsId(id) && RecoveryJournal.InUse(id)) { elsewhere.Add(id); }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Not known to be open.
+            }
+        }
+
+        return elsewhere;
+    }
+
+    /// <summary>
     ///  Gets the id that another copy of the app calls this window by, or null while it does not have the machine.
     /// </summary>
     internal string? ListensAs => Host.HasJournal ? Id : null;

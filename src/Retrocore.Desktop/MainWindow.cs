@@ -384,6 +384,13 @@ internal sealed partial class MainWindow : Window
         };
 
         _caller = new(ComeForward);
+
+        // Another window may have opened or closed a machine meanwhile.
+        Activated += (_, _) =>
+        {
+            if (_pane.IsVisible && _view == PaneView.Library) { _machinePane.RefreshMachines(); }
+        };
+
         _caller.Listen(session.ListensAs);
         session.Changed += (_, _) =>
         {

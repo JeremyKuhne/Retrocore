@@ -86,13 +86,21 @@ internal sealed partial class MachinePane
         Dispatcher.UIThread.Post(() => _ = ReadMachines(version), DispatcherPriority.Background);
     }
 
+    // The ids of the machines that other windows or VS Code had as the list was read.
+    private HashSet<string> _elsewhere = [];
+
     private async Task ReadMachines(int version)
     {
         if (!_windowOpen || version != _listVersion) { return; }
         JsonObject list;
+        HashSet<string> elsewhere;
         try
         {
-            list = await Task.Run(_session.ListMachines);
+            (list, elsewhere) = await Task.Run(() =>
+            {
+                JsonObject read = _session.ListMachines();
+                return (read, _session.ElsewhereIn(read));
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -104,7 +112,11 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (_windowOpen && version == _listVersion) { ShowMachines(list); }
+        if (_windowOpen && version == _listVersion)
+        {
+            _elsewhere = elsewhere;
+            ShowMachines(list);
+        }
     }
 
     private void ShowMachines(JsonObject list)
@@ -325,7 +337,7 @@ internal sealed partial class MachinePane
         bool unsaved = quick.Contains(path);
         string? machine = Text(entry["machine"]) is { } catalogId ? MachineCatalog.ById(catalogId)?.Label ?? catalogId : null;
         bool? retired = LaunchedGame.Read(entry[LaunchedGame.Key])?.Retired;
-        string? state = shown ? (_session.Running ? "running" : "current") : setAside.Contains(path) ? "unsaved media" : under == "launched" && retired == true ? "not used now" : null;
+        string? state = shown ? (_session.Running ? "running" : "current") : id is not null && _elsewhere.Contains(id) ? "open in another window" : setAside.Contains(path) ? "unsaved media" : under == "launched" && retired == true ? "not used now" : null;
 
         List<TreeAction> show = problem is null ? [new("play", "Open Machine", () => _ = ShowFromLibrary(path))] : [];
         List<TreeAction> keep = !unsaved || problem is not null ? [] : [new("save", "Save as Machine...", () => _ = SaveAsMachine(path, name))];

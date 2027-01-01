@@ -24,6 +24,7 @@ public sealed class SolNorthStarTests
 {
     private const string MediaVariable = "RETROCORE_SOL_MEDIA";
     private const string CpmDiskRelativePath = "north-star-sol/CPM22b14-48K-SDC-SOL.NSI";
+    private const string DoubleDensityCpmRelativePath = "north-star-sol/CPM-223DQ-48K-SSDD.NSI";
     private const string GamesDiskRelativePath = "north-star-sol/SOLGAMES1-SDC.NSI";
     private const string NsDosArchiveRelativePath = "north-star-sol/nsdos-originals.zip";
     private const string NsDosEntryName = "NS DOS BASIC ser 5378.DSK";
@@ -160,11 +161,12 @@ public sealed class SolNorthStarTests
         {
             ["romDirectory"] = romDir,
             ["diskController"] = "tarbell"
-        }).Should().Contain("northStar or none");
+        }).Should().Contain("northStar, northStarDoubleDensity or none");
 
         Refuse(new JsonObject
         {
             ["romDirectory"] = romDir,
+            ["diskController"] = "northStar",
             ["disks"] = new JsonArray(diskPath, null, null, null)
         }).Should().Contain("3 drives");
     }
@@ -524,7 +526,7 @@ public sealed class SolNorthStarTests
         MachineCatalog.Value(controllerChoice, solZipDisk).Should().Be("northStar");
         MachineCatalog.Refusal(sol20.Label, solZipDisk, controllerChoice, "northStar").Should().BeNull();
         MachineCatalog.StartChoices(sol20).Single(choice => choice.Kind == StartKind.Disk).Detail
-            .Should().Be("Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it");
+            .Should().Be("Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
     }
 
     /// <summary>
@@ -712,6 +714,432 @@ public sealed class SolNorthStarTests
         File.ReadAllBytes(tempDisk).Should().NotEqual(before);
     }
 
+    /// <summary>
+    ///  Sol-20 fits the North Star MDS-A-D controller with four drives, <c>$E800</c> boot PROM, SDK symbols,
+    ///  <c>Hardware()</c> row, <c>ActiveDisk</c> pacing, <c>retro/media</c> lifecycle on drive 4, and dump/fallback
+    ///  PROM loading.
+    /// </summary>
+    [TestMethod]
+    public void LaunchFitsDoubleDensityControllerAndEnforcesFourDriveContract()
+    {
+        string romDir = WriteSolosFolder();
+        string ddPath = WriteBlankDoubleDensityDisk("dd-work.nsi");
+        byte[] ddOriginal = File.ReadAllBytes(ddPath);
+        byte[] expectedProm = AltairSdkModules.AssembleNorthStarDoubleDensity().Sections[0].Bytes.ToArray();
+
+        using SolDebugTarget target = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["diskController"] = "northStarDoubleDensity"
+        });
+
+        target.ProgramCounter.Should().Be(0x0000u);
+        target.Machine.Bus.IsPhantomActive.Should().BeTrue();
+        target.SdkCardProm.Should().BeTrue();
+        NorthStarDoubleDensityController card = FittedDoubleDensity(target.Machine);
+        target.InstalledDevices.OfType<IDiskDrive>().Select(drive => drive.Id)
+            .Should().Equal("northStar1", "northStar2", "northStar3", "northStar4");
+
+        DebugRegion.At(target.Regions, 0xE800)?.Name.Should().Be("North Star PROM");
+        DebugRegion.At(target.Regions, 0xE8FF)?.Length.Should().Be(NorthStarDoubleDensityController.PromSize);
+        DebugRegion.At(target.Regions, 0xE900)?.Name.Should().Be("North Star I/O");
+        DebugRegion.At(target.Regions, 0xEBFF)?.Length.Should().Be(0x300);
+
+        HardwareRow diskRow = target.Hardware().Single(row => row.Id == "disk");
+        diskRow.Name.Should().Be("North Star MDS-A-D");
+        diskRow.Value.Should().Be("Floppy controller at $E800-$EBFF, 4 5.25-inch drives");
+        diskRow.Description.Should().Contain("$E800").And.Contain("EXEC E800").And.Contain("from the SDK's source");
+        diskRow.Devices.Should().Equal("northStar1", "northStar2", "northStar3", "northStar4");
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        debug.Resolve("Boot", target).Should().Be(NorthStarDoubleDensityController.BootAddress);
+        debug.Resolve("ReadBootSector", target).Should().BeInRange(0xE800, 0xE8FF);
+
+        // Insert, writeProtect, mutate, save, dirty-eject prompt, discard, and undo on drive 4.
+        target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "disk",
+            ["drive"] = 4,
+            ["action"] = "insert",
+            ["path"] = ddPath
+        });
+
+        NorthStarDrive drive4 = card.Drives[3];
+        NorthStarDisk disk = drive4.Disk ?? throw new AssertFailedException("Expected disk in northStar4.");
+        disk.IsDoubleDensity.Should().BeTrue();
+
+        target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar4",
+            ["action"] = "writeProtect",
+            ["writeProtected"] = true
+        });
+
+        drive4.Media?.WriteProtected.Should().BeTrue();
+
+        target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar4",
+            ["action"] = "writeProtect",
+            ["writeProtected"] = false
+        });
+
+        // ActiveDisk tracks the selected populated drive while busy and motor on.
+        target.ActiveDisk.Should().BeNull();
+        card.Read(0xEB15); // Motor on
+        card.Read(0xEA08); // Select drive 4
+        target.ActiveDisk.Should().BeSameAs(drive4);
+
+        MutateDoubleDensitySector(disk, track: 3, sector: 2, xor: 0xAA);
+        disk.IsDirty.Should().BeTrue();
+        JsonObject saved = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "disk",
+            ["drive"] = 4,
+            ["action"] = "save"
+        });
+
+        saved["outcome"]?.GetValue<string>().Should().Be("saved");
+        disk.IsDirty.Should().BeFalse();
+        byte[] savedBytes = File.ReadAllBytes(ddPath);
+        savedBytes.Should().HaveCount(NorthStarDisk.DoubleDensityImageBytes);
+        savedBytes[(3 * 10 + 2) * 512].Should().Be((byte)(ddOriginal[(3 * 10 + 2) * 512] ^ 0xAA));
+
+        MutateDoubleDensitySector(disk, track: 3, sector: 3, xor: 0x55);
+        JsonObject prompt = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar4",
+            ["action"] = "eject"
+        });
+
+        prompt["outcome"]?.GetValue<string>().Should().Be("changed");
+        JsonObject discarded = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar4",
+            ["action"] = "eject",
+            ["discard"] = true,
+            ["mountGeneration"] = drive4.MountGeneration
+        });
+
+        discarded["outcome"]?.GetValue<string>().Should().Be("discarded");
+        string undoToken = discarded["undo"]?.GetValue<string>()
+            ?? throw new AssertFailedException("Expected undo token for northStar4.");
+
+        drive4.Disk.Should().BeNull();
+        JsonObject undone = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar4",
+            ["action"] = "undo",
+            ["medium"] = undoToken
+        });
+
+        undone["outcome"]?.GetValue<string>().Should().Be("undone");
+        drive4.Disk.Should().BeSameAs(disk);
+
+        // Reject 5 drives and Sol-10.
+        Refuse(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["diskController"] = "northStarDoubleDensity",
+            ["disks"] = new JsonArray(ddPath, null, null, null, null)
+        }).Should().Contain("4 drives");
+
+        Refuse(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["model"] = "sol10",
+            ["diskController"] = "northStarDoubleDensity"
+        }).Should().Contain("Sol-10");
+
+        // Boot PROM dump loading: mds-a-d-boot.bin, dpgm-e8-1.bin, roms: dumps missing, wrong size, and roms: sdk.
+        string promDir = WriteSolosFolder("dd-prom-roms");
+        File.WriteAllBytes(Path.Join(promDir, SolDebugTarget.NorthStarDoubleDensityDump), expectedProm);
+        using (SolDebugTarget fromDump = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = promDir,
+            ["diskController"] = "northStarDoubleDensity"
+        }))
+        {
+            fromDump.SdkCardProm.Should().BeFalse();
+            ReadDoubleDensityProm(fromDump).Should().Equal(expectedProm);
+        }
+
+        string partDir = WriteSolosFolder("dd-part-roms");
+        File.WriteAllBytes(Path.Join(partDir, "dpgm-e8-1.bin"), expectedProm);
+        using (SolDebugTarget fromPart = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = partDir,
+            ["diskController"] = "northStarDoubleDensity"
+        }))
+        {
+            fromPart.SdkCardProm.Should().BeFalse();
+            ReadDoubleDensityProm(fromPart).Should().Equal(expectedProm);
+        }
+
+        using (SolDebugTarget forcedSdk = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = promDir,
+            ["roms"] = "sdk",
+            ["diskController"] = "northStarDoubleDensity"
+        }))
+        {
+            forcedSdk.SdkCardProm.Should().BeTrue();
+            ReadDoubleDensityProm(forcedSdk).Should().Equal(expectedProm);
+        }
+
+        Action dumpsMissing = () => SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["roms"] = "dumps",
+            ["diskController"] = "northStarDoubleDensity"
+        });
+
+        dumpsMissing.Should().Throw<MissingRomsException>().WithMessage("*mds-a-d-boot.bin*");
+
+        string badSizeDir = WriteSolosFolder("dd-badsize-roms");
+        File.WriteAllBytes(Path.Join(badSizeDir, SolDebugTarget.NorthStarDoubleDensityDump), new byte[64]);
+        Action badSize = () => SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = badSizeDir,
+            ["diskController"] = "northStarDoubleDensity"
+        });
+
+        badSize.Should().Throw<ArgumentException>().WithMessage("*64 bytes*");
+    }
+
+    /// <summary>
+    ///  Omitting <c>diskController</c> auto-selects MDS-A-D for a 179,200-byte <c>.nsi</c> image and MDS-A for an
+    ///  89,600-byte image; MDS-A-D accepts single-density images while MDS-A refuses double-density ones.
+    /// </summary>
+    [TestMethod]
+    public void AutoDetectsDoubleDensityControllerAndEnforcesDensityRules()
+    {
+        string romDir = WriteSolosFolder();
+        string sdPath = WriteBlankDisk("auto-sd.nsi");
+        string ddPath = WriteBlankDoubleDensityDisk("auto-dd.nsi");
+
+        using (SolDebugTarget autoDd = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["disks"] = new JsonArray(ddPath)
+        }))
+        {
+            FittedDoubleDensity(autoDd.Machine).Drives[0].Disk?.IsDoubleDensity.Should().BeTrue();
+        }
+
+        using (SolDebugTarget autoSd = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["disks"] = new JsonArray(sdPath)
+        }))
+        {
+            Fitted(autoSd.Machine).Drives[0].Disk?.IsDoubleDensity.Should().BeFalse();
+        }
+
+        using (SolDebugTarget sdInDd = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["diskController"] = "northStarDoubleDensity",
+            ["disks"] = new JsonArray(sdPath)
+        }))
+        {
+            FittedDoubleDensity(sdInDd.Machine).Drives[0].Disk?.IsDoubleDensity.Should().BeFalse();
+        }
+
+        // [null, ddPath], [sdPath, ddPath], [existing.zip, ddPath], and 4 SD disks all select MDS-A-D.
+        string zipPath = Path.Join(_folder, "bundle.zip");
+        File.WriteAllBytes(zipPath, [0x50, 0x4B, 0x05, 0x06, 0x00, 0x00]);
+        using (SolDebugTarget secondSlotDd = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["disks"] = new JsonArray(null, ddPath)
+        }))
+        {
+            FittedDoubleDensity(secondSlotDd.Machine).Drives[1].Disk?.IsDoubleDensity.Should().BeTrue();
+        }
+
+        using (SolDebugTarget mixedAuto = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["disks"] = new JsonArray(sdPath, ddPath)
+        }))
+        {
+            FittedDoubleDensity(mixedAuto.Machine).Drives[1].Disk?.IsDoubleDensity.Should().BeTrue();
+        }
+
+        SolDebugTarget.ImpliedController([zipPath, ddPath]).Should().Be(SolDebugTarget.NorthStarDoubleDensity);
+        SolDebugTarget.ImpliedController([sdPath, sdPath, sdPath, sdPath])
+            .Should().Be(SolDebugTarget.NorthStarDoubleDensity);
+
+        // StartFile routes 179,200-byte .nsi to sol20 and keeps 89,600-byte .nsi on altair.
+        StartFile.Best(ddPath)?.Machine.Id.Should().Be("sol20");
+        StartFile.Best(sdPath)?.Machine.Id.Should().Be("altair");
+
+        // DiskRow copy when no controller is fitted mentions both EXEC E900 and EXEC E800.
+        using (SolDebugTarget noController = SolDebugTarget.Launch(new JsonObject { ["romDirectory"] = romDir }))
+        {
+            HardwareRow noneRow = noController.Hardware().Single(row => row.Id == "disk");
+            noneRow.Value.Should().Be("none");
+            noneRow.Description.Should().Contain("EXEC E900").And.Contain("EXEC E800");
+        }
+
+        // Runtime retro/media insert refuses a double-density disk on an MDS-A drive, leaving the SD disk mounted.
+        using (SolDebugTarget singleTarget = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["diskController"] = "northStar",
+            ["disks"] = new JsonArray(sdPath)
+        }))
+        {
+            NorthStarDrive drive1 = Fitted(singleTarget.Machine).Drives[0];
+            NorthStarDisk mountedSd = drive1.Disk ?? throw new AssertFailedException("Expected SD disk in northStar1.");
+            Action insertDd = () => singleTarget.Requests["retro/media"](new JsonObject
+            {
+                ["device"] = "northStar1",
+                ["action"] = "insert",
+                ["path"] = ddPath
+            });
+
+            insertDd.Should().Throw<InvalidDataException>().WithMessage("*double density*");
+            drive1.Disk.Should().BeSameAs(mountedSd);
+        }
+
+        Refuse(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["diskController"] = "northStar",
+            ["disks"] = new JsonArray(ddPath)
+        }).Should().Contain("double density");
+
+        CatalogMachine sol20 = MachineCatalog.ById("sol20")
+            ?? throw new AssertFailedException("Expected sol20 in MachineCatalog.");
+
+        MachineChoice controllerChoice = sol20.Choices.Single(choice => choice.Option == "diskController");
+        JsonObject ddConfig = new() { ["machine"] = "sol", ["model"] = "sol20", ["disks"] = new JsonArray(ddPath) };
+        JsonObject sdConfig = new() { ["machine"] = "sol", ["model"] = "sol20", ["disks"] = new JsonArray(sdPath) };
+        MachineCatalog.Value(controllerChoice, ddConfig).Should().Be("northStarDoubleDensity");
+        MachineCatalog.Value(controllerChoice, sdConfig).Should().Be("northStar");
+
+        // OffMachine.WithoutGoneImages preserves northStarDoubleDensity when another disk is DD or when the recovery
+        // journal holds a 179,200-byte baseline for the deleted disk.
+        string goneDdPath = Path.Join(_folder, "gone-dd.nsi");
+        byte[] goneBaseline = new byte[NorthStarDisk.DoubleDensityImageBytes];
+        new Random(1979).NextBytes(goneBaseline);
+        File.WriteAllBytes(goneDdPath, goneBaseline);
+        string journalId = $"test-sol-nsdd-{Guid.NewGuid():N}";
+        try
+        {
+            RecoveryJournal journal = RecoveryJournal.Open(journalId, [])
+                ?? throw new InvalidOperationException("The test journal is taken.");
+
+            NorthStarDoubleDensityController tempCard = new(
+                AltairSdkModules.AssembleNorthStarDoubleDensity().Sections[0].Bytes.Span,
+                SolTiming.ClockHertz);
+
+            NorthStarDrive tempDrive = tempCard.Drives[0];
+            (NorthStarDisk tempDisk, NorthStarDiskCodec tempCodec) = NorthStarDiskCodec.LoadAny(goneBaseline);
+            tempDrive.Insert(tempDisk, goneDdPath, tempCodec.Format);
+            MediaActions.Register(tempDisk, goneDdPath, tempCodec, goneBaseline);
+            MutateDoubleDensitySector(tempDisk, track: 1, sector: 0, xor: 0x3C);
+            journal.Commit(MediaActions.Journal([tempDrive], journal), close: true);
+
+            File.Delete(goneDdPath);
+            List<string> problems = [];
+            JsonObject withOtherDd = OffMachine.WithoutGoneImages(
+                new JsonObject
+                {
+                    ["machine"] = "sol",
+                    ["model"] = "sol20",
+                    ["disks"] = new JsonArray(goneDdPath, ddPath)
+                },
+                [goneDdPath],
+                problems);
+
+            withOtherDd["disks"]?[0].Should().BeNull();
+            withOtherDd["diskController"]?.GetValue<string>().Should().Be("northStarDoubleDensity");
+
+            RecoveryJournal reopened = RecoveryJournal.Open(journalId, [])
+                ?? throw new InvalidOperationException("The test journal is taken.");
+
+            List<string> journalProblems = [];
+            JsonObject fromJournal = OffMachine.WithoutGoneImages(
+                new JsonObject
+                {
+                    ["machine"] = "sol",
+                    ["model"] = "sol20",
+                    ["disks"] = new JsonArray(goneDdPath)
+                },
+                reopened,
+                journalProblems);
+
+            fromJournal["disks"]?[0].Should().BeNull();
+            fromJournal["diskController"]?.GetValue<string>().Should().Be("northStarDoubleDensity");
+            reopened.Commit(MediaActions.Journal([tempDrive], reopened), close: true);
+        }
+        finally
+        {
+            string kept = Path.Join(RecoveryJournal.Root, journalId);
+            if (Directory.Exists(kept)) { Directory.Delete(kept, recursive: true); }
+        }
+    }
+
+    /// <summary>
+    ///  Boots Sol double-density CP/M 2.23DQ (<c>CPM-223DQ-48K-SSDD.NSI</c>) with <c>roms: "sdk"</c> and
+    ///  auto-detected MDS-A-D, runs every Altair CP/M check (<c>DIR</c>, clean idle, <c>REN</c>, <c>DIR QQ.*</c>,
+    ///  dirty flag), and saves the 179,200-byte image back to disk.
+    /// </summary>
+    [TestMethod]
+    public void SolDoubleDensityCpmBootsAndPassesAltairChecks()
+    {
+        string source = RequireStagedMedia(DoubleDensityCpmRelativePath);
+        string tempDisk = Path.Join(_folder, "cpm223dq-work.nsi");
+        File.Copy(source, tempDisk);
+        byte[] before = File.ReadAllBytes(tempDisk);
+        before.Should().HaveCount(NorthStarDisk.DoubleDensityImageBytes);
+
+        using SolDebugTarget target = SolDebugTarget.Launch(new JsonObject
+        {
+            ["model"] = "sol20",
+            ["ramKilobytes"] = 48,
+            ["roms"] = "sdk",
+            ["disks"] = new JsonArray(tempDisk)
+        });
+
+        target.SdkRoms.Should().BeTrue();
+        target.SdkCardProm.Should().BeTrue();
+        NorthStarDoubleDensityController card = FittedDoubleDensity(target.Machine);
+        NorthStarDisk disk = card.Drives[0].Disk ?? throw new AssertFailedException("Expected disk in northStar1.");
+        disk.IsDoubleDensity.Should().BeTrue();
+
+        WaitForScreen(target.Machine, ">", seconds: 10);
+        TypeText(target.Machine, "EXEC E800\r");
+        WaitForScreen(target.Machine, "A>", seconds: 25);
+
+        TypeText(target.Machine, "DIR\r");
+        WaitForScreen(target.Machine, "PIP", seconds: 20).Should().Contain("COM");
+        WaitForPromptCount(target.Machine, "A>", count: 2, seconds: 20);
+        disk.IsDirty.Should().BeFalse();
+
+        TypeText(target.Machine, "REN QQ.COM=PIP.COM\r");
+        WaitForPromptCount(target.Machine, "A>", count: 3, seconds: 20);
+        TypeText(target.Machine, "DIR QQ.*\r");
+        WaitForScreen(target.Machine, "QQ", seconds: 20).Should().Contain("COM");
+        disk.IsDirty.Should().BeTrue(Screen(target.Machine));
+
+        JsonObject saved = target.Requests["retro/media"](new JsonObject
+        {
+            ["device"] = "northStar1",
+            ["action"] = "save"
+        });
+
+        saved["outcome"]?.GetValue<string>().Should().Be("saved");
+        disk.IsDirty.Should().BeFalse();
+        byte[] after = File.ReadAllBytes(tempDisk);
+        after.Should().HaveCount(NorthStarDisk.DoubleDensityImageBytes);
+        after.Should().NotEqual(before);
+    }
+
     private static SolDebugTarget LaunchSolWithDisk(string romDir, string diskPath) =>
         SolDebugTarget.Launch(new JsonObject
         {
@@ -723,6 +1151,9 @@ public sealed class SolNorthStarTests
 
     private static NorthStarController Fitted(SolMachine machine) =>
         machine.Cards.OfType<NorthStarController>().Single();
+
+    private static NorthStarDoubleDensityController FittedDoubleDensity(SolMachine machine) =>
+        machine.Cards.OfType<NorthStarDoubleDensityController>().Single();
 
     private static NorthStarDisk MountedDisk(SolDebugTarget target) =>
         Fitted(target.Machine).Drives[0].Disk ?? throw new AssertFailedException("Expected disk in northStar1.");
@@ -739,12 +1170,33 @@ public sealed class SolNorthStarTests
         return prom;
     }
 
+    private static byte[] ReadDoubleDensityProm(SolDebugTarget target)
+    {
+        NorthStarDoubleDensityController card = FittedDoubleDensity(target.Machine);
+        byte[] prom = new byte[NorthStarDoubleDensityController.PromSize];
+        for (int index = 0; index < prom.Length; index++)
+        {
+            prom[index] = card.Peek((ushort)(NorthStarDoubleDensityController.BootAddress + index));
+        }
+
+        return prom;
+    }
+
     private static void MutateSector(NorthStarDisk disk, int track, int sector, byte xor)
     {
         byte[] recording = new byte[NorthStarDisk.RecordedBytes];
         disk.ReadRecording(track, sector, recording);
         recording[16] ^= xor;
         recording[16 + 256] = NorthStarDisk.Check(recording.AsSpan(16, 256));
+        disk.WriteRecording(track, sector, recording);
+    }
+
+    private static void MutateDoubleDensitySector(NorthStarDisk disk, int track, int sector, byte xor)
+    {
+        byte[] recording = new byte[NorthStarDisk.DoubleDensityRecordedBytes];
+        disk.ReadRecording(track, sector, recording);
+        recording[33] ^= xor;
+        recording[33 + 512] = NorthStarDisk.Check(recording.AsSpan(33, 512));
         disk.WriteRecording(track, sector, recording);
     }
 
@@ -875,6 +1327,52 @@ public sealed class SolNorthStarTests
         string path = Path.Join(_folder, fileName);
         byte[] image = new byte[NorthStarDisk.ImageBytes];
         new Random(1977).NextBytes(image);
+        File.WriteAllBytes(path, image);
+        return path;
+    }
+
+    /// <summary>
+    ///  Verifies zipped double-density <c>.nsi</c> images infer MDS-A-D and <see cref="MachineCatalog.Refusal"/>
+    ///  rejects switching to single-density MDS-A for double-density disks or more than three drives while still
+    ///  allowing MDS-A-D for single-density disks.
+    /// </summary>
+    [TestMethod]
+    public void ZippedDoubleDensityInfersMdsadAndRefusesMdsa()
+    {
+        string sdPath = WriteBlankDisk("sd-refusal.nsi");
+        string ddPath = WriteBlankDoubleDensityDisk("dd-refusal.nsi");
+        string zipPath = Path.Join(_folder, "dd-packed.zip");
+        using (System.IO.Compression.ZipArchive archive = System.IO.Compression.ZipFile.Open(
+            zipPath,
+            System.IO.Compression.ZipArchiveMode.Create))
+        {
+            System.IO.Compression.ZipArchiveEntry entry = archive.CreateEntry("cpm-dd.nsi");
+            using Stream stream = entry.Open();
+            stream.Write(File.ReadAllBytes(ddPath));
+        }
+
+        CatalogMachine sol20 = MachineCatalog.Machines.Single(machine => machine.Id == "sol20");
+        MachineChoice diskChoice = sol20.Choices.Single(choice => choice.Option == "diskController");
+
+        JsonObject zipConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(zipPath) };
+        MachineCatalog.Implied(diskChoice, zipConfig).Should().Be(SolDebugTarget.NorthStarDoubleDensity);
+        MachineCatalog.Refusal("Sol-20", zipConfig, diskChoice, AltairDebugTarget.NorthStar)
+            .Should().Contain("MDS-A-D");
+
+        JsonObject fourDriveConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(sdPath, null, null, null) };
+        MachineCatalog.Refusal("Sol-20", fourDriveConfig, diskChoice, AltairDebugTarget.NorthStar)
+            .Should().Contain("MDS-A-D");
+
+        JsonObject sdConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(sdPath) };
+        MachineCatalog.Refusal("Sol-20", sdConfig, diskChoice, SolDebugTarget.NorthStarDoubleDensity)
+            .Should().BeNull();
+    }
+
+    private string WriteBlankDoubleDensityDisk(string fileName)
+    {
+        string path = Path.Join(_folder, fileName);
+        byte[] image = new byte[NorthStarDisk.DoubleDensityImageBytes];
+        new Random(1978).NextBytes(image);
         File.WriteAllBytes(path, image);
         return path;
     }

@@ -81,6 +81,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     internal string[] Keep { get; init; } = [];
 
     /// <summary>
+    ///  Gets the scope whose names are all kept and are values, though they look like locations' names, such as the numbers of
+    ///  calls. Null for none.
+    /// </summary>
+    internal string? Numbered { get; init; }
+
+    /// <summary>
+    ///  Gets whether a name is left out, such as that of a variable this version of the ROM doesn't have.
+    /// </summary>
+    internal Func<AssemblySymbol, bool> LeftOut { get; init; } = static _ => false;
+
+    /// <summary>
     ///  Gets whether an equate at a banked ROM's addresses is a place in the bank itself, by its name and the ROM's first
     ///  and last addresses.
     /// </summary>
@@ -221,18 +232,22 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             if (Shared.Contains(file)) { known.Add(symbol.Name); continue; }
 
             // What the assembler has itself, as <ascii.inc>, is no file here.
-            if (!SdkFiles.Exists(location.Path)) { continue; }
+            if (!SdkFiles.Exists(location.Path) || LeftOut(symbol)) { continue; }
 
             // A variable (.set) has only the last value it was given.
             if (Variable().IsMatch(Lines(location.Path)[location.Line])) { continue; }
 
             paths.Add(location.Path);
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
-            bool isLinked = Keep.Contains(symbol.Name)
+            bool isNumbered = Numbered is not null && symbol.Name.StartsWith($"{Numbered}::", StringComparison.Ordinal);
+            bool isLinked = isNumbered
+                || Keep.Contains(symbol.Name)
                 || _linked.Contains(Tail(symbol.Name))
                 || _linked.Contains(InFile(location.Path, plain));
 
-            bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
+            bool isValue = isNumbered
+                || (symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name));
+
             if (isValue && !isLinked) { continue; }
 
             // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
@@ -425,8 +440,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         HashSet<string> found = [with(StringComparer.Ordinal)];
-        foreach ((uint address, string operand) in SourceMapModule.AddressedOperands(result))
+        foreach ((uint address, string written) in SourceMapModule.AddressedOperands(result))
         {
+            // An HD6301's OIM has a mask before its address.
+            string operand = Immediate().Replace(written, "");
             // A small number before an index is rather an offset, such as a structure's, from where the register points.
             if (address < 0x100 && Index().IsMatch(operand)) { continue; }
             if (!constants.TryGetValue(address, out List<string>? names)) { continue; }
@@ -818,6 +835,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
     [GeneratedRegex(@"[A-Za-z_]\w*")]
     private static partial Regex Word();
+
+    [GeneratedRegex("#[^,]*")]
+    private static partial Regex Immediate();
 
     [GeneratedRegex(@"^[A-Za-z_]\w*")]
     private static partial Regex LineName();

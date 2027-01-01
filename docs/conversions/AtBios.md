@@ -45,8 +45,8 @@ The IDs are ATBIOS.
 - ATBIOS-6. The ROM's last byte makes the sum of all 64K 0, Cassette BASIC's among them. The source has IBM's, which
   is right with Cassette BASIC C1.10 in its place. A ROM built without BASIC needs another one, or the startup halts.
 - ATBIOS-7. `ANY_SPEED` 1 (2026-12-31) isn't a ROM of IBM's. It is version 3 for the
-  [286 clone](../IbmPcAt.md#the-286-clone): the test of the speed passes at any, by its two limits. The waits that count loops
-  without a port in them, or few, count four times as many (`WAIT_SCALE`), as at 25 MHz IBM's end before a diskette's drive is
+  [286 clone](../IbmPcAt.md#the-286-clone): the test of the speed passes at any, by its two limits. The waits whose
+  time is mostly the processor's own count four times as many loops (`WAIT_SCALE`), as at 25 MHz IBM's end before a diskette's drive is
   done. The last byte is changed to match, and the code stays where it is.
 
 ## What was found

@@ -214,8 +214,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs, Cassette BASIC's, and that of an Enhanced
-    ///   Graphics Adapter's BIOS, in a machine that has one.
+    ///   The BIOS's source, whichever of its versions the machine runs, a clone's too, Cassette BASIC's, and that of an
+    ///   Enhanced Graphics Adapter's BIOS, in a machine that has one.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

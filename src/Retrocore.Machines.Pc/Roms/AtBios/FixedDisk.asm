@@ -606,7 +606,7 @@ DiskFunctions:
     mov al, 4                           ; the reset on
     mov dx, DiskControl
     out dx, al
-    mov cx, 10                          ; 4.8 microseconds at least
+    mov cx, 10*WAIT_SCALE               ; 4.8 microseconds at least
     ;; Also: DRD (PCAT86)
     Wait:
     dec cx

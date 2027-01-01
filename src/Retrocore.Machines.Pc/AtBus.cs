@@ -24,11 +24,11 @@ namespace Retrocore.Machines.Pc;
 ///   the 8237s, which run at half the processor's rate, and a refresh five of the processor's.
 ///  </para>
 ///  <para>
-///   A clone's channel has a clock of its own (<see cref="AtOptions.ChannelClockHertz"/>), as the NEAT chipset's external mode has:
-///   Chips and Technologies' <i>CS8221 New Enhanced AT (NEAT) Data Book</i>, October 1987, sections 1.2 and 1.3. RAM and
-///   ROM are the board's, with one of the processor's wait states (register <c>6Bh</c>, bit 5). A cycle of the channel, a
-///   refresh and the 8237s take the time that they take in an AT with a processor at the channel's clock, in whole clocks (section 1.3.1
-///   has the AT's wait states, which register <c>62h</c> can set).
+///   A clone's channel has a clock of its own (<see cref="AtOptions.ChannelClockHertz"/>), as the NEAT chipset's
+///   external mode has: Chips and Technologies' <i>CS8221 New Enhanced AT (NEAT) Data Book</i>, October 1987, sections
+///   1.2 and 1.3. RAM and ROM are the board's, with one of the processor's wait states (register <c>6Bh</c>, bit 5). A
+///   cycle of the channel, a refresh and the 8237s take the time that they take in an AT with a processor at the
+///   channel's clock, in whole clocks (section 1.3.1 has the AT's wait states, which register <c>62h</c> can set).
 ///  </para>
 ///  <para>
 ///   The display adapters and the diskette adapter are the PC's, whose clock is 4.77 MHz, so they run on that clock

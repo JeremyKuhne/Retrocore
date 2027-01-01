@@ -8,9 +8,10 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each machine's
-///  BIOS, the PC's and the PC AT's in three versions, Cassette BASIC in three too, the display adapters' characters, the
-///  Enhanced Graphics Adapter's BIOS, the VGA card's and a hard disk card's.
+///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each
+///  machine's BIOS, the PC's and the PC AT's in three versions and the AT's for its clone in one of ours, Cassette
+///  BASIC in three too, the display adapters' characters, the Enhanced Graphics Adapter's BIOS, the VGA card's and a
+///  hard disk card's.
 /// </summary>
 internal static class PcSdkModules
 {

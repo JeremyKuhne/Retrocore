@@ -123,7 +123,7 @@
     out InterruptMask, al
     mov al, %00010000                   ; counter 0, the low byte only, and one count
     out TimerControl, al
-    mov cx, $002C*WAIT_SCALE            ; 44/1,193,182 of a second, and as many loops
+    mov cx, $002C*WAIT_SCALE            ; 44/1,193,182 of a second, and the loops to wait for it
     jmps *+2
 .if ANY_SPEED
     mov al, $2C

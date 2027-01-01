@@ -159,12 +159,16 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("sol20")?.configuration, { machine: "sol", model: "sol20" });
     assert.deepEqual(machineById("sol10")?.configuration, { machine: "sol", model: "sol10" });
+    assert.deepEqual(machineById("sol20")?.diskFormats, ["nsi"]);
+    assert.deepEqual(machineById("sol10")?.diskFormats, []);
     assert.deepEqual(machineById("sol20")?.tapeFormats, ["wav", "svt", "ent"]);
     assert.deepEqual(machineById("sol10")?.tapeFormats, ["wav", "svt", "ent"]);
     assert.equal(machineById("sol20")?.tapeOption, "cassette1");
     assert.equal(machineById("sol10")?.tapeOption, "cassette1");
     assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "ramKilobytes"));
     assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "ramKilobytes"), false);
+    assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "diskController"));
+    assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "diskController"), false);
     assert.equal(catalogMachine({ machine: "sol" })?.id, "sol20", "Sol-20 is the default model");
     assert.equal(catalogMachine({ machine: "sol", model: "sol10" })?.id, "sol10");
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });

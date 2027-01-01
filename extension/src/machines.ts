@@ -1899,6 +1899,20 @@ const solRam: MachineChoice = {
     default: 48
 };
 
+const solDiskController: MachineChoice = {
+    option: "diskController",
+    label: "Disk controller",
+    values: [
+        { label: "None", value: false },
+        {
+            label: "North Star MDS-A",
+            detail: "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)",
+            value: northStarController
+        }
+    ],
+    default: false
+};
+
 const solCharacterSet: MachineChoice = {
     option: "characterSet",
     label: "Character ROM",
@@ -2984,12 +2998,12 @@ export const machines: readonly Machine[] = [
         label: "Processor Technology Sol-20",
         detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
         configuration: { machine: "sol", model: "sol20" },
-        diskFormats: [],
+        diskFormats: ["nsi"],
         tapeFormats: ["wav", "svt", "ent"],
         tapeOption: "cassette1",
         basicDialects: [],
         dos: false,
-        choices: [solPersonality, solRam, ...solCommonChoices]
+        choices: [solPersonality, solRam, solDiskController, ...solCommonChoices]
     },
     {
         id: "sol10",
@@ -3744,9 +3758,11 @@ function imageSize(file: string): number | undefined {
     }
 }
 
-/** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
+/** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
-    if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
+    const isSol20 = configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+    if ((configuration.machine !== "altair" && !isSol20) || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
     return typeof first === "string" && plainName(first).toLowerCase().endsWith(".nsi");
 }
@@ -3906,6 +3922,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
+    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) return northStarController;
+    if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // An Amstrad CPC 464's disks bring its disk interface.
     if (choice.option === "diskInterface" && startsWithDisks(configuration)) return true;
@@ -3936,11 +3954,24 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     return choice.default;
 }
 
+function isSol20DiskController(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.option === "diskController"
+        && configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+}
+
 /** The value a launch configuration gives one of its machine's choices: its own, or what it is left out. */
 export function settingValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     if (choice.option === "rom" && isRomMachine(configuration)) return romValue(configuration);
     const value = configuration[choice.option];
-    return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : impliedValue(choice, configuration);
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        if (isSol20DiskController(choice, configuration)) {
+            if (value === true) return northStarController;
+            if (value === "" || value === "none") return false;
+        }
+        return value;
+    }
+    return impliedValue(choice, configuration);
 }
 
 // Leaves an option out when it is what the debug host would make it anyway.

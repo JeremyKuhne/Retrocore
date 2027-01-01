@@ -346,10 +346,28 @@ public sealed class SolDebugTargetTests
         target.Screen.Should().Be(DebugScreens.Green);
 
         target.Hardware().Select(row => row.Id).Should().Equal(
-            "model", "personality", "memory", "display", "keyboard", "serial", "parallel", "cassette", "switches");
+            "model",
+            "personality",
+            "memory",
+            "display",
+            "keyboard",
+            "serial",
+            "parallel",
+            "cassette",
+            "disk",
+            "switches");
 
         target.Chips.Select(chip => chip.Name).Should()
             .Equal("Display", "Keyboard", "Serial", "Parallel", "Cassette", "System");
+
+        using SolDebugTarget sol10 = SolDebugTarget.Launch(new JsonObject
+        {
+            ["romDirectory"] = romDir,
+            ["model"] = "sol10"
+        });
+
+        sol10.Hardware().Select(row => row.Id).Should().Equal(
+            "model", "personality", "memory", "display", "keyboard", "serial", "parallel", "cassette", "switches");
     }
 
     /// <summary>

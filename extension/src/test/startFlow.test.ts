@@ -52,8 +52,18 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
-    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "tape"], "the Sol-20 runs programs and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi disks and CUTS .wav, .svt and .ent tapes");
     assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi"]);
+    assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
+        "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, "northStar");
+    const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
+    assert.ok(solDiskChoice);
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: true } }, "diskController"), "northStar");
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "none" } }, "diskController"), false);
+    assert.equal(refusal(machine("sol20"), { machineId: "sol20", kind: "disk", path: "bundle.zip", options: {} }, "diskController", "northStar"), undefined);
     assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav", "svt", "ent"]);
     assert.equal(setupConfiguration({ machineId: "sol20", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
     assert.equal(setupConfiguration({ machineId: "sol10", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
@@ -573,4 +583,9 @@ test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () =
     // A launch that rules the memory expansion out takes the card with it.
     const card = ti.choices.find(choice => choice.option === "pcodeCard")!;
     assert.deepEqual(withSetting({ machine: "ti99-4a", memoryExpansion: false }, card, true), { machine: "ti99-4a", pcodeCard: true });
+});
+
+test("a Sol-20 launch with an empty disk slot preserves the North Star disk controller", () => {
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [null] })?.options, { diskController: "northStar" });
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [] })?.options, {});
 });

@@ -397,7 +397,11 @@ internal static partial class MediaActions
         },
         AltairDiskCodec => new() { ["kind"] = "altairDisk" },
         NorthStarDiskCodec => new() { ["kind"] = "northStarDisk" },
-        HeliosDiskCodec => new() { ["kind"] = "heliosDisk" },
+        HeliosDiskCodec helios => new()
+        {
+            ["kind"] = "heliosDisk",
+            ["reconstructedFromFlux"] = helios.IsReconstructedFromFlux,
+        },
         DiabloPackCodec => new() { ["kind"] = "diabloPack" },
         TridentPackCodec => new() { ["kind"] = "tridentPack" },
         AtariDiskCodec atari => new() { ["kind"] = "atariDisk", ["format"] = atari.Format },
@@ -448,7 +452,7 @@ internal static partial class MediaActions
             "commodoreTape" => new CommodoreTapeCodec(format, (byte)(codec.Int("machine") ?? TapFormat.PetMachine), (byte)(codec.Int("video") ?? TapFormat.Pal)),
             "altairDisk" => new AltairDiskCodec(),
             "northStarDisk" => new NorthStarDiskCodec(),
-            "heliosDisk" => new HeliosDiskCodec(),
+            "heliosDisk" => new HeliosDiskCodec(codec.Bool("reconstructedFromFlux") == true),
             "diabloPack" => new DiabloPackCodec(),
             "tridentPack" => new TridentPackCodec(),
             "atariDisk" => AtariDiskCodec.For(format),

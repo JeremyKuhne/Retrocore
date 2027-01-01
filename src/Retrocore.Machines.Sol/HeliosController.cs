@@ -570,10 +570,11 @@ public sealed class HeliosController : IS100Card
             + ((value & DriveSelectDisk1Not) == 0 ? 1 : 0);
 
         bool unitChanged = _selectedUnit != previousUnit;
-        if (unitChanged && (_dmaActive || _transferPending || _waitingDataCrossover))
+        if (unitChanged && (_dmaActive || _transferPending || _waitingDataCrossover || _erasing))
         {
             _transferPending = false;
             _erasing = false;
+            _eraseFormatted = false;
             _abort = true;
             EndTransfer();
         }

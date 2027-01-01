@@ -49,17 +49,22 @@ public sealed class HeliosDiskCodec : IImageCodec
     private readonly bool _reconstructedFromFlux;
 
     /// <summary>
-    ///  Creates a lossless <see cref="HeliosDiskCodec"/> for newly formatted Helios II diskettes.
+    ///  Creates a <see cref="HeliosDiskCodec"/>.
     /// </summary>
-    public HeliosDiskCodec()
-        : this(reconstructedFromFlux: false)
-    {
-    }
-
-    private HeliosDiskCodec(bool reconstructedFromFlux)
+    /// <param name="reconstructedFromFlux">
+    ///  <see langword="true"/> when the disk was decoded from a raw flux capture whose original pulse timing and
+    ///  undecoded regions cannot be preserved on re-encode.
+    /// </param>
+    public HeliosDiskCodec(bool reconstructedFromFlux = false)
     {
         _reconstructedFromFlux = reconstructedFromFlux;
     }
+
+    /// <summary>
+    ///  Gets whether the disk was decoded from a raw flux capture whose original pulse timing cannot be preserved on
+    ///  re-encode.
+    /// </summary>
+    public bool IsReconstructedFromFlux => _reconstructedFromFlux;
 
     /// <inheritdoc/>
     public string Format => Name;

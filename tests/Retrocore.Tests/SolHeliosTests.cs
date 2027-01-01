@@ -148,7 +148,8 @@ public sealed partial class SolHeliosTests
     public void UnitChangeCancelsPendingTransfer()
     {
         SolMachine machine = CreateSol20WithHelios(out HeliosController controller, out _);
-        controller.Drives[1].Insert(HeliosDisk.FormatBlank("UNIT 1"), "unit1.raw");
+        HeliosDisk unit1Disk = HeliosDisk.FormatBlank("UNIT 1");
+        controller.Drives[1].Insert(unit1Disk, "unit1.raw");
 
         // Load head on unit 0 and wait for settle so SREADY is high.
         controller.WritePort(HeliosController.DriveCommandPort, 0xDF);
@@ -169,6 +170,21 @@ public sealed partial class SolHeliosTests
         byte status = controller.PeekPort(HeliosController.StatusPort);
         (status & 0x04).Should().Be(0x04, "changing units while a transfer is pending must latch ABORT");
         (status & 0x02).Should().Be(0x02, "canceling the pending transfer must restore SREADY");
+
+        // Changing units while ERASE is active must abort the erase so the newly selected drive is NOT formatted.
+        unit1Disk.WriteData(0, 0, [0x5A, 0xA5]);
+        controller.WritePort(HeliosController.AddressLowPort, 0x00); // clear ABORT latch
+        controller.WritePort(HeliosController.DriveCommandPort, 0xDF); // back to unit 0, load head 0
+        _ = controller.ReadPort(HeliosController.StatusPort);
+        AdvanceMachine(machine, SolTiming.ClockHertz * 60 / 1000);
+
+        controller.WritePort(HeliosController.TransferCommandPort, 0xFE); // ERASE*=0 on unit 0
+        controller.WritePort(HeliosController.DriveCommandPort, 0x3F); // switch to unit 1 (-SEL_DISK1=0, -LOAD_HEAD1=0)
+        byte eraseStatus = controller.PeekPort(HeliosController.StatusPort);
+        (eraseStatus & 0x04).Should().Be(0x04, "changing units while ERASE is active must latch ABORT");
+        AdvanceMachine(machine, SolTiming.ClockHertz / 5);
+        controller.WritePort(HeliosController.TransferCommandPort, 0xFF); // release ERASE*
+        unit1Disk.Slot(0, 0).Data.Should().Equal([0x5A, 0xA5], "unit 1 must not be erased after switching units");
     }
 
     /// <summary>

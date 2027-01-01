@@ -250,9 +250,10 @@ internal sealed class DesktopMachines
     internal static DesktopMachines InMemory(RetrocorePlaces places) => new(path: null, places);
 
     /// <summary>
-    ///  Writes the machines kept when they differ from the state just read from disk.
+    ///  Takes what other windows wrote since into the machines kept, and writes them when they differ from the state just
+    ///  read from disk.
     /// </summary>
-    /// <param name="current">The most recent read, also used to pick up machines set aside by another instance.</param>
+    /// <param name="current">The most recent read, with what other windows wrote.</param>
     /// <returns>
     ///  Whether the state is on disk: false when it, or a change to where ROMs come from, cannot be written and is kept in
     ///  memory.
@@ -265,7 +266,7 @@ internal sealed class DesktopMachines
         {
             if (!IsForLauncher) { Merge(current); }
 
-            // A launcher's window can choose ES-DE's folder too.
+            // Every window, a launcher's too, can choose ES-DE's folder. One that did not takes the folder on disk.
             if (PathComparer.Equals(EsDeFolder, _esDeFolderBefore)) { EsDeFolder = current.EsDeFolder; }
         }
 

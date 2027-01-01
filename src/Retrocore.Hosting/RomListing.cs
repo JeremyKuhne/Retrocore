@@ -162,6 +162,8 @@ internal static partial class RomListing
             for (int at = from; at <= to; at++) { data[at] = true; }
         }
 
+        HashSet<string> elsewhere = Elsewhere(symbolsText);
+
         // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels.
         SortedDictionary<int, List<(string Scope, string Name, List<string> Comment)>> labels = [];
         StringBuilder locations = new();
@@ -182,7 +184,8 @@ internal static partial class RomListing
                 int value = Hex(equate.Groups[2].ValueSpan);
                 string scope = string.Join("::", scopes);
                 locationNames.Add(equate.Groups[1].Value);
-                if (value >= first && value < first + rom.Length)
+                string full = scope.Length == 0 ? equate.Groups[1].Value : $"{scope}::{equate.Groups[1].Value}";
+                if (value >= first && value < first + rom.Length && !elsewhere.Contains(full))
                 {
                     if (!labels.TryGetValue(value, out var here)) { labels[value] = here = []; }
                     here.Add((scope, equate.Groups[1].Value, [.. comment]));
@@ -208,10 +211,22 @@ internal static partial class RomListing
         Enter(locations, ref written, "", opened);
 
         // The names an operand can take: a place in the ROM by its first label, and a location that has one name.
+        // One at the address of this ROM's code is for other memory, and a jump there doesn't tell which, so it has none.
         Dictionary<int, string> names = [];
+        int end = first + rom.Length;
+        HashSet<int> unclear = [.. symbols.SymbolDefinitions
+            .Where(symbol => symbol.Value >= first
+                && symbol.Value < end
+                && elsewhere.Contains(symbol.Name)
+                && !data[symbol.Value - first])
+            .Select(symbol => (int)symbol.Value)];
+
         foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
         {
-            if (symbol.Value is < 0 or > 0xFFFF || (symbol.Value >= first && symbol.Value < first + rom.Length))
+            if (symbol.Value is < 0 or > 0xFFFF
+                || (symbol.Value >= first
+                    && symbol.Value < first + rom.Length
+                    && !(elsewhere.Contains(symbol.Name) && data[symbol.Value - first])))
             {
                 continue;
             }
@@ -253,10 +268,14 @@ internal static partial class RomListing
             }
         }
 
+        HashSet<int> named = [.. names.Keys];
         HashSet<int> starts = [.. statements.Select(statement => statement.Address)];
         foreach ((_, _, DisassembledInstruction? instruction) in statements)
         {
-            if (instruction?.DirectTarget is { } target && starts.Contains((int)target) && !names.ContainsKey((int)target))
+            if (instruction is { DirectTarget: { } target } jump
+                && starts.Contains((int)target)
+                && !names.ContainsKey((int)target)
+                && !IsUnclear(jump))
             {
                 names[(int)target] = $"L_{target:X4}";
             }
@@ -286,7 +305,7 @@ internal static partial class RomListing
                     source.Append(name).Append(":\n");
                 }
             }
-            else if (names.TryGetValue(address, out string? made) && made.Length != 0)
+            else if (!named.Contains(address) && names.TryGetValue(address, out string? made))
             {
                 // A made name is outside every scope, so that any part of the ROM reaches it.
                 Enter(source, ref current, "", opened);
@@ -302,13 +321,17 @@ internal static partial class RomListing
         Enter(source, ref current, "", opened);
         return source.ToString();
 
+        // A branch stays in this ROM, but a JMP or JSR can be for the other.
+        bool IsUnclear(DisassembledInstruction instruction) =>
+            instruction.ToString().StartsWith('J') && instruction.DirectTarget is { } target && unclear.Contains((int)target);
+
         string Instruction(DisassembledInstruction instruction)
         {
             string text = instruction.ToString();
             int space = text.IndexOf(' ');
             if (space < 0) { return text.ToLowerInvariant(); }
             string operand = text[(space + 1)..];
-            if (!operand.StartsWith('#'))
+            if (!operand.StartsWith('#') && !IsUnclear(instruction))
             {
                 operand = Number().Replace(operand, match =>
                     names.TryGetValue(Hex(match.Groups[1].ValueSpan), out string? name) && name.Length != 0 ? $"::{name}" : match.Value);
@@ -351,6 +374,15 @@ internal static partial class RomListing
         current = scope;
     }
 
+    /// <summary>
+    ///  Gets the names of a symbol file whose addresses are in its ROM's range but which are for other memory there, such as
+    ///  the other bank of an Apple IIc's ROM.
+    /// </summary>
+    /// <param name="symbolsText">The symbol file's text.</param>
+    /// <returns>The names, with their scopes.</returns>
+    internal static HashSet<string> Elsewhere(string symbolsText) =>
+        [.. ElsewhereName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
+
     private static int Hex(ReadOnlySpan<char> digits) => int.Parse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"^([A-Za-z_]\w*) = \$([0-9A-F]+)$")]
@@ -361,6 +393,9 @@ internal static partial class RomListing
 
     [GeneratedRegex(@"^; data: \$([0-9A-F]{4})-\$([0-9A-F]{4})", RegexOptions.Multiline)]
     private static partial Regex DataRange();
+
+    [GeneratedRegex(@"^; elsewhere: ([\w:]+)", RegexOptions.Multiline)]
+    private static partial Regex ElsewhereName();
 
     [GeneratedRegex(@"\$([0-9A-F]+)")]
     private static partial Regex Number();

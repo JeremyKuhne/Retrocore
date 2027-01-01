@@ -34,7 +34,14 @@ internal sealed partial class SymbolModule : IDebugModule
     // The generated source that stands for the ROM's, or null when it could not be written.
     private readonly SourceMapModule? _listing;
 
-    private SymbolModule(AssemblyResult result, AssemblyResult? listing, Enum area, uint first, uint last, Func<IDebugMemory, uint, bool>? condition)
+    private SymbolModule(
+        AssemblyResult result,
+        AssemblyResult? listing,
+        HashSet<string> elsewhere,
+        Enum area,
+        uint first,
+        uint last,
+        Func<IDebugMemory, uint, bool>? condition)
     {
         _listing = listing is null ? null : new(listing, area, condition: condition);
         _condition = condition;
@@ -46,7 +53,7 @@ internal sealed partial class SymbolModule : IDebugModule
         _labels =
         [
             .. _names.AddressConstants
-                .Where(name => name.Value >= first && name.Value <= last)
+                .Where(name => name.Value >= first && name.Value <= last && !elsewhere.Contains(name.Name))
                 .Select(name => (name.Name, name.Value))
                 .OrderBy(name => name.Value)
         ];
@@ -57,7 +64,7 @@ internal sealed partial class SymbolModule : IDebugModule
         HashSet<uint>? addressed = listing is null ? null : SourceMapModule.AddressedBy(listing);
         _constants =
         [
-            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last)
+            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last || elsewhere.Contains(name.Name))
                 && Location().IsMatch(name.Name)
                 && addressed?.Contains((uint)name.Value) != false)
         ];
@@ -109,14 +116,19 @@ internal sealed partial class SymbolModule : IDebugModule
 
         ReadOnlySpan<byte> bytes = rom.Slice(first - origin, last - first + 1);
         AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
-        if (other.IsEmpty) { return new(result, listing, area, (uint)first, (uint)last, condition: null); }
+        HashSet<string> elsewhere = RomListing.Elsewhere(source.Text);
+        if (other.IsEmpty) { return new(result, listing, elsewhere, area, (uint)first, (uint)last, condition: null); }
 
         // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
         // where the two differ does.
         int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
-        if (mark == bytes.Length) { return new(result, listing, area, (uint)first, (uint)last, condition: null); }
+        if (mark == bytes.Length)
+        {
+            return new(result, listing, elsewhere, area, (uint)first, (uint)last, condition: null);
+        }
+
         byte expected = bytes[mark];
-        return new(result, listing, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
+        return new(result, listing, elsewhere, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
     }
 
     // The addresses of the ROM that a symbol file is for and that is the one installed.

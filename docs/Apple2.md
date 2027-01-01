@@ -617,10 +617,11 @@ AppleSoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests`
 The debugger and the editor work with a ROM whose source is not there, from its **symbol file**. They are in
 [`System/Symbols`](../src/Retrocore.Machines.Apple2/Roms/System/Symbols): the IIe's Monitor, internal firmware and
 AppleSoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; the II Plus's AppleSoft,
-whose names are the original IIe's; and the same parts and the second bank of the IIc's four ROMs and the IIc Plus's,
-where one file serves each version whose names are the same. A firmware card's ROM has its own too, if the card is in
-when the session starts. Each file is a source of equates alone, with every routine and table's address, documentation
-and historical names, and it assembles to nothing. The names of a ROM come from the first of these that is there:
+whose names are the original IIe's; and the same parts of the IIc's four ROMs and the IIc Plus's, with the second bank
+of those that have one. Versions whose names are the same share a file. A firmware card's ROM has its own too, if the
+card is in when the session starts. Each file is a source of equates alone, with every routine and table's address,
+documentation and historical names, and it assembles to nothing. The names of a ROM come from the first of these that
+is there:
 
 1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
    `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm`,
@@ -646,7 +647,8 @@ have one.
 
 `Retrocore.Debug --symbols <folder>` makes the symbol files from the sources. Make them again after a change to one of
 those sources; `SymbolFilesFollowTheSources` fails until then. `; data:` lines give the ranges that hold no
-instructions, addresses are in hexadecimal, and values such as flags are in decimal.
+instructions, `; elsewhere:` lines give the names that are for other memory at the ROM's addresses, such as the IIc's
+other bank, addresses are in hexadecimal, and values such as flags are in decimal.
 
 ## Debugging
 

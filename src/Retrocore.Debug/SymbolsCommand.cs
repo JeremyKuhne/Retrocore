@@ -159,12 +159,15 @@ internal static partial class SymbolsCommand
                 size,
                 Path.Join(folder, $"{part}.{roms[0].Variant}.asm"),
                 linked,
-                [.. roms.Skip(1).Select(rom => rom.Result)]);
+                [.. roms.Skip(1).Select(rom => rom.Result)],
+                IsBanked(part));
         }
+
+        static bool IsBanked(string part) => part is "Apple2cFirmware" or "Apple2cSecondBank";
 
         void Add(string part, AssemblyResult result, int origin, int size, string variant)
         {
-            (string, int, int, string) key = (part, origin, size, Text("", result, origin, size, linked));
+            (string, int, int, string) key = (part, origin, size, Text("", result, origin, size, linked, IsBanked(part)));
             if (!found.TryGetValue(key, out List<(string Variant, AssemblyResult Result)>? roms))
             {
                 found[key] = roms = [];
@@ -174,7 +177,8 @@ internal static partial class SymbolsCommand
         }
     }
 
-    // Writes one file; the twins are other models' ROMs with the same names at the same addresses.
+    // Writes one file; the twins are other models' ROMs with the same names at the same addresses. Of a banked ROM, one of
+    // several at the same addresses, an equate there can be for another.
     private static void Write(
         string title,
         AssemblyResult result,
@@ -182,18 +186,19 @@ internal static partial class SymbolsCommand
         int size,
         string output,
         HashSet<string> linked,
-        AssemblyResult[]? twins = null)
+        AssemblyResult[]? twins = null,
+        bool banked = false)
     {
         IEnumerable<string> roms = ((AssemblyResult[])[result, .. twins ?? []])
             .Select(rom => $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n")
             .Distinct();
 
-        File.WriteAllText(output, string.Concat(roms) + Text(title, result, origin, size, linked));
+        File.WriteAllText(output, string.Concat(roms) + Text(title, result, origin, size, linked, banked));
         Console.WriteLine(Path.GetFileName(output));
     }
 
     // A file's text after the lines that name its ROMs.
-    private static string Text(string title, AssemblyResult result, int origin, int size, HashSet<string> linked)
+    private static string Text(string title, AssemblyResult result, int origin, int size, HashSet<string> linked, bool banked)
     {
         Dictionary<string, string[]> texts = [with(StringComparer.Ordinal)];
         string[] Lines(string path)
@@ -214,6 +219,7 @@ internal static partial class SymbolsCommand
         HashSet<string> known = [with(StringComparer.Ordinal)];
         HashSet<string> entries = [with(StringComparer.Ordinal)];
         HashSet<string> paths = [with(StringComparer.Ordinal)];
+        List<string> equates = [];
         bool shared = false;
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
@@ -261,6 +267,10 @@ internal static partial class SymbolsCommand
 
             if (!known.Add(symbol.Name)) { continue; }
             kept.Add((symbol.Name, symbol.Value, isValue, comment));
+            if (banked && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
+            {
+                equates.Add(symbol.Name);
+            }
         }
 
         Dictionary<string, List<string>> scopeComments = [with(StringComparer.Ordinal)];
@@ -270,6 +280,13 @@ internal static partial class SymbolsCommand
         foreach ((int from, int to) in Data(result, origin, size))
         {
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
+        }
+
+        // These are no places in this ROM, though their addresses are: the IIc's two banks have the same addresses, and the
+        // IIc Plus's MIG is at some of them.
+        foreach (string name in equates.Order(StringComparer.Ordinal))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; elsewhere: {name}\n");
         }
 
         text.Append(CultureInfo.InvariantCulture, $";; The names of {(title.StartsWith("Programmer", StringComparison.Ordinal) ? "" : "the ")}{title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");

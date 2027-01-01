@@ -480,9 +480,10 @@ internal sealed partial class Apple2DebugTarget
         byte version = _machine.Bus.Roms.Version;
         byte[] system = _machine.Bus.Roms.System.ToArray();
 
-        // The first ROM has one bank, which a dump of a larger chip has twice.
+        // The first ROM has one bank, which a dump of a larger chip can have twice.
         ReadOnlyMemory<byte> first = system.AsMemory(0, BankSize);
-        ReadOnlyMemory<byte> second = version == 0xFF ? default : system.AsMemory(BankSize);
+        ReadOnlyMemory<byte> second = system.AsMemory(BankSize);
+        if (version == 0xFF || second.Span.SequenceEqual(first.Span)) { second = default; }
         string roms = SdkModules.Apple2Directory(directory);
         Apple2RomParts parts = new(debug, roms, ProcessorVariant.Wdc65C02, (first, SystemRomOrigin), (second, SystemRomOrigin));
 

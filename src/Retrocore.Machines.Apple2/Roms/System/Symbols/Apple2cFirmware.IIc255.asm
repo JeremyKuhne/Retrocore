@@ -30,6 +30,7 @@
 ; data: $CDBF-$CDBF
 ; data: $CDD3-$CDD3
 ; data: $CFFC-$CFFF
+; elsewhere: Serial::ChipIndex
 ;; The names of the Apple IIc's firmware, ROM version 255, $C100-$CFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

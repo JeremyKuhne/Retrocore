@@ -31,6 +31,28 @@
 ; data: $CDD3-$CDD3
 ; data: $CF86-$CF99
 ; data: $CFE5-$CFFF
+; elsewhere: SecondBank::CallAppleTalk
+; elsewhere: SecondBank::ClearMouse
+; elsewhere: SecondBank::CopyMainAux
+; elsewhere: SecondBank::HandleInterrupt
+; elsewhere: SecondBank::HomeMouse
+; elsewhere: SecondBank::JumpMainAux
+; elsewhere: SecondBank::ReadMouse
+; elsewhere: SecondBank::ReadStatus
+; elsewhere: SecondBank::Receive
+; elsewhere: SecondBank::ResetMouse
+; elsewhere: SecondBank::ReturnWithLanguageCard
+; elsewhere: SecondBank::SendToChip
+; elsewhere: SecondBank::ServeMouse
+; elsewhere: SecondBank::SetBounds
+; elsewhere: SecondBank::SetMouse
+; elsewhere: SecondBank::SetTerminalMode
+; elsewhere: SecondBank::SmartPortCall
+; elsewhere: SecondBank::StartMemoryCard
+; elsewhere: SecondBank::SwitchRomIn
+; elsewhere: SecondBank::TakeCommand
+; elsewhere: SecondBank::TakeFromBuffer
+; elsewhere: Serial::ChipIndex
 ;; The names of the Apple IIc's firmware, ROM version 3, $C100-$CFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

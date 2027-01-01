@@ -243,10 +243,28 @@ public sealed class Apple2SymbolFileTests
         if (romVersion == "255") { return; }
 
         ListingAt(debug, memory, BankCalls).Should().Be($"Apple2cFirmware.{firmware}.asm");
+
+        // The names of the second bank's routines are no places in the first, where they would cut its instructions.
+        string[] first = File.ReadAllLines(ListingPath(debug, memory, 0xC100) ?? "");
+        bool isOther = false;
+        foreach (string line in first)
+        {
+            if (line.StartsWith(".scope ", StringComparison.Ordinal)) { isOther = line.Split(' ')[1] == "SecondBank"; }
+            (isOther && line.EndsWith(':') && !line.StartsWith(';')).Should().BeFalse(line);
+        }
+
+        first.Should().Contain("HandleInterrupt = $C100");
+        if (romVersion == "4")
+        {
+            first.Should().Contain(line => line.EndsWith("; C80C  AE 66 C0", StringComparison.Ordinal));
+        }
+
         target.Machine.Bus.Read(0xC028);
         target.Machine.Bus.IsSecondRomBank.Should().BeTrue();
         CheckListing(debug, memory, $"Apple2cSecondBank.{firmware}.asm", rom.AsSpan(0x4100, 0x3F00), 0xC100);
         ListingAt(debug, memory, BankCalls).Should().Be($"Apple2cSecondBank.{firmware}.asm");
+        string[] second = File.ReadAllLines(ListingPath(debug, memory, 0xC100) ?? "");
+        second.Should().Contain("ResetEntry = $FA62").And.NotContain("ResetEntry:");
     }
 
     /// <summary>

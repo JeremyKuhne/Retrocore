@@ -768,7 +768,7 @@ internal static partial class RomListing
     [GeneratedRegex(@"^([A-Za-z_]\w*) = \$([0-9A-F]+)$")]
     private static partial Regex Equate();
 
-    [GeneratedRegex(@"^[A-Za-z_]\w* = \d+$")]
+    [GeneratedRegex(@"^[A-Za-z_]\w* = -?\d+$")]
     private static partial Regex Value();
 
     [GeneratedRegex(@"^; (data|gap|a16|i16): \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8})", RegexOptions.Multiline)]

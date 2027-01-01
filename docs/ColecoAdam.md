@@ -91,6 +91,18 @@ SmartBASIC 1.0 (Lazer MicroSystems for Coleco, 1983) is a program on its own Dat
 [`SmartBasic.asm`](../src/Retrocore.Machines.Coleco/Roms/SmartBasic.asm) ([log](conversions/SmartBasic.md)). The tape
 itself is yours to supply.
 
+### ROMs with symbols and no source
+
+OS7, EOS, SmartWriter and the 6801s' firmware also have **symbol files**, in
+[`Roms/Symbols`](../src/Retrocore.Machines.Coleco/Roms/Symbols), each with its names, documentation and addresses but
+none of its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed
+ROM, and stops, steps and sets breakpoints in it. A source of your own, in `Sdk\Roms\Coleco` in Retrocore's data folder
+with the SDK's name (`Os7.asm`, `Eos.asm`), is used in place of either. SmartBASIC is a program on a Data Pack, and
+needs its source for BASIC debugging. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the rules,
+which are the same here.
+
+`Retrocore.Debug --symbols coleco <folder>` makes the files again after a change to a source.
+
 ## Launching
 
 **Start Machine** in the extension and the Desktop list the Adam, bare or with a cartridge, a disk, a Data Pack or a

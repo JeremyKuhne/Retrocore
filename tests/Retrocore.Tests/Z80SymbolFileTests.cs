@@ -23,7 +23,8 @@ public sealed class Z80SymbolFileTests
     private static readonly (string Name, string Folder)[] s_families =
     [
         ("spectrum", "Spectrum"), ("zx81", "Zx81"), ("jupiterace", "JupiterAce"), ("trs80", "Trs80"),
-        ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai")
+        ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai"),
+        ("coleco", "Coleco"), ("msx", "Msx")
     ];
 
     // ROM folders with the families' symbol files and no source.
@@ -70,6 +71,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("s100", "S100")]
     [DataRow("sol", "Sol")]
     [DataRow("imsai", "Imsai")]
+    [DataRow("coleco", "Coleco")]
+    [DataRow("msx", "Msx")]
     public void SymbolFilesFollowTheSources(string family, string folder)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, folder, SymbolsFolder);
@@ -130,13 +133,26 @@ public sealed class Z80SymbolFileTests
     [DataRow("sol", """{"diskController": "northStarDoubleDensity"}""", "Solos.SolosRom", "NorthStarDoubleDensityBoot.NorthStarMdsAD")]
     [DataRow("altair", """{"diskController": "northStar"}""", "NorthStarBoot.NorthStarMdsA")]
     [DataRow("imsai", """{"vio": true, "diskController": true}""", "Viorom.ImsaiVio", "Fifware.ImsaiFif")]
+    [DataRow("coleco", "{}", "Os7.ColecoRom")]
+    [DataRow("coleco", """{"video": "pal"}""", "Os7.ColecoRom")]
+    [DataRow("adam", "{}", "Os7.ColecoRom", "Eos.AdamRom", "SmartWriter.AdamRom", "Master.AdamRom", "Keyboard.AdamRom", "DataPack.AdamRom", "Printer.AdamRom", "Disk.AdamRom", "Disk.AdamRom")]
+    [DataRow("msx", "{}", "Msx.MsxSvi728")]
+    [DataRow("msx", """{"model": "cx5m"}""", "Msx.MsxCx5m", "FmUnit.MsxCx5m")]
+    [DataRow("msx", """{"model": "cx5m", "video": "ntsc"}""", "Msx.MsxSvi728", "FmUnit.MsxCx5m")]
+    [DataRow("msx", """{"model": "nms8250"}""", "Msx.MsxNms8250", "ExtensionRom.MsxNms8250", "DiskRom.MsxNms8250")]
+    [DataRow("msx", """{"model": "fsa1wx"}""", "Msx.MsxFsA1wx", "ExtensionRom.MsxFsA1wx", "KanjiDriver.MsxFsA1wx", "FmMusic.MsxFsA1wx", "DiskRom.MsxFsA1wx")]
+    [DataRow("msx", """{"model": "fsa1st"}""", "Msx.MsxFsA1st", "ExtensionRom.MsxFsA1st", "KanjiDriver.MsxFsA1st", "FmMusic.MsxFsA1st", "DiskRom.MsxFsA1st", "MsxDos2.MsxFsA1st")]
     public void AMachineWithoutSourcesHasNamesAndListings(string machine, string options, params string[] files)
     {
         using DebugTargetBase target = Launch(machine, options);
         DebugInfo debug = new();
         target.AddSdkModules(debug, s_withoutSources);
         SourceMapModule[] modules = [.. debug.Modules.OfType<SourceMapModule>()];
-        modules.Select(ListingOf).Should().Equal(files.Select(file => $"{file}.asm"));
+
+        // MSX-DOS2's three banks have a module each, as the Adam's two disk drives do.
+        modules.Select(ListingOf).Should().Equal(
+            files.SelectMany(file => Enumerable.Repeat($"{file}.asm", file == "MsxDos2.MsxFsA1st" ? 3 : 1)));
+
         debug.Notices.Should().BeEmpty();
 
         // BASIC's view finds its routines by the symbol file's names as by the source's. Programs on a machine's disks have
@@ -384,6 +400,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("trs80-model4", "Model4Rom", "Model3RomC")]
     [DataRow("tandy102", "Tandy102Rom", "Model100Rom")]
     [DataRow("sol10", "SolosRom", "SolosRom")]
+    [DataRow("adam", "AdamRom", "ColecoRom")]
+    [DataRow("cx5m", "MsxCx5m", "MsxSvi728")]
     public void AProjectsNamesAreItsMachines(string machine, string variant, string next)
     {
         RomSymbolSet.VariantFor(machine).Should().Be(variant);
@@ -408,6 +426,8 @@ public sealed class Z80SymbolFileTests
     [DataRow("S100")]
     [DataRow("Sol")]
     [DataRow("Imsai")]
+    [DataRow("Coleco")]
+    [DataRow("Msx")]
     public void DocumentationIsCleanWithoutTheSources(string folder)
     {
         string without = Path.Join(s_withoutSources, folder);
@@ -448,6 +468,9 @@ public sealed class Z80SymbolFileTests
             "sol" => SolDebugTarget.Launch(args),
             "altair" => AltairDebugTarget.Launch(args),
             "imsai" => ImsaiDebugTarget.Launch(args),
+            "coleco" => ColecoDebugTarget.Launch(args),
+            "adam" => AdamDebugTarget.Launch(args),
+            "msx" => MsxDebugTarget.Launch(args),
             _ => JupiterAceDebugTarget.Launch(args)
         };
     }

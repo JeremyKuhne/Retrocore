@@ -31,7 +31,9 @@ internal static partial class SymbolsCommand
         ("kaypro", WriteKaypro),
         ("s100", WriteS100Cards),
         ("sol", WriteSol),
-        ("imsai", WriteImsai)
+        ("imsai", WriteImsai),
+        ("coleco", WriteColeco),
+        ("msx", WriteMsx)
     ];
 
     /// <summary>

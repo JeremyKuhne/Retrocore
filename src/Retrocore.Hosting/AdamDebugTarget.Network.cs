@@ -69,7 +69,7 @@ internal sealed partial class AdamDebugTarget
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks => _banks ??= [.. Network.Select(view => view.Bank)];
 
-    // The firmware sources of the 6801s, where the SDK's build of each is the ROM the 6801 has.
+    // The lines and names of the 6801s' firmware.
     private void AddFirmware(DebugInfo debug, string? directory)
     {
         foreach (M6801DebugProcessor view in Network)

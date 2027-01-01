@@ -1818,8 +1818,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     internal void LoadOnDosDisk(int address, ReadOnlySpan<byte> program, string name)
     {
         bool thirteen = Dos == "3.2";
+        string source = SdkModules.DosPath(thirteen ? "Dos32.asm" : "Dos33.asm", SdkRoms);
+        if (!SdkFiles.Exists(source))
+        {
+            throw new InvalidDataException($"This copy of Retrocore has no source to build DOS {Dos} from.");
+        }
+
         byte[] dos = SdkModules.AssembleDos(
-            SdkModules.DosPath(thirteen ? "Dos32.asm" : "Dos33.asm", SdkRoms),
+            source,
             master: false,
             DosYear)
             .Sections[0]

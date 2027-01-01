@@ -9,6 +9,7 @@
     <RootNamespace>Retrocore.Hosting</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <Import Project="..\..\sdk\RomSources.props" />
   <ItemGroup>
     <EmbeddedResource Include="PrinterFontPage.html" LogicalName="Retrocore.Hosting.PrinterFontPage.html" />
     <!-- The ROM library's own catalog, a file for each machine family. -->
@@ -100,5 +101,7 @@
     <None Include="..\..\sdk\**\boot-media.json" Link="Sdk\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The templates retrocore new and retrocore init start a project from (sdk/1/templates/README.md). -->
     <None Include="..\..\sdk\1\templates\**\*" Link="Sdk\1\templates\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- What sdk/RomSources.props has as symbols doesn't ship. -->
+    <None Remove="@(RomSource->WithMetadataValue('Ships', 'symbols'))" />
   </ItemGroup>
 </Project>

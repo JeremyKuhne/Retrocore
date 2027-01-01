@@ -78,7 +78,14 @@ internal sealed class SosEnvironment : TargetEnvironment
             throw new ProjectException(
                 $"{target.Project.File}: target {target.Name}: a sos target boots its own disk in .D1, so its options and its launch cannot give 'disks'.");
         }
+
+        if (target.BuildsImage && !Apple3SdkModules.HasSos)
+        {
+            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its SOS disk, but {NoSos}.");
+        }
     }
+
+    private const string NoSos = "this copy of Retrocore has no source to build SOS from";
 
     /// <inheritdoc/>
     internal override TargetMedia Write(TargetBuild build)
@@ -99,6 +106,11 @@ internal sealed class SosEnvironment : TargetEnvironment
         if (!target.BuildsImage)
         {
             return new(file, "SOS.INTERP", Image: null, ImageKind: null, "put it on a SOS disk as SOS.INTERP");
+        }
+
+        if (!Apple3SdkModules.HasSos)
+        {
+            return new(file, "SOS.INTERP", Image: null, ImageKind: null, "put it on a SOS disk as SOS.INTERP", NoSos);
         }
 
         SosVolumeBuilder builder;

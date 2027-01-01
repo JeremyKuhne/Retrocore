@@ -1,0 +1,199 @@
+<Project>
+  <!-- Copyright (c) 2025 Jeremy W Kuhne
+       SPDX-License-Identifier: MIT
+       See LICENSE file in the project root for full license information -->
+  <!-- What the SDK beside the hosts has of each ROM's or program's source, which Retrocore.Hosting.csproj copies there:
+         Ships="source"   its source, as now.
+         Ships="symbols"  only its symbol files, where it has them (Roms/**/Symbols). Retrocore then can't build it: a machine
+                          needs the ROM's own file, and the debugger shows a listing made from that.
+       A file that isn't in the repository ships in neither case. docs/Development.md says what else to do.
+       Each source is in one of these, or in RomShared, which RomSourceListTests checks: our own code, and lists of
+       addresses that headers, symbol files or several ROMs' sources include. Those never depend on a setting.
+       A build for everyone follows the list. RetrocoreRomSource, a property or an environment variable, overrides it:
+         source   everything the repository has the source of, which CI and a tester need: no dumps are there to run.
+         symbols  nothing but symbols, as tools/Test-SymbolsOnly.mjs tries. -->
+  <PropertyGroup>
+    <RetrocoreSources>$(MSBuildThisFileDirectory)../src/</RetrocoreSources>
+    <RetrocoreMachines>$(RetrocoreSources)Retrocore.Machines.</RetrocoreMachines>
+  </PropertyGroup>
+  <ItemGroup>
+    <RomShared Include="$(RetrocoreMachines)Acorn/Roms/MosEntries.asm;$(RetrocoreMachines)Acorn/Roms/MosEquates.asm" />
+    <RomShared Include="$(RetrocoreMachines)Apple2/Roms/*.rom.asm;$(RetrocoreMachines)Apple2/Roms/ProDosBlockDevice.asm;$(RetrocoreMachines)Apple2/Roms/Grappler/**" />
+    <RomShared Include="$(RetrocoreMachines)Apple2/Roms/System/ControlCodes.asm;$(RetrocoreMachines)Apple2/Roms/System/FirmwareEquates.asm;$(RetrocoreMachines)Apple2/Roms/System/FirmwareFunctions.asm;$(RetrocoreMachines)Apple2/Roms/System/IIeEquates.asm;$(RetrocoreMachines)Apple2/Roms/System/IwmSwitches.asm;$(RetrocoreMachines)Apple2/Roms/System/MonitorEntries.asm" />
+    <RomShared Include="$(RetrocoreMachines)Apple3/Roms/Apple3Equates.asm" />
+    <RomShared Include="$(RetrocoreMachines)Atari/Roms/*.rom.asm;$(RetrocoreMachines)Atari/Roms/Interface850/**;$(RetrocoreMachines)Atari/Roms/FloatingPointEntries.asm;$(RetrocoreMachines)Atari/Roms/OsEntries.asm;$(RetrocoreMachines)Atari/Roms/OsEquates.asm" />
+    <RomShared Include="$(RetrocoreMachines)AtariST/Roms/Hardware.asm;$(RetrocoreMachines)AtariST/Roms/SystemVariables.asm" />
+    <RomShared Include="$(RetrocoreMachines)Commodore/Roms/PetEquates.asm" />
+    <RomShared Include="$(RetrocoreMachines)Macintosh/Roms/LowMemory*.asm" />
+    <RomShared Include="$(RetrocoreMachines)Msx/Roms/BasicCalls.asm;$(RetrocoreMachines)Msx/Roms/BiosCalls.asm;$(RetrocoreMachines)Msx/Roms/Constants.asm;$(RetrocoreMachines)Msx/Roms/WorkArea.asm" />
+    <RomShared Include="$(RetrocoreMachines)Osi/Roms/Hardware.asm" />
+    <RomShared Include="$(RetrocoreMachines)S100/Roms/NorthStarDoubleDensityBoot.asm" />
+    <RomShared Include="$(RetrocoreMachines)Pc/Roms/RetroBios/**" />
+    <RomShared Include="$(RetrocoreSources)Retrocore.Pascal/Pcode.asm" />
+  </ItemGroup>
+  <ItemGroup>
+    <RomSource Rom="Microsoft 6502 BASIC" Ships="source" Include="$(RetrocoreSources)Retrocore.Basic/Roms/Microsoft6502Basic/**" />
+    <!-- Acorn -->
+    <RomSource Rom="BBC Micro MOS" Ships="source" Include="$(RetrocoreMachines)Acorn/Roms/Mos.asm;$(RetrocoreMachines)Acorn/Roms/Mos/**" />
+    <RomSource Rom="BBC BASIC" Ships="source" Include="$(RetrocoreMachines)Acorn/Roms/BbcBasic.asm;$(RetrocoreMachines)Acorn/Roms/BasicEquates.asm;$(RetrocoreMachines)Acorn/Roms/Basic/**" />
+    <RomSource Rom="Acorn DNFS" Ships="source" Include="$(RetrocoreMachines)Acorn/Roms/Dnfs.asm;$(RetrocoreMachines)Acorn/Roms/DnfsEquates.asm;$(RetrocoreMachines)Acorn/Roms/Dnfs/**" />
+    <RomSource Rom="Mullard SAA5050 characters" Ships="source" Include="$(RetrocoreMachines)Acorn/Roms/Saa5050.asm" />
+    <!-- Altair -->
+    <RomSource Rom="Altair PROMs" Ships="source" Include="$(RetrocoreMachines)Altair/Roms/*.asm" />
+    <!-- Apple1 -->
+    <RomSource Rom="Apple-1 monitor" Ships="source" Include="$(RetrocoreMachines)Apple1/Roms/WozMonitor.asm" />
+    <RomSource Rom="Apple-1 cassette interface" Ships="source" Include="$(RetrocoreMachines)Apple1/Roms/Aci.asm" />
+    <RomSource Rom="Apple-1 Integer BASIC" Ships="source" Include="$(RetrocoreMachines)Apple1/Roms/Basic/**" />
+    <RomSource Rom="Apple-1 character generator" Ships="source" Include="$(RetrocoreMachines)Apple1/Roms/CharacterGenerator.asm" />
+    <!-- Apple2 -->
+    <RomSource Rom="Apple II AppleSoft" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/AppleSoft/**" />
+    <RomSource Rom="Apple II Integer BASIC" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/IntegerBasic/**" />
+    <RomSource Rom="Apple II Programmer's Aid" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/ProgrammersAid/**" />
+    <RomSource Rom="Apple II Monitor" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/Monitor.asm;$(RetrocoreMachines)Apple2/Roms/System/Monitor/**" />
+    <RomSource Rom="Apple IIe firmware, original" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/Firmware.Original.asm;$(RetrocoreMachines)Apple2/Roms/System/Firmware.Original/**" />
+    <RomSource Rom="Apple IIe firmware, enhanced" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/Firmware.Enhanced.asm;$(RetrocoreMachines)Apple2/Roms/System/Firmware.Enhanced/**" />
+    <RomSource Rom="Apple II character generators" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/CharacterGenerator.asm" />
+    <RomSource Rom="Apple IIc and IIc Plus firmware" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/Apple2c*.asm;$(RetrocoreMachines)Apple2/Roms/System/Apple2cFirmware/**;$(RetrocoreMachines)Apple2/Roms/System/Apple2cSecondBank/**;$(RetrocoreMachines)Apple2/Roms/System/Apple2cPlus/**" />
+    <RomSource Rom="Apple IIgs ROM" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/System/Apple2gs*.asm;$(RetrocoreMachines)Apple2/Roms/System/Apple2gs*/**" />
+    <RomSource Rom="Apple Disk II" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/DiskII/**" />
+    <RomSource Rom="Apple II 3.5 Disk Controller Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Disk35/**" />
+    <RomSource Rom="Apple II Mouse Interface Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Mouse/**" />
+    <RomSource Rom="Apple II SCSI Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Scsi/**" />
+    <RomSource Rom="Apple Super Serial Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/SuperSerial/**" />
+    <RomSource Rom="Apple II DOS 3.2 and 3.3" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Dos/**" />
+    <RomSource Rom="Microsoft SoftCard CP/M" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/SoftCard/**" />
+    <!-- Apple3 -->
+    <RomSource Rom="Apple III boot ROM" Ships="source" Include="$(RetrocoreMachines)Apple3/Roms/BootRom.asm" />
+    <RomSource Rom="Apple III Business BASIC" Ships="source" Include="$(RetrocoreMachines)Apple3/Roms/BusinessBasic/**" />
+    <RomSource Rom="Apple III SOS" Ships="source" Include="$(RetrocoreMachines)Apple3/Roms/Sos/**" />
+    <RomSource Rom="Microsoft SoftCard III" Ships="source" Include="$(RetrocoreMachines)Apple3/Roms/SoftCard3Prom.asm" />
+    <!-- Atari -->
+    <RomSource Rom="Atari 400 and 800 OS" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/Os.asm;$(RetrocoreMachines)Atari/Roms/Os/**" />
+    <RomSource Rom="Atari XL and XE OS" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/OsXl.asm;$(RetrocoreMachines)Atari/Roms/OsXl/**" />
+    <RomSource Rom="Atari floating point package" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/FloatingPoint.asm;$(RetrocoreMachines)Atari/Roms/FloatingPoint/**" />
+    <RomSource Rom="Atari BASIC" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/AtariBasic.asm;$(RetrocoreMachines)Atari/Roms/BasicEquates.asm;$(RetrocoreMachines)Atari/Roms/AtariBasic/**" />
+    <RomSource Rom="Atari DOS 2.0S" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/Dos2.asm;$(RetrocoreMachines)Atari/Roms/Dos2/**" />
+    <RomSource Rom="Atari 810 firmware" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/Atari810.asm" />
+    <RomSource Rom="Atari 1050 firmware" Ships="source" Include="$(RetrocoreMachines)Atari/Roms/Atari1050.asm" />
+    <!-- AtariST -->
+    <RomSource Rom="Atari ST TOS" Ships="source" Include="$(RetrocoreMachines)AtariST/Roms/Tos.*" />
+    <RomSource Rom="Atari 520ST boot ROM" Ships="source" Include="$(RetrocoreMachines)AtariST/Roms/BootRom.*" />
+    <RomSource Rom="Atari ST keyboard firmware" Ships="source" Include="$(RetrocoreMachines)AtariST/Roms/IntelligentKeyboard.*" />
+    <!-- Coco -->
+    <RomSource Rom="Color Computer Color BASIC" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/ColorBasic.asm;$(RetrocoreMachines)Coco/Roms/ColorBasicE*.asm" />
+    <RomSource Rom="Color Computer Extended BASIC" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/ExtendedBasic*.asm" />
+    <RomSource Rom="Color Computer Disk BASIC" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/DiskBasic*.asm" />
+    <RomSource Rom="Color Computer 3 ROM" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Coco3*.asm" />
+    <RomSource Rom="Color Computer Deluxe RS-232 Program Pak" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Rs232Pak*.asm" />
+    <RomSource Rom="Prologica CP 400 and other clones" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/CloneEquates.asm;$(RetrocoreMachines)Coco/Roms/Cp450.asm;$(RetrocoreMachines)Coco/Roms/SpanishBasic*.asm" />
+    <RomSource Rom="SpectroSystems ADOS" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Ados.asm" />
+    <RomSource Rom="Dragon BASIC" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Dragon/DragonBasic*.asm" />
+    <RomSource Rom="Dragon DOS" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Dragon/DragonDos*.asm" />
+    <RomSource Rom="Dragon 200-E character generator" Ships="source" Include="$(RetrocoreMachines)Coco/Roms/Dragon/CharacterGenerator.asm" />
+    <!-- Coleco -->
+    <RomSource Rom="ColecoVision OS 7" Ships="source" Include="$(RetrocoreMachines)Coleco/Roms/Os7.asm" />
+    <RomSource Rom="Adam EOS" Ships="source" Include="$(RetrocoreMachines)Coleco/Roms/Eos.asm" />
+    <RomSource Rom="Adam SmartWriter" Ships="source" Include="$(RetrocoreMachines)Coleco/Roms/SmartWriter.asm" />
+    <RomSource Rom="Adam SmartBASIC" Ships="source" Include="$(RetrocoreMachines)Coleco/Roms/SmartBasic.asm" />
+    <RomSource Rom="Adam device firmware" Ships="source" Include="$(RetrocoreMachines)Coleco/Roms/Master.asm;$(RetrocoreMachines)Coleco/Roms/Keyboard.asm;$(RetrocoreMachines)Coleco/Roms/DataPack.asm;$(RetrocoreMachines)Coleco/Roms/Disk.asm;$(RetrocoreMachines)Coleco/Roms/Printer.asm" />
+    <!-- Commodore -->
+    <RomSource Rom="PET ROMs" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Basic/**;$(RetrocoreMachines)Commodore/Roms/Basic1/**;$(RetrocoreMachines)Commodore/Roms/Basic2/**;$(RetrocoreMachines)Commodore/Roms/Basic4/**;$(RetrocoreMachines)Commodore/Roms/CharacterGenerator.asm" />
+    <RomSource Rom="VIC-20 ROMs" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Vic20/**" />
+    <RomSource Rom="Commodore 64 ROMs" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/C64/**" />
+    <RomSource Rom="Commodore 128 ROMs" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/C128/**" />
+    <RomSource Rom="Commodore 2040 and 4040 drives" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Ieee488/**" />
+    <RomSource Rom="Commodore 1541 drive" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Serial/Dos1541.*" />
+    <RomSource Rom="Commodore 1571 drive" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Serial/Dos1571.*" />
+    <RomSource Rom="Commodore 1581 drive" Ships="source" Include="$(RetrocoreMachines)Commodore/Roms/Serial/Dos1581.*" />
+    <!-- Cpc -->
+    <RomSource Rom="Amstrad CPC firmware" Ships="source" Include="$(RetrocoreMachines)Cpc/Roms/Firmware/**" />
+    <RomSource Rom="Amstrad CPC Locomotive BASIC" Ships="source" Include="$(RetrocoreMachines)Cpc/Roms/Basic/**" />
+    <RomSource Rom="Amstrad CPC AMSDOS" Ships="source" Include="$(RetrocoreMachines)Cpc/Roms/Amsdos/**" />
+    <!-- Imsai -->
+    <RomSource Rom="IMSAI FIF firmware" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Fifware*.asm" />
+    <RomSource Rom="IMSAI VIO firmware" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Vio*.asm" />
+    <RomSource Rom="IMSAI Self-Contained System" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Scs1*.asm" />
+    <RomSource Rom="IMSAI 4K BASIC" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Basic4K*.asm" />
+    <RomSource Rom="IMSAI 8K BASIC" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Basic8K*.asm" />
+    <RomSource Rom="IMSAI CP/M" Ships="source" Include="$(RetrocoreMachines)Imsai/Roms/Cpm*.asm" />
+    <!-- JupiterAce -->
+    <RomSource Rom="Jupiter Ace ROM" Ships="source" Include="$(RetrocoreMachines)JupiterAce/Roms/*.asm" />
+    <!-- Kaypro -->
+    <RomSource Rom="Kaypro ROMs" Ships="source" Include="$(RetrocoreMachines)Kaypro/Roms/Kaypro2*.asm" />
+    <RomSource Rom="Kaypro CP/M" Ships="source" Include="$(RetrocoreMachines)Kaypro/Roms/Cpm/**" />
+    <RomSource Rom="Kaypro MBASIC" Ships="source" Include="$(RetrocoreMachines)Kaypro/Roms/Mbasic/**" />
+    <!-- Lisa -->
+    <RomSource Rom="Lisa boot ROM" Ships="source" Include="$(RetrocoreMachines)Lisa/Roms/BootRom.*" />
+    <RomSource Rom="Lisa COPS firmware" Ships="source" Include="$(RetrocoreMachines)Lisa/Roms/Cop*.asm" />
+    <RomSource Rom="Lisa floppy controller firmware" Ships="source" Include="$(RetrocoreMachines)Lisa/Roms/FloppyRom.*;$(RetrocoreMachines)Lisa/Roms/SunFloppyRom.asm" />
+    <RomSource Rom="Lisa state PROMs" Ships="source" Include="$(RetrocoreMachines)Lisa/Roms/FloppyStateProm.asm;$(RetrocoreMachines)Lisa/Roms/VideoStateProm.asm" />
+    <!-- Macintosh -->
+    <RomSource Rom="Macintosh 64K ROM" Ships="source" Include="$(RetrocoreMachines)Macintosh/Roms/Rom64K.*" />
+    <RomSource Rom="Macintosh Plus ROM" Ships="source" Include="$(RetrocoreMachines)Macintosh/Roms/PlusRom.*" />
+    <RomSource Rom="Macintosh SE and Classic ROMs" Ships="source" Include="$(RetrocoreMachines)Macintosh/Roms/SeRom.*" />
+    <RomSource Rom="Macintosh SCSI disk driver" Ships="source" Include="$(RetrocoreMachines)Macintosh/Roms/ScsiDriver.*" />
+    <RomSource Rom="Macintosh ADB microcontrollers" Ships="source" Include="$(RetrocoreMachines)Macintosh/Roms/AdbTransceiver.asm;$(RetrocoreMachines)Macintosh/Roms/Pic1654.asm" />
+    <!-- Msx -->
+    <RomSource Rom="MSX BIOS and BASIC" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/Msx.asm;$(RetrocoreMachines)Msx/Roms/Logo.asm;$(RetrocoreMachines)Msx/Roms/Bios/**;$(RetrocoreMachines)Msx/Roms/Basic/**" />
+    <RomSource Rom="MSX disk ROM" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/DiskRom.asm;$(RetrocoreMachines)Msx/Roms/Disk/**" />
+    <RomSource Rom="MSX2 extension ROM" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/ExtensionRom.asm;$(RetrocoreMachines)Msx/Roms/ExtensionCalls.asm;$(RetrocoreMachines)Msx/Roms/Extension/**" />
+    <RomSource Rom="MSX-DOS 2" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/MsxDos2.asm;$(RetrocoreMachines)Msx/Roms/Dos2/**" />
+    <RomSource Rom="Panasonic MSX Kanji driver and characters" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/KanjiDriver.asm;$(RetrocoreMachines)Msx/Roms/KanjiCharacters.asm;$(RetrocoreMachines)Msx/Roms/Kanji/**;$(RetrocoreMachines)Msx/Roms/Characters/**" />
+    <RomSource Rom="Panasonic MSX FM music" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/FmMusic.asm;$(RetrocoreMachines)Msx/Roms/Music/**" />
+    <RomSource Rom="Yamaha CX5M FM unit" Ships="source" Include="$(RetrocoreMachines)Msx/Roms/FmUnit.asm;$(RetrocoreMachines)Msx/Roms/FmUnit/**" />
+    <!-- Osi -->
+    <RomSource Rom="OSI Model 400 PROMs" Ships="source" Include="$(RetrocoreMachines)Osi/Roms/Boot.asm;$(RetrocoreMachines)Osi/Roms/Monitor6*.asm" />
+    <!-- Pc -->
+    <RomSource Rom="IBM PC BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Bios/**" />
+    <RomSource Rom="IBM PC AT BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/AtBios/**" />
+    <RomSource Rom="IBM PC Cassette BASIC" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Basic/**" />
+    <RomSource Rom="IBM PC character generator" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Characters/**" />
+    <RomSource Rom="IBM EGA BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Ega/**" />
+    <RomSource Rom="IBM VGA BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Vga/**" />
+    <RomSource Rom="IBM PC hard disk BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/HardDisk/**" />
+    <RomSource Rom="IBM PCjr ROMs" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Pcjr/**" />
+    <!-- S100 -->
+    <RomSource Rom="North Star boot PROM" Ships="source" Include="$(RetrocoreMachines)S100/Roms/NorthStarBoot.asm" />
+    <!-- Sol -->
+    <RomSource Rom="Sol SOLOS" Ships="source" Include="$(RetrocoreMachines)Sol/Roms/Solos*.asm" />
+    <!-- Spectrum -->
+    <RomSource Rom="ZX Spectrum ROMs" Ships="source" Include="$(RetrocoreMachines)Spectrum/Roms/*.asm;$(RetrocoreMachines)Spectrum/Roms/Basic128/**;$(RetrocoreMachines)Spectrum/Roms/Plus3/**" Exclude="$(RetrocoreMachines)Spectrum/Roms/Plus3Dos.asm" />
+    <RomSource Rom="ZX Spectrum +3 DOS" Ships="source" Include="$(RetrocoreMachines)Spectrum/Roms/Plus3Dos.asm;$(RetrocoreMachines)Spectrum/Roms/Plus3Dos/**" />
+    <RomSource Rom="ZX Interface 1" Ships="source" Include="$(RetrocoreMachines)Spectrum/Roms/Interface1/**" />
+    <!-- Tandy1000 -->
+    <RomSource Rom="Tandy 1000 BIOS" Ships="source" Include="$(RetrocoreMachines)Tandy1000/Roms/Bios/**" />
+    <RomSource Rom="Tandy 1000 character generator" Ships="source" Include="$(RetrocoreMachines)Tandy1000/Roms/Characters/**" />
+    <!-- Ti99 -->
+    <RomSource Rom="TI-99/4A console and GROMs" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Console.asm;$(RetrocoreMachines)Ti99/Roms/Ti99Monitor.asm;$(RetrocoreMachines)Ti99/Roms/Ti99Basic.asm;$(RetrocoreMachines)Ti99/Roms/Ti99Utilities.asm" />
+    <RomSource Rom="TI-99/4 console additions" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti994*.asm" />
+    <RomSource Rom="TI-99 disk controller" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Disk.asm" />
+    <RomSource Rom="CorComp TI-99 disk controller" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99CorComp*.asm" />
+    <RomSource Rom="Myarc TI-99 disk controllers" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Myarc.asm;$(RetrocoreMachines)Ti99/Roms/Ti99Hfdc.asm" />
+    <RomSource Rom="TI-99 RS232 card" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Rs232.asm" />
+    <RomSource Rom="TI-99 Speech Synthesizer" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Speech.asm" />
+    <RomSource Rom="TI Extended BASIC" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99ExtendedBasic*.asm" />
+    <RomSource Rom="TI-99 P-Code card" Ships="source" Include="$(RetrocoreMachines)Ti99/Roms/Ti99Pcode*.asm" />
+    <!-- Trs80 -->
+    <RomSource Rom="TRS-80 Model I ROMs" Ships="source" Include="$(RetrocoreMachines)Trs80/Roms/Level1.asm;$(RetrocoreMachines)Trs80/Roms/Level2.asm;$(RetrocoreMachines)Trs80/Roms/CharacterGenerator*.asm" />
+    <RomSource Rom="TRS-80 Model III ROMs" Ships="source" Include="$(RetrocoreMachines)Trs80/Roms/Model3*.asm" />
+    <RomSource Rom="TRS-80 Model 4P boot ROM" Ships="source" Include="$(RetrocoreMachines)Trs80/Roms/Model4PBoot.asm" />
+    <RomSource Rom="TRS-80 Model II ROMs" Ships="source" Include="$(RetrocoreMachines)Trs80/Roms/Model2*.asm" />
+    <!-- Trs80Model100 -->
+    <RomSource Rom="TRS-80 Model 100 and Tandy 102 ROM" Ships="source" Include="$(RetrocoreMachines)Trs80Model100/Roms/*.asm" />
+    <!-- Zx81 -->
+    <RomSource Rom="ZX81 and ZX80 ROMs" Ships="source" Include="$(RetrocoreMachines)Zx81/Roms/*.asm;$(RetrocoreMachines)Zx81/Roms/Zx80/**" />
+    <!-- Programs of the UCSD p-System. -->
+    <RomSource Rom="Apple Pascal" Ships="source" Include="$(RetrocoreSources)Retrocore.Pascal/Sdk/**" />
+  </ItemGroup>
+  <!-- The symbol files and the shared files are under some of the folders above. -->
+  <ItemGroup>
+    <RomSource Remove="@(RomShared);$(RetrocoreSources)*/Roms/**/Symbols/**" />
+    <RomSource Update="@(RomSource)" Ships="$(RetrocoreRomSource)" Condition="'$(RetrocoreRomSource)' != ''" />
+  </ItemGroup>
+  <Target Name="CheckRomSources" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_UnknownRomSource Include="@(RomSource)" Condition="'%(Ships)' != 'source' and '%(Ships)' != 'symbols'" />
+    </ItemGroup>
+    <Error Condition="'@(_UnknownRomSource)' != ''" Text="A ROM ships as 'source' or 'symbols', not as '@(_UnknownRomSource->Metadata('Ships')->Distinct())' (sdk/RomSources.props, or RetrocoreRomSource)." />
+  </Target>
+</Project>

@@ -26,6 +26,8 @@ env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  # The tests run machines on ROMs built from source, also those whose source sdk/RomSources.props keeps from shipping.
+  RetrocoreRomSource: source
 
 jobs:
   plan:
@@ -348,6 +350,11 @@ jobs:
       - name: Build samples and play transcripts
         if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
         run: node tools/Run-CiTasks.mjs samples --plan ../ci-plan.json
+
+      # With every ROM in sdk/RomSources.props as symbols only.
+      - name: Build samples without the ROM sources
+        if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
+        run: node tools/Test-SymbolsOnly.mjs
 
       - name: Project debug adapter tests
         if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}

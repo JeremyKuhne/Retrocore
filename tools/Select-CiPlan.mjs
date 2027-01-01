@@ -323,7 +323,8 @@ const DOMAIN_MAP = {
 // Always-run cross-machine sanity tests whenever any machine project changes.
 const MACHINE_SMOKE_TESTS = [
     "Retrocore.Tests.MachineCapabilityTests",
-    "Retrocore.Tests.ProjectCatalogTests"
+    "Retrocore.Tests.ProjectCatalogTests",
+    "Retrocore.Tests.RomSourceListTests"
 ];
 
 // Files that are read directly by .NET tests even though they live under docs/ or .claude/.
@@ -645,6 +646,13 @@ export function computeCiPlan({ files = [], full = false, repoRoot = root } = {}
             projectDapScripts.add(file);
             if (file === "tools/Test-AdventureDap.mjs") samples.add("adventure");
             if (file === "tools/Test-ProjectDap.mjs" || file === "tools/Test-NewProjectDap.mjs") runToolPack = true;
+            needDebugBuild = true;
+            continue;
+        }
+
+        // The sample job runs it, on the built debug host.
+        if (file === "tools/Test-SymbolsOnly.mjs") {
+            samples.add("portable");
             needDebugBuild = true;
             continue;
         }

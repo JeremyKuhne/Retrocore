@@ -39,6 +39,9 @@ public sealed partial class RomListingTests
             Directory.CreateDirectory(Path.Join(directory, "Symbols"));
             SymbolFileWriter writer = new(Path.Join(directory, "Symbols"), directory);
             writer.Write(rom, source, origin, size, $"{rom}.Test.asm");
+
+            // The file says its CPU, so the editor reads its documents' registers and flags as that one's.
+            File.ReadAllLines(Path.Join(directory, "Symbols", $"{rom}.Test.asm")).Should().ContainSingle(line => line == $".cpu {processor}");
             RomSymbolSet set = new("Symbols", ["Other", "Test"], static _ => [], []);
             RomListing.Find(set, directory, rom, new byte[size], origin, processor).Should().BeNull();
 

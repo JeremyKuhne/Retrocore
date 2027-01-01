@@ -7,6 +7,7 @@
 ;; Out: AH = its state, and unchanged when there is none
 .proc PrinterService
     EnterService
+    sti
     cmp dx,2
     ja Done
     mov si,dx
@@ -41,7 +42,7 @@
     test al,$80
     jnz Ready
 
-    ; It is busy: wait, about a second for each of the limit's four.
+    ; It is busy: wait, about a second for each that the limit counts.
     mov ax,$90FE
     int $15
     sub cx,cx
@@ -105,6 +106,7 @@ SERIAL_MODEM_STATUS = 6
 ;;      AL = the modem's state, or the character received
 .proc SerialService
     EnterService
+    sti
     cmp dx,3
     ja Done
     mov si,dx

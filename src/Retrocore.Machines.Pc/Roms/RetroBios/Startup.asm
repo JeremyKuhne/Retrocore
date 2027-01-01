@@ -24,7 +24,7 @@ RESUME_JUMP = $0A
     test al,SYSTEM_FLAG
     jz PowerOn
 
-    ; The processor alone was reset. The battery's memory says why, once.
+    ; The processor alone was reset, and the program's stack isn't known yet. The battery's memory says why, once.
     ReadCmos CMOS_RESUME | $80
     mov ah,al
     mov al,CMOS_RESUME | $80
@@ -33,8 +33,8 @@ RESUME_JUMP = $0A
     out CMOS_DATA,al
     mov al,CMOS_CONTROL
     out CMOS_ADDRESS,al
-    push DATA_SEGMENT
-    pop ds
+    mov bx,DATA_SEGMENT
+    mov ds,bx
     cmp ah,RESUME_BLOCK_MOVE
     jne NotBlockMove
     jmp FinishBlockMove
@@ -59,7 +59,7 @@ RESUME_JUMP = $0A
     mov es,ax
     sub ax,ax
     sub di,di
-    mov cx,$101 / 2
+    mov cx,(PrintScreenState + 2) / 2
     rep
     stosw
 
@@ -68,6 +68,8 @@ RESUME_JUMP = $0A
     call FindMemory
     call FindPorts
     call StartKeyboard
+    sti
+    call ResetKeyboard
     sti
 
     ; The display adapter's ROM comes first, so that the others can write. It leaves its tests out after a warm start.
@@ -153,7 +155,7 @@ RESUME_JUMP = $0A
     sub di,di
     mov es,di
 
-    ; Each one does nothing at first. Those above 77h have no address.
+    ; Each one does nothing at first. Those above 77h stay as they are.
     mov cx,$78
     Ignore:
     mov ax,IgnoredInterrupt - ROM_BASE
@@ -172,7 +174,7 @@ RESUME_JUMP = $0A
     movsw
     jmps NextVector
 
-    ; 60h to 67h are a program's own, and there are no fixed disks' tables yet.
+    ; 60h to 67h are a program's own.
     Done:
     sub ax,ax
     mov di,$60 * 4

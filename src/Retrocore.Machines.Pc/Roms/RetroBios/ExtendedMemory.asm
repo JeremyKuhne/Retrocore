@@ -115,8 +115,7 @@ PROTECTED_BIOS = $38
 
 ;; Goes to protected mode and back to the caller there, for <SystemService>: AH 89h. AX and BP change.
 ;; In: ES:SI = the table of descriptors
-;;     BH = the interrupt of the first controller's first line
-;;     BL = the interrupt of the second one's
+;;     BP = the <Caller>, whose BH has the interrupt of the first controller's first line, and BL the second one's
 .proc StartProtected
     cli
     mov ah,LINE_20_ON
@@ -126,9 +125,9 @@ PROTECTED_BIOS = $38
     mov al,$11
     out MASTER_PIC,al
     out SLAVE_PIC,al
-    mov al,bh
+    mov al,[bp+Caller::BH_BYTE]
     out MASTER_PIC + 1,al
-    mov al,bl
+    mov al,[bp+Caller::BL_BYTE]
     out SLAVE_PIC + 1,al
     mov al,$04
     out MASTER_PIC + 1,al

@@ -1055,6 +1055,8 @@ TABLE_MODES = 80
 
 ;; Sounds the speaker for a quarter of a second.
 .proc Beep
+    mov al,$B6
+    out TIMER + 3,al
     mov al,$33
     out TIMER + 2,al
     mov al,$05

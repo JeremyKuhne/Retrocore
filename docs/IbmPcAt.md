@@ -76,11 +76,12 @@ nothing. The NEAT was made for up to 20 MHz. At 25 MHz the clone has the same ru
 **Retrocore's own** ([`RetroBios.asm`](../src/Retrocore.Machines.Pc/Roms/RetroBios/RetroBios.asm)) is written for this
 board, from IBM's descriptions of the interface and not from its listings. It drives the chips as IBM's does, but tests
 nothing, so it looks for a disk after 0.6 seconds of the machine's time with a CGA, and 2 with an EGA or a VGA, where
-IBM's takes 20 to 32. All its waits are timed by the board's refresh or its clock chip, so they last as long at any speed.
+IBM's takes 20 to 32. Its waits are timed by the board's refresh, its timer, its clock chip or the display, and not by counting
+instructions, so they last as long at any speed.
 It has the services of IBM's, down to the enhanced keyboard's codes, with these differences:
 
 - No Cassette BASIC. Without a disk to start, it says so and waits for a key.
-- `POST`'s beeps, error numbers and memory count are gone. Ctrl+Alt+Del restarts as fast as the power does.
+- `POST`'s beeps, error numbers and count of the memory as it is tested are gone. Ctrl+Alt+Del restarts as fast as the power does.
 - Registers that IBM's documents give no value after a call can differ.
 
 **IBM's**, `"bios": "ibm"`, is that of November 15, 1985, assembled with `ANY_SPEED` 1. IBM's stops with a long beep and a short one on a machine faster than 8 MHz, and this leaves that check

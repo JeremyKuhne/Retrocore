@@ -65,9 +65,11 @@ RESEND = $FE
 SET_LAMPS = $ED
 ;; Sets how keys repeat, with the byte that follows.
 SET_REPEAT = $F3
+;; Has keys repeat as when the power comes on.
+SET_DEFAULT = $F6
 ;; The bit of <LampState> for an answer.
 ANSWERED = $10
-;; The bit of <LampState> while the lamps are being set.
+;; The bit of <LampState> while the keyboard gets a command that <SetLamps>'s can't come into.
 SETTING_LAMPS = $40
 
 ;; The keyboard's interrupt, 9.
@@ -91,6 +93,15 @@ SETTING_LAMPS = $40
 
     mov ah,al
     and al,$7F
+    cmp al,SCAN_SYSTEM_REQUEST
+    jne NotSystemRequest
+    jmp SystemRequest
+    NotSystemRequest:
+    cmp ah,SCAN_NUM_LOCK
+    jne NotPauseKey
+    test byte [ShiftState],CTRL_KEY
+    jnz Pause
+    NotPauseKey:
     call ShiftKey
     jc End
 
@@ -133,29 +144,60 @@ SETTING_LAMPS = $40
     out MASTER_PIC,al
     mov ax,$9102
     int $15
-    jmps Leave
+    Leave:
+    LeaveService
 
     Ended:
     End:
     cli
     mov al,END_OF_INTERRUPT
     out MASTER_PIC,al
-
-    ; Ctrl and Num Lock wait here for another key.
-    test byte [HeldKeys],PAUSED
-    jz Lamps
-    sti
-    Pause:
-    hlt
-    test byte [HeldKeys],PAUSED
-    jnz Pause
     Lamps:
     call SetLamps
-    Leave:
-    LeaveService
+    jmps Leave
+
+    ; Ctrl and Num Lock wait here for another key, whose own interrupt ends the pause. They do nothing more as they
+    ; repeat. A scroll that the pause came in can have the picture off.
+    Pause:
+    test byte [HeldKeys],PAUSED
+    jnz End
+    or byte [HeldKeys],PAUSED
+    mov al,END_OF_INTERRUPT
+    out MASTER_PIC,al
+    call ShowPicture
+    Hold:
+    sti
+    hlt
+    cli
+    test byte [HeldKeys],PAUSED
+    jnz Hold
+    jmps Lamps
+
+    ; Sys Req calls INT 15h with AL 0 when it goes down, and 1 when it goes up. The interrupt is over before, so that
+    ; a program that answers can wait for other keys.
+    SystemRequest:
+    mov bl,SYSTEM_REQUEST_HELD
+    rol ah,1
+    and ah,1
+    jnz RequestUp
+    test [HeldKeys],bl
+    jnz End
+    or [HeldKeys],bl
+    jmps Request
+    RequestUp:
+    not bl
+    and [HeldKeys],bl
+    Request:
+    mov al,END_OF_INTERRUPT
+    out MASTER_PIC,al
+    mov al,ah
+    mov ah,$85
+    sti
+    int $15
+    jmps Leave
 .endproc
 
-;; Takes the shift and lock keys, Sys Req and Break.
+;; Takes the shift and lock keys and Break.
 ;; In: AL = the key's scan code
 ;;     AH = the same, with bit 7 set when the key goes up
 ;; Out: carry = set when the key was one of them
@@ -172,10 +214,6 @@ SETTING_LAMPS = $40
     jmps Next
 
     NotShift:
-    cmp al,SCAN_SYSTEM_REQUEST
-    jne NotSystemRequest
-    jmp SystemRequest
-    NotSystemRequest:
     clc
     ret
 
@@ -253,8 +291,6 @@ SETTING_LAMPS = $40
     jnz Release
     test byte [ShiftState],CTRL_KEY
     jz Plain
-    cmp al,SCAN_NUM_LOCK
-    je Pause
     cmp al,SCAN_SCROLL_LOCK
     je Break
     Plain:
@@ -262,10 +298,6 @@ SETTING_LAMPS = $40
     jnz Taken
     or [HeldKeys],dl
     xor [ShiftState],ch
-    stc
-    ret
-    Pause:
-    or byte [HeldKeys],PAUSED
     stc
     ret
 
@@ -279,28 +311,6 @@ SETTING_LAMPS = $40
     int $1B
     sub ax,ax
     call PutKey
-    pop ax
-    stc
-    ret
-
-    SystemRequest:
-    push ax
-    mov al,0
-    test ah,$80
-    jnz RequestUp
-    test byte [HeldKeys],SYSTEM_REQUEST_HELD
-    jnz RequestDone
-    or byte [HeldKeys],SYSTEM_REQUEST_HELD
-    jmps Request
-    RequestUp:
-    and byte [HeldKeys],~SYSTEM_REQUEST_HELD & $FF
-    mov al,1
-    Request:
-    mov ah,$85
-    sti
-    int $15
-    cli
-    RequestDone:
     pop ax
     stc
     ret
@@ -528,7 +538,7 @@ SETTING_LAMPS = $40
     ret
 .endproc
 
-;; Shows the locks on the keyboard's lamps when they have changed.
+;; Shows the locks on the keyboard's lamps when they have changed. Interrupts are off after it.
 .proc SetLamps
     cli
     mov al,[LampState]
@@ -552,6 +562,19 @@ SETTING_LAMPS = $40
     or [LampState],bl
     Done:
     ret
+.endproc
+
+;; Has the keyboard repeat its keys as when the power comes on, and turns its lamps off, as Ctrl, Alt
+;; and Del don't reset the keyboard itself. After the power comes on it is still testing itself, and doesn't answer.
+;; Interrupts are off after it.
+.proc ResetKeyboard
+    mov byte [LampState],SETTING_LAMPS
+    mov al,SET_DEFAULT
+    call SendKeyboard
+
+    ; As if all the lamps were on.
+    mov byte [LampState],7
+    jmp SetLamps
 .endproc
 
 ;; Sends the keyboard a byte and waits up to 20 milliseconds for its answer.
@@ -650,21 +673,6 @@ SETTING_LAMPS = $40
     mov [bp+Caller::AH_BYTE],al
     jmps Done
 
-    ; AH 3 with AL 5: how keys repeat.
-    Repeat:
-    cmp al,5
-    jne Done
-    cmp bx,$0320
-    jae Done
-    shl bh,5
-    or bl,bh
-    mov al,SET_REPEAT
-    call SendKeyboard
-    jc Done
-    mov al,bl
-    call SendKeyboard
-    jmps Done
-
     ; AH 5: put a key in the buffer.
     Write:
     cli
@@ -673,6 +681,32 @@ SETTING_LAMPS = $40
     mov al,0
     adc al,0
     mov [bp+Caller::AL_BYTE],al
+    LeaveService
+
+    ; AH 3 with AL 5: how keys repeat.
+    Repeat:
+    cmp al,5
+    jne Leave
+    cmp bh,3
+    ja Leave
+    cmp bl,$1F
+    ja Leave
+    shl bh,5
+    or bl,bh
+
+    ; The lamps' command can't come between this one's two bytes.
+    or byte [LampState],SETTING_LAMPS
+    mov al,SET_REPEAT
+    call SendKeyboard
+    jc Sent
+    mov al,bl
+    call SendKeyboard
+    Sent:
+    and byte [LampState],~SETTING_LAMPS & $FF
+
+    ; A lock can have changed meanwhile.
+    call SetLamps
+    Leave:
     LeaveService
 .endproc
 

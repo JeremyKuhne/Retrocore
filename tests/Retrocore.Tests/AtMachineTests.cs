@@ -1041,9 +1041,8 @@ public class AtMachineTests
             ([0x1A, 0x0400, 0, 0, 0], "CDF")
         ];
 
-        // The boot sector says that it runs, and waits for the program, which then makes each call from the list after it.
-        string source = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.asm");
-        File.WriteAllText(source, """
+        // The program makes each call from the list after it.
+        byte[] program = AssembleProgram("""
             CALLS = $9000
             RESULTS = $A000
             Next = $0600
@@ -1097,16 +1096,6 @@ public class AtMachineTests
                 jmps Stay
             """);
 
-        byte[] program;
-        try
-        {
-            program = PcSdkModules.Assemble(source, 0x8000, 0x1000, symbols: [], "I80286").Sections[0].Bytes.ToArray();
-        }
-        finally
-        {
-            File.Delete(source);
-        }
-
         int[][] ours = Answers(isOwn: true);
         int[][] ibms = Answers(isOwn: false);
         for (int index = 0; index < calls.Length; index++)
@@ -1131,17 +1120,15 @@ public class AtMachineTests
         int[][] Answers(bool isOwn)
         {
             AtMachine machine = new(CloneRoms(isOwn), CloneOptions(16_000_000) with { ExtendedKilobytes = 512 });
-            byte[] image = new byte[360 * 1024];
-            Convert.FromHexString("31C08ED88EC0C60609065A803E0A060074F9EA00800000").CopyTo(image, 0);
-            image[510] = 0x55;
-            image[511] = 0xAA;
-            Insert(machine, image);
-            Poke(machine, 0x609, 0, 0);
-            Wait(0x5A);
-            Poke(machine, 0x8000, program);
-            Poke(machine, 0x9000, [.. calls.SelectMany(each => each.Call).Append(0).SelectMany(value => BitConverter.GetBytes((ushort)value))]);
-            Poke(machine, 0x60A, 1);
-            Wait(0xA5);
+            StartProgram(
+                machine,
+                [
+                    .. program,
+                    .. new byte[0x1000 - program.Length],
+                    .. calls.SelectMany(each => each.Call).Append(0).SelectMany(value => BitConverter.GetBytes((ushort)value))
+                ]);
+
+            WaitFor(machine, 0xA5);
             return
             [
                 .. Enumerable.Range(0, calls.Length).Select(call => Enumerable.Range(0, 5)
@@ -1149,17 +1136,176 @@ public class AtMachineTests
                     .Select(address => machine.Bus.Peek(address) | (machine.Bus.Peek(address + 1) << 8))
                     .ToArray())
             ];
-
-            void Wait(byte value)
-            {
-                for (int step = 0; step < 600 && machine.Bus.Peek(0x609) != value; step++)
-                {
-                    machine.Run((ulong)machine.ClockHertz / 10);
-                }
-
-                machine.Bus.Peek(0x609).Should().Be(value, string.Join('\n', Screen(machine)));
-            }
         }
+    }
+
+    /// <summary>
+    ///  Ctrl and Num Lock, held as they repeat, stop a program without filling its stack, and another key lets it go on.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosPausesOnce()
+    {
+        AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000));
+        StartProgram(machine, AssembleProgram("""
+                mov  sp,$7000
+            Count:
+                inc  word [$0700]
+                jmps Count
+            """));
+
+        AtKeyboard keyboard = machine.Bus.Keyboard.Keyboard;
+        keyboard.SetKey((PcKey)0x1D, down: true);
+        keyboard.SetKey(PcKey.NumLock, down: true);
+        machine.Run(16_000_000 * 3);
+        int count = Count();
+        machine.Processor.Registers.SP.Should().BeInRange(0x6F80, 0x7000);
+        keyboard.SetKey(PcKey.NumLock, down: false);
+        keyboard.SetKey((PcKey)0x1D, down: false);
+        machine.Run(16_000_000 / 2);
+        Count().Should().Be(count, "the program waits");
+        machine.Processor.Registers.SP.Should().BeInRange(0x6F80, 0x7000);
+
+        Type(machine, "a");
+        machine.Run(16_000_000 / 4);
+        Count().Should().NotBe(count);
+
+        int Count() => machine.Bus.Peek(0x700) | (machine.Bus.Peek(0x701) << 8);
+    }
+
+    /// <summary>
+    ///  Ctrl, Alt and Del turn the locks and their lamps off, and let the screen be printed again when its printing was cut
+    ///  short.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosForgetsAtARestart()
+    {
+        AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000));
+        StartProgram(machine, AssembleProgram("""
+            Stay:
+                jmps Stay
+            """));
+
+        AtKeyboard keyboard = machine.Bus.Keyboard.Keyboard;
+        keyboard.SetKey(PcKey.CapsLock, down: true);
+        machine.Run(16_000_000 / 10);
+        keyboard.SetKey(PcKey.CapsLock, down: false);
+        machine.Run(16_000_000 / 10);
+        keyboard.Indicators.Should().Be(4);
+
+        Poke(machine, 0x500, 1);
+        Poke(machine, 0x609, 0, 0);
+        foreach (int key in new[] { 0x1D, 0x38, 0x53 }) { keyboard.SetKey((PcKey)key, down: true); }
+        WaitFor(machine, 0x5A);
+        machine.Bus.Peek(0x500).Should().Be(0);
+        keyboard.Indicators.Should().Be(0);
+    }
+
+    /// <summary>
+    ///  INT 15h with AH 87h comes back through a reset of the processor, and writes only the caller's stack and the block,
+    ///  and AH 89h gives the controllers the interrupts in BX.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosLeavesProtectedModeAndEntersIt()
+    {
+        AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000) with { ExtendedKilobytes = 512 });
+        StartProgram(machine, AssembleProgram("""
+                ; The stack's offsets, in the segment 0, are the guard's.
+                push $2000
+                pop  ss
+                mov  sp,$1100
+                cld
+                mov  di,$1000
+                mov  cx,$80
+                mov  ax,$5C5C
+                rep
+                stosw
+                mov  si,Move
+                mov  cx,8
+                mov  ah,$87
+                int  $15
+                jc   Failed
+                push 0
+                pop  ss
+                mov  sp,$7000
+                mov  si,Tables
+                mov  bx,$5068
+                mov  ah,$89
+                int  $15
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            Failed:
+                mov  byte [$0609],$EE
+                jmps Stay
+
+            Move:
+                .res 16
+                .word $FFFF, $8000, $9300, 0
+                .word $FFFF, $0000, $9310, 0
+                .res 16
+
+            Tables:
+                .res 8
+                .word $3F, Tables, 0, 0
+                .word 0, 0, 0, 0
+                .word $FFFF, 0, $9300, 0
+                .word $FFFF, 0, $9300, 0
+                .word $FFFF, 0, $9300, 0
+                .word $FFFF, 0, $9B00, 0
+                .res 8
+            """));
+
+        WaitFor(machine, 0xA5);
+        Enumerable.Range(0x1000, 0x100).Should().OnlyContain(address => machine.Bus.Peek((uint)address) == 0x5C);
+        Enumerable.Range(0, 16).Should().OnlyContain(
+            index => machine.Bus.Peek(0x10_0000 + (uint)index) == machine.Bus.Peek(0x8000 + (uint)index));
+
+        machine.Bus.Interrupts.Mask.Should().Be(0xFF);
+        machine.Bus.Interrupts.Write(1, 0xFE);
+        for (int step = 0; step < 1000 && (machine.Bus.Interrupts.Requests & 1) == 0; step++) { machine.Run(1000); }
+
+        // The second of the processor's two cycles gets the interrupt.
+        machine.Bus.Interrupts.Acknowledge();
+        machine.Bus.Interrupts.Acknowledge().Should().Be(0x50, "the timer is its first line");
+    }
+
+    // A program for StartProgram.
+    private static byte[] AssembleProgram(string text)
+    {
+        string source = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.asm");
+        File.WriteAllText(source, text);
+        try
+        {
+            return PcSdkModules.Assemble(source, 0x8000, 0x1000, symbols: [], "I80286").Sections[0].Bytes.ToArray();
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
+    // Starts a program at 8000h from a diskette, whose boot sector says that it runs and waits for the program.
+    private static void StartProgram(AtMachine machine, byte[] program)
+    {
+        byte[] image = new byte[360 * 1024];
+        Convert.FromHexString("31C08ED88EC0C60609065A803E0A060074F9EA00800000").CopyTo(image, 0);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        Poke(machine, 0x609, 0, 0);
+        WaitFor(machine, 0x5A);
+        Poke(machine, 0x8000, program);
+        Poke(machine, 0x60A, 1);
+    }
+
+    private static void WaitFor(AtMachine machine, byte value)
+    {
+        for (int step = 0; step < 600 && machine.Bus.Peek(0x609) != value; step++)
+        {
+            machine.Run((ulong)machine.ClockHertz / 10);
+        }
+
+        machine.Bus.Peek(0x609).Should().Be(value, string.Join('\n', Screen(machine)));
     }
 
     // A clone's ROMs: Retrocore's own BIOS, or IBM's for any speed.

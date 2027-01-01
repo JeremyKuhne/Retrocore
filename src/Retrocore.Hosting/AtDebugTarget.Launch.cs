@@ -280,7 +280,8 @@ internal sealed partial class AtDebugTarget
     /// <remarks>
     ///  <para>
     ///   The BIOS clears and counts the memory above the first megabyte then too, about three quarters of a second a
-    ///   megabyte at 6 MHz. Retrocore's own tests nothing, and most of its time is the display adapter's BIOS's.
+    ///   megabyte at 6 MHz. Retrocore's own tests nothing, and most of its time is the display adapter's BIOS's. The
+    ///   times here have some to spare.
     ///  </para>
     /// </remarks>
     internal double ReadySeconds => _isQuick

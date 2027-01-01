@@ -1,6 +1,6 @@
 ; retrocore: style=strict
-;; The places in the ROM that programs count on, which the "ORGS" module of IBM's BIOS map lists. Each jumps to the
-;; routine, or is the table.
+;; The places in the ROM that programs count on, by the addresses in the "BIOS Map" of the "Personal Computer AT
+;; Technical Reference". Each jumps to the routine, or is the table.
 
 .org ROM_BASE + $E05B
 ;; The start.

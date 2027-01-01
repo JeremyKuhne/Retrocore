@@ -338,6 +338,9 @@ CHANGING_BIT = $80
     in al,SLAVE_PIC + 1
     and al,$FE
     out SLAVE_PIC + 1,al
+
+    ; The chip also notes what would have interrupted while its interrupt was off. Reading that forgets it.
+    ReadCmos CMOS_INTERRUPTS
     ReadCmos CMOS_CONTROL
     and al,$7F
     or ah,al

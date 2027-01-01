@@ -125,6 +125,7 @@ NO_SERVICE = $86
     Waiting:
     sti
     hlt
+    cli
     test byte [WaitActive],$80
     jz Waiting
     mov byte [WaitActive],0

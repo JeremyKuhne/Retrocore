@@ -14,8 +14,8 @@
     <ToolCommandName>retrocore</ToolCommandName>
     <PackageId>retrocore</PackageId>
     <!-- The tool's version, which retrocore new pins, and which its version option prints with the commit after it: the
-         number in the VERSION file, which the extension and Desktop have too, and a suffix. A pack can give its own suffix
-         (-p:VersionSuffix=local.N) or, as preview.yml does, the whole version (-p:Version=). -->
+         number in the VERSION file, which the extension and Desktop have too, and a suffix. A pack can give its own
+         suffix (-p:VersionSuffix=local.N) or, as preview.yml does, the whole version (-p:Version=). -->
     <VersionPrefix>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</VersionPrefix>
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
     <Authors>Jeremy W Kuhne</Authors>

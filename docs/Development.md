@@ -194,14 +194,15 @@ The app, the VS Code extension and the `retrocore` tool have one version number,
 release's tag is `v` and that number, on the commit it was built from. Raise the number after each release, as previews
 rank below the release of their number. `extension/package.json`, `extension/package-lock.json` and the tool that
 `sample/adventure/.config/dotnet-tools.json` pins (with `-dev`) repeat it, and an extension test checks that they agree.
-The app's About card and `retrocore --version` add the commit, as in `0.1.0 (90dfa60)`, and a crash report has the full commit.
+The app's About card and `retrocore --version` add the commit, as in `0.1.0 (90dfa60)`, and a crash report has the full
+commit.
 
 A release, step by step:
 
 1. For the first one, take out what says that Retrocore isn't published, as the packages carry some of it. Search,
-   ignoring case, for `not published`, `published nowhere`, `no public feed` and `no feed`, and leave what is about other
-   people's sources. `README.md`, `docs`, `sdk/1/templates/common`, `sample/adventure`, `retrocore new`'s own text
-   (`NewCommand.cs`) and some comments have it.
+   ignoring case, for `not published`, `not yet published`, `published nowhere`, `no public feed` and `no feed`, and
+   leave what is about other people's sources. `README.md`, `docs`, `sdk/1`, `sample/adventure`, `retrocore new`'s own
+   text (`NewCommand.cs`) and some comments have it.
 2. `gh workflow run desktop.yml -f publish=true` builds it all from main and makes the GitHub release.
 3. `gh workflow run stores.yml -f nuget=true -f marketplace=true` sends the release's `retrocore` tool to NuGet.org, and
    its extension to the VS Code Marketplace once the tool is there. A version sent to a store can't be replaced or its
@@ -213,8 +214,8 @@ A release, step by step:
 - **GitHub**: in the repository's settings, an environment `stores`, with its variable `NUGET_USER`, the name of the
   NuGet.org account (not its email address). Allow it for the branch `main` only. With a required reviewer, a run waits
   for that person before it sends anything.
-- **NuGet.org**: under the account's name, **Trusted Publishing**, a policy with the repository's owner, `JeremyKuhne`, its
-  name, `Retrocore`, the workflow file `stores.yml` and the environment `stores`.
+- **NuGet.org**: under the account's name, **Trusted Publishing**, a policy with the repository's owner, `JeremyKuhne`,
+  its name, `Retrocore`, the workflow file `stores.yml` and the environment `stores`.
 - **The Marketplace**: at [Manage](https://marketplace.visualstudio.com/manage), the publisher `retrocore`, which
   `extension/package.json` names, and under its **Trusted Publishing** a policy with the same four values.
 

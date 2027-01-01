@@ -5,8 +5,8 @@
 # package.json's), so a repository that pins the preview's tool and the preview's extension agree. To use them, download
 # the run's artifacts: `dotnet tool restore --add-source <the folder holding retrocore.*.nupkg>` in a repository that
 # pins that version, and `code --install-extension retrocore-*.vsix --force` (--force, as every preview has the same
-# extension version). No run cancels another, so every run that passes its checks keeps its preview; both jobs build the
-# host from the run's commit.
+# extension version). No run stops one that has started, but a newer one takes the place of one still waiting. Both jobs
+# build the host from the run's commit.
 
 name: Preview
 

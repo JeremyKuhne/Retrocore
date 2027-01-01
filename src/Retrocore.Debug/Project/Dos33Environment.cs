@@ -99,7 +99,16 @@ internal sealed class Dos33Environment : TargetEnvironment
         }
 
         FitBootDrive(target, launch);
+        if (target.BuildsImage && !HasDos)
+        {
+            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its DOS 3.3 disk, but {NoDos}.");
+        }
     }
+
+    // Whether DOS, which a target's disk has, can be built: sdk/RomSources.props can leave its source out.
+    private static bool HasDos => SdkFiles.Exists(SdkModules.DosPath("Dos33.asm"));
+
+    private const string NoDos = "this copy of Retrocore has no source to build DOS 3.3 from";
 
     /// <summary>
     ///  Has an Apple II's launch fit the drive that a target's own disk boots from: slot 6's Disk II, or a drive
@@ -152,6 +161,20 @@ internal sealed class Dos33Environment : TargetEnvironment
         if (!build.Target.BuildsImage)
         {
             return new(File: null, FileKind: null, Image: null, ImageKind: null, $"the binary is the B file {program}, which loads at its first address");
+        }
+
+        if (!HasDos)
+        {
+            // The BASIC sources are still read, so that their errors as BASIC fail the build.
+            BasicDialect dialect = BasicSources.AppleDialect(build.Target);
+            foreach (string source in build.Target.BasicFiles()) { BasicSources.Read(build.Target, source, dialect); }
+            return new(
+                File: null,
+                FileKind: null,
+                Image: null,
+                ImageKind: null,
+                $"the binary is the B file {program}, which loads at its first address",
+                NoDos);
         }
 
         string disk = Beside(build, ".dsk");

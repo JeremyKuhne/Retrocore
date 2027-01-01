@@ -298,6 +298,11 @@ internal static class Apple3SdkModules
         return (code, comment);
     }
 
+    /// <summary>
+    ///  Gets whether the SDK beside the host has the source of SOS: <c>sdk/RomSources.props</c> can leave it out.
+    /// </summary>
+    internal static bool HasSos => SdkFiles.Exists(Path.Join(Directory(directory: null), "Sos", "SosKernel.asm"));
+
     // A source in the Apple III's Sos folder, which must be there.
     private static string SourcePath(string? directory, string file)
     {

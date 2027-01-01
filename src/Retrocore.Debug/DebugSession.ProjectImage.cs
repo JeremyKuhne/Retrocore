@@ -105,6 +105,9 @@ internal sealed partial class DebugSession
             case ImsaiDebugTarget imsai when target.Environment == "cpm":
                 BootImsaiCpm(build, imsai, bytes, label);
                 return;
+            case SolDebugTarget sol when target.Environment == "solos":
+                BootSolos(build, sol, bytes, label);
+                return;
             case Trs80Model3DebugTarget { BootDeck: { } deck } model3:
                 BootLevel2(build, deck, model3: true, bytes, label, model3.RunTapeBootCycles);
                 return;
@@ -638,6 +641,149 @@ internal sealed partial class DebugSession
         }
 
         return count;
+    }
+
+    // Boots a Sol-20 or Sol-10 from a solos target's CUTS WAV tape in Recorder 1: waits for SOLOS's > prompt, types
+    // XEQ, waits for the motor to run and stop, and stops on the first instruction of build.Entry with the program's
+    // bytes loaded (checking PC at every instruction boundary after motor stop so PrintHeader's length cannot race
+    // past the entry).
+    private void BootSolos(TargetBuild build, SolDebugTarget sol, byte[] bytes, string label)
+    {
+        ProjectTarget target = build.Target;
+        LevelTape tape = LevelTape.FromWave(bytes);
+        tape.IsWriteProtected = true;
+        MediaActions.KeepReplaced(sol.Machine.Cassette1, $"the build's {build.Media.ImageKind} took its place");
+        sol.Machine.Cassette1.Eject();
+        sol.Machine.Cassette1.Play(tape, label, LevelTapeCodec.Name);
+
+        (int start, byte[] program) = ProjectBuild.Image(build);
+        ForgetBoundaries();
+        long limit = (long)(target.Built?.BootSeconds ?? 0) * Target.ClockHertz;
+        long used = 0;
+
+        bool ShowsPrompt()
+        {
+            for (int row = 0; row < Machines.Sol.SolTiming.ActiveRows; row++)
+            {
+                if (sol.Machine.Display.Line(row).TrimEnd().EndsWith('>'))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool ShowsTapeError()
+        {
+            for (int row = 0; row < Machines.Sol.SolTiming.ActiveRows; row++)
+            {
+                if (sol.Machine.Display.Line(row).StartsWith("ERROR ", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        RunUntil(build, ShowsPrompt, "SOLOS's > prompt", limit, ref used);
+        MediaSpeed mode = MediaSpeedSettings.Boot(tape: true);
+        long began = Stopwatch.GetTimestamp();
+        ulong before = Target.CycleCount;
+        bool savedFast = sol.FastCassette;
+        sol.FastCassette = mode != MediaSpeed.Normal;
+        try
+        {
+            foreach (char key in "XEQ\r")
+            {
+                sol.Key(key);
+            }
+
+            ImageBootPace pace = mode == MediaSpeed.Normal
+                ? new ImageBootPace(began, _speed, Target.ClockHertz, used)
+                : default;
+
+            IDebugProcessor processor = ProgramProcessor(build);
+            bool motorStarted = false;
+            bool motorStopped = false;
+            long nextPoll = used;
+            for (long tested = used - 4096; ;)
+            {
+                if (mode != MediaSpeed.Normal
+                    && motorStarted
+                    && !motorStopped
+                    && sol.Machine.Cassette.Tape1Motor
+                    && processor.IsInstructionBoundary
+                    && used < limit)
+                {
+                    if (used >= nextPoll)
+                    {
+                        pace.Wait(used, _transport);
+                        nextPoll = used + 4096;
+                    }
+
+                    int slice = (int)Math.Min(4096, limit - used);
+                    used += sol.RunTapeBootCycles(slice);
+                    continue;
+                }
+
+                if (processor.IsInstructionBoundary)
+                {
+                    if (!motorStarted)
+                    {
+                        if (sol.Machine.Cassette.Tape1Motor) { motorStarted = true; }
+                    }
+                    else if (!motorStopped)
+                    {
+                        if (!sol.Machine.Cassette.Tape1Motor)
+                        {
+                            motorStopped = true;
+                            ForgetBoundaries();
+                            RecordImageLoad(tape: true, mode, sol.Machine.Cassette1.Id, skipped: false, before, began);
+                        }
+                    }
+                    else if (processor.ProgramCounter == build.Entry && Loaded(processor, start, program))
+                    {
+                        _programBase = 0;
+                        Target.Processor.CallStack.Reset();
+                        processor.CallStack.Reset();
+                        break;
+                    }
+
+                    if (motorStopped && used - tested >= 4096)
+                    {
+                        tested = used;
+                        if (ShowsTapeError())
+                        {
+                            throw new ProjectException(
+                                $"{target.Project.File}: target {target.Name}: booted from its "
+                                    + $"{build.Media.ImageKind}, SOLOS reported a tape error while loading.");
+                        }
+                    }
+                }
+
+                if (used >= limit)
+                {
+                    throw new ProjectException(
+                        $"{target.Project.File}: target {target.Name}: booted from its {build.Media.ImageKind}, "
+                            + $"SOLOS did not start the program at ${build.Entry:X4} within "
+                            + $"{target.Built?.BootSeconds} seconds.");
+                }
+
+                if (used >= nextPoll)
+                {
+                    pace.Wait(used, _transport);
+                    nextPoll = used + 4096;
+                }
+
+                used += StepMachineTime();
+            }
+        }
+        finally
+        {
+            sol.FastCassette = savedFast;
+        }
     }
 
     // Runs the machine until a condition holds at an instruction's start, counting the machine ticks it

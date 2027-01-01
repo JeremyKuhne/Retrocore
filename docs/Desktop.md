@@ -396,7 +396,13 @@ daily or weekly, but is **Never** until it is changed. The person starts everyth
   installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
 
 Only an installed copy updates itself. One that was unpacked from a zip or built from the source says so, and looks for
-nothing; no installer is published yet.
+nothing.
+
+The `Desktop` workflow makes the installer, `RetrocoreDesktop-win-Setup.exe`, beside the zip, and publishes both when it
+is asked to. It installs as soon as it is run, needs no administrator, and puts the app in
+`%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
+media and settings. An update downloads what changed in each release since the copy's; a copy more than ten releases
+behind downloads the whole app.
 
 ## How it is built
 
@@ -437,7 +443,7 @@ nothing; no installer is published yet.
   repository's latest release, or in the folder or at the address that `RETROCORE_UPDATES` names, to try an update. Local
   data's `updates.json` has when it last looked, what it found and which version to skip.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
-  starts, and is the default only when nothing else is.
+  starts, and is the default only when nothing else is. Uninstalling the app ends that.
 
 ## Command line
 

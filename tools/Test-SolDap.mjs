@@ -219,6 +219,74 @@ try {
     assert.equal(sol10Frame.columns, 64);
     assert.equal(sol10Frame.rows.length, 16);
 
+    // Dump-free SDK launch: roms: "sdk" ignores RETROCORE_SOL_ROMS and romDirectory-less auto builds SOLOS.
+    for (const launchArgs of [
+        { machine: "sol", model: "sol20", roms: "sdk", stopOnEntry: false, speed: "max" },
+        { machine: "sol", model: "sol20", stopOnEntry: false, speed: "max" }
+    ]) {
+        if (!launchArgs.roms && process.env.RETROCORE_SOL_ROMS) continue;
+        events.length = 0;
+        await request("launch", launchArgs);
+        await request("setExceptionBreakpoints", { filters: [] });
+        await request("configurationDone");
+        await screen(s => s.includes(">"), "dump-free SOLOS prompt");
+    }
+
+    // Project targets (sol20 and sol10) build a CUTS WAV tape and stop at entry from F5, then print to the screen.
+    const projectDir = join(workDir, "sol-project");
+    mkdirSync(join(projectDir, "src"), { recursive: true });
+    writeFileSync(join(projectDir, "retrocore.json"), JSON.stringify({
+        sdk: "1",
+        name: "dapsol",
+        cpu: "8080",
+        sources: ["src/*.asm"],
+        entry: "Main",
+        targets: {
+            sol20: { machine: "sol20", environment: "solos" },
+            sol10: { machine: "sol10", environment: "solos" }
+        }
+    }));
+    writeFileSync(join(projectDir, "src", "main.asm"), [
+        ".include <machine.inc>",
+        ".include <environment.inc>",
+        "Main:",
+        "    lxi h,Message",
+        "Next:",
+        "    mov a,m",
+        "    ora a",
+        "    jz Done",
+        "    mov b,a",
+        "    call CharacterOut",
+        "    inx h",
+        "    jmp Next",
+        "Done:",
+        "    jmp Done",
+        "Message:",
+        "    .byte \"PROJECT OK\", 0",
+        ""
+    ].join("\r\n"));
+    for (const target of ["sol20", "sol10"]) {
+        events.length = 0;
+        const started = await request("launch", {
+            project: projectDir,
+            target,
+            roms: "sdk",
+            memoryGuard: "stop",
+            stopOnEntry: true,
+            speed: "max"
+        });
+        assert.equal(started.project?.model, target, `expected project model ${target}`);
+        const expectedThread = target === "sol10" ? "Sol-10 8080A" : "Sol-20 8080A";
+        const expectedMachineModel = target === "sol10" ? "Sol-10" : "Sol-20";
+        assert.equal((await request("threads")).threads[0].name, expectedThread);
+        assert.equal((await request("sol/key", {})).model, expectedMachineModel);
+        await request("setExceptionBreakpoints", { filters: [] });
+        await request("configurationDone");
+        assert.equal((await event("stopped")).reason, "entry");
+        await request("continue", { threadId: 1 });
+        await screen(s => s.includes("PROJECT OK"), `${target} project output`);
+    }
+
     await request("disconnect", {});
     console.log("Sol DAP integration passed.");
 } finally {

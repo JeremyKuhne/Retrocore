@@ -44,7 +44,13 @@ internal static class Program
 
         // The installer runs the app for a moment as it installs, updates or removes it, which ends here. A newer version
         // waits for the person to install it, not for the next start.
-        VelopackApp.Build().SetAutoApplyOnStartup(autoApply: false).Run();
+        VelopackApp installed = VelopackApp.Build().SetAutoApplyOnStartup(autoApply: false);
+        if (OperatingSystem.IsWindows())
+        {
+            installed.OnBeforeUninstallFastCallback(_ => FileAssociation.RemoveInstalled());
+        }
+
+        installed.Run();
         CrashReport.Start();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;

@@ -92,7 +92,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     /// <inheritdoc/>
     /// <remarks>
     ///  Setting PC to a non-zero address expires the post-reset 4-<c>DBIN</c> <c>PHANTOM</c> swap so jumping straight
-    ///  to a loaded program at <c>$0100</c> or <c>$C900</c> executes RAM instead of the personality ROM.
+    ///  to a loaded program at <c>$0100</c> or <c>$CAB4</c> executes RAM instead of the personality ROM.
     /// </remarks>
     public override uint ProgramCounter
     {
@@ -109,6 +109,11 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
 
     /// <inheritdoc/>
     public override bool IsHeld => _machine.Processor.IsHolding || _machine.Processor.IsHeld;
+
+    /// <summary>
+    ///  Gets whether the fitted personality module ROM was built from the SDK's source rather than loaded from a dump.
+    /// </summary>
+    internal bool SdkRoms { get; init; }
 
     /// <summary>
     ///  Gets whether the fitted North Star MDS-A boot PROM was built from the SDK's source rather than loaded from a
@@ -350,6 +355,35 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     }
 
     /// <summary>
+    ///  Advances the machine up to <paramref name="maxCycles"/> T-states while Recorder 1's motor remains on,
+    ///  stopping on the instruction boundary where the motor turns off so callers can step exact boundaries to an
+    ///  entry address.
+    /// </summary>
+    /// <param name="maxCycles">Maximum T-states to run.</param>
+    /// <returns>The T-states executed.</returns>
+    internal int RunTapeBootCycles(int maxCycles)
+    {
+        ulong start = CycleCount;
+        ulong end = start + (ulong)Math.Max(0, maxCycles);
+        while (CycleCount < end && _machine.Cassette.Tape1Motor)
+        {
+            _machine.StepCycle();
+        }
+
+        while (!_machine.Processor.IsInstructionBoundary)
+        {
+            _machine.StepCycle();
+        }
+
+        if (!_machine.Cassette.Tape1Motor)
+        {
+            Stepper.Forget();
+        }
+
+        return (int)(CycleCount - start);
+    }
+
+    /// <summary>
     ///  Presses or releases a physical key on the Sol's capacitive keyboard, routing any <c>UPPER CASE</c> +
     ///  <c>REPEAT</c> hardware restart through <see cref="Reset"/>.
     /// </summary>
@@ -446,8 +480,9 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
             new(
                 "personality",
                 "Personality module",
-                $"{_personality} ({romBytes / 1024} KB) at $C000",
-                "The launch's personality or rom option, loaded from romDirectory or RETROCORE_SOL_ROMS."),
+                $"{_personality} ({romBytes / 1024} KB) at $C000{(SdkRoms ? ", from the SDK's source" : "")}",
+                "The launch's personality or rom option, and roms (auto, sdk or dumps): "
+                    + "SOLOS can be built from the SDK's Solos.asm source without a dump."),
             new(
                 "memory",
                 "Memory",

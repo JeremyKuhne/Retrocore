@@ -25,6 +25,9 @@ public sealed class AtDisketteAdapter
 {
     private static readonly int[] s_rates = [500_000, 300_000, 250_000, 250_000];
 
+    // The controller looks for a sector a byte at a time, and a turn has up to 10,417.
+    private const int MostQuickEvents = 64;
+
     private readonly FloppyDrive[] _slots;
     private readonly AtDriveKind[] _kinds;
 
@@ -90,6 +93,11 @@ public sealed class AtDisketteAdapter
     public byte Output { get; private set; }
 
     /// <summary>
+    ///  Gets or sets whether the diskettes' turns and the heads' moves take almost no time.
+    /// </summary>
+    internal bool IsQuick { get; set; }
+
+    /// <summary>
     ///  Gets interrupt 6.
     /// </summary>
     public bool Interrupt => IsGated && Drives.Controller.Interrupt;
@@ -100,6 +108,10 @@ public sealed class AtDisketteAdapter
     public bool DataRequest => IsGated && Drives.Controller.DataRequest;
 
     private bool IsGated => (Output & 0x08) != 0;
+
+    private bool IsTurning => Drives.SelectedDrive is >= 0 and int drive
+        && Drives.IsMotorOn(drive)
+        && Drives.Disk(drive) is not null;
 
     // The selected drive's line, which it drives only with its motor on, as that is what selects it. The 360 KB drive
     // has none: its pin 34 is reserved.
@@ -138,6 +150,27 @@ public sealed class AtDisketteAdapter
             case 7:
                 Drives.Controller.DataRate = s_rates[value & 3];
                 break;
+        }
+    }
+
+    /// <summary>
+    ///  Runs the controller.
+    /// </summary>
+    /// <param name="clocks">The clocks.</param>
+    internal void Advance(int clocks)
+    {
+        Upd765 controller = Drives.Controller;
+        controller.Advance(clocks);
+        if (!IsQuick) { return; }
+
+        // What comes next comes now, until the DMA controller or the program has to answer. Without a diskette that turns
+        // the controller looks for a sector until a reset, so only its seeks are worth the host's work.
+        for (int step = 0; step < MostQuickEvents; step++)
+        {
+            bool isWaiting = controller.IsBusy && !controller.DataRequest && !controller.Interrupt;
+            if (!isWaiting || controller.NextEvent == long.MaxValue) { return; }
+            if (controller.Activity != DeviceActivity.Seeking && !IsTurning) { return; }
+            controller.Advance(controller.NextEvent - controller.Time);
         }
     }
 

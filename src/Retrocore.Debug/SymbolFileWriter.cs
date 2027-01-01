@@ -157,6 +157,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             return lines;
         }
 
+        List<(int From, int To, int Distance)> runs = Runs(result, origin, size);
+        List<(int Place, string Name)> movedLabels = [];
         HashSet<string> locations = CapitalLocations ? Addressed(result) : [];
         HashSet<string> labels = [with(StringComparer.Ordinal)];
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
@@ -185,12 +187,21 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             string file = Path.GetFileName(location.Path);
             if (file == Include?.Shared) { shared = true; }
 
-            // A ROM defines its entry points itself, so a link to one names the ROM.
-            if (file == Entries?.File) { entries.Add(symbol.Name); continue; }
+            // A ROM defines its entry points itself, so a link to one names the ROM. An address in this one is of another
+            // bank, whose routine has the same address.
+            if (file == Entries?.File && (symbol.Value < origin || symbol.Value >= origin + size))
+            {
+                entries.Add(symbol.Name);
+                continue;
+            }
+
             if (Shared.Contains(file)) { known.Add(symbol.Name); continue; }
 
             // What the assembler has itself, as <ascii.inc>, is no file here.
             if (!SdkFiles.Exists(location.Path)) { continue; }
+
+            // A variable (.set) has only the last value it was given.
+            if (Variable().IsMatch(Lines(location.Path)[location.Line])) { continue; }
 
             paths.Add(location.Path);
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
@@ -200,7 +211,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
             if (isValue && !isLinked) { continue; }
-            if (symbol.Value < 0 || symbol.Value > 0xFFFF_FFFF || (!symbol.IsConstant && (symbol.Value < origin || symbol.Value >= origin + size)))
+            int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            if (symbol.Value < 0
+                || symbol.Value > 0xFFFF_FFFF
+                || (!symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size)))
             {
                 continue;
             }
@@ -215,6 +229,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             if (!known.Add(symbol.Name)) { continue; }
 
+            if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
+
             // A banked CPU's label has its bank, which tells it from an equate.
             kept.Add((symbol.Name, symbol.IsConstant ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
 
@@ -226,7 +242,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         Dictionary<string, List<string>> scopeComments = [with(StringComparer.Ordinal)];
-        foreach (string path in paths) { ScopeComments(Lines(path), path, result, scopeComments); }
+        Dictionary<string, string> scopeUses = [with(StringComparer.Ordinal)];
+        foreach (string path in paths) { ReadScopes(Lines(path), path, result, scopeComments, scopeUses); }
 
         StringBuilder text = new();
         if (bank is null && HasGaps) { Ranges("gap", Gaps(result, origin, size)); }
@@ -241,6 +258,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         foreach ((int from, int to) in Data(result, origin, size))
         {
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
+        }
+
+        // Code that is copied elsewhere before it runs, and the places in it, whose addresses are where it runs.
+        foreach ((int from, int to, int distance) in runs)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; runs: ${from:X4}-${to:X4} at ${from + distance:X4}\n");
+        }
+
+        foreach ((int place, string name) in movedLabels.Order())
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; label: ${place:X4} {name}\n");
         }
 
         // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
@@ -279,11 +307,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     {
                         foreach (string line in about)
                         {
-                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path))).Append('\n');
+                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path, scopeUses))).Append('\n');
                         }
                     }
 
                     text.Append(CultureInfo.InvariantCulture, $".scope {part}{(opened.Add(path) ? "" : " continued")}\n");
+                }
+
+                // The documents in the scope name what it uses of another.
+                if (scopeUses.TryGetValue(own, out string? used) && kept.Exists(item => item.Name.StartsWith($"{used}::", StringComparison.Ordinal)))
+                {
+                    text.Append(CultureInfo.InvariantCulture, $".using {used}\n");
                 }
 
                 text.Append('\n');
@@ -292,7 +326,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             foreach (string line in comment)
             {
-                text.Append(Link().Replace(line, match => Linked(match, known, entries, own))).Append('\n');
+                text.Append(Link().Replace(line, match => Linked(match, known, entries, own, scopeUses))).Append('\n');
             }
 
             // A value is written in decimal, which tells it from a location.
@@ -416,8 +450,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A name with the one scope it is in, which is enough to tell the documents' links apart.
     private static string Tail(string name) => string.Join("::", name.Split("::")[^Math.Min(2, name.Split("::").Length)..]);
 
-    // The documentation of a file's scopes, by the scopes' names.
-    private static void ScopeComments(string[] lines, string path, AssemblyResult result, Dictionary<string, List<string>> comments)
+    // The documentation of a file's scopes, and the scope that each uses from its start (.using), by the scopes' names.
+    private static void ReadScopes(
+        string[] lines,
+        string path,
+        AssemblyResult result,
+        Dictionary<string, List<string>> comments,
+        Dictionary<string, string> uses)
     {
         List<string> open = [];
         for (int line = 0; line < lines.Length; line++)
@@ -435,8 +474,70 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                 {
                     comments.TryAdd(string.Join("::", open), comment);
                 }
+
+                if (text.StartsWith(".scope", StringComparison.Ordinal)
+                    && line + 1 < lines.Length
+                    && Using().Match(lines[line + 1]) is { Success: true } use)
+                {
+                    uses.TryAdd(string.Join("::", open), use.Groups[1].Value);
+                }
             }
         }
+    }
+
+    // The ranges of the ROM that run at other addresses, each with the distance there.
+    private static List<(int From, int To, int Distance)> Runs(AssemblyResult result, int origin, int size)
+    {
+        List<(int From, int To, int Distance)> runs = [];
+        foreach ((int place, AssemblySourceMapEntry entry) in result.SourceMap
+            .Where(entry => entry.Size != 0)
+            .Select(entry => (result.Sections[entry.Section].Origin + entry.Offset, entry))
+            .OrderBy(pair => pair.Item1))
+        {
+            int distance = entry.Address - place;
+            if (distance == 0 || place < origin || place + entry.Size > origin + size) { continue; }
+            if (runs.Count != 0 && runs[^1].To + 1 == place && runs[^1].Distance == distance)
+            {
+                runs[^1] = (runs[^1].From, place + entry.Size - 1, distance);
+            }
+            else
+            {
+                runs.Add((place, place + entry.Size - 1, distance));
+            }
+        }
+
+        return runs;
+    }
+
+    // Where a label of code that runs elsewhere is in the ROM, or null for another label. Several places can run at one
+    // address, or be there in the ROM, and then the statement after the label tells.
+    private static int? Place(
+        AssemblySymbol symbol,
+        AssemblyLocation location,
+        AssemblyResult result,
+        List<(int From, int To, int Distance)> runs,
+        int origin,
+        int size)
+    {
+        int[] places =
+        [
+            .. from run in runs
+               where symbol.Value >= run.From + run.Distance && symbol.Value <= run.To + run.Distance
+               select (int)symbol.Value - run.Distance
+        ];
+
+        if (places.Length == 0) { return null; }
+        if (places.Length == 1 && (symbol.Value < origin || symbol.Value >= origin + size)) { return places[0]; }
+        AssemblySourceMapEntry? next = result.SourceMap
+            .Where(entry => entry.Size != 0
+                && entry.Address == symbol.Value
+                && entry.Location?.Path == location.Path
+                && entry.Location.Line >= location.Line)
+            .MinBy(entry => entry.Location?.Line);
+
+        if (next is null) { return null; }
+        int place = result.Sections[next.Section].Origin + next.Offset;
+        return place == symbol.Value ? null : place;
     }
 
     // The ranges that no statement is for, which are other parts' of the ROM.
@@ -445,7 +546,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         bool[] covered = new bool[size];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
-            int from = Math.Clamp(entry.Address - origin, 0, size), to = Math.Clamp(entry.Address - origin + entry.Size, 0, size);
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
+            int from = Math.Clamp(place - origin, 0, size), to = Math.Clamp(place - origin + entry.Size, 0, size);
             covered.AsSpan(from, to - from).Fill(value: true);
         }
 
@@ -466,28 +568,35 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     {
         List<(int From, int To)> ranges = [];
         bool isOpen = false;
-        foreach (AssemblySourceMapEntry entry in result.SourceMap.OrderBy(entry => entry.Address))
+        foreach ((int place, AssemblySourceMapEntry entry) in result.SourceMap
+            .Select(entry => (result.Sections[entry.Section].Origin + entry.Offset, entry))
+            .OrderBy(pair => pair.Item1))
         {
             if (entry.Size == 0 || entry.AddressMode.Length == 0) { continue; }
             byte opcode = result.Sections[entry.Section].Bytes.Span[entry.Offset];
             if (RomListing.ImmediateOf(opcode) != register) { continue; }
             if (entry.Size != 3) { isOpen = false; continue; }
-            int last = entry.Address + entry.Size - 1;
-            if (isOpen) { ranges[^1] = (ranges[^1].From, last); } else { ranges.Add((entry.Address, last)); }
+            int last = place + entry.Size - 1;
+            if (isOpen) { ranges[^1] = (ranges[^1].From, last); } else { ranges.Add((place, last)); }
             isOpen = true;
         }
 
         return ranges;
     }
 
-    // The ranges that hold no instructions: tables, text and filler.
+    // The ranges that hold no instructions of the CPU the file is for: tables, text, filler and code of another CPU.
     private static List<(int From, int To)> Data(AssemblyResult result, int origin, int size)
     {
+        string? cpu = Cpu(result);
         bool[] code = new bool[size + 1];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.AddressMode.Length == 0) { continue; }
-            for (int at = entry.Address; at < entry.Address + entry.Size; at++)
+
+            // A listing has one CPU, so another's code, such as the 8502's in the C128's Z80 BIOS, is data in it.
+            if (cpu is not null && entry.InstructionSet is { } set && set.Name != cpu) { continue; }
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
+            for (int at = place; at < place + entry.Size; at++)
             {
                 if (at >= origin && at < origin + size) { code[at - origin] = true; }
             }
@@ -544,18 +653,35 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     }
 
     // A link to a name the file has stays; another becomes the name alone.
-    private string Linked(Match match, HashSet<string> known, HashSet<string> entries, string scope)
+    private string Linked(
+        Match match,
+        HashSet<string> known,
+        HashSet<string> entries,
+        string scope,
+        Dictionary<string, string> scopeUses)
     {
         string name = match.Groups[1].Value.TrimStart(':');
         for (string at = scope; ; at = at.Contains("::", StringComparison.Ordinal) ? at[..at.LastIndexOf("::", StringComparison.Ordinal)] : "")
         {
             if (known.Contains(at.Length == 0 ? name : $"{at}::{name}")) { return match.Value; }
+            if (scopeUses.TryGetValue(at, out string? used) && known.Contains($"{used}::{name}"))
+            {
+                return match.Value;
+            }
+
             if (at.Length == 0) { break; }
         }
 
         if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
+
+    [GeneratedRegex(@"^\s*\.using\s+([\w:]+)")]
+    private static partial Regex Using();
+
+    // A line that gives a variable of the assembler's a value.
+    [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]
+    private static partial Regex Variable();
 
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$")]
     private static partial Regex Identifier();

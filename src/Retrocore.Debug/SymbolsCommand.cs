@@ -21,7 +21,10 @@ internal static partial class SymbolsCommand
     internal static (string Name, Action<string> Write)[] Families { get; } =
     [
         ("apple2", WriteApple2),
-        ("commodore", WriteCommodore)
+        ("commodore", WriteCommodore),
+        ("spectrum", WriteSpectrum),
+        ("zx81", WriteZx81),
+        ("jupiterace", WriteJupiterAce)
     ];
 
     /// <summary>

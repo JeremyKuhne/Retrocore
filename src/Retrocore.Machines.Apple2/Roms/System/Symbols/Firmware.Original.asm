@@ -255,12 +255,6 @@ IouFailed = $0A
 
 .endscope
 
-.scope Control continued
-
-HandlerCount = $19
-
-.endscope
-
 .scope Functions continued
 
 ;; The page-zero byte the Monitor's <ClearLineFrom at Monitor:ClearLineFrom> leaves the column in, on the original IIe.

@@ -36,7 +36,10 @@ internal sealed record RomSymbolSet(
     internal static RomSymbolSet[] All { get; } =
     [
         SdkModules.Apple2Symbols,
-        .. CommodoreSymbols.All
+        .. CommodoreSymbols.All,
+        SpectrumSdkModules.Symbols,
+        Zx81SdkModules.Symbols,
+        JupiterAceSdkModules.Symbols
     ];
 
     /// <summary>

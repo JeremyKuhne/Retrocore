@@ -1,5 +1,5 @@
 ; rom: $D000-$FFFF sha256=7b5c98f884012173e2c4450b7dd5bde45cf5a63920119f1ffc98e6b29371c2e4
-; data: $D000-$D2F7
+; data: $D29A-$D2F7
 ; data: $D303-$D303
 ; data: $D7DE-$D8DA
 ; data: $DE61-$DE6F
@@ -12,6 +12,24 @@
 ; data: $EBC9-$EBD0
 ; data: $F0FF-$F10D
 ; data: $FFE9-$FFFF
+; runs: $D000-$D29F at $0500
+; label: $D000 Format::Execute
+; label: $D02B Format::Execute::NextTrack
+; label: $D033 Format::OneTrack
+; label: $D182 Format::OneTrack::Failed
+; label: $D184 Format::OneTrack::CountFailure
+; label: $D20D Format::StopWriting
+; label: $D227 Format::StartWriting
+; label: $D22E Format::PutByte
+; label: $D237 Format::GetByte
+; label: $D23E Format::CountToSync
+; label: $D265 Format::SetHeader
+; label: $D280 Format::Erase
+; label: $D29A Format::StepperMasksCopy
+; label: $D29C Format::HeaderSector
+; label: $D29D Format::HeaderChecksum
+; label: $D29E Format::SpareBytes
+; label: $D29F Format::TrackLengthHigh
 ;; The names of the 4040's DOS 2, revision 2, $D000-$FFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
@@ -426,10 +444,11 @@ SCAN_END = 32
 .endscope
 
 ;; The format routine and the stop routine: 6504 code in the DOS's ROM that runs on the controller. <Commands::Format>
-;; copies the format routine to buffers 0 to 2 and runs it as an execute job, once per track (`Format::Execute`); the
+;; copies the format routine to buffers 0 to 2 and runs it as an execute job, once per track (<Format::Execute>); the
 ;; start-up runs <Format::Stop> there as a jump job before it tests the shared RAM. Its code uses the controller's
 ;; names.
 .scope Format
+.using Controller
 
 ;; The byte the measuring writes after its sync, and must read back after the sync a turn later.
 MARK = 15
@@ -441,7 +460,7 @@ SECTOR_EXTRA = 17
 ;; How many bytes the gap at the track's end may differ from the one the sums gave, at most 27.
 GAP_TOLERANCE = 28
 
-;; The pages of $00 bytes the erase counts, 32: `Erase` writes 16 bytes in the first, since `StartWriting` leaves Y =
+;; The pages of $00 bytes the erase counts, 32: <Erase> writes 16 bytes in the first, since <StartWriting> leaves Y =
 ;; 16, and 256 in each of the others, 7,952 bytes in all, more than a turn of the disk.
 ERASE_PAGES = 32
 
@@ -601,8 +620,9 @@ TrackDifference = $0A
 .endscope
 
 .scope Format continued
+.using Controller
 
-;; The bytes of a sector besides its data and the gap at its end: <SECTOR_EXTRA> and the `HeaderGap`.
+;; The bytes of a sector besides its data and the gap at its end: <SECTOR_EXTRA> and the <HeaderGap>.
 SectorOverhead = $0A
 
 ;; The gap after each sector's data block, in $00 bytes, less one.
@@ -1124,12 +1144,149 @@ Buffers = $0500
 .endscope
 
 .scope Format continued
+.using Controller
+
+;; The format routine's entry, which the controller runs for the execute job once the head is on the job's track.
+;;
+;; The first time, with no format under way (<FormatTrack> $FF), it bumps the head to track 1 and waits for the steps,
+;; puts track 1 in the header and goes back to the controller, which waits for the drive and runs it again. Then for
+;; each track (<OneTrack>) it erases it, writes its sectors and verifies them, ten tries at most, puts the next track
+;; in the header and goes back again, so the controller steps there; after track 35, or a track that fails ten times,
+;; it ends the job with <RESULT_OK>, or <RESULT_FORMAT> (or `RESULT_WRITE_PROTECTED` for a protected disk), all of
+;; which but the first the DOS reports as message 21.
+;;
+;; The first time, the header pointer is made from Y as if it held the job, but the controller leaves
+;; <Controller::Header::TRACK>, 2, there: so track 1 goes into job 2's header. The controller's own pointer is right
+;; the next time, and the DOS had asked for track 1 already.
+;; In: X = the drive, Y = <Controller::Header::TRACK>, HeaderPointer = the job's header, FormatTrack = the track
+;; Entry:
+;;   NextTrack = puts <FormatTrack> in the header and goes back to the controller
+Execute = $0500
+
+.endscope
+
+.scope Format continued
+.scope Execute
+
+NextTrack = $052B
+
+.endscope
+.endscope
+
+.scope Format continued
+.using Controller
+
+;; Formats the track in <FormatTrack>, once the head is on it, and goes on to the next or ends the job.
+;;
+;; A try erases the track and measures it: it writes a sync and <MARK>, and counts the bytes until the sync comes round
+;; again. The sectors' bytes, <SectorCount> x (256 + <SectorOverhead>), must fit in that; what is left, divided by the
+;; sectors, is the gap after each (<TailGap>, at least <TailGapMinimum>), with the remainder in <SpareBytes>. It
+;; erases the track again and writes each sector: a sync, the header block (its ID, the checksum, the sector, the track
+;; and the disk ID), <HeaderGap> $00 bytes, a sync, the data block (its ID, 256 $00 bytes and their checksum, 0), and
+;; <TailGap> + 1 $00 bytes. Then it reads them back: each header in turn, its checksum, each data block all $00, and
+;; the gap at the track's end within <GAP_TOLERANCE> of what the sums gave. A try that fails counts in <FormatTries>,
+;; and the tenth ends the job.
+;;
+;; Interrupts are off for each try, so the motor's and the stepper's ticks wait. The track's length has a borrow slip:
+;; when the sectors' total has a low byte of 0, the subtraction takes a borrow it shouldn't, 256 bytes; no zone's
+;; sums give one. A count that runs out inside <CountToSync> leaves its return address on the stack, where it stays
+;; until a job fails: the controller resets the stack only then.
+;; In: A = <FormatTrack>, X = the drive, HeaderPointer = the job's header
+;; Entry:
+;;   Failed = counts a failed try, with <RESULT_FORMAT>
+;;   CountFailure = counts a failed try with the result in A
+OneTrack = $0533
+
+.endscope
+
+.scope Format continued
+.scope OneTrack
+
+Failed = $0682
+
+CountFailure = $0684
+
+.endscope
+.endscope
+
+.scope Format continued
+.using Controller
+
+;; Ends a write: writes X once more, then goes back to reading as it starts out, with ERROR counted again, and skips
+;; three bytes while the read/write logic settles.
+;; In: X = the byte
+;; Out: X = 0
+StopWriting = $070D
+
+;; Starts writing, with ERROR left out of the interrupt flags.
+;; In: A = the <ViaPeripheralControl> value
+;; Out: Y = <VIA_ERROR>
+;; Keeps: A, X
+StartWriting = $0727
+
+;; Waits until the byte before is on its way to the head, then gives the read/write logic the next one.
+;; In: X = the byte
+;; Keeps: A, X, Y
+PutByte = $072E
+
+;; Waits for the next byte read, and reads it.
+;; Out: A = the byte
+;; Keeps: X, Y
+GetByte = $0737
+
+;; Counts the bytes that pass until a sync, into <TrackLengthHigh> and <TrackLengthLow>; the flags are cleared so the
+;; next byte read is the first after the sync. With no sync in 65536 bytes, it fails the try (<OneTrack::Failed>),
+;; leaving its return address on the stack.
+;; Out: TrackLengthHigh = the count's high byte, TrackLengthLow = its low byte, Y = the same
+;; Keeps: X
+CountToSync = $073E
+
+;; Sets the job's header to <FormatTrack> and sector 0, with its checksum, and starts <HeaderSector> and
+;; <HeaderChecksum> from it.
+;; In: HeaderPointer = the job's header
+;; Out: A = the checksum
+;; Keeps: X
+SetHeader = $0765
+
+;; Erases the track: writes <ERASE_PAGES> pages of $00 bytes, the first only 16 bytes long (the LDY #0 before
+;; <StartWriting> is undone by it), more than a turn, and stays writing.
+;; Out: X = 0, Y = 0
+Erase = $0780
+
+;; Each drive's stepper phase bits in <ViaPortB>, as the controller's ROM has them, for the bump.
+StepperMasksCopy = $079A
+
+;; The sector being written or checked; the ROM's $48 is never used.
+HeaderSector = $079C
+
+;; The checksum of the header being written, or the one read; the ROM's $53 is never used.
+HeaderChecksum = $079D
+
+;; The remainder of the division of the gaps' bytes by the sectors; the ROM's $50 is never used.
+SpareBytes = $079E
+
+.endscope
+
+.scope Format continued
 .scope Erase
 
 ;; The pages left to write.
 PagesLeft = $079F
 
 .endscope
+.endscope
+
+.scope Format continued
+.using Controller
+
+;; The high byte of a count of bytes, from <CountToSync>: the track's length when it is measured; <Erase> counts its
+;; pages in it. The ROM's $AA is never used.
+TrackLengthHigh = $079F
+
+;; The low byte of a count of bytes, from <CountToSync>: the byte after the routine, where the copy puts the DOS's
+;; <LowRomChecksum>, which the routine overwrites.
+TrackLengthLow = $07A0
+
 .endscope
 
 
@@ -1488,7 +1645,7 @@ ErrorBuffer = $43DC
 ;; buffers 0 to 2 ($1100-$13FF, the controller's $0500-$07FF) for the controller to run as an execute job.
 ;;
 ;; Run once per track, it formats the disk from track 1 to 35: it erases the track, measures it, writes the sectors
-;; with the gaps that make them fill it, and reads them back. See `Format::Execute`.
+;; with the gaps that make them fill it, and reads them back. See <Format::Execute>.
 ;; Also: CODE (D4040)
 FormatCode = $D000
 
@@ -1581,6 +1738,7 @@ BamPages = $D2E8
 ControllerTables = $D2EA
 
 .scope Format continued
+.using Controller
 
 ;; The controller's stop: 6504 code that <Startup::Reset> copies, with the bytes after it, to buffer 0 and runs as a
 ;; jump job before it tests the shared RAM. It clears job 0's queue byte, which tells the DOS the controller answered,

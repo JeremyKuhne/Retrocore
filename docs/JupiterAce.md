@@ -16,6 +16,16 @@ dump, or with `"roms": "sdk"`, it runs the SDK's build of the same ROM, from
 [`JupiterAce.asm`](../src/Retrocore.Machines.JupiterAce/Roms/JupiterAce.asm)
 ([conversion log](conversions/JupiterAce.md)). The debugger shows that source in the ROM either way.
 
+### The ROM with symbols and no source
+
+The ROM also has a [**symbol file**](../src/Retrocore.Machines.JupiterAce/Roms/Symbols/JupiterAce.Ace.asm), with its names,
+documentation and addresses but none of its instructions. Where the source isn't there, the debugger makes a listing from
+the file and the installed ROM, and stops, steps and sets breakpoints in it. FORTH source files and the FORTH thread work
+as they do with the source. A source of your own, `Sdk\Roms\JupiterAce\JupiterAce.asm` in Retrocore's data folder, is used
+in place of either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols jupiterace <folder>` makes the file again after a change to the source.
+
 ## Launching
 
 `"machine": "jupiterace"` starts it. Start Machine and the Desktop's machine list have it under Other makers.

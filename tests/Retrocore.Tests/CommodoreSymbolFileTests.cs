@@ -206,6 +206,10 @@ public sealed class CommodoreSymbolFileTests
         StatementAt(0x0A1A).Should().StartWith("ld DE,");
         debug.Label(target.Z80, 0x20).Should().Be("SCREEN_FUNCTION");
 
+        // The 8502's disk code in the BIOS is no code of the Z80's, but what follows it is.
+        File.ReadAllLines(Path.Join(s_withoutSources, "C128", "Symbols", "Z80Bios.C128Year1986.asm"))
+            .Should().Contain("; data: $0D1A-$0EF4").And.Contain("; data: $0F04-$0FFF");
+
         target.Machine.Bus.Write(0xD505, (byte)(target.Machine.Mmu.ModeLatches | C128Mmu.McrC64));
         CheckListing(debug, target, "Basic.C64R3.asm", (0xA000, 0xBFFF), (0xE000, C64SdkModules.BasicEnd(3) - 1));
         CheckListing(debug, target, "Kernal.C64R3.asm", (C64SdkModules.BasicEnd(3), 0xFFFF));

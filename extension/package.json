@@ -4073,7 +4073,7 @@
               "diskSpeed": {
                 "type": "string",
                 "enum": ["normal", "fast", "skip"],
-                "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing, and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
+                "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing (but for a 286 clone with Retrocore's BIOS, whose disk calls then take almost no time), and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
               },
               "printSpeed": {
                 "type": "string",
@@ -4083,7 +4083,7 @@
               "fastDisk": {
                 "type": "boolean",
                 "default": true,
-                "description": "IIe and Apple III (and the Model II, the IBM PC, the PC AT, the PCjr, the Tandy 1000 and the Sol-20's North Star MDS-A while their disk controllers work, and the Kaypro II and 4, which take it only from the launch): run as fast as possible while any disk drive's motor turns, then return to the chosen speed. The machine runs the same cycles either way; only how fast they pass in real time changes. The display panel's Fast disk changes it while debugging."
+                "description": "IIe and Apple III (and the Model II, the IBM PC, the PC AT, the PCjr, the Tandy 1000 and the Sol-20's North Star MDS-A while their disk controllers work, and the Kaypro II and 4, which take it only from the launch): run as fast as possible while any disk drive's motor turns, then return to the chosen speed. The machine runs the same cycles either way; only how fast they pass in real time changes, but on a 286 clone with Retrocore's BIOS, whose disks then take almost no time of the machine's. The display panel's Fast disk changes it while debugging."
               },
               "speed": {
                 "enum": [

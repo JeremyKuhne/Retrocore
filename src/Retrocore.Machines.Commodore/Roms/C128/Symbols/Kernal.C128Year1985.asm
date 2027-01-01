@@ -2,7 +2,6 @@
 ; data: $E04B-$E055
 ; data: $E073-$E092
 ; data: $E105-$E108
-; data: $E263-$E26A
 ; data: $E2BC-$E33A
 ; data: $E33D-$E33D
 ; data: $E427-$E427
@@ -31,7 +30,7 @@
 ; data: $F6B0-$F71D
 ; data: $F7BE-$F7BE
 ; data: $F7CB-$F7CB
-; data: $F7F0-$F866
+; data: $F7F0-$F7FF
 ; data: $F90B-$F914
 ; data: $F92F-$F933
 ; data: $F94A-$F94A
@@ -40,6 +39,17 @@
 ; data: $FF45-$FF46
 ; data: $FF80-$FF80
 ; data: $FFF6-$FFFF
+; runs: $E263-$E26A at $0002
+; runs: $F800-$F859 at $02A2
+; runs: $F85A-$F866 at $03F0
+; label: $E263 GO64_CODE
+; label: $F800 FETCH
+; label: $F80D STASH
+; label: $F81C CMPARE
+; label: $F82B JSRFAR
+; label: $F841 JMPFAR
+; label: $F843 JMPFAR_PUSH
+; label: $F85A DO_DMA
 ;; The names of the Commodore 128's kernal, 1985, $E000-$FFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
@@ -57,6 +67,10 @@ R6510 = $01
 
 ;; The bank for JSRFAR and JMPFAR (0-15); also where C64MODE puts GO64_CODE and SECURE the SYSTEM vector.
 BANK = $02
+
+;; Runs at $02 (copied by C64MODE): sets the MMU's mode register to C64 mode (with the fast serial direction input)
+;; and takes the reset vector, now the 64 kernal's.
+GO64_CODE = $02
 
 ;; JSRFAR's and JMPFAR's address, high byte.
 PC_HI = $03
@@ -326,11 +340,38 @@ PNTR = $EC
 ;; Tape reading's table of bad bytes' addresses (the stack page's bottom).
 BAD = $0100
 
+;; Runs at $02A2: reads a byte from any configuration, through the pointer whose zero page address is in FETVEC.
+;; In: X = the MMU configuration, Y = the index
+;; Out: A = the byte
+FETCH = $02A2
+
 ;; FETCH's pointer's zero page address (the operand of FETCH's LDA).
 FETVEC = $02AA
 
+;; Runs at $02AF: stores a byte in any configuration, through the pointer whose zero page address is in STAVEC (a
+;; write to ROM goes to the RAM under it).
+;; In: A = the byte, X = the MMU configuration, Y = the index
+;; Keeps: A, Y
+STASH = $02AF
+
 ;; STASH's pointer's zero page address (the operand of STASH's STA).
 STAVEC = $02B9
+
+;; Runs at $02BE: compares a byte in any configuration, through the pointer whose zero page address is in CMPVEC.
+;; In: A = the byte, X = the MMU configuration, Y = the index
+;; Out: carry, zero, negative = as for CMP
+CMPARE = $02BE
+
+;; Runs at $02CD: calls a routine in any bank (JMPFAR), then saves the A, X, Y and flags it returns in A_REG, X_REG,
+;; Y_REG and S_REG, and the stack pointer in STKPTR, and restores the system bank.
+;; In: BANK, PC_HI/PC_LO, S_REG, A_REG, X_REG, Y_REG = the bank, address, flags and registers to call with
+JSRFAR = $02CD
+
+;; Runs at $02E3: jumps to PC_HI/PC_LO in bank BANK with the flags in S_REG and the registers in A_REG, X_REG and
+;; Y_REG.
+JMPFAR = $02E3
+
+JMPFAR_PUSH = $02E5
 
 ;; The IRQ vector.
 IIRQ = $0314
@@ -385,6 +426,11 @@ FAT = $036C
 
 ;; The open files' secondary addresses.
 SAT = $0376
+
+;; Runs at $03F0: arms the DMA controller with the command in Y and switches to configuration A, which starts it; then
+;; restores the configuration.
+;; In: A = the configuration, Y = the command
+DO_DMA = $03F0
 
 ;; Where START and RUN/STOP-RESTORE go: BASIC's cold start after RAMTAS.
 SYSTEM_VECTOR = $0A00

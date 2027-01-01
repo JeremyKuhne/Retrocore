@@ -20,7 +20,53 @@
 ; data: $0578-$0578
 ; data: $058B-$058B
 ; data: $05BC-$05BC
-; data: $0D1A-$0FFF
+; data: $0D1A-$0EF4
+; data: $0F04-$0FFF
+; runs: $0D1A-$0D21 at $1100
+; runs: $0D22-$0EE4 at $3000
+; runs: $0EE5-$0F03 at $FFD0
+; label: $0D22 BIOS02_ENTRY
+; label: $0D2A RETURN_TO_Z80
+; label: $0D33 DO_COMMAND
+; label: $0D5A READ
+; label: $0D9C READ_BYTE
+; label: $0DA7 CHANNEL_FAILED
+; label: $0DAA DRIVE_ERROR
+; label: $0DB2 BURST_READ
+; label: $0DC0 SEND_BURST
+; label: $0DD2 BURST_SECTOR
+; label: $0DDB BURST_BYTE
+; label: $0DF1 NO_DRIVE
+; label: $0DF9 OPEN_DRIVE
+; label: $0E2C OPEN_DATA
+; label: $0E52 OPENED
+; label: $0E53 SEND_BLOCK_READ
+; label: $0E58 SEND_COMMAND_BYTE
+; label: $0E6E STATUS_OK
+; label: $0E71 GET_BURST_BYTE
+; label: $0E7C WAIT_BYTE
+; label: $0E85 IGNORE_INTERRUPT
+; label: $0E9A TO_DIGITS
+; label: $0E9E COUNT_TENS
+; label: $0EA5 ONES
+; label: $0EA8 REOPEN_STATUS
+; label: $0EAB READ_STATUS
+; label: $0EB8 REOPEN_DATA
+; label: $0EBB CHKIN_DATA
+; label: $0EC3 REOPEN_COMMAND
+; label: $0EC6 CHKOUT_COMMAND
+; label: $0ECE BLOCK_READ_COMMAND
+; label: $0ECF SECTOR_ONES
+; label: $0ED0 SECTOR_TENS
+; label: $0ED2 TRACK_ONES
+; label: $0ED3 TRACK_TENS
+; label: $0EDA LOG_IN_COMMAND
+; label: $0EDE DATA_CHANNEL_NAME
+; label: $0EDE LOG_IN_COMMAND_END
+; label: $0EDF BURST_COMMAND
+; label: $0EDF BURST_COUNT
+; label: $0EE0 BURST_SECTOR_NUMBER
+; label: $0EE1 BURST_TRACK
 ; equate: BRK_RAM_VECTOR
 ; equate: DMA_POINTER
 ; equate: IRQ_RAM_VECTOR
@@ -695,6 +741,119 @@ CHAR_COLOR_80 = $2417
 
 ;; The 8502's disk code while booting, copied from BIOS02_CODE.
 BIOS02 = $3000
+
+;; Does the command in VIC_CMD with VIC_DATA cleared, then hands the bus back to the Z80.
+BIOS02_ENTRY = $3000
+
+;; Selects the Z80's configuration and hands it the bus.
+RETURN_TO_Z80 = $3008
+
+;; VIC_CMD 0 sets up: the system map, the VIC-IIe's interrupts off, every RAM vector at IGNORE_INTERRUPT, and the
+;; drive's channels opened (OPEN_DRIVE). 1 reads from VIC_TRK and VIC_SECT to AT_DMA: BURST_COUNT sectors in a
+;; burst from a fast drive, otherwise one sector with a block read command.
+DO_COMMAND = $3011
+
+READ = $3038
+
+READ_BYTE = $307A
+
+CHANNEL_FAILED = $3085
+
+;; Returns a drive error ($0D) to the Z80; CHANNEL_FAILED returns $FF, the data channel failed.
+DRIVE_ERROR = $3088
+
+;; Sends the burst read command, then reads each sector's status byte and its 256 bytes.
+BURST_READ = $3090
+
+SEND_BURST = $309E
+
+BURST_SECTOR = $30B0
+
+BURST_BYTE = $30B9
+
+;; Returns no drive ($0F) to the Z80.
+NO_DRIVE = $30CF
+
+;; Opens the command channel to drive 8 with LOG_IN_COMMAND. A fast drive leaves FAST nonzero; otherwise the data
+;; channel is opened too (OPEN_DATA) and FAST cleared.
+OPEN_DRIVE = $30D7
+
+;; Opens the data channel, "#", as DATA_FILE, and clears FAST.
+OPEN_DATA = $310A
+
+OPENED = $3130
+
+;; Sends BLOCK_READ_COMMAND on the command channel and reads the drive's status, setting VIC_DATA to a drive error
+;; unless it starts with 0.
+SEND_BLOCK_READ = $3131
+
+SEND_COMMAND_BYTE = $3136
+
+STATUS_OK = $314C
+
+;; Reads a byte from the fast serial bus: toggles the clock line to ask for it and waits for the serial port.
+;; Out: A = the byte
+GET_BURST_BYTE = $314F
+
+WAIT_BYTE = $315A
+
+;; The interrupt, BRK and NMI handler while BIOS02 runs: clears the CIAs' and the VIC-IIe's interrupts and
+;; returns as the kernal's handler would.
+IGNORE_INTERRUPT = $3163
+
+;; Converts A, 0-99, to two ASCII digits, the tens in X and the ones in A.
+TO_DIGITS = $3178
+
+COUNT_TENS = $317C
+
+ONES = $3183
+
+REOPEN_STATUS = $3186
+
+;; Reads the first byte of the drive's status.
+;; Out: zero = set when it is "0", no error
+READ_STATUS = $3189
+
+REOPEN_DATA = $3196
+
+;; Makes the data channel the input.
+CHKIN_DATA = $3199
+
+REOPEN_COMMAND = $31A1
+
+;; Makes the command channel the output.
+CHKOUT_COMMAND = $31A4
+
+;; The block read command, "U1:8 0 tt ss" with the track and sector in two digits each, then a return, stored backwards:
+;; SEND_COMMAND_BYTE sends it from its end. Its U is also LOG_IN_COMMAND's first byte.
+BLOCK_READ_COMMAND = $31AC
+
+SECTOR_ONES = $31AD
+
+SECTOR_TENS = $31AE
+
+TRACK_ONES = $31B0
+
+TRACK_TENS = $31B1
+
+;; The command channel's name, "U0", $4C and 0: the 1571's burst INQUIRE STATUS with C, bit 6, set to log in the
+;; disk (the 1571 User's Guide, chapter 10).
+LOG_IN_COMMAND = $31B8
+
+;; The data channel's name: any free buffer.
+DATA_CHANNEL_NAME = $31BC
+
+LOG_IN_COMMAND_END = $31BC
+
+;; The burst read command, "U0", 0 (read), the track, the sector and the count, stored backwards: SEND_BURST sends
+;; it from its end.
+BURST_COMMAND = $31BD
+
+BURST_COUNT = $31BD
+
+BURST_SECTOR_NUMBER = $31BE
+
+BURST_TRACK = $31BF
 
 ;; The 128-byte records left to load of the part being loaded (GET_LOAD_COUNT).
 LOAD_COUNT = $3C00

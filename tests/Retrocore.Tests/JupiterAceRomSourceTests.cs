@@ -77,7 +77,7 @@ public sealed class JupiterAceRomSourceTests
     public void AnotherRomDoesNotGetTheSource()
     {
         JupiterAceMachine machine = new(new JupiterAceRoms(new byte[JupiterAceRoms.Size]));
-        JupiterAceSdkModules.Module(Inputs, machine).Should().BeNull();
+        JupiterAceSdkModules.Module(Inputs, machine, new()).Should().BeNull();
     }
 
     private static AssemblyResult Assemble() => JupiterAceSdkModules.Assemble(Path.Join(Inputs, JupiterAceSdkModules.Source));

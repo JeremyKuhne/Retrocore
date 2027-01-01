@@ -138,6 +138,22 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
         FastDisk && (_machine.Bus.Diskettes.Drives.IsBusy || _machine.Bus.FixedDisks.IsBusy);
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A clone then has the port by which Retrocore's BIOS takes the disks' waits away too.
+    ///  </para>
+    /// </remarks>
+    internal override bool FastDisk
+    {
+        get => base.FastDisk;
+        set
+        {
+            base.FastDisk = value;
+            _machine.Bus.HasDiskShortcut = value && _machine.IsClone;
+        }
+    }
+
+    /// <inheritdoc/>
     public override IReadOnlyList<DebugRegion> Regions =>
     [
         new("Interrupt vectors", 0x0_0000, 0x400, "ram"),

@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Pc;
 ///   was found: these are the ones that PC software expects unless told otherwise.
 ///  </para>
 ///  <para>
-///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. At other times
-///   it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
+///   What MIDI OUT sends goes to the <see cref="Modules"/>, and to <see cref="Device"/> while that has a file or is
+///   watched. Without either it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
 ///  </para>
 /// </remarks>
 public sealed class Mpu401Card : IPcCard
@@ -63,6 +63,28 @@ public sealed class Mpu401Card : IPcCard
     ///  Gets MIDI OUT's output, which the host sends to a file.
     /// </summary>
     public OutputDevice Device { get; }
+
+    /// <summary>
+    ///  Gets the sound modules that play what the unit sends: an LAPC-I's own, and one on MIDI OUT.
+    /// </summary>
+    public IReadOnlyList<MidiModule> Modules { get; private set; } = [];
+
+    /// <summary>
+    ///  Connects a sound module. The machine's sound has it from when a sink is attached next.
+    /// </summary>
+    /// <param name="module">The module.</param>
+    public void Connect(MidiModule module) => Modules = [.. Modules, module];
+
+    /// <summary>
+    ///  Puts the sound of the modules into what a sink gets.
+    /// </summary>
+    /// <param name="sink">The sink, or null for none.</param>
+    /// <returns>The sink for the computer's sound, or null for none.</returns>
+    public IAudioSink? Join(IAudioSink? sink)
+    {
+        foreach (MidiModule module in Modules) { sink = module.Join(sink); }
+        return sink;
+    }
 
     /// <summary>
     ///  Gets or sets what to do after a reset, which ends what the unit was sending in the middle.
@@ -118,6 +140,7 @@ public sealed class Mpu401Card : IPcCard
 
     private void Record(byte value)
     {
+        foreach (MidiModule module in Modules) { module.Receive(value); }
         if (Device.Media is not null || Device.Watched) { Device.Send(value); }
     }
 
@@ -134,6 +157,7 @@ public sealed class Mpu401Card : IPcCard
     public void Reset()
     {
         Unit.Reset();
+        foreach (MidiModule module in Modules) { module.Reset(); }
         WasReset?.Invoke();
     }
 }

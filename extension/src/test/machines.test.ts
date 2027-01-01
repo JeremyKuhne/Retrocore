@@ -474,7 +474,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     const clone = machineById("clone286");
     assert.deepEqual(clone?.choices[0].values.map(value => value.value), [12, 16, 20, 25]);
     assert.equal(clone?.choices[0].default, 16);
-    assert.deepEqual(clone?.choices.slice(1), at?.choices.slice(1), "the 286 clone has the AT's other choices");
+    assert.deepEqual([clone?.choices[1].option, clone?.choices[1].default], ["bios", "retrocore"]);
+    assert.deepEqual(clone?.choices.slice(2), at?.choices.slice(1), "the 286 clone has the AT's other choices");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "clone286" })?.id, "clone286");
     const pcjr = machineById("pcjr");
     assert.deepEqual(pcjr?.diskFormats, pc?.diskFormats);

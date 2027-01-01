@@ -340,13 +340,13 @@ public sealed class PcMachine
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, ResetEntry);
 
     /// <inheritdoc/>
-    int IAudioSource.Channels => 1;
+    int IAudioSource.Channels => Midi is { Modules.Count: > 0 } ? 2 : 1;
 
     /// <inheritdoc/>
     int IAudioSource.SampleRate => Bus.Speaker.SampleRate;
 
     /// <inheritdoc/>
-    void IAudioSource.Attach(IAudioSink? sink) => Bus.Speaker.Sink = sink;
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Speaker.Sink = Midi is { } midi ? midi.Join(sink) : sink;
 
     /// <inheritdoc/>
     void IAudioSource.Flush() => Bus.Speaker.Flush();

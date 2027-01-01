@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Isa;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -252,6 +253,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         text.Append(CultureInfo.InvariantCulture, $";; The names of {(title.StartsWith("Programmer", StringComparison.Ordinal) ? "" : "the ")}{title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");
         text.Append(";; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the\n");
         text.Append(";; ROM comes from a file, or from a full source where there is one.\n\n");
+
+        // The documents' registers and flags are this CPU's. A 6502's need no line, as the symbol files are its by default.
+        if (Cpu(result) is { } cpu) { text.Append(CultureInfo.InvariantCulture, $".cpu {cpu}\n\n"); }
         if (shared) { text.Append(CultureInfo.InvariantCulture, $".include \"{Include?.Path}\"\n\n"); }
 
         string scope = "";
@@ -313,6 +317,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             foreach (string _ in Parts(open)) { text.Append(".endscope\n"); }
             if (open.Length != 0) { text.Append('\n'); }
         }
+    }
+
+    // The CPU of a ROM's first instruction, or null for the 6502's family. A W65C816's file has no line
+    // either: what reads the files builds them for a machine, which takes no source of a banked CPU.
+    private static string? Cpu(AssemblyResult result)
+    {
+        InstructionSet? set = result.SourceMap
+            .FirstOrDefault(entry => entry.Size != 0 && entry.AddressMode.Length != 0 && entry.InstructionSet is not null)?.InstructionSet;
+
+        return set is null || set.Description == M6502Isa.Description || set.Name == "W65C816" ? null : set.Name;
     }
 
     // The constants that an instruction addresses by name.

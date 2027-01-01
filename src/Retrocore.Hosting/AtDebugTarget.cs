@@ -28,13 +28,15 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
 
     private readonly AtMachine _machine;
     private readonly string _bios;
+    private readonly bool _isQuick;
 
     /// <summary>
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="bios">The date of its BIOS, or the name of its file.</param>
-    internal AtDebugTarget(AtMachine machine, string bios)
+    /// <param name="isQuick">Whether the BIOS is Retrocore's own, which starts a disk without tests.</param>
+    internal AtDebugTarget(AtMachine machine, string bios, bool isQuick = false)
         : base(
             machine,
             machine.Video,
@@ -47,6 +49,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     {
         _machine = machine;
         _bios = bios;
+        _isQuick = isQuick;
         Stepper = new(machine, this);
     }
 
@@ -240,8 +243,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
             "ROM",
             $"BIOS {_bios}",
             _machine.IsClone
-                ? "The SDK's build of the AT's BIOS without its check of the speed. The launch's biosImage option: a file with "
-                    + "another."
+                ? "Built from the SDK. The launch's bios option: retrocore, Retrocore's own, or ibm, IBM's of November 15, 1985 "
+                    + "for any speed. Its biosImage option: a file with another."
                 : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
                     + "build of the same."),
         new(

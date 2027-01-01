@@ -215,6 +215,7 @@ public class SdkDocumentationTests
     {
         ["6809"] = "Retrocore.Machines.Coco",
         ["adlib"] = "Retrocore.Machines.Pc",
+        ["mt32"] = "Retrocore.Machines.Pc",
         ["vga"] = "Retrocore.Machines.Pc",
         ["adventure"] = "Retrocore.Machines.Apple2",
         ["atari"] = "Retrocore.Machines.Atari",
@@ -734,6 +735,7 @@ public class SdkDocumentationTests
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
             "PcBios.asm",
             "AtBios.asm",
+            "RetroBios.asm",
             "CassetteBasic.asm",
             "CharacterRom.asm",
             "PcjrBios.asm",

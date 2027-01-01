@@ -177,14 +177,14 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `c
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
-`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), a [MIDI card](../docs/Mpu401.md) (`midiCard` `mpu401`, and `midiOut` for the MIDI device that it plays on), game controllers as its two joysticks, and a program or an 8086 source file,
+`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), a [MIDI card](../docs/Mpu401.md) (`midiCard` `mpu401`, and `midiOut` for the MIDI device that it plays on or a [Roland MT-32](../docs/Mt32.md), `mt32`; or `midiCard` `lapci`, a Roland LAPC-I), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
 places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
 With `model` `clone286` it is a [286 clone](../docs/IbmPcAt.md#the-286-clone), a PC AT at 12, 16 (the default), 20 or 25 MHz with its cards at 8. It takes the PC AT's options, always
-runs the SDK's build, with a BIOS for any speed, or with the 64 KB file that `biosImage` names, and is the project target `clone286`.
+runs the SDK's build, with Retrocore's own BIOS, with `bios` `ibm` IBM's for any speed, or with the 64 KB file that `biosImage` names, and is the project target `clone286`.
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
 `printer`, game controllers as its two joysticks, and a program or an 8086 source file, at `$10000`, or `$2000` with 64 KB, unless it says

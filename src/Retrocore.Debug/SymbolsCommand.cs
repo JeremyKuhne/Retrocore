@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 namespace Retrocore.Debug;
 
 /// <summary>
-///  Writes the symbol files of the Apple II, II Plus and IIe's ROMs from their sources: <c>--symbols folder</c>.
+///  Writes the symbol files of the Apple II, II Plus, IIe and IIc's ROMs from their sources: <c>--symbols folder</c>.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -30,6 +30,16 @@ internal static partial class SymbolsCommand
         (Apple2Model.IIPlus, "IIPlus", "Apple II Plus"),
         (Apple2Model.IIe, "Original", "original Apple IIe"),
         (Apple2Model.IIeEnhanced, "Enhanced", "Enhanced Apple IIe")
+    ];
+
+    // The IIc's ROM versions, newest first, each with the name its files have.
+    private static readonly (byte Version, string Variant)[] s_versions =
+    [
+        (5, "IIcPlus"),
+        (4, "IIc4"),
+        (3, "IIc3"),
+        (0, "IIc0"),
+        (0xFF, "IIc255")
     ];
 
     // The hand-written files of equates that the symbol files share with the sources.
@@ -110,10 +120,65 @@ internal static partial class SymbolsCommand
                 linked);
         }
 
+        WriteIIc(folder, linked);
         return 0;
     }
 
-    // Writes one file; the twins are other models' ROMs with the same names at the same addresses.
+    // Writes the files of the Apple IIc and IIc Plus's ROMs, by version. ROMs whose names are the same share the newest
+    // one's file.
+    private static void WriteIIc(string folder, HashSet<string> linked)
+    {
+        Dictionary<(string Part, int Origin, int Size, string Text), List<(string Variant, AssemblyResult Result)>> found = [];
+        foreach ((byte version, string variant) in s_versions)
+        {
+            (AssemblyResult firmware, AssemblyResult appleSoft, AssemblyResult monitor, AssemblyResult? second) = SdkModules.AssembleApple2c(version);
+            Add("Apple2cFirmware", firmware, SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, variant);
+            Add("AppleSoft", appleSoft, SdkModules.AppleSoftOrigin, SdkModules.AppleSoftSize, variant);
+            Add("Monitor", monitor, SdkModules.MonitorOrigin, SdkModules.MonitorSize, variant);
+            if (second is not null)
+            {
+                Add("Apple2cSecondBank", second, SdkModules.FirmwareOrigin, 0x10000 - SdkModules.FirmwareOrigin, variant);
+            }
+        }
+
+        foreach (((string part, int origin, int size, _), List<(string Variant, AssemblyResult Result)> roms) in found)
+        {
+            string name = part switch
+            {
+                "Apple2cFirmware" => "firmware",
+                "Apple2cSecondBank" => "second bank",
+                "AppleSoft" => "AppleSoft II",
+                _ => part
+            };
+
+            IEnumerable<string> versions = roms.Select(rom => rom.Variant == "IIcPlus" ? "5 (the IIc Plus)" : rom.Variant[3..]);
+            Write(
+                $"Apple IIc's {name}, ROM version {string.Join(" and ", versions)}",
+                roms[0].Result,
+                origin,
+                size,
+                Path.Join(folder, $"{part}.{roms[0].Variant}.asm"),
+                linked,
+                [.. roms.Skip(1).Select(rom => rom.Result)],
+                IsBanked(part));
+        }
+
+        static bool IsBanked(string part) => part is "Apple2cFirmware" or "Apple2cSecondBank";
+
+        void Add(string part, AssemblyResult result, int origin, int size, string variant)
+        {
+            (string, int, int, string) key = (part, origin, size, Text("", result, origin, size, linked, IsBanked(part)));
+            if (!found.TryGetValue(key, out List<(string Variant, AssemblyResult Result)>? roms))
+            {
+                found[key] = roms = [];
+            }
+
+            roms.Add((variant, result));
+        }
+    }
+
+    // Writes one file; the twins are other models' ROMs with the same names at the same addresses. Of a banked ROM, one of
+    // several at the same addresses, an equate there can be for another.
     private static void Write(
         string title,
         AssemblyResult result,
@@ -121,11 +186,22 @@ internal static partial class SymbolsCommand
         int size,
         string output,
         HashSet<string> linked,
-        AssemblyResult[]? twins = null)
+        AssemblyResult[]? twins = null,
+        bool banked = false)
     {
+        IEnumerable<string> roms = ((AssemblyResult[])[result, .. twins ?? []])
+            .Select(rom => $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n")
+            .Distinct();
 
+        File.WriteAllText(output, string.Concat(roms) + Text(title, result, origin, size, linked, banked));
+        Console.WriteLine(Path.GetFileName(output));
+    }
+
+    // A file's text after the lines that name its ROMs.
+    private static string Text(string title, AssemblyResult result, int origin, int size, HashSet<string> linked, bool banked)
+    {
         Dictionary<string, string[]> texts = [with(StringComparer.Ordinal)];
-        string[] Text(string path)
+        string[] Lines(string path)
         {
             if (!texts.TryGetValue(path, out string[]? lines)) { texts[path] = lines = SdkFiles.ReadAllLines(path); }
             return lines;
@@ -143,10 +219,14 @@ internal static partial class SymbolsCommand
         HashSet<string> known = [with(StringComparer.Ordinal)];
         HashSet<string> entries = [with(StringComparer.Ordinal)];
         HashSet<string> paths = [with(StringComparer.Ordinal)];
+        List<string> equates = [];
         bool shared = false;
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
-            if (symbol.Location is not { Path.Length: > 0 } location || !Identifier().IsMatch(symbol.Name))
+            // A build's own symbols, such as ROM_VERSION, have a path like <predefined>.
+            if (symbol.Location is not { Path.Length: > 0 } location
+                || location.Path.StartsWith('<')
+                || !Identifier().IsMatch(symbol.Name))
             {
                 continue;
             }
@@ -167,7 +247,7 @@ internal static partial class SymbolsCommand
                 continue;
             }
 
-            if (!location.Path.StartsWith('<')) { paths.Add(location.Path); }
+            paths.Add(location.Path);
             string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
             bool isLinked = linked.Contains(Tail(symbol.Name)) || linked.Contains(InFile(location.Path, plain));
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !s_historical.Contains(plain);
@@ -177,7 +257,7 @@ internal static partial class SymbolsCommand
                 continue;
             }
 
-            List<string> comment = Comment(Text(location.Path), location, result);
+            List<string> comment = Comment(Lines(location.Path), location, result);
             int separator = symbol.Name.LastIndexOf("::", StringComparison.Ordinal);
             bool inner = !symbol.IsConstant && separator >= 0 && labels.Contains(symbol.Name[..separator]);
             if (inner && !isLinked && !comment.Any(line => line.Contains("Also:", StringComparison.Ordinal)))
@@ -187,20 +267,29 @@ internal static partial class SymbolsCommand
 
             if (!known.Add(symbol.Name)) { continue; }
             kept.Add((symbol.Name, symbol.Value, isValue, comment));
+
+            // Apple2cFirmware/SecondBank.asm's names are places in the second bank itself.
+            bool isOwn = origin + size > SdkModules.AppleSoftOrigin && symbol.Name.StartsWith("SecondBank::", StringComparison.Ordinal);
+            if (banked && !isOwn && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
+            {
+                equates.Add(symbol.Name);
+            }
         }
 
         Dictionary<string, List<string>> scopeComments = [with(StringComparer.Ordinal)];
-        foreach (string path in paths) { ScopeComments(Text(path), path, result, scopeComments); }
+        foreach (string path in paths) { ScopeComments(Lines(path), path, result, scopeComments); }
 
         StringBuilder text = new();
-        foreach (AssemblyResult rom in (AssemblyResult[])[result, .. twins ?? []])
-        {
-            text.Append(CultureInfo.InvariantCulture, $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n");
-        }
-
         foreach ((int from, int to) in Data(result, origin, size))
         {
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
+        }
+
+        // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
+        // addresses, the IIc Plus's MIG is at some of them, and a table can have a name for its start less an index.
+        foreach (string name in equates.Order(StringComparer.Ordinal))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; equate: {name}\n");
         }
 
         text.Append(CultureInfo.InvariantCulture, $";; The names of {(title.StartsWith("Programmer", StringComparison.Ordinal) ? "" : "the ")}{title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");
@@ -252,8 +341,7 @@ internal static partial class SymbolsCommand
         }
 
         Close(scope);
-        File.WriteAllText(output, text.ToString());
-        Console.WriteLine($"{Path.GetFileName(output)}: {kept.Count} names, {kept.Count(item => item.Comment.Count > 0)} documented");
+        return text.ToString();
 
         void Close(string open)
         {
@@ -372,20 +460,36 @@ internal static partial class SymbolsCommand
     private static List<string> Comment(string[] lines, AssemblyLocation location, AssemblyResult result)
     {
         List<string> found = [];
+
+        string name = Defined(lines[location.Line]);
+
+        // How many whole conditional blocks the line is in, each between the definition and its comment.
+        int blocks = 0;
         for (int line = location.Line - 1; line >= 0; line--)
         {
             string text = lines[line].Trim();
+            if (text.StartsWith(".endif", StringComparison.OrdinalIgnoreCase)) { blocks++; }
+            if (blocks > 0 && text.StartsWith(".if", StringComparison.OrdinalIgnoreCase)) { blocks--; }
             if (text.StartsWith(";;", StringComparison.Ordinal))
             {
                 if (result.SkippedLines?.IsAssembled(location.Path, line) != false) { found.Insert(0, text); }
             }
-            else if (!Conditional().IsMatch(text))
+            else if (!Conditional().IsMatch(text)
+                && (blocks > 0
+                    || name.Length == 0
+                    || Defined(text) != name
+                    || result.SkippedLines?.IsAssembled(location.Path, line) != false))
             {
+                // The comment of a name that each branch of a condition defines is above them all, so its definitions in
+                // the other branches are passed over.
                 break;
             }
         }
 
         return found;
+
+        // The name a line starts with.
+        static string Defined(string text) => LineName().Match(text.Trim()).Value;
     }
 
     // A link to a name the file has stays; another becomes the name alone.
@@ -408,6 +512,9 @@ internal static partial class SymbolsCommand
     // The style's name for a location: PascalCase.
     [GeneratedRegex("^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$")]
     private static partial Regex LocationName();
+
+    [GeneratedRegex(@"^[A-Za-z_]\w*")]
+    private static partial Regex LineName();
 
     [GeneratedRegex(@"^\.(if\w*|else\w*|endif)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Conditional();

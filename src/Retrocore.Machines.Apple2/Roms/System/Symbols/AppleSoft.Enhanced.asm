@@ -66,6 +66,8 @@ LOW_RES_COLUMNS = 40
 ;; What a first coordinate must be below: it may be a column or a row.
 FIRST_COORDINATE_LIMIT = 48
 
+;; What a second coordinate must be below. The IIc takes a column there too, the second end of an `HLIN`. `HLIN` and
+;; `VLIN` check their rows after that, but `PLOT` and `SCRN(` let the IIc's rows through up to 79.
 SECOND_COORDINATE_LIMIT = 48
 
 ;; <InverseMask> for inverse text: bits 6 and 7 cleared.

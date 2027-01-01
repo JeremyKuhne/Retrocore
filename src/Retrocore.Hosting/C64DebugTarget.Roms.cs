@@ -44,10 +44,13 @@ internal sealed partial class C64DebugTarget : IRomHost
         bool isOld = args["roms"] is not (null or JsonObject) || !string.IsNullOrWhiteSpace(args.String("romDirectory"));
         if (isOld) { return null; }
         bool isOwn = sources is not null || SdkModules.DefaultDirectory is not null;
-        Func<string, byte[]> build = CommodoreSdkRoms.Builder(sdk, DosDirectory(sdk));
+        string? dos = DosDirectory(sdk);
+        Func<string, byte[]> build = CommodoreSdkRoms.Builder(sdk, dos);
         return new(LaunchRoms.Catalog(args), args.Object("roms"), [.. LaunchRoms.Places(args).Select(Source)]);
 
-        IRomSource Source(RomPlace place) => place.Path is { } path ? new RomFolderSource(path, RomScanner.BuiltIn) : new RomSdkSource(build, isOwn);
+        IRomSource Source(RomPlace place) => place.Path is { } path
+            ? new RomFolderSource(path, RomScanner.BuiltIn)
+            : new RomSdkSource(build, isOwn, name => CommodoreSdkRoms.HasSources(name, sdk, dos));
     }
 
     // The drives' DOS sources beside the 64's, as the SDK and the repository lay them out, or null when they aren't there.
@@ -92,7 +95,7 @@ internal sealed partial class C64DebugTarget : IRomHost
     private ISerialDrive AddLibraryDisk(RomSelector selector, string model, int address)
     {
         RomSelection chosen = selector.Select(IdOf(model), address);
-        if (!_mayMissRoms && chosen.Missing() is { } missing) { throw new MissingRomsException(missing); }
+        if (!_mayMissRoms) { LaunchRoms.Require(chosen); }
         ISerialDrive added = model == Cbm1581Drives.Model
             ? _machine.AddDisk(new Cbm1581Roms(chosen.Read("dos")), address)
             : _machine.AddDisk(new Cbm1541Roms(chosen.Read("c000"), chosen.Read("e000")), address);

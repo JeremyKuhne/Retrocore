@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   for in the machine's folder in the cache, the one its tests use, such as <c>&lt;cache&gt;/c64-roms/extract</c>,
 ///   where the cache is <c>RETROCORE_CACHE</c> or <c>~/Retrocore</c>: <c>auto</c> uses them when they load from it
 ///   and the SDK's build when they do not, as with a folder holding only some of a machine's sets, and <c>dumps</c>
-///   refuses the launch without them.
+///   refuses the launch without them. An SDK without the source of a machine's ROMs refuses it too, and says where to put
+///   the dumps.
 ///  </para>
 ///  <para>
 ///   The folders the user keeps for every machine (<see cref="WithFolders"/>) come after <c>romDirectory</c> and before
@@ -182,8 +183,21 @@ internal static class LaunchRoms
     internal static void Require(JsonObject args, RomSelection? roms)
     {
         if (roms is null) { return; }
-        if (!MayMiss(args) && roms.Missing() is { } missing) { throw new MissingRomsException(missing); }
+        if (!MayMiss(args)) { Require(roms); }
         Found(args);
+    }
+
+    /// <summary>
+    ///  Refuses a machine whose ROMs from the library are not all there, and says how to add them.
+    /// </summary>
+    /// <param name="roms">The ROMs.</param>
+    /// <exception cref="MissingRomsException">One is missing.</exception>
+    internal static void Require(RomSelection roms)
+    {
+        if (roms.Missing() is not { } missing) { return; }
+        throw new MissingRomsException(roms.IsSetGone
+            ? missing
+            : $"{missing} Put the files in a folder, and add it to the ROM library's places (ROMs in the Desktop's Settings) or name it with romDirectory.");
     }
 
     /// <summary>
@@ -215,7 +229,8 @@ internal static class LaunchRoms
     /// </param>
     /// <returns>The ROMs, and the dumps' folder, or null for the SDK's build.</returns>
     /// <exception cref="ArgumentException">
-    ///  <c>roms</c> is not one of its values, or the dumps it calls for are missing.
+    ///  <c>roms</c> is not one of its values, or the dumps it calls for are missing, or the SDK has no source to build them
+    ///  from either.
     /// </exception>
     internal static (TRoms Roms, string? Directory) Choose<TRoms>(
         JsonObject args,
@@ -232,7 +247,7 @@ internal static class LaunchRoms
             throw new ArgumentException("roms must be auto, sdk or dumps.");
         }
 
-        if (mode == "sdk") { return (build(), null); }
+        if (mode == "sdk") { return (Build(), null); }
 
         // A blank romDirectory, as ${env:RETROCORE_C64_ROMS} gives when it is not set, names no dumps.
         string? named = NonBlank(args.String("romDirectory"));
@@ -287,7 +302,62 @@ internal static class LaunchRoms
         return mode == "dumps"
             ? throw new MissingRomsException(
                 $"roms is dumps, but there are none: set romDirectory or {variable}, or put them in {cached}.")
-            : (build(), null);
+            : (Build(), null);
+
+        TRoms Build() => Built(args, variable, folder, build, load, cache);
+    }
+
+    /// <summary>
+    ///  Builds a machine's chips from the SDK's sources, and says where to put their dumps when the SDK lacks a source.
+    /// </summary>
+    /// <typeparam name="TRoms">The machine's ROMs.</typeparam>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="variable">The machine's variable, such as <c>RETROCORE_C64_ROMS</c>.</param>
+    /// <param name="folder">The machine's folder in the cache, or null when it has none.</param>
+    /// <param name="build">Builds the chips.</param>
+    /// <param name="load">
+    ///  Loads the dumps, as <see cref="Choose"/>'s does, whose message for a folder without them says what it needs; or null.
+    /// </param>
+    /// <param name="cache">The cache, or null for <see cref="BootMedia.CacheDirectory"/>.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="MissingRomsException">The SDK has no source of one.</exception>
+    internal static TRoms Built<TRoms>(
+        JsonObject args,
+        string variable,
+        string? folder,
+        Func<TRoms> build,
+        Func<string, TRoms>? load = null,
+        string? cache = null)
+    {
+        try
+        {
+            return build();
+        }
+        catch (MissingSourceException exception)
+        {
+            (string asked, string put) = args.String("roms") == "sdk" ? ("roms is sdk, but this", "Leave roms out, and put") : ("This", "Put");
+            string? cached = folder is null ? null : Cached(folder, cache);
+            throw new MissingRomsException(
+                $"{asked} copy of Retrocore has no source to build the machine's ROMs from ({exception.SdkName}). {put} their dumps in "
+                    + $"{(cached is null ? "" : $"{cached}, or in ")}a folder that romDirectory or {variable} names.{Needs(cached)}",
+                exception);
+        }
+
+        // What the loader says a folder lacks, such as the first chip and the set it is from. The program's folder stands for
+        // one that isn't there yet.
+        string Needs(string? cached)
+        {
+            try
+            {
+                load?.Invoke(Directory.Exists(cached) ? cached : AppContext.BaseDirectory);
+                return "";
+            }
+            catch (Exception exception) when (IsUnreadable(exception))
+            {
+                string needs = cached is null ? exception.Message : exception.Message.Replace(AppContext.BaseDirectory, cached, LaunchMedia.PathComparison);
+                return $" {needs}";
+            }
+        }
     }
 
     /// <summary>

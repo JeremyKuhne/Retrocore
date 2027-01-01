@@ -310,7 +310,7 @@ internal sealed partial class C64DebugTarget
             return C64SdkModules.BuildRoms(revision, sdk);
         }
         catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            when (exception is (IOException or UnauthorizedAccessException or InvalidDataException) and not MissingSourceException)
         {
             throw new ArgumentException(
                 $"The SDK's sources in {sdk} cannot build the 64's ROMs: {exception.Message}");

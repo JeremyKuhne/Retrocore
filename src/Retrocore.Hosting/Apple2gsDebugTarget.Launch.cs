@@ -117,7 +117,13 @@ internal sealed partial class Apple2gsDebugTarget
     {
         try
         {
-            ChooseRoms(args, Model(args.String("model")), build: () => new Apple2gsRomSet([], [], []));
+            Apple2gsRomVersion version = Model(args.String("model"));
+            ChooseRoms(args, version, build: () =>
+            {
+                Apple2gsRomSet.RequireSources(version, args.FullPath("sdkRoms"));
+                return new([], [], []);
+            });
+
             return null;
         }
         catch (MissingRomsException exception)

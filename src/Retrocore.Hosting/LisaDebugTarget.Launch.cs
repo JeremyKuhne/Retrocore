@@ -267,7 +267,7 @@ internal sealed partial class LisaDebugTarget
         string path = Path.Join(folder, file);
         if (!SdkFiles.Exists(path))
         {
-            throw new ArgumentException($"The Lisa's SDK source {file} is missing from {folder}: set sdkRoms or roms.");
+            throw SdkFiles.NoSource(path, $"The Lisa's SDK source {file} is missing from {folder}: set sdkRoms or roms.");
         }
 
         AssemblyResult result = AssembleChip(path, origin, size);

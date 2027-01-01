@@ -150,12 +150,12 @@ internal sealed partial class AtariDebugTarget
             args,
             RomVariable,
             RomFolder,
-            folder => xl ? LoadXlImage(folder, model, os) : LoadImage(folder, os),
+            Load,
             () => null);
 
-        byte[] image = dumps ?? (xl
-            ? AtariSdkModules.AssembleXlOs(sdk, os).Sections[0].Bytes.ToArray()
-            : AtariSdkModules.BuildImage(sdk, os));
+        byte[] image = dumps ?? LaunchRoms.Built(args, RomVariable, RomFolder, Build, Load);
+        byte[] Load(string folder) => xl ? LoadXlImage(folder, model, os) : LoadImage(folder, os);
+        byte[] Build() => xl ? AtariSdkModules.AssembleXlOs(sdk, os).Sections[0].Bytes.ToArray() : AtariSdkModules.BuildImage(sdk, os);
 
         // The drive's firmware is its own: found in the folders the dumps are looked for in, whatever roms says.
         byte[]? firmware = null;

@@ -54,6 +54,27 @@ public sealed class BootMediaTests
     }
 
     /// <summary>
+    ///  A file whose first bytes say what it is is found whatever follows them, as a disk with DOS on its first tracks and any
+    ///  files is; of several sets, the first that is there is taken.
+    /// </summary>
+    [TestMethod]
+    public void AFileIsFoundByItsStart()
+    {
+        byte[] disk = [1, 2, 3, 4, 5, 6, 7, 8];
+        BootMediaSet set = new("test", "the test's disk", "a test", "nowhere", Variable: null, "disks",
+            [new("disk.dsk", 8, Sha1(disk[..4]), Start: 4)]);
+
+        Write("other.dsk", [1, 2, 3, 0, 5, 6, 7, 8]);
+        Write("long.dsk", [.. disk, 9]);
+        BootMedia.Find(set, [_folder]).Should().BeNull();
+        BootMedia.Missing(set, [_folder]).Should().Contain($"disk.dsk (SHA-1 of its first 4 bytes {Sha1(disk[..4])})");
+        Write("mine.dsk", [1, 2, 3, 4, 0, 0, 0, 0]);
+        Dictionary<string, string> found = BootMedia.Find(set, [_folder]) ?? throw new AssertFailedException("The disk was not found.");
+        found["disk.dsk"].Should().Be(Path.Join(_folder, "mine.dsk"));
+        BootMedia.Catalog(SdkModules.SdkDirectory).SelectMany(media => media.Files).Should().OnlyContain(file => (file.Start ?? 0) < file.Size);
+    }
+
+    /// <summary>
     ///  A set's files are found by hash under other names in nested folders, past files of the same size that are not
     ///  theirs, and gathered under their usual names; with one missing the set is not found, and the message names
     ///  every file and where it was looked for.

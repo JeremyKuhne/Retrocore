@@ -22,6 +22,14 @@ internal static class RomSdkBuilds
         return name => (IsCommodore(name) ? commodore : apple)(name);
     }
 
+    /// <summary>
+    ///  Gets whether Retrocore's own SDK has the sources of one of them.
+    /// </summary>
+    /// <param name="name">What the ROM's entry names.</param>
+    /// <returns>Whether it can be built.</returns>
+    internal static bool HasSources(string name) =>
+        IsCommodore(name) ? CommodoreSdkRoms.HasSources(name) : Apple2DebugTarget.HasSources(name);
+
     private static bool IsCommodore(string name) => name.StartsWith("c64/", StringComparison.Ordinal)
         || name.StartsWith("c1541/", StringComparison.Ordinal)
         || name.StartsWith("c1581/", StringComparison.Ordinal);

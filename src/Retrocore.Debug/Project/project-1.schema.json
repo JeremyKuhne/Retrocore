@@ -304,7 +304,7 @@
         "bootImage": {
           "type": "string",
           "minLength": 1,
-          "description": "The folder of the boot media or device dumps the environment needs where they are not SDK sources, relative to the project's folder (${obj} is its obj/ folder), such as the 4040's ROMs a basic target's disk boots with, or ProDOS 2.4.3's disk a prodos target's disk is built from. They are found there by their hashes, then where the environment looks: for a basic target, the launch's romDirectory and the c4040 folder beside it, RETROCORE_PET_ROMS and RETROCORE_CACHE; for a prodos target, RETROCORE_CACHE; for an msdos target, RETROCORE_IBMPC_MEDIA or RETROCORE_TANDY1000_MEDIA, then RETROCORE_CACHE. An environment that boots from the SDK's sources alone takes none."
+          "description": "The folder of the boot media or device dumps the environment needs where they are not SDK sources, relative to the project's folder (${obj} is its obj/ folder), such as the 4040's ROMs a basic target's disk boots with, ProDOS 2.4.3's disk a prodos target's disk is built from, or the DOS 3.3 System Master or SOS 1.3 disk that a dos33 or sos target's disk takes its system from in place of the SDK's build. They are found there by their hashes, then where the environment looks: for a basic target, the launch's romDirectory and the c4040 folder beside it, RETROCORE_PET_ROMS and RETROCORE_CACHE; for a prodos or dos33 target, RETROCORE_CACHE; for a sos target, RETROCORE_APPLE3_DISKS, then RETROCORE_CACHE; for an msdos target, RETROCORE_IBMPC_MEDIA or RETROCORE_TANDY1000_MEDIA, then RETROCORE_CACHE. An environment that boots from the SDK's sources alone takes none."
         }
       }
     },

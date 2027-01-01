@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 
 /**
- * Starts the Release debug host, or the executable RETROCORE_DAP_HOST names, such as a native build from
+ * Starts the Release debug host, or what RETROCORE_DAP_HOST names: a .dll, or an executable, such as a native build from
  * dotnet publish src/Retrocore.Debug -c Release -r win-x64 -p:RetrocoreAot=true.
  * @param {string} root The repository root.
  * @returns The client: request(command, args), event(name, predicate?), events (unclaimed), fail(error), close(),
@@ -17,9 +17,9 @@ import { join } from "node:path";
  */
 export function startDap(root) {
     const host = process.env.RETROCORE_DAP_HOST;
-    const child = host
+    const child = host && !host.endsWith(".dll")
         ? spawn(host, [])
-        : spawn("dotnet", [join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll")]);
+        : spawn("dotnet", [host || join(root, "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll")]);
     let buffer = Buffer.alloc(64 * 1024);
     let start = 0;
     let end = 0;

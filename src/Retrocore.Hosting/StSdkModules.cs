@@ -199,7 +199,8 @@ internal static class StSdkModules
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The ROM.</returns>
-    /// <exception cref="ArgumentException">There is no source.</exception>
+    /// <exception cref="MissingSourceException">The SDK has no source.</exception>
+    /// <exception cref="ArgumentException">The folder that <paramref name="directory"/> names has none.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] BuildBootRom(string? directory) =>
         Build(SourcePath(directory, BootRomSource), AssembleBootRom, "the boot ROM");
@@ -210,7 +211,8 @@ internal static class StSdkModules
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <param name="version">One of <see cref="TosVersions"/>.</param>
     /// <returns>The ROM.</returns>
-    /// <exception cref="ArgumentException">There is no source.</exception>
+    /// <exception cref="MissingSourceException">The SDK has no source.</exception>
+    /// <exception cref="ArgumentException">The folder that <paramref name="directory"/> names has none.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] BuildTos(string? directory, string version) =>
         Build(SourcePath(directory, TosSource), path => AssembleTos(path, version), $"TOS {version}");
@@ -220,7 +222,8 @@ internal static class StSdkModules
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the one beside the host.</param>
     /// <returns>The ROM.</returns>
-    /// <exception cref="ArgumentException">There is no source.</exception>
+    /// <exception cref="MissingSourceException">The SDK has no source.</exception>
+    /// <exception cref="ArgumentException">The folder that <paramref name="directory"/> names has none.</exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] BuildKeyboard(string? directory) =>
         Build(SourcePath(directory, KeyboardSource), AssembleKeyboard, "the keyboard's ROM");
@@ -228,7 +231,7 @@ internal static class StSdkModules
     private static byte[] Build(string path, Func<string, AssemblyResult> assemble, string rom) =>
         SdkFiles.Exists(path)
             ? assemble(path).Sections[0].Bytes.ToArray()
-            : throw new ArgumentException($"There is no {path} to build {rom} from.");
+            : throw SdkFiles.NoSource(path, $"There is no {path} to build {rom} from.");
 
     /// <summary>
     ///  Adds the names and lines of the machine's system ROM to a session's debug information, from the user's source, the

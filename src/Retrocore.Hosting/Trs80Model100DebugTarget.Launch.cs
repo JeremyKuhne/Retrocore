@@ -239,7 +239,7 @@ internal sealed partial class Trs80Model100DebugTarget
         string source = Path.Join(Trs80Model100SdkModules.SourceDirectory(args.FullPath("sdkRoms")), Trs80Model100SdkModules.Source);
         if (!SdkFiles.Exists(source))
         {
-            throw new ArgumentException($"The SDK's Model 100 ROM source {source} is missing.");
+            throw SdkFiles.NoSource(source, $"The SDK's Model 100 ROM source {source} is missing.");
         }
 
         return Trs80Model100SdkModules.Assemble(source, model).Sections[0].Bytes.ToArray();

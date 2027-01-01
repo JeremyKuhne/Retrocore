@@ -67,7 +67,7 @@ internal sealed partial class Apple2DebugTarget : IRomHost
         Func<string, byte[]> build = SdkRomBuilder(sdk, basicSource, launchSources);
         return new(LaunchRoms.Catalog(args), args.Object("roms"), [.. LaunchRoms.Places(args).Select(Source)]);
 
-        IRomSource Source(RomPlace place) => place.Path is { } path ? new RomFolderSource(path, RomScanner.BuiltIn) : new RomSdkSource(build, isOwn);
+        IRomSource Source(RomPlace place) => place.Path is { } path ? new RomFolderSource(path, RomScanner.BuiltIn) : new RomSdkSource(build, isOwn, name => HasSources(name, sdk, basicSource));
     }
 
     /// <summary>
@@ -107,6 +107,25 @@ internal sealed partial class Apple2DebugTarget : IRomHost
                 _ => board.Characters.ToArray(),
             };
         }
+    }
+
+    /// <summary>
+    ///  Gets whether the SDK has the sources of one of the library's ROMs: <c>sdk/RomSources.props</c> can leave them out.
+    /// </summary>
+    /// <param name="name">The name the ROM's entry has, such as <c>apple2-iie-enhanced/ef</c>.</param>
+    /// <param name="sdk">The folder of ROM sources, or null for the SDK's own.</param>
+    /// <param name="basicSource">Which AppleSoft source is used.</param>
+    /// <returns>Whether it has all that the ROM's board is built from.</returns>
+    internal static bool HasSources(string name, string? sdk = null, BasicSourceKind basicSource = BasicSourceKind.Native)
+    {
+        if (name.StartsWith(DiskIIRoms, StringComparison.Ordinal))
+        {
+            int sectors = name[..name.IndexOf('/')].EndsWith("13", StringComparison.Ordinal) ? 13 : 16;
+            return SdkFiles.Exists(SdkModules.DiskIIChipPath(sectors, name.EndsWith("/p5", StringComparison.Ordinal), sdk));
+        }
+
+        Apple2Model model = name.StartsWith($"{RomsOf(Apple2Model.IIeEnhanced)}/", StringComparison.Ordinal) ? Apple2Model.IIeEnhanced : Apple2Model.IIe;
+        return SdkModules.IIePaths(model, sdk, basicSource).All(SdkFiles.Exists);
     }
 
     private static string RomsOf(Apple2Model model) => model == Apple2Model.IIeEnhanced ? "apple2-iie-enhanced" : "apple2-iie";

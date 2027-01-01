@@ -303,12 +303,22 @@ internal sealed partial class StDebugTarget
         string? sources = args.FullPath("sdkRoms");
         if (rom is null && keyboard is null)
         {
-            byte[][] built = ParallelRomBuild.InOrder(BuildSystem, () => StSdkModules.BuildKeyboard(sources));
+            byte[][] built = LaunchRoms.Built(
+                args,
+                RomVariable,
+                RomFolder,
+                () => ParallelRomBuild.InOrder(BuildSystem, () => StSdkModules.BuildKeyboard(sources)),
+                Load<byte[][]>);
+
             return (built[0], built[1]);
         }
 
-        rom ??= BuildSystem();
-        return (rom, keyboard ?? StSdkModules.BuildKeyboard(sources));
+        rom ??= LaunchRoms.Built(args, RomVariable, RomFolder, BuildSystem, Load<byte[]>);
+        keyboard ??= LaunchRoms.Built(args, RomVariable, RomFolder, () => StSdkModules.BuildKeyboard(sources), Load<byte[]>);
+        return (rom, keyboard);
+
+        // Only says what is needed, as the dumps were looked for above.
+        T Load<T>(string directory) => throw new ArgumentException($"romDirectory needs {Needed(model)}.");
 
         byte[] BuildSystem() => tos == BootRom ? StSdkModules.BuildBootRom(sources) : StSdkModules.BuildTos(sources, tos);
     }

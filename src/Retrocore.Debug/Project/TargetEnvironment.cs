@@ -96,8 +96,8 @@ internal abstract class TargetEnvironment
     }
 
     /// <summary>
-    ///  Gets whether the environment boots from media that is not an SDK source, which a target's <c>bootImage</c> can
-    ///  name.
+    ///  Gets whether the environment can boot from media that is not an SDK source, which a target's <c>bootImage</c>
+    ///  names.
     /// </summary>
     internal virtual bool TakesBootImage => false;
 

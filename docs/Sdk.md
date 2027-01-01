@@ -144,7 +144,8 @@ those don't build yet.
 machines. A project cannot target a machine whose CPU lacks its instructions, and a `.cpu` in a source that names a CPU
 the target lacks is an error.
 
-**Boot media.** DOS 3.3, SOS, DFS and the ROM environments boot from the SDK's own sources. ProDOS, CP/M, the TRS-80
+**Boot media.** DOS 3.3, SOS, DFS and the ROM environments boot from the SDK's own sources, or DOS 3.3 and SOS from the
+user's own disk, when `bootImage` names its folder or Retrocore has no source of them. ProDOS, CP/M, the TRS-80
 DOSes and PC DOS or MS-DOS are the user's own disks, which the build and a launch find by their hashes, in the target's
 `bootImage` and `RETROCORE_CACHE` among other places ([boot media](../sdk/1/README.md#environments)).
 

@@ -389,6 +389,35 @@ using Vic20DebugTarget target = Vic20DebugTarget.Launch(new() { ["roms"] = "sdk"
         models.OrderBy(other => RomSymbolSet.Order(other, "C64R2")).First().Should().Be("C64R3");
     }
 
+    /// <summary>
+    ///  With its sources here, a PET debugs against them, the MACRO-10 listing of BASIC too, and no symbol file's listing.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="basicSource">The listing of BASIC.</param>
+    /// <param name="file">The file of BASIC's source.</param>
+    [TestMethod]
+    [DataRow("pet2001", "native", "Basic1.asm")]
+    [DataRow("pet2001", "macro10", "m6502.asm")]
+    [DataRow("pet2001-basic2", "native", "Basic2.asm")]
+    [DataRow("pet2001-basic2", "macro10", "m6502.asm")]
+    [DataRow("pet4032", "native", "Basic4.asm")]
+    [DataRow("pet4032", "macro10", "m6502.asm")]
+    public void APetsSourcesComeFirst(string model, string basicSource, string file)
+    {
+        using PetDebugTarget target = PetDebugTarget.Launch(new()
+        {
+            ["roms"] = "sdk",
+            ["model"] = model,
+            ["basicSource"] = basicSource
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        string[] files = [.. Files(debug)];
+        files.Should().NotContain(path => RomListing.Is(path));
+        files.Select(path => Path.GetFileName(path)).Should().Contain([file, $"Editor{PetSdkModules.Version(target.Machine.Model)}.asm"]);
+    }
+
     private static bool IsSymbols(string path) => Path.GetFileName(Path.GetDirectoryName(path)) == "Symbols";
 
     // The symbol files under a folder, by their paths in it.

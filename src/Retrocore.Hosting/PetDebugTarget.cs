@@ -357,8 +357,8 @@ internal sealed partial class PetDebugTarget
             PetRoms.Base);
     }
 
-    // $9000-$FFFF with zeros for the I/O, the empty sockets below BASIC and, in the chip that BASIC and the editor share,
-    // the other's bytes that are before the end of the part.
+    // $9000-$FFFF with zeros for the I/O, the empty sockets below BASIC and, in the editor's chip, what is not the part's:
+    // BASIC has the chip's start in BASIC 1 and 2, and a patch near its end in BASIC 1.
     private byte[] RomImage(string part)
     {
         const int IoEnd = 0xF000;
@@ -371,11 +371,13 @@ internal sealed partial class PetDebugTarget
 
         int editor = PetSdkModules.EditorStart(_machine.Model);
         if (part == "Editor") { Clear(PetSdkModules.EditorOrigin, editor); }
-        if (PetSdkModules.Version(_machine.Model) == 1)
+        bool isBasic1 = PetSdkModules.Version(_machine.Model) == 1;
+        if (part == "Basic")
         {
-            if (part == "Basic") { Clear(editor, PetSdkModules.Basic1Patch); }
-            if (part == "Editor") { Clear(PetSdkModules.Basic1Patch, PetSdkModules.Basic1PatchEnd); }
+            Clear(editor, isBasic1 ? PetSdkModules.Basic1Patch : PetSdkModules.EditorOrigin + PetSdkModules.EditorSize);
         }
+
+        if (isBasic1 && part == "Editor") { Clear(PetSdkModules.Basic1Patch, PetSdkModules.Basic1PatchEnd); }
 
         return image;
 

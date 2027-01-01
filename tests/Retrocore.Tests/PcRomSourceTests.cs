@@ -12,7 +12,7 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's sources for the IBM PC, the PC XT, the PC AT, the PCjr and two hard disk cards assemble to their ROMs, and the debugger
+///  The SDK's sources for the IBM PC, the PC XT, the PC AT, the PCjr and three hard disk cards assemble to their ROMs, and the debugger
 ///  shows a BIOS's and Cassette BASIC's where the machine runs them.
 /// </summary>
 /// <remarks>
@@ -42,6 +42,28 @@ public sealed class PcRomSourceTests
         AssemblySection section = PcSdkModules.AssembleBios(Inputs, version).Sections[0];
         section.Origin.Should().Be(0xF_E000);
         Check(section, PcRoms.BiosSize, hash);
+    }
+
+    /// <summary>
+    ///  Each version of the PC XT's BIOS of 1986 assembles to its ROMs' 64K, but for Cassette BASIC's 32K, and the bytes' sum is 0 with
+    ///  that in its place.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hash">The SHA-256 of the ROMs' first 24K and last 8K.</param>
+    [TestMethod]
+    [DataRow(1, "3601C44D8AEFFE594F161B115AC5B8599A91DA0599AB43402AE30C35257C44C7")]
+    [DataRow(2, "EB8701AC937694051F6A369705BA1272CE5755CE63ED77321F3CA08060FF6BF7")]
+    public void TheXtsBiosOf1986MatchesItsRoms(int version, string hash)
+    {
+        AssemblySection section = PcSdkModules.AssembleXtBios1986(Inputs, version).Sections[0];
+        section.Origin.Should().Be(0xF_0000);
+        section.Bytes.Length.Should().Be(PcRoms.XtBiosSize);
+        byte[] system = section.Bytes.ToArray();
+        Convert.ToHexString(SHA256.HashData(WithoutBasic(system))).Should().Be(hash);
+        PcSdkModules.AssembleBasic(Inputs).Sections[0].Bytes.CopyTo(system.AsMemory(0x6000));
+        byte sum = 0;
+        foreach (byte value in system) { sum += value; }
+        sum.Should().Be(0);
     }
 
     /// <summary>
@@ -172,17 +194,30 @@ public sealed class PcRomSourceTests
         built.Bios.Length.Should().Be(PcRoms.XtBiosSize);
         Hash(built.Bios.Span).Should().Be("4BE76C7388B7FC86354A9BD920C4F0AB44D2CC1CE3AAAC30A20498BC4BEC9A97");
         built.FixedDisk.ToArray().Should().Equal(section.Bytes.ToArray());
+
+        // The XT of 1986 has Cassette BASIC in the middle of its BIOS, and the adapter's 4K twice.
+        section = PcSdkModules.AssembleFixedDisk1985(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_8000);
+        Check(section, XtFixedDiskAdapter.RomSize / 2, "1C8836FD04E833B353A9214527576A63282891CE0C10745DC5EE91D322FDFB27");
+        built = PcSdkModules.BuildXt(Inputs, hasFixedDisks: true, is1986: true);
+        Hash(built.Bios.Span).Should().Be("8C46D7F9043A44E1DCC8D38F53B6E485FD497BBED1DADE9C917073831F41B74E");
+        built.FixedDisk.ToArray().Should().Equal([.. section.Bytes.ToArray(), .. section.Bytes.ToArray()]);
     }
 
     /// <summary>
     ///  The debugger shows the lines of the sources of a PC XT's BIOS, Cassette BASIC and fixed disk adapter.
     /// </summary>
+    /// <param name="year">The year of its BIOS.</param>
+    /// <param name="files">The files of a place in each.</param>
     [TestMethod]
-    public void TheDebuggerShowsThePcXtsSources()
+    [DataRow(1982, new[] { "StartupXt.asm", "Initialize.asm", "Install.asm" })]
+    [DataRow(1986, new[] { "Startup.asm", "Initialize.asm", "Install.asm" })]
+    public void TheDebuggerShowsThePcXtsSources(int year, string[] files)
     {
         using PcDebugTarget target = PcDebugTarget.Launch(new()
         {
             ["model"] = "5160",
+            ["biosYear"] = year,
             ["roms"] = "sdk",
             ["sdkRoms"] = Inputs,
             ["hardDiskCard"] = true,
@@ -193,8 +228,8 @@ public sealed class PcRomSourceTests
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
         debug.Modules.Should().HaveCount(3);
-        (uint Address, string File)[] places = [(0xF_E05B, "StartupXt.asm"), (0xF_DE92, "Initialize.asm"), (0xC_8003, "Install.asm")];
-        places.Select(place => File(place.Address)).Should().Equal(places.Select(place => place.File));
+        uint[] places = [0xF_E05B, 0xF_DE92, 0xC_8003];
+        places.Select(File).Should().Equal(files);
 
         string? File(uint address) => debug.Modules
             .Select(module => module.Position(target, address))

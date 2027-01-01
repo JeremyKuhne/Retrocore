@@ -46,7 +46,7 @@ internal readonly record struct PcSwitches(byte First, byte Second)
                 $"An IBM PC has 16K, 32K, 48K, or 64K to 640K in steps of 32K, not {ram}K.");
         }
 
-        int drives = options.DriveCount;
+        int drives = options.Drives.Count;
         if (drives > 4 || drives < (isXt ? 1 : 0))
         {
             throw new ArgumentOutOfRangeException(

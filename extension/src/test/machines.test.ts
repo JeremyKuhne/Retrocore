@@ -466,7 +466,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5150" })?.id, "ibmpc", "the 5150, named");
     const xt = machineById("ibmpcxt");
     assert.deepEqual([xt?.diskFormats, xt?.tapeFormats], [pc?.diskFormats, []], "the PC XT has no cassette port");
-    assert.deepEqual(xt?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(xt?.choices.map(choice => [choice.option, choice.default]), [["biosYear", 1982], ["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5160" })?.id, "ibmpcxt");
     const at = machineById("ibmpcat");
     assert.deepEqual(at?.diskFormats, pc?.diskFormats);

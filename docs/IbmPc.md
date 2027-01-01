@@ -34,8 +34,8 @@ adapter's ROM, which the EGA and the VGA have.
 
 Without its source a ROM has its names and documentation from a symbol file in
 [`Roms/Symbols`](../src/Retrocore.Machines.Pc/Roms/Symbols), and the debugger stops in a listing that it writes from the
-installed ROM. There are files for every version of the PC's, the XT's of 1982 and [the AT's](IbmPcAt.md) BIOS and of
-Cassette BASIC, and for [the PCjr's](Pcjr.md) BIOS, the EGA's, the VGA's, the XT's fixed disk adapter's and the Tandy's hard disk card's. Versions whose names are the same share a
+installed ROM. There are files for every version of the PC's, the XT's and [the AT's](IbmPcAt.md) BIOS and of
+Cassette BASIC, and for [the PCjr's](Pcjr.md) BIOS, the EGA's, the VGA's, the XT's two fixed disk adapters' and the Tandy's hard disk card's. Versions whose names are the same share a
 file. Your own source goes in `Sdk\Roms\Pc` in Retrocore's data folder, at its path in the SDK, such as
 `Bios\PcBios.asm`, and comes before the SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how
 these files and the listing work.
@@ -58,7 +58,7 @@ In a listing, a name with `- ROM_BASE` is the offset of that place in the ROM's 
 | `vgaMonitor` | The VGA's: `color` (the default), such as IBM's 8513, or `monochrome`, such as the 8503, which shows 64 grays |
 | `screen` | With a CGA, `color` is an RGB monitor, `composite` a composite one and `tv` a television. Every display can be `white`, `green` or `amber` |
 | `printer` | [The printer](Printers.md) on the parallel port, such as `mx80`, or `none` (the default) |
-| `floppyDrives` | `none`, or one to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks |
+| `floppyDrives` | `none`, or one to four drives, such as `360,360`, or `360,720` with [a 3½-inch one](#disks). `auto`, the default, is two of 360K, or as many as the disks |
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
 | `cassette` | A `.wav` recording in [the recorder](#the-cassette), with PLAY down |
@@ -136,14 +136,26 @@ true of it. It takes the PC's launch options, but for these:
 | Option | On the PC XT |
 | --- | --- |
 | `ramKilobytes` | 128, 192, or 256 to 640 (the default) in steps of 32 |
-| `floppyDrives` | One to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks. Its switches have no place for none |
+| `biosYear` | `1982` (the default), or `1986` for [the XT of that year](#the-pc-xt-of-1986) |
+| `floppyDrives` | One to four drives, such as `360,720`. `auto`, the default, is two, or as many as the disks. Its switches have no place for none |
 | `hardDisks` | Images for hard disks C and D, which bring the fixed disk adapter |
 | `hardDiskCard` | `true` fits the adapter without an image, and `false` leaves it out. The default is whether there are `hardDisks` |
 | `cassette`, `fastCassette` | Not here, as an XT has no cassette port |
-| `bootSeconds` | 5 seconds, 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter |
+| `bootSeconds` | 5 seconds, 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter; with `biosYear` 1986, 10.5, 12.5, 12 and 3.5 more |
 
 The BIOS counts the memory on the screen as it tests it. With nothing to start from it goes to Cassette BASIC, which has
 no cassette to save to.
+
+### The PC XT of 1986
+
+`biosYear` `1986` is the last XT, which IBM sold with a new BIOS, 101 keys and 3½-inch drives:
+
+- **The BIOS** of May 9, 1986. It knows 720K drives and the new keyboard, and has most of the services of the PC AT's.
+- **The 101-key keyboard**, with F11 and F12, a second Ctrl, Alt and Enter, and keys of their own for the cursor, which
+  stay cursor keys with Num Lock on. A program reads F11 and F12 by `INT 16h`'s functions `10h` and `11h`. VS Code has no
+  buttons for those two, and the Desktop has the keys.
+- **720K drives**: a disk of 80 tracks gets one, unless `floppyDrives` says otherwise. PC DOS knows such disks from 3.20 on.
+- **The fixed disk adapter's BIOS** of October 28, 1985, whose drives are of 10 and 20 MB.
 
 ### Its ROMs
 
@@ -157,9 +169,13 @@ display adapter's:
 | --- | --- | --- |
 | BIOS of November 8, 1982, with Cassette BASIC | `ibm5160`, MAME's set | `5000027.u19` and `1501512.u18` |
 | The fixed disk adapter's BIOS of August 16, 1982, for a machine with one | `ibm_xebec` | `IBM_XEBEC_5000059_1982.BIN` |
+| With `biosYear` 1986, the BIOS of May 9, 1986, with Cassette BASIC | `ibm5160`, MAME's set | `68x4370.u19` and `62x0890.u18` |
+| With `biosYear` 1986, the adapter's BIOS of October 28, 1985 | `ibm_xebec` | `IBM_XEBEC_62X0822_1985.BIN` |
 
-The sources also build the XT's first BIOS, of August 16, 1982 (`VERSION` 4), whose dump is `5000026.u18`. A launch doesn't
-look for it, nor for the BIOSes of 1986.
+Those of 1986 have sources too, [`XtBios.asm`](../src/Retrocore.Machines.Pc/Roms/XtBios/XtBios.asm) and
+[`FixedDiskBios1985.asm`](../src/Retrocore.Machines.Pc/Roms/FixedDisk1985/FixedDiskBios1985.asm). The sources also build the
+XT's first BIOS, of August 16, 1982 (`PcBios.asm` with `VERSION` 4), whose dump is `5000026.u18`, and the one of January 10,
+1986 (`XtBios.asm` with `VERSION` 1). A launch doesn't look for these two.
 
 ### Hard disks
 
@@ -175,10 +191,19 @@ the sectors for:
 | 306 | 6 | 16.0 MB | 16 MB |
 | 375 | 8 | 26.1 MB | 26 MB |
 
+With `biosYear` 1986 the four are others:
+
+| Cylinders | Heads | Size | New disk |
+| --- | --- | --- | --- |
+| 306 | 4 | 10.7 MB | 10 MB |
+| 612 | 4 | 21.3 MB | |
+| 615 | 4 | 21.4 MB, the drive that this XT came with | 20 MB |
+| 306 | 8 | 21.3 MB, taken as 612 cylinders and 4 heads | |
+
 A new disk has nothing on it. PC DOS 2.00 or later makes it one that starts the machine: start from the DOS disk, run
 `FDISK` and take its first choice, and after the restart `FORMAT C: /S`. Then take the diskette out. A disk that is
-inserted while the machine runs is there after the next start. `media partition create` with `pc-xt` makes a table for
-these drives, and the image explorer and `media ls` read [a partition's](DiskImages.md#a-hard-disks-partitions) files.
+inserted while the machine runs is there after the next start. `media partition create` makes a
+table for new disks of these with `pc`, and for the drives of the adapter of 1982 with `pc-xt`, and the image explorer and `media ls` read [a partition's](DiskImages.md#a-hard-disks-partitions) files.
 
 An adapter without a first disk is a fault to its BIOS, as an unplugged drive was: the XT shows `1701`, asks for F1, and
 then starts from a diskette or in BASIC.
@@ -196,14 +221,16 @@ What differs from the PC's, from the schematics of the XT's own manual:
   card and [the Tandy 1000's](Tandy1000.md#hard-disks), which takes the same commands; its ROM says which.
 
 On an XT, and not on a PC, a DMA cycle can start during the 8088's halt cycle. Here it waits that out on both. The expansion
-unit, the 5161, and the 101-key keyboard of 1986 are left out.
+unit, the 5161, is left out.
 
 ## Disks
 
-The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `.img` and `.ima` files hold the
+The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `720` in `floppyDrives` is a 3½-inch one
+of 80 tracks, for 720K disks. Only [the BIOS of 1986](#the-pc-xt-of-1986) knows what it is: with the others DOS uses it for
+40 of its tracks until a driver says more, such as PC DOS 3.20's `DRIVER.SYS`. `.img` and `.ima` files hold the
 disk's sectors in order. The drives read IMD, Teledisk, DMK, HFE and flux captures too, and
 [DiskImages.md](DiskImages.md) says what each saves as. The Desktop makes new disks, and so does `media new` as `msdos`,
-`msdos-160`, `msdos-180` and `msdos-320`. They hold files but don't start the machine: DOS's own `FORMAT /S` makes one
+`msdos-160`, `msdos-180`, `msdos-320` and, for a 3½-inch drive, `msdos-720`. They hold files but don't start the machine: DOS's own `FORMAT /S` makes one
 that does.
 
 ## The cassette
@@ -223,14 +250,17 @@ makes of it, which has been tried only with the PC's own recordings.
 ## The keyboard and joysticks
 
 The screen's keys are the PC's, held while they are down, by their place on a United States keyboard. The PC has the
-cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, where Num Lock makes them digits.
+cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, where Num Lock makes them digits. [The PC XT of 1986](#the-pc-xt-of-1986) has them beside it too.
 
 | Keys | What they do |
 | --- | --- |
-| Ctrl+Pause or Ctrl+Scroll Lock | Break, which stops a program |
-| Ctrl+Num Lock | Pause |
-| Shift+Print Screen, or Shift+`*` on the keypad | PrtSc |
+| Ctrl+Pause, or with 83 keys Ctrl+Scroll Lock too | Break, which stops a program |
+| Ctrl+Num Lock, or with 101 keys only the Pause key | Pause |
+| Shift+Print Screen, or with 83 keys Shift+`*` on the keypad | PrtSc |
 | F1 to F10, or VS Code's buttons | F1 to F10 |
+
+The BIOS of 1986 takes its keyboard for one of 101 keys only once it has sent a key that the other doesn't have, other
+than F11 and F12, as the keyboard answers the reset as IBM's manual says and not as the BIOS expects. Until then the 83 keys' combinations work too.
 
 Text that is pasted, or typed through the debugger, takes the key and shift that make each character, and waits
 while the BIOS's buffer of 15 characters is full.

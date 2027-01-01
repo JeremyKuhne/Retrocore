@@ -45,7 +45,13 @@ internal static partial class SymbolsCommand
             _ => "IBM Fixed Disk Adapter's BIOS",
             [("PcCard", PcSdkModules.AssembleFixedDisk(roms))]);
 
-        // These two have Cassette BASIC in them, which has files of its own.
+        WriteRom(
+            writer,
+            "FixedDiskBios1985",
+            _ => "IBM Fixed Disk Adapter's BIOS of 1985",
+            [("PcCard", PcSdkModules.AssembleFixedDisk1985(roms))]);
+
+        // These have Cassette BASIC in them, which has files of its own.
         SymbolFileWriter around = new(folder, roms) { HasGaps = true, OtherGaps = [PcSdkModules.BasicAddresses] };
         WriteRom(
             around,
@@ -59,6 +65,12 @@ internal static partial class SymbolsCommand
             _ => "PC AT's BIOS of November 15, 1985 for a clone of any speed",
             [("AtClone", PcSdkModules.AssembleAtBios(roms, anySpeed: true))]);
 
+        WriteRom(
+            around,
+            "XtBios",
+            variants => $"IBM PC XT's BIOS of {string.Join(" and ", variants.Select(DateOf))}",
+            [("Xt4", PcSdkModules.AssembleXtBios1986(roms)), ("Xt3", PcSdkModules.AssembleXtBios1986(roms, 1))]);
+
         WriteRom(around, "PcjrBios", _ => "IBM PCjr's BIOS", [("Pcjr", PcSdkModules.AssemblePcjrBios(roms))]);
 
         static string DateOf(string variant) => variant switch
@@ -68,6 +80,8 @@ internal static partial class SymbolsCommand
             "Pc3" => "October 27, 1982",
             "Xt1" => "August 16, 1982",
             "Xt2" => "November 8, 1982",
+            "Xt3" => "January 10, 1986",
+            "Xt4" => "May 9, 1986",
             "At1" => "January 10, 1984",
             "At2" => "June 10, 1985",
             _ => "November 15, 1985"

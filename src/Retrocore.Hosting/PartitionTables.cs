@@ -62,7 +62,7 @@ internal static class PartitionTables
         PartitionMachine.Macintosh => ("Macintosh", "Apple's partition map, with the driver that starts a Macintosh from a SCSI disk."),
         PartitionMachine.AppleII => ("Apple II or IIGS", "Apple's partition map, for the Apple II SCSI Card, which needs no driver."),
         PartitionMachine.IbmPcAt => ("IBM PC AT", "A master boot record, as FDISK makes it, for the cylinders and heads of the AT BIOS's drive of the disk's size."),
-        PartitionMachine.IbmPcXt => ("IBM PC XT", "A master boot record, as FDISK makes it, for the cylinders and heads of IBM's fixed disk adapter's drive of the disk's size."),
+        PartitionMachine.IbmPcXt => ("IBM PC XT", "A master boot record, as FDISK makes it, for the cylinders and heads of the disk's size on IBM's fixed disk adapter of 1982. A new disk for a PC XT of 1986 takes the PC AT's."),
         PartitionMachine.Tandy1000 => ("Tandy 1000", "A master boot record, as FDISK makes it, for the cylinders and heads of the hard disk card's drive of the disk's size."),
         _ => ("Atari ST", "A root sector, as Atari's own programs make it.")
     };

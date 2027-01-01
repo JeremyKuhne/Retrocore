@@ -625,7 +625,7 @@ nothing.
 
 | `media partition …` | What it does |
 | --- | --- |
-| `create <image> apple`, `atari`, `pc`, `pc-xt` or `tandy1000` | Puts an empty table on a disk: `pc` for an IBM PC AT's drive, `pc-xt` for [an IBM PC XT's](IbmPc.md#hard-disks), and `tandy1000` for [a Tandy 1000's](Tandy1000.md#hard-disks), which are other drives. One with a table or a volume takes `--overwrite`. |
+| `create <image> apple`, `atari`, `pc`, `pc-xt` or `tandy1000` | Puts an empty table on a disk: `pc` for the drive of an IBM PC AT or a PC XT of 1986, `pc-xt` for [an earlier PC XT's](IbmPc.md#hard-disks), and `tandy1000` for [a Tandy 1000's](Tandy1000.md#hard-disks), which are other drives. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
 | `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name, and a PC's none until DOS's `LABEL` gives it one. |

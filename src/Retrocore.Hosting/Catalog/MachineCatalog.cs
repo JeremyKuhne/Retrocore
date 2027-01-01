@@ -574,6 +574,12 @@ internal static class MachineCatalog
         new("VGA", "vga", "PS/2 Display Adapter in a slot: 256 colors at 320x200 and 16 at 640x480"),
     ], "tandy");
 
+    private static readonly MachineChoice s_xtBios = new("biosYear", "BIOS",
+    [
+        new("1982", 1982, "IBM's of November 8, 1982, with the keyboard of 83 keys"),
+        new("1986", 1986, "IBM's of May 9, 1986, with the keyboard of 101 keys and 720K diskettes"),
+    ], 1982);
+
     private static readonly MachineChoice s_xtRam = new("ramKilobytes", "Memory",
     [
         new("640 KB", 640, "The most it takes"),
@@ -586,13 +592,14 @@ internal static class MachineCatalog
     [
         new("Two", "auto", "360K each"),
         new("One", "360", "360K, as it shipped"),
+        new("5.25-inch and 3.5-inch", "360,720", "A is a 360K drive and B a 720K one, which the BIOS of 1986 knows"),
         new("Four", "360,360,360,360", "360K each, two of them outside the machine"),
     ], "auto");
 
     private static readonly MachineChoice s_xtHardDisk = new("hardDiskCard", "Hard disk card",
     [
         new("None", Value: false),
-        new("IBM Fixed Disk Adapter", Value: true, "Two hard disks of 5 to 26 MB. Without a first one it starts with error 1701, and F1 goes on"),
+        new("IBM Fixed Disk Adapter", Value: true, "Two hard disks of 5 to 26 MB, or with the BIOS of 1986 10 and 20 MB. Without a first one it starts with error 1701, and F1 goes on"),
     ], Default: false);
 
     private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
@@ -1624,7 +1631,7 @@ internal static class MachineCatalog
         new("ibmpcxt", "IBM PC XT",
             "8088 at 4.77 MHz, 640 KB, hard disks, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5160")),
-            [s_xtRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_xtDrives, s_xtHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+            [s_xtBios, s_xtRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_xtDrives, s_xtHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),

@@ -217,7 +217,7 @@ async function testXt(client) {
     assert.equal(frame.model, "IBM PC XT");
 }
 
-// The SDK's ROMs, with a hard disk, which brings the adapter.
+// The SDK's ROMs, those of 1986, with a hard disk, which brings the adapter.
 async function testXtHardDisk(client) {
     const { request } = client;
     const disk = join(folder, "xt.img");
@@ -226,14 +226,15 @@ async function testXtHardDisk(client) {
     writeFileSync(program, [".cpu I8086", "Start:  NOP", "        JMPS Start", ""].join("\n"));
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     await request("launch", {
-        machine: "ibmpc", model: "5160", roms: "sdk", source: program, stopOnEntry: true, speed: "max",
-        hardDisks: [disk], sound: "off"
+        machine: "ibmpc", model: "5160", biosYear: 1986, roms: "sdk", source: program, stopOnEntry: true, speed: "max",
+        hardDisks: [disk], floppyDrives: "360,720", sound: "off"
     });
     await request("setExceptionBreakpoints", { filters: [] });
     await request("configurationDone");
     await stopped(client, "entry");
     assert.equal(await evaluate(client, "CS"), "$1000 (4096)");
     const hardware = await hardwareRows(client);
+    assert.match(hardware.rom.value, /^BIOS 05\/09\/86/);
     assert.equal(hardware.hardDisk0.value, "xt.img");
     assert.equal(hardware.hardDisk1.value, "none");
     await request("retro/media", { action: "eject", device: "hardDisk", drive: 0 });

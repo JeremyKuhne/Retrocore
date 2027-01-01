@@ -305,7 +305,7 @@ public sealed class PcMachine
     private bool Hold(int key, bool down)
     {
         int code = key - FirstMatrixKey;
-        if (code is < (int)PcKey.Escape or > (int)PcKey.KeypadPeriod) { return false; }
+        if (code is < 0 or > byte.MaxValue || !Bus.Keyboard.Has((PcKey)code)) { return false; }
         Bus.Keyboard.SetKey((PcKey)code, down);
         return true;
     }

@@ -183,7 +183,7 @@ The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from
 at `$10000` unless it says otherwise ([the guide](IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5160` it is the PC XT, on MAME's `ibm5160` set and the `ibm_xebec` folder's fixed disk adapter BIOS, or the SDK's build of both. It takes the
-PC's options but for the `cassette`, and two `hardDisks` ([the guide](IbmPc.md#the-pc-xt)). A project targets it as `ibmpcxt`.
+PC's options but for the `cassette`, two `hardDisks`, and `biosYear`, `1982` or `1986`, the last with 101 keys and 720K drives ([the guide](IbmPc.md#the-pc-xt)). A project targets it as `ibmpcxt`.
 With `model` `5170` it is the PC AT, on [the ROM library](Roms.md)'s ROMs, or with `roms` as text or a `romDirectory` on MAME's
 `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.

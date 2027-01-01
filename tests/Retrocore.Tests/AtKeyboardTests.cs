@@ -105,13 +105,30 @@ public class AtKeyboardTests
     public void EveryKeyHasItsCode()
     {
         AtKeyboardController controller = Create(translate: true);
-        foreach (PcKey key in Enum.GetValues<PcKey>())
+        foreach (PcKey key in Enum.GetValues<PcKey>().Where(key => key <= PcKey.KeypadPeriod))
         {
             controller.Keyboard.SetKey(key, down: true);
             Await(controller, 3).Should().Be((byte)key);
             controller.Keyboard.SetKey(key, down: false);
             Await(controller, 5).Should().Be((byte)((int)key | 0x80));
         }
+    }
+
+    /// <summary>
+    ///  The keys that only the PC XT's 101-key keyboard has do nothing, also when they are held.
+    /// </summary>
+    [TestMethod]
+    public void NewerKeysDoNothing()
+    {
+        AtKeyboardController controller = Create(translate: true);
+        foreach (PcKey key in Enum.GetValues<PcKey>().Where(key => key > PcKey.KeypadPeriod))
+        {
+            controller.Keyboard.SetKey(key, down: true);
+            controller.Keyboard.IsDown(key).Should().BeFalse();
+        }
+
+        Run(controller, 600);
+        controller.Interrupt.Should().BeFalse();
     }
 
     /// <summary>

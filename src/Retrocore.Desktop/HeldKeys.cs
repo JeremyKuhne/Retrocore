@@ -36,9 +36,9 @@ namespace Retrocore.Desktop;
 ///   Page keys are the keypad's 1, 9 and 3, Pause is BREAK and Scroll Lock HOLD.
 ///  </para>
 ///  <para>
-///   The IBM PC's, as the panel's <c>pcKeys</c> have them, are the host's too. Its keyboard has the cursor keys, Home,
-///   End, the Page keys, Ins and Del only on the keypad, where Num Lock makes them digits. Pause is its Scroll Lock,
-///   which is Break with Ctrl.
+///   The IBM PC's, as the panel's <c>pcKeys</c> have them, are the host's too. Only the 101-key keyboard of a PC XT of
+///   1986 has cursor keys, Home, End, the Page keys, Ins and Del beside the keypad, and Pause. On the others the debug
+///   host makes them the keypad's, where Num Lock makes them digits, and Pause Scroll Lock, which is Break with Ctrl.
 ///  </para>
 ///  <para>
 ///   The Alto's keyboard is typed, and its keyset's five keys are host keys that type nothing on it, as the display
@@ -397,7 +397,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.BracketRight] = PcKey.RightBracket,
         [PhysicalKey.Enter] = PcKey.Enter,
         [PhysicalKey.ControlLeft] = PcKey.Control,
-        [PhysicalKey.ControlRight] = PcKey.Control,
+        [PhysicalKey.ControlRight] = PcKey.RightControl,
         [PhysicalKey.Semicolon] = PcKey.Semicolon,
         [PhysicalKey.Quote] = PcKey.Quote,
         [PhysicalKey.Comma] = PcKey.Comma,
@@ -406,7 +406,7 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.ShiftLeft] = PcKey.LeftShift,
         [PhysicalKey.ShiftRight] = PcKey.RightShift,
         [PhysicalKey.AltLeft] = PcKey.Alt,
-        [PhysicalKey.AltRight] = PcKey.Alt,
+        [PhysicalKey.AltRight] = PcKey.RightAlt,
         [PhysicalKey.Space] = PcKey.Space,
         [PhysicalKey.CapsLock] = PcKey.CapsLock,
         [PhysicalKey.F1] = PcKey.F1,
@@ -419,20 +419,22 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.F8] = PcKey.F8,
         [PhysicalKey.F9] = PcKey.F9,
         [PhysicalKey.F10] = PcKey.F10,
+        [PhysicalKey.F11] = PcKey.F11,
+        [PhysicalKey.F12] = PcKey.F12,
         [PhysicalKey.NumLock] = PcKey.NumLock,
         [PhysicalKey.ScrollLock] = PcKey.ScrollLock,
-        [PhysicalKey.Pause] = PcKey.ScrollLock,
-        [PhysicalKey.PrintScreen] = PcKey.PrintScreen,
-        [PhysicalKey.Insert] = PcKey.Keypad0,
-        [PhysicalKey.Delete] = PcKey.KeypadPeriod,
-        [PhysicalKey.Home] = PcKey.Keypad7,
-        [PhysicalKey.End] = PcKey.Keypad1,
-        [PhysicalKey.PageUp] = PcKey.Keypad9,
-        [PhysicalKey.PageDown] = PcKey.Keypad3,
-        [PhysicalKey.ArrowUp] = PcKey.Keypad8,
-        [PhysicalKey.ArrowDown] = PcKey.Keypad2,
-        [PhysicalKey.ArrowLeft] = PcKey.Keypad4,
-        [PhysicalKey.ArrowRight] = PcKey.Keypad6,
+        [PhysicalKey.Pause] = PcKey.Pause,
+        [PhysicalKey.PrintScreen] = PcKey.PrintScreenKey,
+        [PhysicalKey.Insert] = PcKey.Insert,
+        [PhysicalKey.Delete] = PcKey.Delete,
+        [PhysicalKey.Home] = PcKey.Home,
+        [PhysicalKey.End] = PcKey.End,
+        [PhysicalKey.PageUp] = PcKey.PageUp,
+        [PhysicalKey.PageDown] = PcKey.PageDown,
+        [PhysicalKey.ArrowUp] = PcKey.Up,
+        [PhysicalKey.ArrowDown] = PcKey.Down,
+        [PhysicalKey.ArrowLeft] = PcKey.Left,
+        [PhysicalKey.ArrowRight] = PcKey.Right,
         [PhysicalKey.Backslash] = PcKey.Backslash,
         [PhysicalKey.Backquote] = PcKey.Backquote,
         [PhysicalKey.NumPad0] = PcKey.Keypad0,
@@ -449,7 +451,8 @@ internal sealed class HeldKeys(Action<(byte Code, bool Down)> send)
         [PhysicalKey.NumPadAdd] = PcKey.KeypadPlus,
         [PhysicalKey.NumPadMultiply] = PcKey.PrintScreen,
         [PhysicalKey.NumPadDecimal] = PcKey.KeypadPeriod,
-        [PhysicalKey.NumPadEnter] = PcKey.Enter
+        [PhysicalKey.NumPadEnter] = PcKey.KeypadEnter,
+        [PhysicalKey.NumPadDivide] = PcKey.KeypadSlash
     };
 
     private static readonly Dictionary<PhysicalKey, byte> s_altoKeyset = new()

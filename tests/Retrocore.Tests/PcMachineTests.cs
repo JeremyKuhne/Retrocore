@@ -194,7 +194,8 @@ public class PcMachineTests
     [DataRow(640, 4, PcDisplay.Color80, 0xED, 18)]
     public void SwitchesDescribeTheMachine(int ram, int drives, PcDisplay display, int first, int second)
     {
-        PcMachine machine = new(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives, Display = display });
+        PcDriveKind[] kinds = new PcDriveKind[drives];
+        PcMachine machine = new(EmptyRoms, new() { RamKilobytes = ram, Drives = kinds, Display = display });
         Write(machine, 0x63, 0x99);
         Write(machine, 0x61, 0x84);
         Read(machine, 0x60).Should().Be((byte)first);
@@ -214,10 +215,10 @@ public class PcMachineTests
     [DataRow(80, 2)]
     [DataRow(672, 2)]
     [DataRow(64, 5)]
-    [DataRow(64, -1)]
     public void ImpossibleMachinesAreRefused(int ram, int drives)
     {
-        Action create = () => _ = new PcMachine(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives });
+        PcDriveKind[] kinds = new PcDriveKind[drives];
+        Action create = () => _ = new PcMachine(EmptyRoms, new() { RamKilobytes = ram, Drives = kinds });
         create.Should().Throw<ArgumentOutOfRangeException>();
     }
 
@@ -541,7 +542,7 @@ public class PcMachineTests
         PcOptions options = new()
         {
             RamKilobytes = 64,
-            DriveCount = 0,
+            Drives = [],
             Adapter = PcAdapter.Ega,
             EgaMonitor = monitor,
             EgaKilobytes = kilobytes
@@ -567,7 +568,7 @@ public class PcMachineTests
         PcOptions options = new()
         {
             RamKilobytes = 64,
-            DriveCount = 0,
+            Drives = [],
             Adapter = adapter,
             HasPrinterAdapter = adapter != PcAdapter.Mda
         };
@@ -595,7 +596,7 @@ public class PcMachineTests
     {
         PcMachine machine = Start(
             DiskRoms(),
-            new PcOptions() { RamKilobytes = 64, DriveCount = 0, HasGameAdapter = true });
+            new PcOptions() { RamKilobytes = 64, Drives = [], HasGameAdapter = true });
 
         if (machine.Game is not { } game) { throw new AssertFailedException("There is no adapter."); }
         RunUntil(machine, "The IBM Personal Computer Basic");
@@ -714,7 +715,7 @@ public class PcMachineTests
     [TestMethod]
     public void BasicUsesTheCassette()
     {
-        PcMachine machine = Start(SdkRoms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
+        PcMachine machine = Start(SdkRoms(), new PcOptions() { RamKilobytes = 64, Drives = [] });
         machine.Devices.Should().Contain(Deck(machine));
         RunUntil(machine, "Ok");
         LevelTape tape = new();

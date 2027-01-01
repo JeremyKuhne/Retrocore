@@ -506,7 +506,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     }
 
     // ibmpc/key: presses or releases a key by the scan code it sends (PcKey), or with releaseAll lets go of every key. A
-    // code no key has does nothing.
+    // code no key has does nothing. A key of the 101-key keyboard that the machine's doesn't have is the one it stands for.
     private JsonObject PressKey(JsonObject args)
     {
         if (args.Bool("releaseAll") ?? false)
@@ -517,9 +517,19 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
 
         int code = args.Int("code") ?? throw new ArgumentException("code is required.");
         bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
-        if (code is >= 0 and <= byte.MaxValue && IsKey((PcKey)code)) { SetKey((PcKey)code, pressed); }
+        if (code is < 0 or > byte.MaxValue) { return []; }
+        PcKey key = (PcKey)code;
+        if (!IsKey(key) && Enum.IsDefined(key)) { key = Older(key); }
+        if (IsKey(key)) { SetKey(key, pressed); }
         return [];
     }
+
+    private static PcKey Older(PcKey key) => key switch
+    {
+        PcKey.Pause => PcKey.ScrollLock,
+        >= PcKey.KeypadEnter => key & (PcKey)0x7F,
+        _ => key
+    };
 
     /// <summary>
     ///  Presses or lets go of a key.
@@ -538,7 +548,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it has it.</returns>
-    protected virtual bool IsKey(PcKey key) => Enum.IsDefined(key);
+    protected virtual bool IsKey(PcKey key) => key is >= PcKey.Escape and <= PcKey.KeypadPeriod;
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
     /// <remarks>

@@ -42,7 +42,13 @@ internal sealed class VgaComputer
         {
             _pc = new(
                 PcSdkModules.Build(sources, PcAdapter.Vga),
-                new() { Adapter = PcAdapter.Vga, VgaMonitor = monitor, RamKilobytes = 256, DriveCount = 1 });
+                new()
+                {
+                    Adapter = PcAdapter.Vga,
+                    VgaMonitor = monitor,
+                    RamKilobytes = 256,
+                    Drives = [PcDriveKind.Inch525]
+                });
 
             _pc.Bus.Diskettes.Slots[0].Insert(disk, "disk", "img");
             Machine = _pc;

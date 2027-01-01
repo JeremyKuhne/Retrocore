@@ -207,6 +207,10 @@ CARRIAGE_RETURN = 13
 ;; Also: KB_FA (PCAT86)
 ACKNOWLEDGED = 16
 
+;; In <KeyboardType>, in the version of November 15, 1985: the keyboard has 101 or 102 keys. In June's that is bit 0.
+;; Also: KBX (PCAT86)
+ENHANCED_KEYBOARD = 16
+
 ;; Where the block comes from.
 ;; Also: SOURCE (PCAT86)
 MOVE_SOURCE = 16

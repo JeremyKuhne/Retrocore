@@ -15,7 +15,7 @@ DiskData = $0320
 ;; isn't data; 3, busy; 4, it asks for DMA; 5, it interrupts. Any write resets it.
 DiskStatus = $0321
 
-;; Read: the switches, which <FindParameters> has the meaning of. Any write selects the controller.
+;; Read: the switches, which say what the drives are. Any write selects the controller.
 DiskSwitches = $0322
 
 ;; Bit 0 lets the controller's DMA through, and bit 1 its interrupt.
@@ -32,7 +32,8 @@ STATUS_GIVES = %00000010
 ;; In <DiskStatus>: it interrupts.
 STATUS_INTERRUPT = %00100000
 
-;; In <DiskStatus>, of bits 0 to 3: busy, and wants the first byte of a command.
+;; In <DiskStatus>, of bits 0 to 3: busy, and wants the first byte of a command. Bit 3 is IBM's `R1_BUSY`, and bit 2 its
+;; `R1_BUS` (FDATR86).
 WANTS_COMMAND = %00001101
 
 ;; For <DiskEnable>: DMA and the interrupt.
@@ -213,26 +214,6 @@ BOOT_MARK = $AA55
 ;; Also: DATA (XTTR83)
 BIOS_DATA = $0040
 
-;; The six bytes of a command for the controller, and later the first of the four bytes that say what went wrong. It is
-;; where the diskettes' services have the diskette controller's status. Here the command.
-;; Also: CMD_BLOCK (XTTR83), HD_ERROR (XTTR83)
-Command = $0042
-
-;; Of <Command>'s block: bit 5, the drive; bits 0 to 4, the head.
-DriveAndHead = $0043
-
-;; Of <Command>'s block: bits 0 to 5, the sector, from 0; bits 6 and 7, the cylinder's bits 8 and 9.
-SectorNumber = $0044
-
-;; Of <Command>'s block: the cylinder's low eight bits.
-CylinderNumber = $0045
-
-;; Of <Command>'s block: how many sectors, or for a format the interleave.
-SectorCount = $0046
-
-;; Of <Command>'s block: the drive's <DriveControl>.
-ControlNow = $0047
-
 ;; The low word of the timer's ticks, of which there are 18.2 a second.
 ;; Also: TIMER_LOW (XTTR83)
 Ticks = $006C
@@ -318,7 +299,8 @@ ERROR_UNKNOWN = $BB
 ;; Also: SENSE_FAIL (XTTR83)
 ERROR_SENSE = $FF
 
-; A drive's parameters in <DriveTable>, 16 bytes of which the last four are 0.
+; A drive's parameters in <DriveTable>, 16 bytes. The last four are 0, or in the ROM of 1985 where the heads rest and
+; the sectors.
 
 ;; The cylinders, a word.
 Cylinders = 0

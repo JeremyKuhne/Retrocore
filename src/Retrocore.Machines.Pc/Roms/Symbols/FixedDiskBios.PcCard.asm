@@ -202,7 +202,7 @@ DiskData = $0320
 ;; isn't data; 3, busy; 4, it asks for DMA; 5, it interrupts. Any write resets it.
 DiskStatus = $0321
 
-;; Read: the switches, which <FindParameters> has the meaning of. Any write selects the controller.
+;; Read: the switches, which say what the drives are. Any write selects the controller.
 DiskSwitches = $0322
 
 ;; Bit 0 lets the controller's DMA through, and bit 1 its interrupt.
@@ -438,8 +438,9 @@ FormatDrive = $C8380
 RunFormat = $C8385
 
 ;; Function 8: what a drive has. The last cylinder is kept for tests, and isn't in it.
-;; Out: carry = set when there is no such drive, CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the
-;;     sectors of a track, DH = the last head, DL = <DriveCount>, AX = 0
+;; Out: carry = set when there is no such drive, and then AH = <ERROR_PARAMETERS>, AL = 0, CX = 0, DX = 0; otherwise
+;;     CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the sectors of a track, DH = the last head,
+;;     DL = <DriveCount>, AX = 0
 ;; Keeps: BX, DS, ES
 ;; Also: GET_PARM (XTTR83), GET_PARM_N (XTTR83)
 ReadParameters = $C8390

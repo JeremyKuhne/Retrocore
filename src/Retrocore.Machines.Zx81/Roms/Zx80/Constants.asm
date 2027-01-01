@@ -72,7 +72,7 @@ COLUMN_0 = 33
 TEXT_LINES = 24
 ;; The lines of dots in the upper border with 50 pictures a second.
 MARGIN_50 = 56
-;; The same with 60.
+;; The lines of dots in the upper border with 60 pictures a second.
 MARGIN_60 = 32
 
 ; The keyboard.

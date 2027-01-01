@@ -172,13 +172,6 @@ RELATIVE = 13
 ;; See: <SlotPointer>, <ExpansionRomSlot>
 LOC1 = $01
 
-.scope Commands continued
-
-CommandCount = $17
-
-.endscope
-
-
 ;; The cursor's line on the screen, 0-23.
 ;;
 ;; It counts from the top of the screen, not of the window. <VerticalTabTo>, <CursorUp> and <LineFeed> change it, and
@@ -309,8 +302,6 @@ OperandHigh = $55
 
 .endscope
 
-
-MnemonicBits = $A0C0
 
 ;; The internal firmware's dispatcher, which runs the function whose number is in Y; both IIe models'
 ;; `CallFirmware` jump here.

@@ -51,6 +51,17 @@ copyright.
 | `plus3` | `specpls3` | `40092.ic7`, `40093.ic8` |
 | The ZX Interface 1 | `spectrum_intf1` | `if1-1.rom`, `if1-2.rom` |
 
+### ROMs with symbols and no source
+
+Every one of these ROMs also has a **symbol file**, in
+[`Roms/Symbols`](../src/Retrocore.Machines.Spectrum/Roms/Symbols), with its names, documentation and addresses but none of
+its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed ROM, and
+stops, steps and sets breakpoints in it. A source of your own, in `Sdk\Roms\Spectrum` in Retrocore's data folder with the
+SDK's name (`Spectrum.asm`, `Interface1\Interface1.asm`), is used in place of either.
+[The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols spectrum <folder>` makes the files again after a change to a source.
+
 ## Launching
 
 `"machine": "spectrum"` starts the 48K, and with another `model` that one. Start Machine and the Desktop's machine list

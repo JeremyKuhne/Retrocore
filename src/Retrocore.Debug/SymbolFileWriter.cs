@@ -459,8 +459,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             .Select(symbol => symbol.Name)];
     }
 
-    // The constants that an 8086 only has as bytes in a register, such as the registers of the PC AT's clock. A variable
-    // can have the same value.
+    // The constants that are in no memory operand of an 8086 and either go in a register as bytes, such as the numbers of the
+    // PC AT's clock's registers, or have the same value as a variable.
     private static HashSet<string> Numbers(AssemblyResult result)
     {
         HashSet<string> numbers = [with(StringComparer.Ordinal)];

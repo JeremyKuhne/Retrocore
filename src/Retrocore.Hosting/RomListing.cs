@@ -293,7 +293,7 @@ internal static partial class RomListing
 
         HashSet<string> equates = Equates(symbolsText);
 
-        // Names that are no address's, such as those of a chip's registers.
+        // Names that aren't for a memory operand, such as those of a chip's registers, which a variable can share a value with.
         HashSet<string> numbers = [.. NumberName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
 
         // The symbol file's definitions, with the scope and the comment of each: those in the ROM become labels, by where they
@@ -742,9 +742,9 @@ internal static partial class RomListing
                 if (match.Groups[1].Length != 4) { return match.Value; }
                 bool isIndexed = isMemory && operand[match.Index - 1] is '+' or '-';
 
-                // A small number in BX or BP is rather a count or an index.
+                // A small number in BX or BP is rather a count or an index, and a zero in any is where something starts.
                 Match load = PointerLoad().Match(operand);
-                bool isPointer = isLoad && load.Success && (value >= Smallest || load.Groups[1].Value is "SI" or "DI");
+                bool isPointer = isLoad && load.Success && (value >= Smallest || (value != 0 && load.Groups[1].Value is "SI" or "DI"));
                 bool isOwn = isInRom || (!isMemory && (isPointer || segment != first)) || (isIndexed && segment != first) || isFar;
                 if (isOwn
                     && value >= Smallest

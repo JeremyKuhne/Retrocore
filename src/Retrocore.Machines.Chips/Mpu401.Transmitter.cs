@@ -30,13 +30,13 @@ public sealed partial class Mpu401
     private void ResetTransmitter()
     {
         _transmit.Clear();
+        _transmitRealTime.Clear();
         ResetExclusives();
     }
 
     // Leaves only what is ready to go to MIDI OUT.
     private void ResetExclusives()
     {
-        _transmitRealTime.Clear();
         _waitingMessages.Clear();
         foreach (Queue<byte> waiting in _waitingExclusives) { waiting.Clear(); }
         Array.Clear(_openExclusives);

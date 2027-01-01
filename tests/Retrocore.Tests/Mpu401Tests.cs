@@ -266,6 +266,24 @@ public partial class Mpu401Tests
     }
 
     /// <summary>
+    ///  Section 7.3: a conductor whose own command starts playing is asked for its next one only once.
+    /// </summary>
+    [TestMethod]
+    public void ConductorStartsPlayingOnce()
+    {
+        Rig rig = new();
+        rig.Command(0x8F);
+        rig.Command(0xB8);
+        rig.Command(0x0A);
+        rig.Read().Should().Be(0xF9);
+        rig.Data(2, 0x08);
+        rig.Unit.Advance(Division * 3);
+        rig.Read().Should().Be(0xF9);
+        rig.Data(200, 0xFC);
+        rig.ReadAll().Should().BeEmpty();
+    }
+
+    /// <summary>
     ///  Section 5.10: the clock to the host comes twice in each beat unless told otherwise.
     /// </summary>
     [TestMethod]
@@ -532,6 +550,9 @@ public partial class Mpu401Tests
         rig.Command(0x05);
         rig.Command(0x3F);
         rig.Unit.Advance(20_000);
-        rig.Sent.Should().Equal(0x90, 0x3C, 0x40, 0x3C, 0x00, 0xB0, 0x7B, 0x00);
+
+        // The stop goes ahead of what waits, as every real-time byte does.
+        rig.Sent.Should().ContainSingle(value => value == 0xFC);
+        rig.Sent.Where(value => value != 0xFC).Should().Equal(0x90, 0x3C, 0x40, 0x3C, 0x00, 0xB0, 0x7B, 0x00);
     }
 }

@@ -204,11 +204,13 @@ public sealed partial class Mpu401
             return;
         }
 
+        // It asks before its command runs, which may be one that starts playing.
+        _requests |= ConductorBit;
+
         // A message to send comes with the next request, before the next command.
         if (command is >= 0xD0 and <= 0xDF) { _conductorMessage = command; }
         else if (command == MeasureEnd) { _midiClocks = _beats = 0; }
         else if (command is { } other and < 0xF0) { Execute(other, _conductorValue); }
-        _requests |= ConductorBit;
     }
 
     // One request goes out at a time, and the next once the host has sent everything that it owes.

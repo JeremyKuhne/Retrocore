@@ -41,6 +41,9 @@ internal sealed class FrontPanelView : Canvas
     private const double BatHalf = 40;
     private const double BatWidth = 52;
 
+    // The width of a control's button, with the longest name by it, such as UNPROTECT.
+    private const double BatControlWidth = 124;
+
     // How far a bat's middle is from the nearest edge of the name above or below it, and room for each of its lines.
     private const double BatLabel = 48;
     private const double LabelLine = 20;
@@ -174,7 +177,7 @@ internal sealed class FrontPanelView : Canvas
     {
         bool paddle = _layout.Style == PanelSwitchStyle.Paddle;
         double half = paddle ? PaddleHalf : BatHalf;
-        double width = paddle ? PaddleWidth : BatWidth;
+        double width = paddle ? PaddleWidth : item.Bit is null ? BatControlWidth : BatWidth;
 
         // The name by a bat is what it does, and as easily clicked. Paddles' names stand together, away from them.
         double above = paddle ? half : BatLabel + (LabelLines(item.Up) * LabelLine);

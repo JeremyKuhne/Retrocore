@@ -215,6 +215,7 @@ public class SdkDocumentationTests
     {
         ["6809"] = "Retrocore.Machines.Coco",
         ["adlib"] = "Retrocore.Machines.Pc",
+        ["mt32"] = "Retrocore.Machines.Pc",
         ["vga"] = "Retrocore.Machines.Pc",
         ["adventure"] = "Retrocore.Machines.Apple2",
         ["atari"] = "Retrocore.Machines.Atari",

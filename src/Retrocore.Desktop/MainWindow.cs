@@ -152,6 +152,10 @@ internal sealed partial class MainWindow : Window
     private readonly FlatButton _keyboardStatus;
     private readonly FlatButton _basicStatus;
     private readonly KeysPanel _keysPanel;
+    private readonly AppUpdates _updates;
+    private readonly TextBlock _updateText = new();
+    private readonly FlatButton _updateStatus;
+    private readonly StatusPanel _updatePanel;
     private readonly ComboBox _zoomChoice = Options.Choice([.. DesktopSettings.Zooms.Select(zoom => $"{zoom}%")], selected: -1);
     private readonly MachineControls _controls;
 
@@ -182,10 +186,12 @@ internal sealed partial class MainWindow : Window
     ///  The view the side pane opens with; the Machine Library falls back to the machine's view when the app keeps no
     ///  machines, as a smoke run or a tour does.
     /// </param>
-    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine)
+    /// <param name="updates">The newer versions of the app, or null for none.</param>
+    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine, AppUpdates? updates = null)
     {
         _session = session;
         _settings = settings;
+        _updates = updates ?? new(manager: null, record: null);
         _screen = new ScreenView(session)
         {
             Scaling = settings.Scaling,
@@ -288,6 +294,9 @@ internal sealed partial class MainWindow : Window
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
         _basicStatus = StatusItem(Codicon.Create("basic-edit", Palette.StatusText), "BASIC program", () => ShowBasic());
+        _updateStatus = StatusItem(_updateText, "A newer version of Retrocore", () => _updatePanel?.Toggle(PanelRoom));
+        _updatePanel = new(_updateStatus, 300, "Update");
+        BuildUpdate();
         _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat sheet", ToggleTitle);
         _titleStatus.Blocked = NoTitle;
         _controls = new(this, session, settings, _machinePane);
@@ -383,7 +392,7 @@ internal sealed partial class MainWindow : Window
         ApplyZoom();
         UpdateActivity();
         UpdateTitle();
-        using Stream icon = AssetLoader.Open(new Uri("avares://retrocore-desktop/Assets/app.ico"));
+        using Stream icon = AssetLoader.Open(AboutCard.AppIcon);
         Icon = new WindowIcon(icon);
 
         // Sharp sizing follows the window, never the pane or the zoom; Fit and Authentic use the screen's actual bounds.
@@ -1555,10 +1564,82 @@ internal sealed partial class MainWindow : Window
                     {
                         IsVisible = _session.KeepsMachines
                     },
+                    new ViewSection("About Retrocore", AboutSettings()),
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // What the app is and where to read more, a newer version of it, and how often to look for one.
+    private AboutCard AboutSettings()
+    {
+        ComboBox checks = Options.Choice(["Never", "Daily", "Weekly"], (int)_settings.UpdateChecks);
+        checks.Width = 110;
+        AutomationProperties.SetName(checks, "Automatically check");
+        ToolTip.SetTip(checks, "How often to look for a newer version");
+        checks.SelectionChanged += (_, _) =>
+        {
+            _settings.UpdateChecks = (UpdateChecks)checks.SelectedIndex;
+            _settings.Save();
+        };
+
+        return new AboutCard(
+            new UpdateView(_updates, isPanel: false, KeepsFromRestart, RestartToUpdate),
+            _updates.State == UpdateState.NotInstalled ? null : checks);
+    }
+
+    // The status bar's note of a newer version, and its panel.
+    private void BuildUpdate()
+    {
+        UpdateView view = new(_updates, isPanel: true, KeepsFromRestart, RestartToUpdate)
+        {
+            Margin = new Thickness(12, 10)
+        };
+
+        view.Done += (_, _) => _updatePanel.IsOpen = false;
+        _updatePanel.SetContent(view);
+        _updatePanel.Opened += (_, _) => _updateStatus.Down = true;
+        _updatePanel.Closed += (_, _) =>
+        {
+            _updateStatus.Down = false;
+            _screen.Focus();
+        };
+
+        _updates.Changed += (_, _) => ShowNote();
+        ShowNote();
+
+        void ShowNote()
+        {
+            _updateStatus.IsVisible = _updates.IsNoted;
+            if (!_updates.IsNoted) { _updatePanel.IsOpen = false; }
+            _updateText.Text = _updates.State switch
+            {
+                UpdateState.Downloading => "Downloading update",
+                UpdateState.Ready => "Update ready",
+                _ => "Update available"
+            };
+        }
+    }
+
+    // Installing closes other copies of the app without asking, and a machine that runs would lose what it is doing. A
+    // window that would ask something as it closes could stay open, and the app with it.
+    private string? KeepsFromRestart()
+    {
+        if (_session.Running) { return "Stop the machine first."; }
+        if (_closing || _machinePane.Busy) { return "Finish what the machine asks first."; }
+        if (_basic is { IsUnsaved: true }) { return "Close the BASIC window first."; }
+        if (_mediaLibrary is { AsksToClose: true }) { return "Close the Media Library first."; }
+        if (_explorer is { AsksToClose: true }) { return "Close the image explorer first."; }
+        return AppUpdates.IsOpenElsewhere() ? "Close the other window first." : null;
+    }
+
+    private void RestartToUpdate()
+    {
+        Close();
+
+        // It may ask something first, and closes once that is answered.
+        _updates.InstallsOnExit = !IsVisible || _closing || _historyClose.Pending;
     }
 
     // How loud every machine is, which the status bar's volume is too, and whether they read game controllers.
@@ -1963,6 +2044,8 @@ internal sealed partial class MainWindow : Window
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
         right.Children.Add(_keys);
+        right.Children.Add(_updateStatus);
+        right.Children.Add(_updatePanel);
         right.Children.Add(_controls);
         right.Children.Add(_basicStatus);
         right.Children.Add(_titleStatus);
@@ -1995,7 +2078,7 @@ internal sealed partial class MainWindow : Window
         item.Click += (_, _) =>
         {
             press();
-            if (!_keysPanel.IsOpen) { _screen.Focus(); }
+            if (!_keysPanel.IsOpen && !_updatePanel.IsOpen) { _screen.Focus(); }
         };
 
         return item;
@@ -2350,7 +2433,12 @@ internal sealed partial class MainWindow : Window
         _closing = true;
         try
         {
-            if (!await _machinePane.ReleaseMedia("closing", keeping: true)) { return; }
+            if (!await _machinePane.ReleaseMedia("closing", keeping: true))
+            {
+                _updates.InstallsOnExit = false;
+                return;
+            }
+
             _mayClose = true;
         }
         finally
@@ -2410,6 +2498,7 @@ internal sealed partial class MainWindow : Window
         {
             if (!_historyClose.KeepOpen(attempt, _session.Host)) { return; }
             _mayClose = false;
+            _updates.InstallsOnExit = false;
             _root.IsEnabled = true;
             _session.Host.Resume();
         }
@@ -2443,6 +2532,7 @@ internal sealed partial class MainWindow : Window
     private bool InvalidateCloseForHost(MachineHost host)
     {
         if (!_historyClose.InvalidateFor(host)) { return false; }
+        _updates.InstallsOnExit = false;
         _root.IsEnabled = true;
         Notification.Clear(_notifications);
         return true;

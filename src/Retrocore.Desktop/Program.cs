@@ -8,6 +8,7 @@ using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Velopack;
 
 namespace Retrocore.Desktop;
 
@@ -40,6 +41,10 @@ internal static class Program
     internal static int Main(string[] args)
     {
         long main = Stopwatch.GetTimestamp();
+
+        // The installer runs the app for a moment as it installs, updates or removes it, which ends here. A newer version
+        // waits for the person to install it, not for the next start.
+        VelopackApp.Build().SetAutoApplyOnStartup(autoApply: false).Run();
         CrashReport.Start();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
@@ -285,6 +290,7 @@ internal static class Program
         bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
         PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
         bool launched = !launcher;
+        AppUpdates updates = trial || libraryTour is not null ? new(manager: null, record: null) : AppUpdates.OfThisCopy();
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,
@@ -300,7 +306,8 @@ internal static class Program
             fullScreen,
             launcher ? started => launched = started : null,
             startup,
-            basicTour)).UsePlatformDetect();
+            basicTour,
+            updates)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.
@@ -314,6 +321,7 @@ internal static class Program
         }
 
         int code = builder.StartWithClassicDesktopLifetime(args: []);
+        updates.InstallAfterExit();
         return code == 0 && !launched ? 1 : code;
     }
 

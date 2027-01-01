@@ -3014,6 +3014,17 @@ internal sealed partial class MediaWindow : Window
         }
     }
 
+    /// <summary>
+    ///  Gets whether closing the window would ask about something in it, and so may leave it open.
+    /// </summary>
+    internal bool AsksToClose => !_closing
+        && (AddingImages is { IsChanged: true }
+            || EditingStartup is { IsChanged: true }
+            || Viewing is { IsChanged: true }
+            || _working
+            || Unsaved.Count != 0
+            || HasTyped);
+
     /// <inheritdoc/>
     protected override void OnClosing(WindowClosingEventArgs e)
     {

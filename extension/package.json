@@ -4073,7 +4073,7 @@
               "diskSpeed": {
                 "type": "string",
                 "enum": ["normal", "fast", "skip"],
-                "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing, and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
+                "description": "Disk speed: normal honors machine speed, fast unthrottles without changing guest timing (but for a 286 clone with Retrocore's BIOS, whose disk calls then take almost no time), and skip skips supported operations or falls back to fast. See the Devices and media guide for Skip support."
               },
               "printSpeed": {
                 "type": "string",

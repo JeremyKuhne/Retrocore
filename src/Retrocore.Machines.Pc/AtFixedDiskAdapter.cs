@@ -108,8 +108,8 @@ public sealed class AtFixedDiskAdapter
     }
 
     /// <summary>
-    ///  Gets or sets whether the disks' turns and the heads' moves take no time, but for the controller's own work on a
-    ///  command, which every sector then has.
+    ///  Gets or sets whether everything that the controller does takes as long as a command that moves nothing: the
+    ///  disks' turns, the heads' moves and its own test.
     /// </summary>
     internal bool IsQuick { get; set; }
 

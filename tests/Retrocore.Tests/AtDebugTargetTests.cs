@@ -54,6 +54,7 @@ public sealed class AtDebugTargetTests
             ((string?)state["machine"]).Should().Be("ibmpc", "the clients send it the PC's keys");
             ((string?)state["model"]).Should().Be("IBM PC AT");
             target.Accelerated.Should().BeFalse();
+            target.Machine.Bus.HasDiskShortcut.Should().BeFalse("only a clone has it");
         }
 
         string diskette = Path.Join(_folder, "dos.img");
@@ -92,7 +93,6 @@ public sealed class AtDebugTargetTests
         all.Hardware().Single(row => row.Id == "hardDisk0").Description.Should().StartWith("Type 1: 306 cylinders, 4 heads");
         all.Regions.Should().Contain(new DebugRegion("Extended memory", 0x10_0000, 0x10_0000, "ram"));
         all.FastDisk.Should().BeFalse();
-        all.Machine.Bus.HasDiskShortcut.Should().BeFalse();
         all.Machine.ClockHertz.Should().Be(8_000_000);
         all.InstalledDevices.Select(device => device.Info.Name).Should().Equal(
             "Drive A",
@@ -122,6 +122,11 @@ public sealed class AtDebugTargetTests
             ((string?)target.DisplayState(running: false)["model"]).Should().Be("286 clone");
             target.Machine.Bus.HasDiskShortcut.Should().BeTrue();
             target.FastDisk = false;
+            target.Machine.Bus.HasDiskShortcut.Should().BeFalse();
+        }
+
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["fastDisk"] = false }))
+        {
             target.Machine.Bus.HasDiskShortcut.Should().BeFalse();
         }
 

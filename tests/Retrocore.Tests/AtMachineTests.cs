@@ -1180,7 +1180,7 @@ public class AtMachineTests
     }
 
     /// <summary>
-    ///  Port E0h takes the disks' waits out of Retrocore's BIOS's reads and writes, and nothing else differs.
+    ///  Port E0h takes the disks' waits out of Retrocore's BIOS's reads and writes, and the sectors are the same.
     /// </summary>
     [TestMethod]
     public void RetrocoresBiosReadsAtOnceWithTheShortcut()

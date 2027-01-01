@@ -66,7 +66,7 @@ but its processor's speed and what this section says. Its options are the AT's, 
 memory has one wait state at any speed, as the chips start with (register `6Bh`, bit 5). Cards, ports and the refresh
 run on a clock of their own at 8 MHz, the data book's external mode, and take the AT's wait states of that clock, which
 the chips allow (register `62h`). So a 25 MHz clone works three times as fast as an 8 MHz AT in memory, and no faster
-with a display adapter's memory or a disk. The 8237s run at about 4 MHz.
+with a display adapter's memory or a disk, but for the shortcut below. The 8237s run at about 4 MHz.
 
 What it leaves out of the NEAT: page mode and interleaving, which would bring memory to 0.7 wait states on average; the
 three wait states of the ROM, as if the BIOS had been copied to shadow RAM; the clocks that the two sides take to agree;
@@ -87,9 +87,9 @@ It has the services of IBM's, down to the enhanced keyboard's codes, with these 
 - Registers that IBM's documents give no value after a call can differ.
 
 **The disk shortcut** is a port that only Retrocore has, `E0h`. While its bit 0 is set, the heads' moves and the disks'
-turns take no time, and a fixed disk's sector takes the controller a tenth of a millisecond. Retrocore's BIOS sets it as
+turns take almost no time, and a fixed disk's sector takes the controller a tenth of a millisecond. Retrocore's BIOS sets it as
 `INT 13h` begins and clears it at the end, and otherwise does just what it does without it: the same commands, interrupts
-and DMA, which the debugger shows. PC DOS 3.30 then starts from a diskette in half a second of the machine's time at 25 MHz,
+and DMA, which the debugger shows. PC DOS 3.30 then starts from a diskette in less than half a second of the machine's time at 25 MHz,
 and not in 8. A program that drives the controllers itself, as a copy protection can, finds the disks at their own
 speed. So does everything with `"fastDisk": false`, or with the disks set to their normal speed while the machine runs.
 Only a clone has the port. Nothing reads from it, so a BIOS doesn't have to know whether it is there.

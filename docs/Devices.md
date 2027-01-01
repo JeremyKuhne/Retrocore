@@ -138,6 +138,9 @@ The display offers **Tape speed** and **Disk speed** for the kinds of drives ins
 
 Unspecified tape and disk speeds both default to Fast, independently.
 
+On a 286 clone with Retrocore's own BIOS, Fast and Skip also turn on [the disk
+shortcut](IbmPcAt.md#the-286-clone), with which the BIOS's disk calls take fewer guest cycles. Normal turns it off.
+
 On the Altair, disk activity for pacing expires one revolution after the last disk controller access, unless a write is
 still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.

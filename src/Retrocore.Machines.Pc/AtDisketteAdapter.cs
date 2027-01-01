@@ -25,6 +25,9 @@ public sealed class AtDisketteAdapter
 {
     private static readonly int[] s_rates = [500_000, 300_000, 250_000, 250_000];
 
+    // The controller looks for a sector a byte at a time, and a turn has up to 10,417.
+    private const int MostQuickEvents = 64;
+
     private readonly FloppyDrive[] _slots;
     private readonly AtDriveKind[] _kinds;
 
@@ -90,7 +93,7 @@ public sealed class AtDisketteAdapter
     public byte Output { get; private set; }
 
     /// <summary>
-    ///  Gets or sets whether the diskettes' turns and the heads' moves take no time.
+    ///  Gets or sets whether the diskettes' turns and the heads' moves take almost no time.
     /// </summary>
     internal bool IsQuick { get; set; }
 
@@ -154,10 +157,16 @@ public sealed class AtDisketteAdapter
     {
         Upd765 controller = Drives.Controller;
         controller.Advance(clocks);
-        if (!IsQuick || !controller.IsBusy || controller.DataRequest || controller.Interrupt) { return; }
+        if (!IsQuick) { return; }
 
-        // What comes next comes now, one event at a time, so that the DMA controller and the program can answer each.
-        if (controller.NextEvent != long.MaxValue) { controller.Advance(controller.NextEvent - controller.Time); }
+        // What comes next comes now, until the DMA controller or the program has to answer. A drive without a diskette
+        // never gets there, so there is a limit.
+        for (int step = 0; step < MostQuickEvents; step++)
+        {
+            bool isWaiting = controller.IsBusy && !controller.DataRequest && !controller.Interrupt;
+            if (!isWaiting || controller.NextEvent == long.MaxValue) { return; }
+            controller.Advance(controller.NextEvent - controller.Time);
+        }
     }
 
     /// <summary>

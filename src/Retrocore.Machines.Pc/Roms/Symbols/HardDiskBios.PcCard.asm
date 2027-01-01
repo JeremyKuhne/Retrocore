@@ -45,11 +45,20 @@ HALF_CYLINDERS = 64
 ;; In a bad track's first byte: a sector.
 SECTOR_BAD = 64
 
+;; For <DmaMode>: channel 3 writes a disk's bytes to memory.
+DMA_DISK_READ = 71
+
+;; For <DmaMode>: channel 3 reads memory for a disk.
+DMA_DISK_WRITE = 75
+
 ;; In a bad track's first byte: all of the track.
 TRACK_BAD = 128
 
 ;; In <RestartFlag>: no test of the memory.
 WARM_START = 4660
+
+;; At the end of a sector that starts.
+BOOT_MARK = 43605
 
 ;; The address of the ROM in the first controller's place. A label less this is its offset in the ROM.
 ROM_BASE = 819200

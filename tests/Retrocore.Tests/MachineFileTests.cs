@@ -340,6 +340,7 @@ public sealed partial class MachineFileTests
     [DataRow("fsa1wx", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "fsa1wx", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("fsa1st", """{ "kind": "disk", "path": "a.dsk" }""", """{ "machine": "msx", "model": "fsa1st", "stopOnEntry": false, "disks": ["a.dsk"] }""")]
     [DataRow("ibmpc", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "stopOnEntry": false, "disks": ["a.img"] }""")]
+    [DataRow("ibmpcxt", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "model": "5160", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("ibmpcat", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "model": "5170", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("clone286", """{ "kind": "disk", "path": "a.img" }""", """{ "machine": "ibmpc", "model": "clone286", "stopOnEntry": false, "disks": ["a.img"] }""")]
     [DataRow("pcjr", """{ "kind": "cartridge", "path": "a.rom" }""", """{ "machine": "pcjr", "stopOnEntry": false, "cartridge": "a.rom" }""")]

@@ -358,6 +358,8 @@ public sealed partial class ProjectHeaderTests
     [DataRow("apple2gs", "bare", "")]
     [DataRow("ibmpc", "bare", "")]
     [DataRow("ibmpc", "msdos", "")]
+    [DataRow("ibmpcxt", "bare", "")]
+    [DataRow("ibmpcxt", "msdos", "")]
     [DataRow("ibmpcat", "bare", "")]
     [DataRow("ibmpcat", "msdos", "")]
     [DataRow("clone286", "bare", "")]

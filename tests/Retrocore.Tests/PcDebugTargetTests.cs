@@ -39,6 +39,12 @@ public sealed class PcDebugTargetTests
         jump.CopyTo(bios.AsSpan(0x1FF0));
         Make("ibm5150", "1501476.u33", bios);
 
+        // The PC XT's: the same, in the end of two ROMs of 32K.
+        byte[] xt = new byte[PcRoms.XtBiosSize];
+        bios.CopyTo(xt, xt.Length - bios.Length);
+        Make("ibm5160", "5000027.u19", xt[..(xt.Length / 2)]);
+        Make("ibm5160", "1501512.u18", xt[(xt.Length / 2)..]);
+
         // The PC AT's: a jump at the reset's entry to one that stays there, in an even and an odd half.
         byte[] at = new byte[AtRoms.HalfSize * 2];
         at[0xE000] = 0xEB;
@@ -171,7 +177,7 @@ public sealed class PcDebugTargetTests
     [TestMethod]
     public void LaunchRefusesWhatThereIsNot()
     {
-        Refused(new() { ["model"] = "5160" }, "model must be 5150, 5170 or clone286, not 5160.");
+        Refused(new() { ["model"] = "5161" }, "model must be 5150, 5160, 5170 or clone286, not 5161.");
         Refused(new() { ["ramKilobytes"] = 80 }, "ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not 80.");
         Refused(new() { ["displayAdapter"] = "svga" }, "displayAdapter must be cga, ega, vga or mda, not svga.");
         Refused(new() { ["vgaMonitor"] = "8514" }, "vgaMonitor must be color or monochrome, not 8514.");
@@ -429,7 +435,7 @@ public sealed class PcDebugTargetTests
         levels.Append(1000, high: true);
         File.WriteAllBytes(tape, levels.ToWave());
         using PcDebugTarget target = Launch(new() { ["cassette"] = tape, ["fastCassette"] = false });
-        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        PcCassetteDrive drive = PcMachineTests.Deck(target.Machine);
         target.InstalledDevices.Should().Contain(drive);
         target.Hardware().Single(row => row.Id == "cassette").Value.Should().Be("program.wav");
         drive.Transport.Should().Be(new TapeTransport(Motor: false, TapeMode.Playing, Position: 0, Length: 1000));
@@ -488,7 +494,7 @@ public sealed class PcDebugTargetTests
         });
 
         target.Boot(target.ReadySeconds);
-        PcCassetteDrive drive = target.Machine.CassetteDrive;
+        PcCassetteDrive drive = PcMachineTests.Deck(target.Machine);
         target.DeviceAction(drive, "record", new() { ["path"] = path });
         StartupStep[] save = [new("Ok", "10 PRINT \"HEL\";\"LO\"\nSAVE\"HELLO\"\n"), new("Ok", "NEW\nCLS\n")];
         LoadScript saving = new("SAVE", save) { Footer = "1LIST" };
@@ -849,6 +855,74 @@ public sealed class PcDebugTargetTests
         keyboard.IsDown(PcKey.Alt).Should().BeFalse();
 
         void Request(JsonObject args) => target.Devices.Requests["ibmpc/key"](args);
+    }
+
+    /// <summary>
+    ///  A launch's <c>model</c> makes a PC XT, whose rows and memory have the hard disks, and no cassette.
+    /// </summary>
+    [TestMethod]
+    public void ThePcXtIsAModel()
+    {
+        string path = Path.Join(_folder, "disk.img");
+        File.WriteAllBytes(path, new byte[306 * 4 * 17 * 512]);
+        using PcDebugTarget target = LaunchXt(new() { ["hardDisks"] = new JsonArray(path) });
+        target.Machine.Model.Should().Be(PcModel.Ibm5160);
+        target.ThreadName.Should().Be("IBM PC XT 8088");
+        target.ContractModel.Should().Be("IBM PC XT");
+        IReadOnlyList<HardwareRow> rows = target.Hardware();
+        rows.Single(static row => row.Id == "model").Name.Should().Be("IBM PC XT");
+        rows.Single(static row => row.Id == "rom").Value.Should().StartWith("BIOS 11/08/82");
+        rows.Single(static row => row.Id == "hardDisk0").Value.Should().Be("disk.img");
+        rows.Single(static row => row.Id == "hardDisk1").Value.Should().Be("none");
+        rows.Should().NotContain(static row => row.Id == "cassette");
+        target.Regions.Should().Contain(new DebugRegion("Fixed disk adapter ROM", 0xC_8000, 0x2000, "rom"));
+        target.Regions.Should().Contain(new DebugRegion("Cassette BASIC", 0xF_6000, 0x8000, "rom"));
+
+        // Its drive's medium changes as a diskette's does.
+        XtFixedDisk drive = target.Machine.Bus.FixedDisks?.Drives[0] ?? throw new AssertFailedException("No adapter.");
+        target.DeviceAction(drive, "eject", []);
+        drive.IsConnected.Should().BeFalse();
+        using PcDebugTarget without = LaunchXt([]);
+        without.Machine.Bus.FixedDisks.Should().BeNull("there is an adapter only for hard disks or when it is asked for");
+        using PcDebugTarget empty = LaunchXt(new() { ["hardDiskCard"] = true });
+        empty.Machine.Bus.FixedDisks.Should().NotBeNull();
+    }
+
+    /// <summary>
+    ///  What the other model has isn't taken, with a message that says so.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="option">The option.</param>
+    /// <param name="value">Its value, as JSON.</param>
+    /// <param name="message">What the message says.</param>
+    [TestMethod]
+    [DataRow("5160", "cassette", "\"tape.wav\"", "*no cassette port*")]
+    [DataRow("5160", "floppyDrives", "\"none\"", "*1 to 4 floppy drives*")]
+    [DataRow("5160", "ramKilobytes", "64", "*128, 192, or 256 to 640*")]
+    [DataRow("5160", "hardDisks", "[\"a.img\", \"b.img\", \"c.img\"]", "*takes 2 hard disks, not 3*")]
+    [DataRow("5150", "hardDisks", "[\"a.img\"]", "*need model 5160*")]
+    [DataRow("5150", "hardDiskCard", "true", "*need model 5160*")]
+    public void EachModelTakesItsOwnOptions(string model, string option, string value, string message)
+    {
+        Action launch = () => PcDebugTarget.Launch(new()
+        {
+            ["model"] = model,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"),
+            [option] = JsonNode.Parse(value)
+        });
+
+        launch.Should().Throw<ArgumentException>().WithMessage(message);
+    }
+
+    private static PcDebugTarget LaunchXt(JsonObject args)
+    {
+        args["model"] = PcDebugTarget.ModelXt;
+        args["roms"] = "sdk";
+        args["sdkRoms"] = Path.Join(AppContext.BaseDirectory, "Inputs", "Pc");
+        args["controllers"] = false;
+        args["sound"] = "off";
+        return PcDebugTarget.Launch(args);
     }
 
     /// <summary>

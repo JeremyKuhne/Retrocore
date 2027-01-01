@@ -54,7 +54,7 @@ DisplayFunctions:
     pop ax
     jmp ReturnFromDisplay
     InRange:
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov ax, BIOS_DATA
@@ -67,7 +67,7 @@ DisplayFunctions:
     and di, $0030
     cmp di, 48
     jne HaveSegment
-.if VERSION = 3
+.if VERSION >= 3
     mov ah, $B0
 .else
     mov ax, $B000
@@ -78,7 +78,7 @@ DisplayFunctions:
     mov ah, [DisplayMode]
     cs
     jmp word [si+DisplayFunctions-ROM_BASE]
-.if VERSION = 3
+.if VERSION >= 3
     .res $FF0A4-*, $FF
 .endif
 .endproc
@@ -129,7 +129,7 @@ ModeRegisters:
     cmp di, 48
     jne HaveAdapter
     mov al, 7
-.if VERSION = 3
+.if VERSION >= 3
     mov dl, $B4
 .else
     mov dx, MONOCHROME_CRTC
@@ -191,7 +191,7 @@ ModeRegisters:
     xor ax, ax
     jmps Clear
     Monochrome:
-.if VERSION = 3
+.if VERSION >= 3
     mov ch, 8                           ; $0800 words
 .else
     mov cx, 2048
@@ -204,7 +204,7 @@ ModeRegisters:
     stosw
 
     ; The display on, and the mode's columns and page length.
-.if VERSION = 3
+.if VERSION >= 3
     mov word [CursorShape], $0607
 .else
     mov word [CursorShape], $0067       ; 6 and 7 are meant, a byte each, as function 3 answers
@@ -358,14 +358,14 @@ ModeRegisters:
     shl bx, 1
     mov ax, [bx+CursorPositions]
     call ShowCursorAt
-.if VERSION = 3
+.if VERSION >= 3
     jmps ReturnFromDisplay
 .else
     jmp ReturnFromDisplay
 .endif
 .endproc
 
-.if VERSION = 3
+.if VERSION >= 3
 
 ;; In: BH = the page
 ;; Out: DH = the row, DL = the column, CX = <CursorShape>
@@ -473,7 +473,7 @@ ModeRegisters:
     dec bl
     jnz NextClear
     DisplayOn:
-.if VERSION = 3
+.if VERSION >= 3
     ; <PrepareScroll> turned the color adapter's display off, in 80 columns.
     call SetDataSegment
 .else
@@ -512,7 +512,7 @@ ModeRegisters:
     test al, 8
     jz WaitForRetrace
     mov al, $25                         ; 80 columns, and the display off
-.if VERSION = 3
+.if VERSION >= 3
     mov dl, $D8                         ; <ColorMode>
 .else
     mov dx, ColorMode
@@ -723,7 +723,7 @@ ModeRegisters:
     jz WaitForRetrace
     mov al, bl
     stosb
-.if VERSION = 3
+.if VERSION >= 3
     sti
 .endif
     inc di

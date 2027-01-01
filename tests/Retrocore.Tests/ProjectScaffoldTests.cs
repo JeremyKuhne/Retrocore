@@ -238,7 +238,7 @@ public sealed class ProjectScaffoldTests
     /// <param name="machines">The names to give <c>--machines</c>.</param>
     /// <param name="media">Whether a target boots the user's own disk.</param>
     [TestMethod]
-    [DataRow("ibmpc,ibmpc:msdos,ibmpcat,ibmpcat:msdos,clone286,clone286:msdos", true)]
+    [DataRow("ibmpc,ibmpc:msdos,ibmpcxt,ibmpcxt:msdos,ibmpcat,ibmpcat:msdos,clone286,clone286:msdos", true)]
     [DataRow("pcjr,pcjr:msdos", true)]
     [DataRow("tandy1000,tandy1000:msdos,tandy1000sx,tandy1000sx:msdos", true)]
     [DataRow("ibmpc", false)]

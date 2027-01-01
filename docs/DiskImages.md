@@ -625,7 +625,7 @@ nothing.
 
 | `media partition …` | What it does |
 | --- | --- |
-| `create <image> apple`, `atari`, `pc` or `pc-xt` | Puts an empty table on a disk: `pc` for an IBM PC AT's drive, and `pc-xt` for an IBM PC XT's or a Tandy 1000's. One with a table or a volume takes `--overwrite`. |
+| `create <image> apple`, `atari`, `pc`, `pc-xt` or `tandy1000` | Puts an empty table on a disk: `pc` for an IBM PC AT's drive, `pc-xt` for [an IBM PC XT's](IbmPc.md#hard-disks), and `tandy1000` for [a Tandy 1000's](Tandy1000.md#hard-disks), which are other drives. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
 | `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name, and a PC's none until DOS's `LABEL` gives it one. |
@@ -821,7 +821,7 @@ A `.chd` image is a hard disk that MAME has compressed. Every version of the for
 compressions that `chdman` gives a hard disk: LZMA, deflate, Huffman codes, FLAC and Zstandard. It is only read: `convert`
 writes the disk's blocks as an HDA, IMG or HDV image, which can be changed.
 
-The hard disk of an Apple II, IIgs, III, Macintosh, Atari ST, TI-99/4A, PC AT, 286 clone or Tandy 1000 takes a CHD as it is. What
+The hard disk of an Apple II, IIgs, III, Macintosh, Atari ST, TI-99/4A, PC XT, PC AT, 286 clone or Tandy 1000 takes a CHD as it is. What
 the machine writes is saved to a new image of its blocks, never to the CHD.
 
 - A CHD that has a parent holds only what differs from that other CHD. It is refused, and `chdman copy` with the parent

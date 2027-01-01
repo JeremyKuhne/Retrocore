@@ -12,7 +12,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What debugging an IBM PC, a PC AT and a PCjr has in common: the display adapters, the diskettes and fixed disks,
+///  What debugging an IBM PC or PC XT, a PC AT and a PCjr has in common: the display adapters, the diskettes and fixed disks,
 ///  the cassette, the keyboard, the joysticks and the sound.
 /// </summary>
 /// <typeparam name="TStepper">The stepper of its processor.</typeparam>

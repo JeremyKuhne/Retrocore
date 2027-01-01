@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The IBM PC (5150) and PC AT (5170): their system boards, the color/graphics adapter, the diskette adapter and the keyboard. -->
+  <!-- The IBM PC (5150), PC XT (5160) and PC AT (5170): their system boards, the color/graphics adapter, the diskette adapter and the keyboard. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

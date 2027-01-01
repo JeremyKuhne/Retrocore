@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// IBM PC and PC AT DAP integration: an 8086 source goes in RAM at $10000 after the BIOS has run, and the session
+// IBM PC, PC XT and PC AT DAP integration: an 8086 source goes in RAM at $10000 after the BIOS has run, and the session
 // starts it there; the hardware rows name the machine; a key held through ibmpc/key sends its scan code to port 60h;
 // the CGA's screens can be chosen; and the stopped frame is the PC's. IBM's ROMs are not needed: the launch takes
-// synthetic ones, whose BIOS only loops. The AT runs 80286 source, with its own hardware rows and a fixed disk that
+// synthetic ones, whose BIOS only loops. The XT has hard disks and no cassette. The AT runs 80286 source, with its own hardware rows and a fixed disk that
 // is connected and taken away.
 
 import { resolve, join } from "node:path";
@@ -62,6 +62,12 @@ try {
     writeFileSync(join(folder, "1501476.u33"), bios);
     writeFileSync(join(folder, "5788005.u33"), Buffer.alloc(8192));
 
+    // The XT's, at the end of the second of two ROMs.
+    const high = Buffer.alloc(32768, 0x90);
+    bios.copy(high, 0x6000);
+    writeFileSync(join(folder, "5000027.u19"), Buffer.alloc(32768));
+    writeFileSync(join(folder, "1501512.u18"), high);
+
     // The AT's BIOS, whose even and odd bytes are in two ROMs.
     const at = Buffer.alloc(65536, 0x90);
     bios.copy(at, 0xE000);
@@ -70,6 +76,8 @@ try {
     writeFileSync(join(folder, "ibm-vga.bin"), Buffer.alloc(0x8000));
     await session("IBM PC", testPc);
     await session("IBM PC with VGA", testVga);
+    await session("IBM PC XT", testXt);
+    await session("IBM PC XT with a hard disk", testXtHardDisk);
     await session("IBM PC AT", testAt);
     await session("IBM PC AT with 8086 source", testAtWith8086Source);
 } finally {
@@ -184,6 +192,52 @@ async function testVga(client) {
     const frame = await stoppedFrame(client);
     assert.equal(frame.model, "IBM PC with VGA");
     assert.equal(Buffer.from(frame.video.pixels, "base64").length, frame.video.width * frame.video.height * 4);
+}
+
+async function testXt(client) {
+    const { request } = client;
+    const program = join(folder, "xt.asm");
+    writeFileSync(program, [...source, ""].join("\n"));
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+    await request("launch", {
+        machine: "ibmpc", model: "5160", romDirectory: folder, source: program, stopOnEntry: true, speed: "max",
+        bootSeconds: 0.1, sound: "off"
+    });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await stopped(client, "entry");
+    assert.equal(await evaluate(client, "CS"), "$1000 (4096)", "the program is in RAM");
+    assert.equal((await request("threads")).threads[0].name, "IBM PC XT 8088");
+    const hardware = await hardwareRows(client);
+    assert.deepEqual(Object.keys(hardware),
+        ["model", "rom", "memory", "drive0", "drive1", "printer", "serial", "video", "sound", "joysticks"]);
+    assert.equal(hardware.model.name, "IBM PC XT");
+    const frame = await stoppedFrame(client);
+    assert.equal(frame.machine, "ibmpc");
+    assert.equal(frame.model, "IBM PC XT");
+}
+
+// The SDK's ROMs, with a hard disk, which brings the adapter.
+async function testXtHardDisk(client) {
+    const { request } = client;
+    const disk = join(folder, "xt.img");
+    const program = join(folder, "xtdisk.asm");
+    writeFileSync(disk, Buffer.alloc(306 * 4 * 17 * 512));
+    writeFileSync(program, [".cpu I8086", "Start:  NOP", "        JMPS Start", ""].join("\n"));
+    await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
+    await request("launch", {
+        machine: "ibmpc", model: "5160", roms: "sdk", source: program, stopOnEntry: true, speed: "max",
+        hardDisks: [disk], sound: "off"
+    });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    await stopped(client, "entry");
+    assert.equal(await evaluate(client, "CS"), "$1000 (4096)");
+    const hardware = await hardwareRows(client);
+    assert.equal(hardware.hardDisk0.value, "xt.img");
+    assert.equal(hardware.hardDisk1.value, "none");
+    await request("retro/media", { action: "eject", device: "hardDisk", drive: 0 });
+    assert.equal((await hardwareRows(client)).hardDisk0.value, "none");
 }
 
 async function testAt(client) {

@@ -723,8 +723,8 @@ public class SdkDocumentationTests
     }
 
     /// <summary>
-    ///  The sources for the IBM PC, the PC AT and the PCjr, their BIOSes, Cassette BASIC, the adapters' characters, the
-    ///  EGA's BIOS, the VGA's and the hard disk card's, pass the lint as the editor runs it, and the PC's BIOS, the PC AT's and
+    ///  The sources for the IBM PC, the PC XT, the PC AT and the PCjr, their BIOSes, Cassette BASIC, the adapters' characters, the
+    ///  EGA's BIOS, the VGA's and the two hard disk cards', pass the lint as the editor runs it, and the PC's BIOS, the PC AT's and
     ///  Cassette BASIC do as each of their versions.
     /// </summary>
     [TestMethod]
@@ -740,6 +740,7 @@ public class SdkDocumentationTests
             "CharacterRom.asm",
             "PcjrBios.asm",
             "HardDiskBios.asm",
+            "FixedDiskBios.asm",
             "EgaBios.asm",
             "VgaBios.asm"
         ]);
@@ -747,17 +748,17 @@ public class SdkDocumentationTests
         List<string> problems = [.. sdk.SelectMany(analysis => Problems(analysis, sdk, "SDK")).Order()];
 
         // The editor takes the version that a source has as its usual one, so the others get theirs in its place.
-        Check(Path.Join(folder, "Bios", "PcBios.asm"), usual: 3);
+        Check(Path.Join(folder, "Bios", "PcBios.asm"), usual: 3, newest: 5);
         Check(Path.Join(folder, "AtBios", "AtBios.asm"), usual: 3);
         Check(Path.Join(folder, "Basic", "CassetteBasic.asm"), usual: 2);
         problems.Should().BeEmpty($"the editor's lint found:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
 
-        void Check(string path, int usual)
+        void Check(string path, int usual, int newest = 3)
         {
             string text = File.ReadAllText(path).ReplaceLineEndings("\n");
             string line = $"VERSION = {usual}\n";
             text.Should().Contain(line);
-            for (int version = 1; version <= 3; version++)
+            for (int version = 1; version <= newest; version++)
             {
                 if (version == usual) { continue; }
                 string other = text.Replace(line, $"VERSION = {version}\n", StringComparison.Ordinal);

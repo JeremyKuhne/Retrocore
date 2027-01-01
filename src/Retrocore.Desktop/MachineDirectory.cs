@@ -64,6 +64,7 @@ internal static class MachineDirectory
             One("megaste", "Atari Mega STE", "68000, 1 to 4 MB", "")),
         .. Group("IBM PC", "",
             One("ibmpc", "IBM PC", "8088, 640 KB, running PC DOS", "5150\npersonal computer\ncga\nega\nvga\nmda"),
+            One("ibmpcxt", "IBM PC XT", "8088, 640 KB and hard disks, running PC DOS", "5160\npersonal computer xt\ncga\nega\nvga\nmda"),
             One("ibmpcat", "IBM PC AT", "80286, 640 KB, running PC DOS", "5170\npersonal computer at\ncga\nega\nvga\nmda"),
             One("clone286", "286 clone", "80286 at up to 25 MHz, 640 KB, running PC DOS", "at clone\npc compatible\npersonal computer at\n80286\ncga\nega\nvga\nmda"),
             One("pcjr", "IBM PCjr", "8088, 128 KB, running Cassette BASIC or PC DOS", "4860\npc jr\npeanut\npersonal computer")),

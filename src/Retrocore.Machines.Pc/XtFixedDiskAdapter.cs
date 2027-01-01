@@ -7,26 +7,26 @@ using System.Buffers.Binary;
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  A fixed disk adapter for an IBM PC XT or a compatible, Western Digital's WD1002S-WX2: four ports from
-///  <c>320h</c>, DMA channel 3, a BIOS at <c>C8000h</c>, and two drives.
+///  A fixed disk adapter for an IBM PC XT or a compatible, IBM's own or Western Digital's WD1002S-WX2, as its BIOS says:
+///  four ports from <c>320h</c>, DMA channel 3, a BIOS at <c>C8000h</c>, and two drives.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   From the <i>WD1002S-WX2 Winchester Disk Controller OEM Manual</i> (July 1985), and "IBM Fixed Disk Adapter" in the
-///   <i>IBM Options and Adapters Technical Reference</i>, volume 2 (April 1984), whose commands it takes. The computer
+///   From "IBM Fixed Disk Adapter" in the <i>IBM Options and Adapters Technical Reference</i>, volume 2 (April 1984), and
+///   the <i>WD1002S-WX2 Winchester Disk Controller OEM Manual</i> (July 1985), which takes its commands. The computer
 ///   selects the adapter, gives it a command of six bytes, moves the data through a sector's buffer, and reads a
 ///   completion byte, which says whether to ask for the error. The status register says whose turn it is.
 ///  </para>
 ///  <para>
-///   Its BIOS is the "Superbios" of June 1989, which knows four drives by the table at its address <c>38h</c>. The two
-///   jumpers of each drive choose one, and here they follow the image's size. The BIOS takes drive 0's from bits 0 and 1
-///   of port <c>322h</c>; the manual, which is of an earlier BIOS, has them the other way around. It also reads bits
-///   that the manual doesn't have: 4 and 5 set for drives of 17 sectors, 6 clear for IRQ 2 and set for IRQ 5, and 7
+///   A BIOS knows four drives by a table, and two switches or jumpers of each drive choose one; here they follow the
+///   image's size. IBM's takes drive 0's from bits 2 and 3 of port <c>322h</c>. Western Digital's is the "Superbios" of
+///   June 1989, which takes them from bits 0 and 1; the manual, which is of an earlier BIOS, has them as IBM does. It
+///   also reads bits that neither has: 4 and 5 set for drives of 17 sectors, 6 clear for IRQ 2 and set for IRQ 5, and 7
 ///   clear for a computer with the AT's two DMA controllers.
 ///  </para>
 ///  <para>
 ///   Every drive has the times of <see cref="FixedDiskTiming"/>, and a seek takes no less than its step pulses do. The
-///   manual gives no times for the controller's own work, so those are guesses.
+///   manuals give no times for the controller's own work, so those are guesses.
 ///  </para>
 ///  <para>
 ///   Known limits: an image holds the sectors' data alone. So no sector or track is bad, also after Format Bad Track; a
@@ -82,15 +82,12 @@ public sealed class XtFixedDiskAdapter
     private const int CommandSize = 6;
     private const int ParameterSize = 8;
     private const int SectorSize = 512;
-    private const int TableAddress = 0x38;
-    private const int TableEntrySize = 16;
 
-    // The turns until the controller gives up on a sector: ten, a recalibration and ten more, or two with bit 7 of the
-    // command's last byte, which asks for no retries.
-    private const int RetryTurns = 20;
-    private const int NoRetryTurns = 2;
+    // The turns that a try to find a sector takes. Western Digital's tries ten turns, recalibrates and tries ten more.
+    private const int TryTurns = 2;
 
     private readonly ReadOnlyMemory<byte> _rom;
+    private readonly XtFixedDiskBios _bios;
     private readonly byte _interruptJumper;
     private readonly FixedDiskTiming _timing;
     private readonly int _commandTime;
@@ -118,6 +115,7 @@ public sealed class XtFixedDiskAdapter
     private bool _hasAddress;
     private bool _hasFailed;
     private bool _isTesting;
+    private bool _isStarting;
 
     /// <summary>
     ///  Creates the adapter, with no drives.
@@ -128,7 +126,7 @@ public sealed class XtFixedDiskAdapter
     /// <exception cref="ArgumentException">The BIOS is another, or the line is.</exception>
     public XtFixedDiskAdapter(ReadOnlyMemory<byte> rom, int hertz, int interruptLine = 5)
     {
-        CheckRom(rom.Span);
+        _bios = XtFixedDiskBios.Of(rom.Span);
         if (interruptLine is not (2 or 5))
         {
             throw new ArgumentOutOfRangeException(nameof(interruptLine), "The adapter interrupts on IRQ 2 or 5.");
@@ -139,7 +137,7 @@ public sealed class XtFixedDiskAdapter
         _timing = new(hertz);
         _commandTime = hertz / 10_000;
         _diagnoseTime = _timing.Millisecond * 5;
-        _drives = [new(0, (ulong)hertz, () => _time), new(1, (ulong)hertz, () => _time)];
+        _drives = [new(0, _bios, (ulong)hertz, () => _time), new(1, _bios, (ulong)hertz, () => _time)];
         Reset();
     }
 
@@ -163,6 +161,9 @@ public sealed class XtFixedDiskAdapter
             int status = _phase switch
             {
                 XtFixedDiskPhase.Idle => 0,
+
+                // IBM's BIOS of 1985 takes a busy adapter right after a reset for a broken one.
+                XtFixedDiskPhase.Work when _isTesting => 0,
                 XtFixedDiskPhase.Command => BusyBit | CommandBit | RequestBit,
                 XtFixedDiskPhase.DataIn => BusyBit | InputBit | RequestBit,
                 XtFixedDiskPhase.DataOut => BusyBit | RequestBit,
@@ -194,8 +195,16 @@ public sealed class XtFixedDiskAdapter
 
     private XtFixedDisk Drive => _drives[_drive];
 
-    // The jumpers, port 322h.
-    private byte Configuration => (byte)(0xB0 | _interruptJumper | (_drives[1].Jumpers << 2) | _drives[0].Jumpers);
+    // The switches, port 322h.
+    private byte Configuration
+    {
+        get
+        {
+            int high = _drives[_bios.IsFirstDriveHigh ? 0 : 1].Switches;
+            int low = _drives[_bios.IsFirstDriveHigh ? 1 : 0].Switches;
+            return (byte)(0xB0 | _interruptJumper | (high << 2) | low);
+        }
+    }
 
     /// <summary>
     ///  Runs the adapter.
@@ -283,7 +292,12 @@ public sealed class XtFixedDiskAdapter
         {
             case XtFixedDiskPhase.Command:
                 _command[_place++] = value;
-                if (_place == CommandSize) { Execute(); }
+                if (_place == CommandSize)
+                {
+                    _isStarting = true;
+                    Work(_commandTime);
+                }
+
                 break;
             case XtFixedDiskPhase.DataOut:
                 _data[_place++] = value;
@@ -304,24 +318,8 @@ public sealed class XtFixedDiskAdapter
         // The manual's example of a drive, until the BIOS gives its own.
         _parameters.AsSpan().Fill((306, 4));
         _isTesting = true;
+        _isStarting = false;
         Work(_diagnoseTime);
-    }
-
-    private static void CheckRom(ReadOnlySpan<byte> rom)
-    {
-        bool isKnown = rom.Length == RomSize && rom[0] == 0x55 && rom[1] == 0xAA;
-        for (int entry = 0; isKnown && entry < XtFixedDisk.s_table.Length; entry++)
-        {
-            ReadOnlySpan<byte> bytes = rom[(TableAddress + (entry * TableEntrySize))..];
-            isKnown = (BinaryPrimitives.ReadUInt16LittleEndian(bytes), (int)bytes[2]) == XtFixedDisk.s_table[entry];
-        }
-
-        if (!isKnown)
-        {
-            throw new ArgumentException(
-                "The fixed disk adapter takes Western Digital's 8K BIOS of 06/28/89, which has its drives' table.",
-                nameof(rom));
-        }
     }
 
     private void Work(int time)
@@ -351,7 +349,8 @@ public sealed class XtFixedDiskAdapter
         _phase = XtFixedDiskPhase.Completion;
     }
 
-    // The command is there. One that is about a drive's sectors has its address checked first.
+    // The command is there, and the controller has looked at it, which takes it a while: IBM's BIOS takes a request right
+    // after the last byte for an error. A command that is about a drive's sectors has its address checked first.
     private void Execute()
     {
         byte code = _command[0];
@@ -488,7 +487,9 @@ public sealed class XtFixedDiskAdapter
         bool isFormat = _command[0] is FormatDrive or FormatTrack or FormatBadTrack;
         if (!isFormat && Drive.Find(_cylinder, _head, _sector + 1) is null)
         {
-            Work(seek + (((_command[5] & 0x80) != 0 ? NoRetryTurns : RetryTurns) * _timing.Turn));
+            // Bit 7 of the command's last byte asks for no retries.
+            int tries = (_command[5] & 0x80) != 0 ? 1 : 1 + _bios.Retries;
+            Work(seek + (tries * TryTurns * _timing.Turn));
             return;
         }
 
@@ -526,6 +527,13 @@ public sealed class XtFixedDiskAdapter
             FillBuffer();
             _isTesting = false;
             _phase = XtFixedDiskPhase.Idle;
+            return;
+        }
+
+        if (_isStarting)
+        {
+            _isStarting = false;
+            Execute();
             return;
         }
 

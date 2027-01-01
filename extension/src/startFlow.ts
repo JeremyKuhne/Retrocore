@@ -595,7 +595,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
         if (choice !== undefined && settingValue(choice, configuration) !== choice.default) options[drives] = settingValue(choice, configuration);
     }
 
-    // So does a Tandy 1000's hard disk its card.
+    // So does a Tandy 1000's or a PC XT's hard disk its card.
     const card = machine.choices.find(candidate => candidate.option === "hardDiskCard");
     if (card !== undefined && settingValue(card, configuration) === true) options.hardDiskCard = true;
     // And a ZX Spectrum's cartridges the ZX Interface 1.

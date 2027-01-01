@@ -8,11 +8,11 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each
-///  machine's BIOS, the PC's and the PC AT's in three versions and the AT's for its clone in one of ours,
+///  The SDK's native sources for the ROMs of the IBM PC, the PC XT, the PC AT and the PCjr, byte-identical to them: each
+///  machine's BIOS, the PC's and the PC AT's in three versions, the XT's in two and the AT's for its clone in one of ours,
 ///  Retrocore's own for the clone, Cassette
-///  BASIC in three too, the display adapters' characters, the Enhanced Graphics Adapter's BIOS, the VGA card's and a
-///  hard disk card's.
+///  BASIC in three too, the display adapters' characters, the Enhanced Graphics Adapter's BIOS, the VGA card's and two
+///  hard disk cards'.
 /// </summary>
 internal static class PcSdkModules
 {
@@ -74,15 +74,27 @@ internal static class PcSdkModules
     internal static string PcjrBiosSource { get; } = Path.Join("Pcjr", "PcjrBios.asm");
 
     /// <summary>
-    ///  Gets the source of the BIOS of the card in <see cref="XtFixedDiskAdapter"/>, which includes the others in its folder.
+    ///  Gets the source of Western Digital's BIOS for <see cref="XtFixedDiskAdapter"/>, the Tandy 1000's card, which includes the others in its folder.
     /// </summary>
     internal static string HardDiskSource { get; } = Path.Join("HardDisk", "HardDiskBios.asm");
 
     /// <summary>
-    ///  The newest version of the BIOS, of October 27, 1982, which a launch without dumps runs. Version 1 is the one of
+    ///  Gets the source of IBM's BIOS of 1982 for <see cref="XtFixedDiskAdapter"/>, the PC XT's card, which includes the
+    ///  others in its folder.
+    /// </summary>
+    internal static string FixedDiskSource { get; } = Path.Join("FixedDisk", "FixedDiskBios.asm");
+
+    /// <summary>
+    ///  The newest version of the PC's BIOS, of October 27, 1982, which a launch without dumps runs. Version 1 is the one of
     ///  April 24, 1981, and 2 that of October 19, 1981.
     /// </summary>
     internal const int NewestBios = 3;
+
+    /// <summary>
+    ///  The PC XT's usual BIOS, of November 8, 1982, which a launch without dumps runs. Version 4 is the one of August 16,
+    ///  1982, in the first of them.
+    /// </summary>
+    internal const int XtBios = 5;
 
     /// <summary>
     ///  Gets the PC AT's BIOS's source, which includes the others in its folder and the PC's <c>Font.asm</c>.
@@ -109,14 +121,14 @@ internal static class PcSdkModules
     /// </summary>
     internal static RomSymbolSet Symbols { get; } = new(
         FolderOfSymbols,
-        ["Pc3", "Pc2", "Pc1", "At3", "At2", "At1", AtClone, Pcjr, UsualBasicName, PcjrBasicName, "BasicC100", Card],
+        ["Pc3", "Pc2", "Pc1", "Xt2", "Xt1", "At3", "At2", "At1", AtClone, Pcjr, UsualBasicName, PcjrBasicName, "BasicC100", Card],
         static directory =>
         [
             .. from source in (string[])
-               [BiosSource, AtBiosSource, PcjrBiosSource, BasicSource, EgaSource, VgaSource, HardDiskSource]
+               [BiosSource, AtBiosSource, PcjrBiosSource, BasicSource, EgaSource, VgaSource, HardDiskSource, FixedDiskSource]
                select Path.Join(SourceDirectory(directory), source)
         ],
-        new() { ["ibmpc"] = "Pc3", ["ibmpcat"] = "At3", ["clone286"] = AtClone, ["pcjr"] = Pcjr })
+        new() { ["ibmpc"] = "Pc3", ["ibmpcxt"] = "Xt2", ["ibmpcat"] = "At3", ["clone286"] = AtClone, ["pcjr"] = Pcjr })
     {
         // A card's names and those of the machine's own BASIC are nearer than another machine's.
         Nearness = static (other, variant) => other == Card || other == (variant == Pcjr ? PcjrBasicName : UsualBasicName) ? 1 : 2
@@ -130,6 +142,9 @@ internal static class PcSdkModules
     // Where Cassette BASIC is in the PC AT's ROM.
     private const int AtBasicStart = 0x6000;
     private const int AtBasicEnd = 0xE000;
+
+    // Where it is in the PC XT's.
+    private const int XtBasicStart = 0x6000;
     private const int PcjrBiosAddress = 0xF_0000;
     private const int HardDiskAddress = 0xC_8000;
 
@@ -163,8 +178,8 @@ internal static class PcSdkModules
     ///  Assembles the BIOS.
     /// </summary>
     /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
-    /// <param name="version">The version, 1 to 3.</param>
-    /// <returns>The 8K assembly at <c>$FE000</c>, byte-identical to the ROM.</returns>
+    /// <param name="version">The version, 1 to 3, or 4 or 5 for the PC XT's.</param>
+    /// <returns>The 8K assembly at <c>$FE000</c>, byte-identical to the ROM, or to the end of the PC XT's.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBios(string directory, int version = NewestBios) =>
         AssembleBiosAt(Path.Join(directory, BiosSource), version);
@@ -248,6 +263,15 @@ internal static class PcSdkModules
     private static AssemblyResult AssembleHardDiskAt(string path) => Assemble(path, HardDiskAddress, XtFixedDiskAdapter.RomSize, []);
 
     /// <summary>
+    ///  Assembles the PC XT's fixed disk adapter's BIOS.
+    /// </summary>
+    /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <returns>The 8K assembly at <c>$C8000</c>, byte-identical to the ROM.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleFixedDisk(string directory) =>
+        AssembleHardDiskAt(Path.Join(directory, FixedDiskSource));
+
+    /// <summary>
     ///  Assembles the Enhanced Graphics Adapter's BIOS.
     /// </summary>
     /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
@@ -294,6 +318,37 @@ internal static class PcSdkModules
             PcAdapter.Vga => new(bios, basic, [], vgaBios: AssembleVgaBios(sources).Sections[0].Bytes.Span),
             _ => new(bios, basic, AssembleCharacters(sources).Sections[0].Bytes.Span)
         };
+    }
+
+    /// <summary>
+    ///  Builds the ROMs of a PC XT from the SDK's sources, with those of its display adapter. The system board's are
+    ///  byte-identical to IBM's: Cassette BASIC C1.10, the BIOS of November 8, 1982, and the first 8K of BASIC three times,
+    ///  which IBM left in the part that nothing uses.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="adapter">The display adapter, as for <see cref="Build"/>.</param>
+    /// <param name="hasFixedDisks">Whether the machine has the fixed disk adapter.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static PcRoms BuildXt(string? directory, PcAdapter adapter = PcAdapter.Cga, bool hasFixedDisks = false)
+    {
+        string sources = SourceDirectory(directory);
+        byte[] system = new byte[PcRoms.XtBiosSize];
+        ReadOnlySpan<byte> basic = AssembleBasic(sources).Sections[0].Bytes.Span;
+        for (int start = 0; start < XtBasicStart; start += PcRoms.BiosSize)
+        {
+            basic[..PcRoms.BiosSize].CopyTo(system.AsSpan(start));
+        }
+
+        basic.CopyTo(system.AsSpan(XtBasicStart));
+        AssembleBios(sources, XtBios).Sections[0].Bytes.Span.CopyTo(system.AsSpan(XtBasicStart + PcRoms.BasicSize));
+        return new(
+            system,
+            basic: [],
+            adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : AssembleCharacters(sources).Sections[0].Bytes.Span,
+            adapter == PcAdapter.Ega ? AssembleEgaBios(sources).Sections[0].Bytes.Span : [],
+            adapter == PcAdapter.Vga ? AssembleVgaBios(sources).Sections[0].Bytes.Span : [],
+            hasFixedDisks ? AssembleFixedDisk(sources).Sections[0].Bytes.Span : []);
     }
 
     /// <summary>
@@ -439,7 +494,7 @@ internal static class PcSdkModules
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
-    /// <param name="bios">The BIOS the machine runs.</param>
+    /// <param name="bios">The 8K of BIOS the machine runs.</param>
     /// <param name="basic">The BASIC the machine runs, or nothing.</param>
     internal static void Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, ReadOnlySpan<byte> basic)
     {
@@ -448,6 +503,8 @@ internal static class PcSdkModules
             debug,
             PcMemoryArea.Rom,
             path => AssembleBiosAt(path, NewestBios),
+            path => AssembleBiosAt(path, XtBios),
+            path => AssembleBiosAt(path, 4),
             path => AssembleBiosAt(path, 2),
             path => AssembleBiosAt(path, 1));
 
@@ -533,6 +590,19 @@ internal static class PcSdkModules
         string sources = CardDirectory(directory, HardDiskSource);
         Part(sources, HardDiskSource, bios, HardDiskAddress).Add(debug, area, AssembleHardDiskAt);
     }
+
+    /// <summary>
+    ///  Adds the source of the PC XT's fixed disk adapter's BIOS to a session's debug information when the adapter has it, or
+    ///  its symbol file's.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="bios">The adapter's BIOS.</param>
+    internal static void AddFixedDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios) =>
+        Part(SourceDirectory(directory), FixedDiskSource, bios, HardDiskAddress).Add(
+            debug,
+            PcMemoryArea.AdapterRom,
+            AssembleHardDiskAt);
 
     /// <summary>
     ///  Gets the directory that holds the folder of a card's source. A machine that takes the card can have a source

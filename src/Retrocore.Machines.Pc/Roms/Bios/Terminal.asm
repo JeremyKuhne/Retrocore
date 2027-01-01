@@ -11,7 +11,7 @@
     push ax
     push ax
     mov ah, 3
-.if VERSION = 3
+.if VERSION >= 3
     mov bh, [DisplayPage]
 .endif
     int $10
@@ -56,7 +56,7 @@
     mov bh, ah
     ScrollLine:
     mov ax, $0601
-.if VERSION = 3
+.if VERSION >= 3
     sub cx, cx
 .else
     mov cx, 0
@@ -109,7 +109,7 @@ PenCorrections:
     test al, 4                          ; 0 when the switch is on
     jnz ResetPen
     test al, 2
-.if VERSION = 3
+.if VERSION >= 3
     jnz Triggered
     jmp Return
     Triggered:
@@ -135,7 +135,7 @@ PenCorrections:
     cs
     mov bl, [bx+PenCorrections-ROM_BASE]
     sub ax, bx
-.if VERSION = 3
+.if VERSION >= 3
     mov bx, [PageStart]
     shr bx, 1                           ; in characters
     sub ax, bx
@@ -199,7 +199,7 @@ PenCorrections:
     pop ds
     pop es
     iret
-.if VERSION = 3
+.if VERSION >= 3
     .res $FF841-*, $FF
 .endif
 .endproc

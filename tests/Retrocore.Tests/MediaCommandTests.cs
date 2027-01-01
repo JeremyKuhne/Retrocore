@@ -688,14 +688,14 @@ public class MediaCommandTests
     }
 
     /// <summary>
-    ///  An IBM PC's fixed disk gets a table for an XT's drive, a primary DOS partition and a logical drive, and the
+    ///  An IBM PC's fixed disk gets a table for a Tandy 1000's drive, a primary DOS partition and a logical drive, and the
     ///  machine starts from the primary one.
     /// </summary>
     [TestMethod]
     public void EditsAnIbmPcDisksPartitions()
     {
         string disk = Write("pc.hda", new byte[612 * 4 * 17 * 512]);
-        Run(0, "partition", "create", disk, "pc-xt").Should().Contain("IBM PC partition table");
+        Run(0, "partition", "create", disk, "tandy1000").Should().Contain("IBM PC partition table");
         Run(0, "partition", "add", disk, "10M").Should().Contain("C:").And.Contain("01");
         Run(0, "partition", "add", disk, "rest").Should().Contain("D:");
         Run(0, "partition", "start", disk, "1").Should().Contain("starts the machine");

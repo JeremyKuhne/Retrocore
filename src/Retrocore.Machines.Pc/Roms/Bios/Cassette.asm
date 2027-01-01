@@ -9,7 +9,7 @@
 .proc ReadMemorySize
     sti
     push ds
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov ax, BIOS_DATA
@@ -18,7 +18,7 @@
     mov ax, [MemorySize]
     pop ds
     iret
-.if VERSION = 3
+.if VERSION >= 3
     .res $FF84D-*, $FF
 .endif
 .endproc
@@ -30,7 +30,7 @@
 .proc ReadEquipment
     sti
     push ds
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
 .else
     mov ax, BIOS_DATA
@@ -39,10 +39,12 @@
     mov ax, [Equipment]
     pop ds
     iret
-.if VERSION = 3
+.if VERSION >= 3
     .res $FF859-*, $FF
 .endif
 .endproc
+
+.if VERSION <= 3
 
 ;; Interrupt $15: the cassette's services.
 ;; In: AH = 0 to start the motor, 1 to stop it, 2 to read CX bytes to ES:BX, 3 to write CX bytes from ES:BX
@@ -470,4 +472,5 @@
 MemoryMessage:
     .byte " 201", CARRIAGE_RETURN, LINE_FEED
     .res $FFA6E-*, $FF
+.endif
 .endif

@@ -13,9 +13,10 @@ namespace Retrocore.Media.Partitions;
 /// <remarks>
 ///  <para>
 ///   The BIOSes know a drive by a table of cylinders and heads, each with 17 sectors a track: the AT's from the
-///   <em>IBM Personal Computer AT Technical Reference</em> (1502494, 1984), and the WD1002S-WX2 adapter's at its address
-///   <c>38h</c>. A disk is of the entry whose size it has, or the largest that it has the sectors for, or the first when
-///   it is smaller than all, as <c>Retrocore.Machines.Pc.PcFixedDisk</c> chooses.
+///   <em>IBM Personal Computer AT Technical Reference</em> (1502494, 1984), the WD1002S-WX2 adapter's at address
+///   <c>38h</c> of its ROM, and that of IBM's adapter for the PC XT at <c>3E7h</c> of its own. A disk is of the entry
+///   whose size it has, or the largest that it has the sectors for, or the first when it is smaller than all,
+///   as <c>Retrocore.Machines.Pc.PcFixedDisk</c> chooses.
 ///  </para>
 /// </remarks>
 internal readonly record struct PcDiskGeometry(int Cylinders, int Heads, int SectorsPerTrack)
@@ -40,9 +41,17 @@ internal readonly record struct PcDiskGeometry(int Cylinders, int Heads, int Sec
     /// <summary>
     ///  Gets the cylinders and heads of the WD1002S-WX2's drive table.
     /// </summary>
-    internal static IReadOnlyList<(int Cylinders, int Heads)> XtTypes { get; } =
+    internal static IReadOnlyList<(int Cylinders, int Heads)> TandyTypes { get; } =
     [
         (612, 4), (615, 6), (977, 5), (615, 4)
+    ];
+
+    /// <summary>
+    ///  Gets the cylinders and heads of the drive table of IBM's Fixed Disk Adapter of 1982.
+    /// </summary>
+    internal static IReadOnlyList<(int Cylinders, int Heads)> XtTypes { get; } =
+    [
+        (306, 2), (375, 8), (306, 6), (306, 4)
     ];
 
     /// <summary>
@@ -63,7 +72,13 @@ internal readonly record struct PcDiskGeometry(int Cylinders, int Heads, int Sec
     /// <returns>The geometry.</returns>
     internal static PcDiskGeometry For(long blocks, PcDriveTable table)
     {
-        IReadOnlyList<(int Cylinders, int Heads)> types = table == PcDriveTable.At ? AtTypes : XtTypes;
+        IReadOnlyList<(int Cylinders, int Heads)> types = table switch
+        {
+            PcDriveTable.At => AtTypes,
+            PcDriveTable.Xt => XtTypes,
+            _ => TandyTypes
+        };
+
         (int Cylinders, int Heads) best = types[0];
         foreach ((int Cylinders, int Heads) type in types.Skip(1))
         {
@@ -87,7 +102,7 @@ internal readonly record struct PcDiskGeometry(int Cylinders, int Heads, int Sec
         long cylinders = blocks / (heads * sectorsPerTrack);
         if (sectorsPerTrack == Track)
         {
-            IEnumerable<int> fits = AtTypes.Concat(XtTypes)
+            IEnumerable<int> fits = AtTypes.Concat(TandyTypes).Concat(XtTypes)
                 .Where(type => type.Heads == heads && type.Cylinders <= cylinders)
                 .Select(type => type.Cylinders);
 

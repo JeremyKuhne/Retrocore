@@ -721,7 +721,7 @@ public class Tandy1000MachineTests
         bus.Out(0x322, 0);
         bus.In(0x321).Should().Be(0x0D);
         machine.Reset();
-        bus.In(0x321).Should().Be(0x08);
+        bus.In(0x321).Should().Be(0, "the adapter is not busy while it tests itself");
 
         Tandy1000Bus without = Create(model, 0xEB, 0xFE).Bus;
         without.FixedDisks.Should().BeNull();

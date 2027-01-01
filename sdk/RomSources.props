@@ -151,6 +151,7 @@
     <RomSource Rom="IBM EGA BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Ega/**" />
     <RomSource Rom="IBM VGA BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Vga/**" />
     <RomSource Rom="IBM PC hard disk BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/HardDisk/**" />
+    <RomSource Rom="IBM PC XT hard disk BIOS" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/FixedDisk/**" />
     <RomSource Rom="IBM PCjr ROMs" Ships="source" Include="$(RetrocoreMachines)Pc/Roms/Pcjr/**" />
     <!-- S100 -->
     <RomSource Rom="North Star boot PROM" Ships="source" Include="$(RetrocoreMachines)S100/Roms/NorthStarBoot.asm" />

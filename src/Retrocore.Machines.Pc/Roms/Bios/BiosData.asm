@@ -28,7 +28,8 @@ PrinterPorts = $0008
 ;; Also: EQUIP_FLAG (PCTR83)
 Equipment = $0010
 
-;; 1 when the machine runs its tests over and over, for the factory.
+;; 1 when the factory's plug is there. A PC then runs its tests over and over. An XT leaves
+;; out the keyboard's and the beep, blinks a light, and stops at a fault.
 ;; Also: MFG_TST (PCTR83)
 FactoryTest = $0012
 
@@ -36,9 +37,15 @@ FactoryTest = $0012
 ;; Also: MEMORY_SIZE (PCTR83)
 MemorySize = $0013
 
+.if VERSION <= 3
 ;; The kilobytes of memory on the expansion bus, which the startup takes from the switches.
 ;; Also: IO_RAM_SIZE (PCTR83)
 AddedMemory = $0015
+.else
+;; The number of the test that failed, or the high byte of the bad memory's segment, for the factory's equipment.
+;; Also: MFG_ERR_FLAG (XTTR83)
+FactoryError = $0015
+.endif
 
 ; The keyboard.
 
@@ -136,6 +143,7 @@ ModeRegister = $0065
 ;; Also: CRT_PALETTE (PCTR83)
 ColorRegister = $0066
 
+.if VERSION <= 3
 ; The cassette.
 
 ;; The timer's count at the tape's last edge.
@@ -149,6 +157,17 @@ TapeCrc = $0069
 ;; The tape's level when it was last read, in bit 4.
 ;; Also: LAST_VAL (PCTR83)
 TapeLevel = $006B
+.else
+; The XT has no cassette, and the startup uses its variables.
+
+;; The address that <StartRom> calls, an offset and then a segment.
+;; Also: IO_ROM_INIT (XTTR83)
+RomEntry = $0067
+
+;; What <UnexpectedInterrupt> found: a 1 for the hardware's interrupt that came, or $FF when it was no such interrupt.
+;; Also: INTR_FLAG (XTTR83)
+InterruptSeen = $006B
+.endif
 
 ; The time.
 
@@ -325,6 +344,9 @@ DisplayVector = $10*4
 ;; Also: BASIC_PTR (PCTR83)
 BasicVector = $18*4
 
+;; The vector that <TimerInterrupt> calls, for programs to take.
+TickVector = $1C*4
+
 ;; Where <ModeTables> is.
 ;; Also: PARM_PTR (PCTR83)
 ModeTableVector = $1D*4
@@ -344,6 +366,12 @@ STARTUP_STACK = $0030
 ;; The end of the startup's stack.
 ;; Also: TOS (PCTR83)
 STARTUP_STACK_TOP = $0100
+
+.if VERSION >= 4
+;; Where the factory's test device puts its program, in segment 0.
+;; Also: MFG_TEST_RTN (XTTR83)
+FactoryProgram = $0500
+.endif
 
 ;; Where a diskette's first sector goes, in segment 0.
 ;; Also: BOOT_LOCN (PCTR83)

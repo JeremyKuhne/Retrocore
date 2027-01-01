@@ -1,10 +1,11 @@
-# The IBM PC
+# The IBM PC and PC XT
 
 The IBM Personal Computer, the 5150 of 1981: a 4.77 MHz 8088 with up to 640 KB of memory, Cassette BASIC in ROM, a
 cassette port, up to four diskette drives, a printer, and a color/graphics (CGA), an enhanced graphics (EGA), a video
 graphics array (VGA) or a monochrome display and printer adapter (MDA).
 [`PcMachine`](../src/Retrocore.Machines.Pc/PcMachine.cs) runs it. It starts Cassette BASIC, and PC DOS 1.0 to 3.3 from a
-diskette. The [PC AT](IbmPcAt.md) has a guide of its own.
+diskette. The PC XT, the 5160 of 1983, is nearly the same machine with room for hard disks and without the cassette:
+[its section](#the-pc-xt) has what differs. The [PC AT](IbmPcAt.md) has a guide of its own.
 
 ## The ROMs
 
@@ -33,8 +34,8 @@ adapter's ROM, which the EGA and the VGA have.
 
 Without its source a ROM has its names and documentation from a symbol file in
 [`Roms/Symbols`](../src/Retrocore.Machines.Pc/Roms/Symbols), and the debugger stops in a listing that it writes from the
-installed ROM. There are files for every version of the PC's and [the AT's](IbmPcAt.md) BIOS and of Cassette BASIC, and
-for [the PCjr's](Pcjr.md) BIOS, the EGA's, the VGA's and the hard disk card's. Versions whose names are the same share a
+installed ROM. There are files for every version of the PC's, the XT's of 1982 and [the AT's](IbmPcAt.md) BIOS and of
+Cassette BASIC, and for [the PCjr's](Pcjr.md) BIOS, the EGA's, the VGA's, the XT's fixed disk adapter's and the Tandy's hard disk card's. Versions whose names are the same share a
 file. Your own source goes in `Sdk\Roms\Pc` in Retrocore's data folder, at its path in the SDK, such as
 `Bios\PcBios.asm`, and comes before the SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how
 these files and the listing work.
@@ -45,6 +46,7 @@ In a listing, a name with `- ROM_BASE` is the offset of that place in the ROM's 
 ## Launching
 
 `"machine": "ibmpc"`, with `"model": "5150"` or none, starts it, as Start Machine and the Desktop's machine list do.
+`"model": "5160"` is [the PC XT](#the-pc-xt).
 
 | Option | What it does |
 | --- | --- |
@@ -125,6 +127,77 @@ BIOS's services, its ports and its registers. [`sample/vga`](../sample/vga) draw
 colors between two pictures, and then writes in 50 rows, on the PC, on [the AT](IbmPcAt.md#projects) and on [the Tandy
 1000 SX](Tandy1000.md#a-vga).
 
+## The PC XT
+
+`"machine": "ibmpc"` with `"model": "5160"` is the PC XT, `ibmpcxt` in the machine lists and as a project's target. Its
+8088 runs at the PC's 4.77 MHz, and what this guide says of the PC's adapters, keyboard, serial port and programs is as
+true of it. It takes the PC's launch options, but for these:
+
+| Option | On the PC XT |
+| --- | --- |
+| `ramKilobytes` | 128, 192, or 256 to 640 (the default) in steps of 32 |
+| `floppyDrives` | One to four drives, such as `360,360`. `auto`, the default, is two, or as many as the disks. Its switches have no place for none |
+| `hardDisks` | Images for hard disks C and D, which bring the fixed disk adapter |
+| `hardDiskCard` | `true` fits the adapter without an image, and `false` leaves it out. The default is whether there are `hardDisks` |
+| `cassette`, `fastCassette` | Not here, as an XT has no cassette port |
+| `bootSeconds` | 5 seconds, 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter |
+
+The BIOS counts the memory on the screen as it tests it. With nothing to start from it goes to Cassette BASIC, which has
+no cassette to save to.
+
+### Its ROMs
+
+There are no dumps to find for an XT to run: the SDK's builds of the BIOS, which is
+[`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm) too with `VERSION` 5, of Cassette BASIC and of the
+fixed disk adapter's ROM ([`FixedDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/FixedDisk/FixedDiskBios.asm)) match
+IBM's byte for byte, and the debugger shows their sources. Dumps are looked for in [the PC's places](#the-roms), with the
+display adapter's:
+
+| What | Folder | Files |
+| --- | --- | --- |
+| BIOS of November 8, 1982, with Cassette BASIC | `ibm5160`, MAME's set | `5000027.u19` and `1501512.u18` |
+| The fixed disk adapter's BIOS of August 16, 1982, for a machine with one | `ibm_xebec` | `IBM_XEBEC_5000059_1982.BIN` |
+
+The sources also build the XT's first BIOS, of August 16, 1982 (`VERSION` 4), whose dump is `5000026.u18`. A launch doesn't
+look for it, nor for the BIOSes of 1986.
+
+### Hard disks
+
+The adapter is the XT's own from IBM, which Xebec made, for two drives. An image is of the disk's sectors alone (`.img` or
+`.hda`), which Save writes back, or a [CHD](DiskImages.md#chd-images), which it saves as another. The adapter's BIOS
+knows four drives, all with 17 sectors a track, and an image is of the one whose size it has, or the largest that it has
+the sectors for:
+
+| Cylinders | Heads | Size | New disk |
+| --- | --- | --- | --- |
+| 306 | 2 | 5.3 MB | 5 MB |
+| 306 | 4 | 10.7 MB, the drive that an XT came with | 10 MB |
+| 306 | 6 | 16.0 MB | 16 MB |
+| 375 | 8 | 26.1 MB | 26 MB |
+
+A new disk has nothing on it. PC DOS 2.00 or later makes it one that starts the machine: start from the DOS disk, run
+`FDISK` and take its first choice, and after the restart `FORMAT C: /S`. Then take the diskette out. A disk that is
+inserted while the machine runs is there after the next start. `media partition create` with `pc-xt` makes a table for
+these drives, and the image explorer and `media ls` read [a partition's](DiskImages.md#a-hard-disks-partitions) files.
+
+An adapter without a first disk is a fault to its BIOS, as an unplugged drive was: the XT shows `1701`, asks for F1, and
+then starts from a diskette or in BASIC.
+
+### Its board
+
+What differs from the PC's, from the schematics of the XT's own manual:
+
+- **One block of eight switches**, read on port C in two halves, which port B's bit 3 chooses. Port A is the keyboard's
+  alone. `PcSwitches` sets them: no 8087, the memory on the board, the display adapter and the number of drives.
+- **Memory** in up to four banks of 64 KB on the board, and the rest on adapters.
+- **ROM** in two sockets of 32 KB at `F0000h` and `F8000h`.
+- **No cassette**: port B's bit for its motor chooses the switches, and port C's bit 4 is the speaker's line.
+- **The fixed disk adapter** has ports `320h` to `323h`, IRQ 5, DMA channel 3 and its ROM at `C8000h`. `XtFixedDiskAdapter` is this
+  card and [the Tandy 1000's](Tandy1000.md#hard-disks), which takes the same commands; its ROM says which.
+
+On an XT, and not on a PC, a DMA cycle can start during the 8088's halt cycle. Here it waits that out on both. The expansion
+unit, the 5161, and the 101-key keyboard of 1986 are left out.
+
 ## Disks
 
 The drives are 5¼-inch ones of 40 tracks, for the 160K, 180K, 320K and 360K disks. `.img` and `.ima` files hold the
@@ -135,7 +208,7 @@ that does.
 
 ## The cassette
 
-The PC has a port for a cassette recorder, which the AT hasn't. The recorder is the device `cassette`: **Insert** puts a
+The PC has a port for a cassette recorder, which the XT and the AT haven't. The recorder is the device `cassette`: **Insert** puts a
 `.wav` recording in with PLAY down, and **Record** starts a new one. The PC runs the motor, so the tape moves only while
 a program has it on.
 
@@ -386,6 +459,8 @@ IRQ 7 is the printer's acknowledgment while bit 4 is 1.
 In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where each came from.
 
 - *IBM Personal Computer Technical Reference*, April 1983 (1502234): the boards, the BIOS's listing and schematics
+- *IBM Personal Computer XT Technical Reference*, April 1983 (1502237): the XT's board and its fixed disk adapter, with the
+  listings of both BIOSes and the schematics
 - *IBM Options and Adapters Technical Reference*: the CGA, the MDA, the diskette adapters and drives, and in volume 2
   the EGA with its schematics and its BIOS's listing
 - Logitech's [*LOGIMOUSE C7 Technical Reference Manual*, January

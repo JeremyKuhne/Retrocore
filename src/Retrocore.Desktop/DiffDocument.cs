@@ -157,8 +157,11 @@ internal sealed partial class DiffDocument
     /// <param name="second">The second's.</param>
     /// <param name="findsMoves">Whether to look for lines that moved.</param>
     /// <returns>The document.</returns>
-    internal static DiffDocument OfCode(string first, string second, bool findsMoves = true) =>
-        new(Lines(first), Lines(second), [], [], isListing: false, countsSpaces: true, findsMoves, isCode: true);
+    internal static DiffDocument OfCode(FilePreview first, FilePreview second, bool findsMoves = true) =>
+        new(Lines(first.Text), Lines(second.Text), [], [], isListing: false, countsSpaces: true, findsMoves, isCode: true)
+        {
+            Kinds = (first.CodeKinds ?? [], second.CodeKinds ?? [])
+        };
 
     /// <summary>
     ///  Lines up two BASIC programs' listings, by their lines' numbers, or by their text when most have other numbers.
@@ -253,6 +256,22 @@ internal sealed partial class DiffDocument
         SourceColour[][] colours = _colours[isSecond ? 1 : 0];
         return line >= 0 && line < colours.Length ? colours[line] : [];
     }
+
+    /// <summary>
+    ///  Gets whether a side's line of a row is an instruction that may be data.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <param name="isSecond">Whether it is the second side's.</param>
+    /// <returns>Whether it is.</returns>
+    internal bool IsUnsure(DiffRow row, bool isSecond)
+    {
+        int line = isSecond ? row.Second : row.First;
+        IReadOnlyList<CodeKind> kinds = isSecond ? Kinds.Second : Kinds.First;
+        return line >= 0 && line < kinds.Count && kinds[line] == CodeKind.Unsure;
+    }
+
+    // Whether each line of instructions is code or data.
+    private (IReadOnlyList<CodeKind> First, IReadOnlyList<CodeKind> Second) Kinds { get; init; } = ([], []);
 
     /// <summary>
     ///  Finds which characters of a row that differs changed.

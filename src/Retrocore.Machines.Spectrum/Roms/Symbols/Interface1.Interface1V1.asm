@@ -13,7 +13,8 @@
 ; data: $018D-$018E
 ; data: $01AB-$01AC
 ; data: $01B1-$01B2
-; data: $023A-$024C
+; data: $023A-$023C
+; data: $0247-$024C
 ; data: $026C-$026D
 ; data: $0286-$0287
 ; data: $028D-$028E
@@ -150,6 +151,7 @@
 ; data: $1EBA-$1EBB
 ; data: $1EBE-$1EBF
 ; data: $1EE3-$1FFF
+; runs: $023D-$0246 at $5CB9
 ; equate: ControlPort
 ; equate: LinePort
 ; equate: MainRom::AdvanceText

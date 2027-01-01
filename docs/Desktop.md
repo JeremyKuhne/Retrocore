@@ -1,8 +1,9 @@
 # Retrocore Desktop
 
 Retrocore Desktop is the standalone app that runs Retrocore's machines, with the machine views, drives and display
-options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to install, build and
-run it. The machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library,
+options that the VS Code extension has. New to it? [Get started](https://jeremykuhne.github.io/Retrocore/get-started.html)
+goes from the download to a first program. [Development.md](Development.md#frameworks-native-aot-and-pgo) says how to run
+it from this repository and publish it. The machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library,
 and both open the same [machine files](MachineFiles.md). Its media library is in
 [Libraries.md](Libraries.md#in-the-media-library) and its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
 
@@ -434,13 +435,13 @@ The `Desktop` workflow makes what people install, and publishes it when it is as
 in each release since the copy's; a copy more than ten releases behind downloads the whole app, and so does an AppImage
 or a Mac's app the first time.
 
-- **Windows:** `RetrocoreDesktop-win-Setup.exe` installs as soon as it is run, needs no administrator, and puts the app in
-  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. It isn't signed yet, so Windows may say that it protected the
-  PC: choose **More info**, then **Run anyway**. Windows' Installed apps removes the app, and leaves the machines, media
-  and settings.
-- **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
-  later and X11's `libICE` and `libSM`, which a Linux desktop has. It replaces itself when it updates. Deleting it
-  removes the app.
+- **Windows:** `RetrocoreDesktop-win-Setup.exe`, for an x64 computer with AVX2, installs as soon as it is run, needs no
+  administrator, and puts the app in `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. It isn't signed yet, so
+  Windows may say that it protected the PC: choose **More info**, then **Run anyway**. Windows' Installed apps removes
+  the app, and leaves the machines, media and settings.
+- **Linux:** `RetrocoreDesktop.AppImage`, for an x64 computer with AVX2, is one file, which runs once it is made
+  executable, on a system with glibc 2.38 or later and X11's `libICE` and `libSM`, which a Linux desktop has. It
+  replaces itself when it updates. Deleting it removes the app.
 - **macOS:** `RetrocoreDesktop-osx-Setup.pkg` installs `Retrocore.app` in Applications, for a Mac with Apple silicon and
   macOS 14 or later. It isn't signed by a developer Apple knows, so macOS says that it was not opened, until **Open
   Anyway** is chosen in System Settings, Privacy & Security. Moving the app to the Trash removes it, and leaves the

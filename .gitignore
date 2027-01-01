@@ -3,6 +3,7 @@ TestResults/
 BenchmarkDotNet.Artifacts/
 .vs/
 extension/node_modules/
+docs/site/node_modules/
 extension/out/
 .vscode-test/
 

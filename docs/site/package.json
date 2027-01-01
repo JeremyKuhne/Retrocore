@@ -1,0 +1,9 @@
+{
+  "name": "retrocore-site",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "markdown-it": "^15.3.0" },
+  "engines": { "node": ">=22.2" }
+}

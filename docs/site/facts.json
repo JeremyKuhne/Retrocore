@@ -1,0 +1,7 @@
+{
+    "repository": "https://github.com/JeremyKuhne/Retrocore",
+    "windows": "https://github.com/JeremyKuhne/Retrocore/releases/latest/download/RetrocoreDesktop-win-Setup.exe",
+    "mac": "https://github.com/JeremyKuhne/Retrocore/releases/latest/download/RetrocoreDesktop-osx-Setup.pkg",
+    "linux": "https://github.com/JeremyKuhne/Retrocore/releases/latest/download/RetrocoreDesktop.AppImage",
+    "extension": "https://marketplace.visualstudio.com/items?itemName=KlutzyNinja.retrocore"
+}

@@ -93,8 +93,11 @@ RESUME_JUMP = $0A
 
 ;; Sets the DMA and interrupt controllers and the timer.
 .proc StartChips
-    ; Clear both DMA controllers. The second one's channel 0 passes on the first.
+    ; A restart can come in the middle of a transfer.
     sub al,al
+    out DISK_SHORTCUT,al
+
+    ; Clear both DMA controllers. The second one's channel 0 passes on the first.
     out $0D,al
     out $DA,al
     out $08,al

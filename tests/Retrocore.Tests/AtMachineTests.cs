@@ -1180,6 +1180,106 @@ public class AtMachineTests
     }
 
     /// <summary>
+    ///  Port E0h takes the disks' waits out of Retrocore's BIOS's reads and writes, and the sectors are the same.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosReadsAtOnceWithTheShortcut()
+    {
+        byte[] sectors = new byte[615 * 4 * 17 * 512];
+        new Random(286).NextBytes(sectors);
+        long slow = Time(hasShortcut: false);
+        long quick = Time(hasShortcut: true);
+        slow.Should().BeGreaterThan(5000, "the heads move and the disks turn");
+        quick.Should().BeLessThan(300);
+
+        // The tenths of milliseconds that the program's transfers take.
+        long Time(bool hasShortcut)
+        {
+            AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000));
+            machine.Bus.HasDiskShortcut = hasShortcut;
+            byte[] image = [.. sectors];
+            MemoryBlockDevice disk = new(image, isReadOnly: false);
+            machine.Bus.FixedDisks.Drives[0].Mount(disk, "c.img", "img");
+
+            // A track of the diskette, 17 sectors of the fixed disk across two of its tracks, and one written back elsewhere.
+            StartProgram(machine, AssembleProgram("""
+                    mov  sp,$7000
+                    mov  byte [$0609],1
+                    mov  bx,$2000
+                    mov  ax,$0209
+                    mov  cx,$1401
+                    mov  dx,$0100
+                    int  $13
+                    mov  [$0700],ah
+                    mov  bx,$4000
+                    mov  ax,$0211
+                    mov  cx,$6405
+                    mov  dx,$0280
+                    int  $13
+                    or   [$0700],ah
+                    mov  ax,$0301
+                    mov  cx,$3203
+                    mov  dx,$0180
+                    int  $13
+                    or   [$0700],ah
+                    mov  byte [$0609],$A5
+                Stay:
+                    jmps Stay
+                """));
+
+            while (machine.Bus.Peek(0x609) != 1) { machine.Run(100); }
+            long tenths = 0;
+            for (; tenths < 50_000 && machine.Bus.Peek(0x609) != 0xA5; tenths++) { machine.Run(1600); }
+            machine.Bus.Peek(0x609).Should().Be(0xA5);
+            machine.Bus.Peek(0x700).Should().Be(0);
+            machine.Bus.Diskettes.IsQuick.Should().BeFalse("only the BIOS's transfers take the shortcut");
+            machine.Bus.FixedDisks.IsQuick.Should().BeFalse();
+            int start = ((((100 * 4) + 2) * 17) + 4) * 512;
+            Enumerable.Range(0, 17 * 512).Select(offset => machine.Bus.Peek(0x4000 + (uint)offset))
+                .Should().Equal(sectors[start..(start + (17 * 512))]);
+
+            byte[] written = new byte[512];
+            disk.ReadBlock((((50 * 4) + 1) * 17) + 2, written);
+            written.Should().Equal(sectors[start..(start + 512)]);
+
+            // Each of the diskette's sectors begins with its number in the image.
+            Enumerable.Range(0, 9).Select(sector => machine.Bus.Peek(0x2000 + (uint)(sector * 512)))
+                .Should().Equal(Enumerable.Range(0, 9).Select(sector => (byte)((41 * 9) + sector)));
+
+            return tenths;
+        }
+    }
+
+    /// <summary>
+    ///  With the shortcut, a read from a drive with no diskette fails as it does without, and the controller doesn't look
+    ///  for the sector any faster, which would only cost the host time.
+    /// </summary>
+    [TestMethod]
+    public void TheShortcutLeavesAnEmptyDriveAlone()
+    {
+        AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000));
+        machine.Bus.HasDiskShortcut = true;
+        StartProgram(machine, AssembleProgram("""
+                mov  sp,$7000
+                mov  bx,$2000
+                mov  ax,$0201
+                mov  cx,$0001
+                mov  dx,$0001
+                int  $13
+                mov  [$0700],ah
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """));
+
+        long start = machine.Bus.Diskettes.Drives.Controller.Time;
+        WaitFor(machine, 0xA5);
+        machine.Bus.Peek(0x700).Should().Be(0x80, "nothing answers");
+        long seconds = (machine.Bus.Diskettes.Drives.Controller.Time - start) / PcTiming.ClockHertz;
+        seconds.Should().BeInRange(1, 5);
+    }
+
+    /// <summary>
     ///  Ctrl, Alt and Del turn the locks and their lamps off, and let the screen be printed again when its printing was cut
     ///  short.
     /// </summary>
@@ -1295,6 +1395,7 @@ public class AtMachineTests
     private static void StartProgram(AtMachine machine, byte[] program)
     {
         byte[] image = new byte[360 * 1024];
+        for (int sector = 1; sector < image.Length / 512; sector++) { image[sector * 512] = (byte)sector; }
         Convert.FromHexString("31C08ED88EC0C60609065A803E0A060074F9EA00800000").CopyTo(image, 0);
         image[510] = 0x55;
         image[511] = 0xAA;

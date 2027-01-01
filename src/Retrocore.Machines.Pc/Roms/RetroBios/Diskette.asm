@@ -55,6 +55,8 @@ DMA_VERIFY = $42
     or byte [bp+Caller::FLAGS + 1],$02
     sti
     mov bl,ah
+    mov al,1
+    out DISK_SHORTCUT,al
     cmp bl,$18
     ja Invalid
     or bl,bl
@@ -85,6 +87,8 @@ DMA_VERIFY = $42
 
     ; The motors stop after the table's time.
     LeaveWithMotor:
+    mov al,0
+    out DISK_SHORTCUT,al
     push bx
     call DiskettePointer
     es

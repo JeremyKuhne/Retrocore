@@ -152,7 +152,7 @@ export const cards: Card[] = [
         args: { action: "addLanguageCard" }, slots: ["slot0"]
     },
     {
-        label: "Firmware card", detail: "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus",
+        label: "Firmware card", detail: "The other BASIC in ROM: Applesoft on a II, Integer BASIC on a II Plus",
         args: { action: "addFirmwareCard" }, slots: ["slot0"]
     },
     {

@@ -4,8 +4,8 @@
       "name": "Apple IIe",
       "defaultSet": "apple2-iie-original",
       "sockets": {
-        "cd": { "name": "CD", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: the 80-column firmware, the self test and the start of AppleSoft." },
-        "ef": { "name": "EF", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the rest of AppleSoft and the Monitor." },
+        "cd": { "name": "CD", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: the 80-column firmware, the self test and the start of Applesoft." },
+        "ef": { "name": "EF", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the rest of Applesoft and the Monitor." },
         "video": { "name": "Video", "size": 4096, "description": "The shapes of the characters on the screen." }
       }
     },
@@ -54,7 +54,7 @@
     },
     "apple2-iie-enhanced": {
       "name": "Enhanced IIe",
-      "description": "Apple's 1985 enhancement, for the 65C02: MouseText, lowercase AppleSoft and fixes to the 80-column firmware.",
+      "description": "Apple's 1985 enhancement, for the 65C02: MouseText, lowercase Applesoft and fixes to the 80-column firmware.",
       "hardware": ["apple2-iie-enhanced"],
       "roms": { "cd": "342-0304-A", "ef": "342-0303-A", "video": "342-0265-A" }
     },

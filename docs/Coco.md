@@ -562,7 +562,7 @@ ejects media, as on the Model I; `retro/media` takes the same requests.
   breakpoints are checked when it goes on.
 
 Color BASIC programs have the BASIC thread, the program document and `basic` launches on every model, as
-AppleSoft and Level II do; the [extension guide](VSCode.md#basic-programs) describes them. Statements
+Applesoft and Level II do; the [extension guide](VSCode.md#basic-programs) describes them. Statements
 start at `GONE2`, which Color BASIC's loop calls, and so do the loops Extended BASIC and Disk BASIC 1.1 put in its
 place, so a statement breakpoint there holds whichever BASICs are fitted. IF jumps there too, to run what follows
 THEN, which is part of the IF statement, or ELSE, which starts the statement CRUNCH makes of `:ELSE`; and Extended

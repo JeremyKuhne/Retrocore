@@ -16,7 +16,7 @@ the median of interleaved runs. A difference under about 3% is noise.
 | Z80 `StepCycle` | ZEXDOC | ≈150 M T-states/s | 372 M | ≈15 | 676 M on predictable code |
 | 6502 `StepCycle`, NMOS | Klaus functional test | 148 M cycles/s | 163 M | ≈34 | ≈190 M on NOPs |
 | 6502 `StepCycle`, Rockwell 65C02 | Klaus functional test | 152 M cycles/s | 161 M | ≈35 | |
-| IIe `StepCycle` (Enhanced) | AppleSoft `FOR` loop with `SIN` and `STR$` | 23.2 M cycles/s | 37.6 M | ≈150 | |
+| IIe `StepCycle` (Enhanced) | Applesoft `FOR` loop with `SIN` and `STR$` | 23.2 M cycles/s | 37.6 M | ≈150 | |
 
 For scale: a real Model I runs at 1.774 MHz and a IIe at 1.02 MHz, so the Z80 is about 210 times real time and
 the IIe loop about 37 times. The best published cycle-stepped Z80, floooh's chips `z80.h`, takes about 5 host
@@ -453,13 +453,13 @@ executables and tests target only `net11.0`, using the .NET 11 SDK and C# 15. Th
 ### .NET 11 baseline, 2026-11-14
 
 These are pre-emulator-optimization measurements on the 9950X3D, normal priority, affinity `0x50`.
-Desktop uses its real host and visible window at Max; the AppleSoft program loops over `SIN` and `STR$`
+Desktop uses its real host and visible window at Max; the Applesoft program loops over `SIN` and `STR$`
 and prints a progress dot after each 1,000 iterations. Sound and fast disk are off for this workload.
 
 | Workload, millions of emulated cycles/s | JIT | ReadyToRun | Native AOT |
 | --- | --- | --- | --- |
 | Desktop host, idle BASIC, no window | 44.79 (44.17-45.13) | 43.87 (43.79-45.33) | 37.32 (36.84-37.41) |
-| Desktop visible window, AppleSoft | 34.51 (34.39-34.69) | 36.87 (36.43-37.53) | 33.29 (31.92-33.56) |
+| Desktop visible window, Applesoft | 34.51 (34.39-34.69) | 36.87 (36.43-37.53) | 33.29 (31.92-33.56) |
 | CPU only, original 76-cycle RAM mix, NMOS | 170.64 | 170.82 | 152.11 |
 | CPU only, original 76-cycle RAM mix, WDC 65C02 | 165.28 | 166.05 | 151.01 |
 | CPU only, original 76-cycle RAM mix, Rockwell 65C02 | 164.05 | 165.46 | 151.03 |
@@ -491,7 +491,7 @@ built from pinned runtime v11.0.0 sources, not an unavailable NuGet tool. Reprod
 | Final emulated MHz, median of three processes | JIT | ReadyToRun | Native AOT |
 | --- | --- | --- | --- |
 | Desktop host, idle BASIC, no window | 50.46 (49.47-50.72) | 50.13 (49.79-50.53) | 51.63 (50.86-52.27) |
-| Visible Desktop, AppleSoft math/string loop | 40.56 (38.77-40.72) | 40.76 (39.12-41.18) | 47.49 (45.71-47.76) |
+| Visible Desktop, Applesoft math/string loop | 40.56 (38.77-40.72) | 40.76 (39.12-41.18) | 47.49 (45.71-47.76) |
 | First visible frame, median milliseconds | 1,194 | 598 | 275 |
 
 R2R retains normal tiering/dynamic PGO; hot methods can become JIT code. Its startup improvement is
@@ -534,7 +534,7 @@ An external, licensed AppleWin v1.32.0.0 harness uses its real CPU, paging, soft
 It has no UI presentation or outer disk/audio scheduler. It remains under ignored artifacts, never copied
 into MIT production sources.
 
-For 256 finite pairs of genuine AppleSoft ROM expression evaluations (25,396,270 cycles), every implementation
+For 256 finite pairs of genuine Applesoft ROM expression evaluations (25,396,270 cycles), every implementation
 produces the same completion count, result bytes, DONE marker, PC/registers, and full-memory hash. The CPU
 status B bit is normalized because AppleWin synthesizes it as set. Six warm samples across three processes:
 
@@ -572,7 +572,7 @@ preserved Retrocore and external AppleWin benchmark binaries above were rerun, n
 
 | Same validated work, emulated MHz | MAME | Retrocore AOT | Retrocore R2R | Retrocore JIT | AppleWin CPU + NTSC |
 | --- | --- | --- | --- | --- | --- |
-| Finite AppleSoft, headless | 72.18 | 56.62 | 50.14 | 48.98 | 49.28 |
+| Finite Applesoft, headless | 72.18 | 56.62 | 50.14 | 48.98 | 49.28 |
 | Synthetic mix, complete machine path | 81.43 | 57.28 | 53.23 | 51.17 | 51.15 |
 
 The finite input completes 256 pairs / 512 genuine ROM expression evaluations. MAME's fixed-duration
@@ -608,7 +608,7 @@ Retrocore Desktop uses its full settled wall-clock measurement and the same disk
 off. Three runs were interleaved, with MAME's normal accelerated Windows D3D renderer, windowed 1120x768,
 no vsync wait, and frameskip zero.
 
-| Same running AppleSoft program | Median MHz | Observed range |
+| Same running Applesoft program | Median MHz | Observed range |
 | --- | --- | --- |
 | MAME, no host presentation | 76.79 | 76.25-76.83 |
 | MAME, visible D3D window | 47.39 | 46.83-47.96 |
@@ -647,7 +647,7 @@ skipped video scan or omitted device counter.
 Release, .NET 11.0.100, Windows x64, Ryzen 9 9950X3D, normal priority, affinity `0x50`.
 Original and final executables are isolated and interleaved, with three processes per row. Original-source
 controls are verified against the `cac72e8` Git blobs; original/final AOT each use freshly trained corpus PGO.
-The visible math/string workload is the same DOS-booted AppleSoft program, Max speed, sound and fast drives
+The visible math/string workload is the same DOS-booted Applesoft program, Max speed, sound and fast drives
 off. Each visible sample measures the complete settled interval, not a final-second snapshot.
 
 | Emulated MHz, median (observed min-max) | Original | Final | Gain |
@@ -662,7 +662,7 @@ off. Each visible sample measures the complete settled interval, not a final-sec
 | Headless idle BASIC, R2R | 48.91 (48.64-50.18) | 50.76 (50.71-51.41) | 3.8% |
 | Headless idle BASIC, AOT | 52.21 (51.87-52.36) | 55.26 (55.06-55.60) | 5.8% |
 
-The active-disk scenario is a separate original AppleSoft program that continually enables the motor and
+The active-disk scenario is a separate original Applesoft program that continually enables the motor and
 reads its latch; it cannot benefit from the stopped-controller shortcut. Graphics and Mockingboard are
 broader product checks, not unseen training inputs. R2R retains normal tiering and dynamic PGO.
 
@@ -689,7 +689,7 @@ A mixed-toolchain BDN run encountered a concurrent assembly-weaver file lock; it
 accepted. It also contained an original Rockwell native result of 9.129 ns that did not reproduce.
 Complete serial jobs produced the table above. All initial and confirmation logs remain available.
 
-The finite 512-expression AppleSoft image still executes exactly 25,396,270 cycles and produces the
+The finite 512-expression Applesoft image still executes exactly 25,396,270 cycles and produces the
 same registers and complete memory hash
 `3172094CE1F0539B318C99CE41806672AC3CE985A36F8E366F3C929853A5C50E`.
 With application PGO explicitly wired to the native validation host, nine samples across three
@@ -766,7 +766,7 @@ settings or training workloads were changed. No commits or pull requests were cr
 
 Visible Windows x64 Desktop Native AOT, Release .NET 11.0.100, Intel Core Ultra 7 270K Plus,
 affinity `0x50`, Fast Drives off, base `473544ce`. The disk workload keeps the motor running and
-polls the Disk II latch; the two controls are active stereo Mockingboard and AppleSoft math/string.
+polls the Disk II latch; the two controls are active stereo Mockingboard and Applesoft math/string.
 The retention gate was at least 5% on the target without a greater than 3% control regression.
 
 | Candidate | Outcome |
@@ -838,7 +838,7 @@ comparison is **invalid**: a compiler response file was overwritten, so both bui
 be established. Do not use it as evidence.
 
 With isolated compiler output, verified `--mibc`, `--Ot` and `x86-64-v3` arguments, and affinity `0x50`,
-three interleaved visible AppleSoft runs on an intermediate source revision gave these rates:
+three interleaved visible Applesoft runs on an intermediate source revision gave these rates:
 
 | Source / profile | Median MHz | Observed range |
 | --- | --- | --- |
@@ -854,7 +854,7 @@ comparison establishes a source or profile effect.
 The final source was then trained with all four workloads, producing 956/927/972/922 instrumented methods
 for math, graphics, Mockingboard and active disk. The staged merged profile's SHA-256 is
 `94CFE55844E748C0B44BAE31E4F66F352334D9B658040CEE0D198E7E79BBE9A4`. With compiler inputs verified
-separately, three interleaved final-source AppleSoft pairs gave 27.297 MHz (22.677–27.334) with the bundled
+separately, three interleaved final-source Applesoft pairs gave 27.297 MHz (22.677–27.334) with the bundled
 profile and 22.630 MHz (22.243–27.426) with the candidate. The rates drifted during the run and overlap;
 they do not establish a profile effect.
 
@@ -1599,7 +1599,7 @@ medians of the rounds' means. The renderers' costs are per frame, not per emulat
 | VDC: a character's pixels as one 16-bit pattern, clipped once | `Vdc` | 604 µs | 470 µs | 22% | Kept. Clipping alone went from 579-586 µs to 512-581, which was not enough. |
 | 410: a playing tape's level looked up again only near its next change | `AtariTapePlaying` | 6.50 ns/cycle | 2.23 ns/cycle | 66% | Kept. `AtariTapeTests.EveryCyclePlaysTheTapesLevel` compares every cycle with the old formula. |
 | VIC sound: one count for the four prescalers, and the mix worked out again only on a change | `Heard` | 8.83 ns/cycle | 7.35 ns/cycle | 17% | Kept. `Muted` is level: 3.80 and 3.90, overlapping. |
-| The language server's analyses: each source path made full once | `AnalysisLintBenchmarks.AnalysesUnchanged`, AppleSoft | 5.60 ms | 5.00 ms | 11% | Kept. Two rounds; the MOS root gave 12% and 7%, Business BASIC's second round was too noisy, and `EditPath` is level. |
+| The language server's analyses: each source path made full once | `AnalysisLintBenchmarks.AnalysesUnchanged`, Applesoft | 5.60 ms | 5.00 ms | 11% | Kept. Two rounds; the MOS root gave 12% and 7%, Business BASIC's second round was too noisy, and `EditPath` is level. |
 
 Tried and dropped, for no gain:
 
@@ -1763,7 +1763,7 @@ had overlapping ranges, apart from the Desktop's hold delay described under Trap
 
 | Change | Before | After |
 | --- | ---: | ---: |
-| Edit to diagnostics, AppleSoft (`EditToDiagnostics`, JIT) | 513 ms, 425 MiB | about 62 ms, 64 MiB |
+| Edit to diagnostics, Applesoft (`EditToDiagnostics`, JIT) | 513 ms, 425 MiB | about 62 ms, 64 MiB |
 | ROMs on a restart or changed setting (JIT): IIe, IIgs, Atari ST | 290, 750, 718 ms | 8, 13, 14 ms |
 | Window waiting for a machine at max speed, p99 | 4.02 ms | 0.29 ms |
 | Window blocked while sound opens at Start | 35 ms | 0.36 ms at worst; the machine waits instead, so its first sound is kept |

@@ -13,6 +13,6 @@
     { "start": "$0400", "end": "$07FF", "why": "text and lo-res page 1, the screen, with the screen holes the cards use", "writable": true },
     { "start": "$BF00", "end": "$BFFF", "why": "ProDOS's global page: the MLI's entry at $BF00, and its system bitmap, device list and dates" },
     { "start": "$C000", "end": "$CFFF", "why": "the soft switches, the I/O and the slots' ROMs", "writable": true },
-    { "start": "$D000", "end": "$FFFF", "why": "ProDOS itself, in the language card's RAM, and the ROMs: AppleSoft and the Monitor" }
+    { "start": "$D000", "end": "$FFFF", "why": "ProDOS itself, in the language card's RAM, and the ROMs: Applesoft and the Monitor" }
   ]
 }

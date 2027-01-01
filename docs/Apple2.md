@@ -11,10 +11,10 @@ debug on each. [DiskII.md](DiskII.md) and [Dos.md](Dos.md) cover the disk contro
 | Model | `model` | CPU | ROM | Memory | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Apple II (1977) | `ii` | 6502 | Integer BASIC and the original or Autostart Monitor, $E000-$FFFF | 16, 32 or 48 KB | `boardRevision` 0 for the first boards' colors |
-| Apple II Plus | `iiplus` | 6502 | AppleSoft and the Autostart Monitor, $D000-$FFFF | 16, 32 or 48 KB, and a language card in slot 0 | |
-| Apple IIe | `iie` | 6502 | AppleSoft, the Monitor and the internal firmware, $C100-$FFFF | 64 KB and the extended 80-column card's 64 KB | |
+| Apple II Plus | `iiplus` | 6502 | Applesoft and the Autostart Monitor, $D000-$FFFF | 16, 32 or 48 KB, and a language card in slot 0 | |
+| Apple IIe | `iie` | 6502 | Applesoft, the Monitor and the internal firmware, $C100-$FFFF | 64 KB and the extended 80-column card's 64 KB | |
 | Enhanced Apple IIe | `iie-enhanced` | 65C02 | As the IIe, enhanced, with MouseText | As the IIe | The default |
-| Apple IIc (1984) | `iic` | 65C02 | AppleSoft, the Monitor and the ports' firmware, 16 or 32 KB, in one of four versions | 128 KB | A disk drive and [ports](#the-apple-iic) in place of slots |
+| Apple IIc (1984) | `iic` | 65C02 | Applesoft, the Monitor and the ports' firmware, 16 or 32 KB, in one of four versions | 128 KB | A disk drive and [ports](#the-apple-iic) in place of slots |
 | Apple IIc Plus (1988) | `iic-plus` | 65C02 at 4 MHz | As the IIc, 32 KB | 128 KB | [A 3.5-inch drive](#the-apple-iic-plus) in place of the IIc's |
 
 They share the 6502 bus, the text, lo-res and hi-res video and its timing, the speaker and the game port, and all but
@@ -165,16 +165,16 @@ The IIc and IIc Plus have none of these.
 **The language card** is 16 KB of RAM at $D000-$FFFF, its first 4 KB in two banks, switched at $C080-$C08F. The II
 Plus has one unless `slot0` says otherwise; DOS 3.3's System Master loads the other BASIC into it.
 
-**A firmware card** holds the other model's BASIC and Monitor in 12 KB of ROM: AppleSoft and the Autostart Monitor on
+**A firmware card** holds the other model's BASIC and Monitor in 12 KB of ROM: Applesoft and the Autostart Monitor on
 a II, Integer BASIC and the original Monitor on a II Plus. Any access to $C080 selects the card's ROM and $C081 the
-board's, as DOS 3.3's FP and INT do, and RESET selects what the card's switch says: up (the card) for the AppleSoft
+board's, as DOS 3.3's FP and INT do, and RESET selects what the card's switch says: up (the card) for the Applesoft
 card, down (the board) for the Integer card. The ROM is `firmwareCardRoms` when the launch gives it. Otherwise it
 follows the board: when the board's ROMs are dumps, the card's are the other model's (`RETROCORE_IIPLUS_ROMS` or
 `RETROCORE_II_ROMS`, or the other model's folder beside the board's, as `apple2-roms` lays them out, when it holds
 the whole set); when they are the SDK's build, or no whole set is found, the card's are the SDK's build too.
 
 DOS 3.3 ends its boot with two reads of $C081, to leave a language card reading ROM. On a firmware card the same reads
-select the board's ROM, so a II with the AppleSoft card boots a DOS 3.3 disk into its own Integer BASIC, and FP selects
+select the board's ROM, so a II with the Applesoft card boots a DOS 3.3 disk into its own Integer BASIC, and FP selects
 the card.
 
 **The Z80 SoftCard**, Microsoft's 1980 card, runs CP/M on any model, in any free slot (`Apple2Bus.InstallSoftCard`).
@@ -539,14 +539,14 @@ can read, by [the machines' common rule](Development.md#roms-dumps-or-the-sdks-b
 | Model | Variable | Folder in the cache | Chips |
 | --- | --- | --- | --- |
 | II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
-| II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
+| II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | Applesoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
 | IIe, with one of these three options | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
 | IIc, IIc Plus | `RETROCORE_IIC_ROMS` | `apple2c-roms\extract` | [MAME's sets](#the-apple-iic): the 341-0265-A video ROM and one of the IIc's four system ROMs, or [the IIc Plus's](#the-apple-iic-plus). At $C000-$C0FF of the IIc's first bank, which no program can read, the dumps have Apple's copyright text and the build zeros |
 
 Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
 dumps and it is there, and otherwise the SDK's build; one that is the wrong size or cannot be read refuses the launch
 from a folder `romDirectory` or `RETROCORE_II_ROMS` names, and is passed over for the build in the cache's.
-`basicSource` chooses the AppleSoft source the SDK's build assembles, so it applies only when the ROMs are the SDK's
+`basicSource` chooses the Applesoft source the SDK's build assembles, so it applies only when the ROMs are the SDK's
 build.
 
 ## The ROM sources
@@ -586,7 +586,7 @@ the tests pin every build by digest.
 | [`Apple2gsMicrocontroller.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2gsMicrocontroller.asm) | The firmware of the [Apple IIgs](AppleIIgs.md#the-keyboard-microcontroller)'s keyboard microcontroller: `ROM_VERSION` 1 (the default), the 341S0345 of ROMs 00 and 01, or 3, the 341S0632-2 of ROM 03 |
 | [`IntegerBasic.asm`](../src/Retrocore.Machines.Apple2/Roms/IntegerBasic/IntegerBasic.asm) | The II's Integer BASIC ROM, $E000-$F7FF (341-0001 to 341-0003), with the floating point, the Mini-Assembler and SWEET16; `FORFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, which fixes FOR to shift both bytes of an enclosing loop's token address (the ROM shifts the low byte twice) |
 | [`ProgrammersAid.asm`](../src/Retrocore.Machines.Apple2/Roms/ProgrammersAid/ProgrammersAid.asm) | Programmer's Aid #1, $D000-$D7FF (341-0016), the II's D0-socket ROM of Integer BASIC utilities: hi-res graphics, renumber and append, relocate, tape verify, a RAM test and music; `RAMTESTFIX` 1 for the 1983 DOS 3.3 System Master's INTBASIC, whose RAM test prints the bad byte where the chip jumps to $02CB |
-| [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | AppleSoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose AppleSoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft), and `APPLE2C` with it the IIc, 1 for its first ROM, 2 for the three after it and 3 for the IIc Plus. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
+| [`AppleSoft.asm`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/AppleSoft.asm) and its modules | Applesoft II, fully documented in Retrocore's native assembly; shared interpreter and floating-point routines are in [`Microsoft6502Basic`](../src/Retrocore.Basic/Roms/Microsoft6502Basic). `APLPLS` 1 selects the II Plus (341-0011 to 341-0015), whose Applesoft differs from the original IIe only in its last byte; `ENHNCD` selects the enhanced IIe, `APPLE2GS` with it the [Apple IIgs](AppleIIgs.md#applesoft), and `APPLE2C` with it the IIc, 1 for its first ROM, 2 for the three after it and 3 for the IIc Plus. The launch option `basicSource: "macro10"` selects the retained [`applesoft.mac`](../src/Retrocore.Machines.Apple2/Roms/AppleSoft/applesoft.mac) overlay and Microsoft's original source for ROM assembly and debugger mapping. |
 | [`CharacterGenerator.asm`](../src/Retrocore.Machines.Apple2/Roms/System/CharacterGenerator.asm) | `IIBOARD` 1: the II and II Plus's 7341-0036; `IIGS` 1: the Apple IIgs's 344S0047, with eight languages' fonts; else the IIe's video ROM, with `ENHANCED` |
 | [`Firmware.Original.asm`, `Firmware.Enhanced.asm`](../src/Retrocore.Machines.Apple2/Roms/System) | The IIe's internal firmware, $C100-$CFFF |
 | [`Apple2cFirmware.asm`](../src/Retrocore.Machines.Apple2/Roms/System/Apple2cFirmware.asm) | The firmware of the IIc and the IIc Plus, $C100-$CFFF: the serial ports, the 40 and 80-column video firmware, the mouse, the disk's start, the interrupts, and in the later ROMs the mini-assembler, the Monitor's step and trace, and the entries of SmartPort and the memory card. `ROM_VERSION` is the ROM's byte at $FBBF: `$FF` (the default), 0, 3, 4, or 5 for the IIc Plus. From 0 on the ROM has two banks, and this is the first one's |
@@ -614,15 +614,15 @@ Aid's follow the listings in its manual of 1978 ([archive.org](https://archive.o
 
 The DOS 3.3 System Masters' FPBASIC and INTBASIC, the BASIC that HELLO loads into a language card, build from these
 sources too: the 1980 masters' are the II Plus's and II's $D000-$FFFF with the Autostart Monitor, and the 1983
-master's are $D000-$F7FF, with the IIe's AppleSoft and `FORFIX`'s Integer BASIC. The first 2 KB of INTBASIC
+master's are $D000-$F7FF, with the IIe's Applesoft and `FORFIX`'s Integer BASIC. The first 2 KB of INTBASIC
 ($D000-$D7FF) is Programmer's Aid #1, the chip's in 1980 and `RAMTESTFIX`'s in 1983, and $D800-$DFFF holds leftover
-AppleSoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests` compares them.
+Applesoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests` compares them.
 
 ### ROMs with symbols and no source
 
 The debugger and the editor work with a ROM whose source is not there, from its **symbol file**. They are in
 [`System/Symbols`](../src/Retrocore.Machines.Apple2/Roms/System/Symbols): the IIe's Monitor, internal firmware and
-AppleSoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; the II Plus's AppleSoft,
+Applesoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; the II Plus's Applesoft,
 whose names are the original IIe's; and the same parts of the IIc's four ROMs and the IIc Plus's, with the second bank
 of those that have one. The [Apple IIgs's](AppleIIgs.md#the-roms-with-symbols-and-no-source) are there too. Versions
 whose names are the same share a file. A firmware card's ROM has its own too, if the card is in when the session starts.
@@ -717,7 +717,7 @@ reads 255, as an unconnected one does. The debugger reads controllers whenever t
 the background, and lists them in the Machine view's **Game port** row; the launch option `controllers: false`
 turns them off.
 
-The debugger maps the SDK's sources onto whatever ROM is running, so stepping into the Monitor, AppleSoft or Integer
+The debugger maps the SDK's sources onto whatever ROM is running, so stepping into the Monitor, Applesoft or Integer
 BASIC shows their source wherever the bytes match. The display panel follows the model: its title, and the key bar's
 buttons, which are the Apple keys on the IIe and the game port's buttons 0 and 1 on the II and II Plus.
 
@@ -732,12 +732,12 @@ source or `loadAddress` says otherwise) and gives the Z80 the bus at its entry; 
 CP/M boots from a `diskImage`, and an instruction breakpoint at `z80:0x0000` stops at the Z80's first instruction.
 Data breakpoints watch the Apple's memory, so they see the Z80's accesses there too.
 
-**AppleSoft** debugs on its own BASIC thread on every model that runs it: breakpoints and stepping by statement, GOSUBs
-in the call stack, variables, arrays, `DEF FN` functions, `FOR` loops and AppleSoft expressions, under DOS 3.3 and
-under ProDOS's BASIC.SYSTEM alike. The II Plus's AppleSoft is the original IIe's but for its last byte.
+**Applesoft** debugs on its own BASIC thread on every model that runs it: breakpoints and stepping by statement, GOSUBs
+in the call stack, variables, arrays, `DEF FN` functions, `FOR` loops and Applesoft expressions, under DOS 3.3 and
+under ProDOS's BASIC.SYSTEM alike. The II Plus's Applesoft is the original IIe's but for its last byte.
 
 **Integer BASIC** runs on the II, a II Plus's firmware card, or a language card DOS 3.3's INT loaded, and debugs on
-its own BASIC thread as AppleSoft does: breakpoints, stepping by statement, GOSUBs in the call stack, its variables,
+its own BASIC thread as Applesoft does: breakpoints, stepping by statement, GOSUBs in the call stack, its variables,
 arrays and strings, its FOR loops, and expressions in its 16-bit arithmetic. The debugger follows whichever BASIC is in
 memory. A `basic` launch takes an Integer BASIC file (named `.integer.bas`, or with `REM retrocore integer` as its
 first line), with labels if it likes. It is tokenized by the ROM's own matcher run over the ROM's syntax tables in C#
@@ -772,7 +772,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `IntegerBasicTests`, `IntegerBasicSyntaxTests` | Listing Integer BASIC, and tokenizing with `IntegerBasicSyntax` against the ROM and back |
 | `SdkDocumentationTests` | The documentation lint over every source, each Monitor build linted on its own |
 | `tools/Test-IIeDap.mjs`, `tools/Test-IIDap.mjs`, `tools/Test-IIPlusDap.mjs`, `tools/Test-IntegerBasicDap.mjs` | Each model and Integer BASIC through the debug adapter, from dumps and from the SDK's ROMs |
-| `tools/Test-ProDosBasicDap.mjs` | AppleSoft's BASIC thread under ProDOS's BASIC.SYSTEM, which runs statements past `ExecuteStatement` (GONE): breakpoints, stepping, Set Next Statement, errors and interrupts, on the ProDOS 2.4.3 image from `Fetch-M1Dependencies.ps1` |
+| `tools/Test-ProDosBasicDap.mjs` | Applesoft's BASIC thread under ProDOS's BASIC.SYSTEM, which runs statements past `ExecuteStatement` (GONE): breakpoints, stepping, Set Next Statement, errors and interrupts, on the ProDOS 2.4.3 image from `Fetch-M1Dependencies.ps1` |
 
 The tests look for dumps in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
 `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II` under `RETROCORE_CACHE`, `%USERPROFILE%\Retrocore` by

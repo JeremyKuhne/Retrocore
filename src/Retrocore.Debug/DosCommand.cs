@@ -124,7 +124,7 @@ internal static class DosCommand
         else if (!raw && file.TryGetProgram(out ReadOnlyMemory<byte> program))
         {
             bytes = program;
-            description = $"a {program.Length}-byte {(file.Type == DosFileType.AppleSoft ? "AppleSoft" : "Integer BASIC")} program";
+            description = $"a {program.Length}-byte {(file.Type == DosFileType.AppleSoft ? "Applesoft" : "Integer BASIC")} program";
         }
         else if (!raw && file.Type == DosFileType.Text)
         {

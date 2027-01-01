@@ -152,7 +152,7 @@ it); `retro/media` takes the same requests.
 - The code DNFS copies into RAM and runs there, its NMI routines at `&0D00` and the Tube host code, shows as
   disassembly rather than source.
 
-**BBC BASIC.** BBC BASIC II programs have the BASIC thread, the program document and `basic` launches, as AppleSoft
+**BBC BASIC.** BBC BASIC II programs have the BASIC thread, the program document and `basic` launches, as Applesoft
 and Color BASIC do; the [extension guide](VSCode.md#basic-programs) describes them. Files are
 `.bbcbasic.bas`, or a `.bas` whose first line is `REM retrocore bbcbasic`.
 

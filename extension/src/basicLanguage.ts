@@ -246,7 +246,7 @@ export function registerBasicLanguage(context: vscode.ExtensionContext): void {
         if (file === undefined) return undefined;
         dialect ??= (await dialectOfFile(file)) ?? (await vscode.window.showQuickPick(
             [
-                { label: "AppleSoft", dialect: "applesoft" },
+                { label: "Applesoft", dialect: "applesoft" },
                 { label: "Integer BASIC", dialect: "integer", detail: "Saving tokenizes through the Apple II's ROM, its dumps or the SDK's build" },
                 { label: "Business BASIC", dialect: "business" },
                 { label: "Level II BASIC", dialect: "level2" },

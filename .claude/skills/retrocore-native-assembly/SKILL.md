@@ -1,6 +1,6 @@
 ---
 name: retrocore-native-assembly
-description: Write, edit and review assembly in Retrocore's native dialect, for the 6502 family, the Z80 and the 8080 and 8085, including the SDK's hand-maintained ROM sources (Monitor.asm, the IIe firmware, AppleSoft, PET BASIC, WozMonitor.asm, Apple-1 BASIC, Level2.asm, Level1.asm, Model3.asm, Model2Boot.asm, CharacterGenerator.asm, Model100.asm). Use when creating or changing a .asm or .s file in native syntax, writing Z80 or 6502 examples, documenting routines with ;; comments, converting a disassembled or old-style source to the maintained style (structure, names, constants, links, historical names), or checking that a ROM source still assembles byte-identically.
+description: Write, edit and review assembly in Retrocore's native dialect, for the 6502 family, the Z80 and the 8080 and 8085, including the SDK's hand-maintained ROM sources (Monitor.asm, the IIe firmware, Applesoft, PET BASIC, WozMonitor.asm, Apple-1 BASIC, Level2.asm, Level1.asm, Model3.asm, Model2Boot.asm, CharacterGenerator.asm, Model100.asm). Use when creating or changing a .asm or .s file in native syntax, writing Z80 or 6502 examples, documenting routines with ;; comments, converting a disassembled or old-style source to the maintained style (structure, names, constants, links, historical names), or checking that a ROM source still assembles byte-identically.
 license: MIT
 compatibility: Requires the .NET SDK to assemble and test. The full reference is docs/NativeAssembly.md.
 metadata:
@@ -123,7 +123,7 @@ The sources in `src/Retrocore.Machines.Apple2/Roms`, `src/Retrocore.Machines.App
 `src/Retrocore.Machines.Zx81/Roms`, `src/Retrocore.Machines.JupiterAce/Roms`, `src/Retrocore.Machines.Cpc/Roms`, `src/Retrocore.Machines.Pc/Roms`,
 `src/Retrocore.Machines.Tandy1000/Roms`, `src/Retrocore.Machines.Sol/Roms`, `src/Retrocore.Machines.Imsai/Roms`,
 and `src/Retrocore.Machines.Commodore/Roms` must
-assemble byte-identically to the ROMs, as must the Microsoft BASIC modules shared by AppleSoft and PET in
+assemble byte-identically to the ROMs, as must the Microsoft BASIC modules shared by Applesoft and PET in
 `src/Retrocore.Basic/Roms/Microsoft6502Basic`. Check every variant: `ENHANCED` for the IIe; `REVISION` 12 or 13 for
 Level II; `MODEL` 1 or 3 for `Level1.asm`; `MODEL` and `ROMC` for `Model3.asm`; `VERSION` and `FILL_11BE` for
 `Model2Boot.asm`; `MODEL4P` for `Model3CharacterGenerator.asm`; `MODEL` 100 or 102 for `Model100.asm`; `MODEL` 464, 664

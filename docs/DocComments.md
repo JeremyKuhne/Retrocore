@@ -423,7 +423,7 @@ A plain `NAME` is looked up in this order. The first match wins.
    scopes of one directive define is ambiguous.
 3. The rest of the current assembly: other files included or composed into it, such as `m6502.asm` under
    `applesoft.mac`.
-4. The other SDK modules for the same machine (such as the Monitor, firmware, AppleSoft, Integer BASIC, DOS
+4. The other SDK modules for the same machine (such as the Monitor, firmware, Applesoft, Integer BASIC, DOS
    and slot ROMs on the Apple II, or the Model I's ROMs), using the build for the topic's model.
 5. Macros and `.define`s, then directives and instructions.
 
@@ -442,7 +442,7 @@ both firmware sources, or in both branches of an `.if` with different meanings. 
 link renders to the first match, and the author qualifies it (`Monitor:`, `@Enhanced`).
 
 A source that builds several variants with `.if`, such as DOS 3.3 and 3.2, the Monitor's four models or
-AppleSoft's builds, is documented once and linted once per build. In each build a link reaches only what that build
+Applesoft's builds, is documented once and linted once per build. In each build a link reaches only what that build
 assembles. Steps 2 and 3 pass over a definition in a branch the build leaves out, a macro defined there and the
 definitions in its body, and a historical name only such a branch gives. If the build has no definition of the
 name there, the link reaches nothing: it does not fall through to another module. A link that names the source's own

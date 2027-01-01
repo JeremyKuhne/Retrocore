@@ -5,7 +5,7 @@ Status: **not started**. A follow-up to the [documentation comment format](../Do
 ## Goal
 
 Generate a cross-linked HTML reference for documented sources across the SDK: the Apple II family's Monitor,
-internal firmware, AppleSoft (`applesoft.mac` over `m6502.asm`), Integer BASIC, Programmer's Aid #1, Disk II, DOS
+internal firmware, Applesoft (`applesoft.mac` over `m6502.asm`), Integer BASIC, Programmer's Aid #1, Disk II, DOS
 and slot ROMs, and the Model I's Level II, Level I and character-generator sources. It plays the role Sandcastle or
 DocFX plays for XML documentation comments.
 

@@ -179,7 +179,7 @@ one. [`retrocore media`](DiskImages.md#changing-an-image) puts it on a SOS disk 
 > retrocore media view disk.dsk MENU
 ```
 
-Most disks without the SOS kernel list as ProDOS ones. `BASIC` means AppleSoft there, so give the type as `'$09'`.
+Most disks without the SOS kernel list as ProDOS ones. `BASIC` means Applesoft there, so give the type as `'$09'`.
 
 In the debugger, the program editor's **Import** and **Export** read and write such files on a disk image.
 
@@ -214,7 +214,7 @@ such as `Modules/ReadCrt.asm` can be set before the module is loaded, and stops 
 replaces every module, so the old ones' names and lines go, and a module loaded again at another address keeps its
 breakpoints.
 
-Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for AppleSoft:
+Once Business BASIC is in memory, the debugger shows a **BASIC** thread, as it does for Applesoft:
 
 - **The program in memory** opens as `Program.business.bas`. Breakpoints on its lines stop at a statement, with
   conditions and log messages in BASIC and hit counts.

@@ -112,7 +112,7 @@ internal sealed partial class Apple2DebugTarget
 
         if (basicSource != BasicSourceKind.Native)
         {
-            throw new ArgumentException($"basicSource macro10 has no {name}'s AppleSoft.");
+            throw new ArgumentException($"basicSource macro10 has no {name}'s Applesoft.");
         }
 
         if (args.String("monitor") is not null)

@@ -99,7 +99,7 @@ W65C816 yet.
   taken away there.
 - **Values, fill and paste.** Clicking a value in the inspector (the byte as hex, unsigned, signed or binary,
   either word, or the BASIC's float) asks for a new one and writes it at the cursor: `$1234` as a word low first is
-  `34 12`, and `1000` as AppleSoft's float `8A 7A 00 00 00`, which the debugger encodes. **Fill** in the inspector
+  `34 12`, and `1000` as Applesoft's float `8A 7A 00 00 00`, which the debugger encodes. **Fill** in the inspector
   repeats a byte, bytes or text in quotes over the selection, such as `EA`, `01 02` or `"*"`. **Ctrl+V** pastes the
   clipboard at the cursor: hex bytes, which may be the Monitor's lines with their addresses (`0300: A9 C1`); or, in
   the text column, characters, each written as typing writes it. Each is one edit, which **Undo** takes back.
@@ -186,7 +186,7 @@ W65C816 yet.
   column 0* or *Hi-res page 1, line 83, byte 5*; on a machine with banks, what the memory map does with it now,
   such as *Reads main language card* or, in auxiliary RAM's editor, *Not mapped now*; the documentation of its
   label from the sources, so `$24` explains `CursorColumn` and `$C030` the speaker; the source line that emitted it, which
-  opens on a click; and the BASIC's floating point number starting there (five bytes for AppleSoft and Color
+  opens on a click; and the BASIC's floating point number starting there (five bytes for Applesoft and Color
   BASIC, four for Business BASIC, Level II's single and double). It says these in short lines under **Where**
   (the address, its name and what kind of name, such as a *named address* for an equate naming RAM), **Value**
   (the byte as hex, unsigned, signed and binary, and its character only where it is one), **Code**, **Used by**
@@ -283,7 +283,7 @@ switched out.
 | `aux` | IIe, IIc, IIc Plus | Auxiliary RAM, with its language card's bank 2 | $0000-$BFFF, $D000-$FFFF |
 | `bank1` | all | Main RAM's language-card bank 1 | $D000-$DFFF |
 | `auxbank1` | IIe, IIc, IIc Plus | Auxiliary RAM's language-card bank 1 | $D000-$DFFF |
-| `rom` | all | The system ROM (read-only): the IIe's internal firmware, AppleSoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active); on the IIc and IIc Plus, the ports' firmware, AppleSoft and Monitor, the main bank of a 32 KB ROM | $C100-$FFFF (IIe, IIc, IIc Plus); $D000-$FFFF (II, II Plus) |
+| `rom` | all | The system ROM (read-only): the IIe's internal firmware, Applesoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active); on the IIc and IIc Plus, the ports' firmware, Applesoft and Monitor, the main bank of a 32 KB ROM | $C100-$FFFF (IIe, IIc, IIc Plus); $D000-$FFFF (II, II Plus) |
 | `rom2` | IIc with a 32 KB ROM, IIc Plus | The ROM's other bank, which $C028 changes to and from (read-only) | $C100-$FFFF |
 | `card` | IIc or IIc Plus with a memory expansion card | The card's RAM, by the card's own addresses | $00000-$FFFFF |
 | `slot1`-`slot7` | all with slots | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, Super Serial Card, Grappler+ or SCSI card's firmware, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
@@ -395,7 +395,7 @@ expressions, disassembly and data, function and instruction breakpoints. The ext
 Model I's video memory in Retrocore Memory and types, undoes and inspects bytes there, with their labels, characters and read-only ROM.
 On the IIe it built from the SDK's sources, it also checks `retro/memory/inspect`'s regions, screen positions,
 mapping, documented labels, source lines and floats, `retro/memory/map`'s regions and areas, and
-`retro/memory/numbers`' AppleSoft floats.
+`retro/memory/numbers`' Applesoft floats.
 It checks the instruction at the cursor, with cycles measured on the 65C02 and a branch's when taken, the references
 to an address, and a soft switch's bits; on the Model I, the Z80's T-states; and `Test-CocoDap.mjs` the CoCo 3's
 `INIT0` and `INIT1` bits. It assembles lines with the session's labels on the IIe and in the Z80's syntax on the

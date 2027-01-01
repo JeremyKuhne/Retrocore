@@ -591,7 +591,7 @@ public sealed class ProjectBuildTests
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => line.Contains("warning", StringComparison.Ordinal)).Should().Equal(
             $"{menu}(2): warning basic: Line 10 comes after line 20; BASIC keeps lines in order.",
             $"{menu}(2): warning basic: There is no line 99.",
-            $"{menu}(3): warning basic: The line is longer than the 239 characters AppleSoft (original IIe) lets you type; it can be stored, but not typed or edited on the machine.");
+            $"{menu}(3): warning basic: The line is longer than the 239 characters Applesoft (original IIe) lets you type; it can be stored, but not typed or edited on the machine.");
 
         (code, _, error) = Run("--project", _folder, "--allow-missing-media", "--warnings-as-errors");
         code.Should().Be(1);

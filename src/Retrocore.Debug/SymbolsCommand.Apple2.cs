@@ -84,7 +84,7 @@ internal static partial class SymbolsCommand
             {
                 string appleSoft = SdkModules.AppleSoftPath(roms);
                 writer.Write(
-                    $"{title}{(model == Apple2Model.IIe ? " and II Plus" : "")}'s AppleSoft II",
+                    $"{title}{(model == Apple2Model.IIe ? " and II Plus" : "")}'s Applesoft II",
                     SdkModules.AssembleAppleSoft(appleSoft, model),
                     SdkModules.AppleSoftOrigin,
                     SdkModules.AppleSoftSize,
@@ -110,7 +110,7 @@ internal static partial class SymbolsCommand
     {
         var roms = s_versions.Select(version => (version.Variant, Parts: SdkModules.AssembleApple2c(version.Version))).ToArray();
         Write("Apple2cFirmware", "firmware", roms.Select(rom => (rom.Variant, rom.Parts.Firmware)), SdkModules.FirmwareOrigin, SdkModules.FirmwareSize, banked: true);
-        Write("AppleSoft", "AppleSoft II", roms.Select(rom => (rom.Variant, rom.Parts.AppleSoft)), SdkModules.AppleSoftOrigin, SdkModules.AppleSoftSize);
+        Write("AppleSoft", "Applesoft II", roms.Select(rom => (rom.Variant, rom.Parts.AppleSoft)), SdkModules.AppleSoftOrigin, SdkModules.AppleSoftSize);
         Write("Monitor", "Monitor", roms.Select(rom => (rom.Variant, rom.Parts.Monitor)), SdkModules.MonitorOrigin, SdkModules.MonitorSize);
         Write(
             "Apple2cSecondBank",
@@ -151,7 +151,7 @@ internal static partial class SymbolsCommand
         }
 
         writer.Write(
-            "Apple IIgs's AppleSoft II",
+            "Apple IIgs's Applesoft II",
             SdkModules.AssembleApple2gsAppleSoft(SdkModules.AppleSoftPath()),
             SdkModules.AppleSoftOrigin,
             SdkModules.AppleSoftSize,

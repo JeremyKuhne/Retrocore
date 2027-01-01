@@ -50,7 +50,7 @@ public sealed class Model100CommandTests
             ((Action)(() => Model100Command.FromHost(other))).Should().Throw<ArgumentException>().WithMessage("*is Level II BASIC, not Model 100 BASIC*");
             string pragma = Path.Join(folder, "apple.bas");
             File.WriteAllText(pragma, "REM retrocore applesoft\n10 HOME\n");
-            ((Action)(() => Model100Command.FromHost(pragma))).Should().Throw<ArgumentException>().WithMessage("*is AppleSoft*not Model 100 BASIC*");
+            ((Action)(() => Model100Command.FromHost(pragma))).Should().Throw<ArgumentException>().WithMessage("*is Applesoft*not Model 100 BASIC*");
             string longName = Path.Join(folder, "toolong.txt");
             File.WriteAllText(longName, "x");
             ((Action)(() => Model100Command.FromHost(longName))).Should().Throw<ArgumentException>().WithMessage("*TOOLONG.DO is not*");

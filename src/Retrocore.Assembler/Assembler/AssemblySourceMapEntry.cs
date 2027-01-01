@@ -43,6 +43,26 @@ public sealed class AssemblySourceMapEntry
     }
 
     /// <summary>
+    ///  Creates the mapping of a statement in a part of its section.
+    /// </summary>
+    /// <param name="entry">The statement's mapping in the whole section.</param>
+    /// <param name="first">The offset of the part's first byte.</param>
+    internal AssemblySourceMapEntry(AssemblySourceMapEntry entry, int first)
+    {
+        InstructionSet = entry.InstructionSet;
+        Address = entry.Address;
+        Size = entry.Size;
+        OccupiedSize = entry.OccupiedSize;
+        Offset = entry.Offset - first;
+        Location = entry.Location;
+        _operation = entry._operation;
+        _operand = entry._operand;
+        Label = entry.Label;
+        AddressMode = entry.AddressMode;
+        _runBankSize = entry._runBankSize;
+    }
+
+    /// <summary>
     ///  Gets the CPU the statement was assembled for, or null when none was set.
     /// </summary>
     public Retrocore.Isa.InstructionSet? InstructionSet { get; }

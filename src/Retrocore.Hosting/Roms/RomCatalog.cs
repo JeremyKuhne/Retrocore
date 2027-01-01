@@ -29,12 +29,13 @@ namespace Retrocore.Hosting.Roms;
 internal sealed class RomCatalog
 {
     private const string BuiltInSuffix = ".roms.retrocore";
+    private const int LargestRom = 16 * 1024 * 1024;
 
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
     private static readonly Lazy<RomCatalog> s_builtIn = new(LoadBuiltIn);
 
     // The last one asked for with the person's sets, as each machine built asks for it.
-    private static Tuple<string, string, RomCatalog>? s_last;
+    private static Tuple<string, RomCatalog>? s_last;
 
     private readonly Dictionary<string, RomHardware> _hardware = [];
     private readonly Dictionary<string, RomEntry> _roms = [];
@@ -195,30 +196,64 @@ internal sealed class RomCatalog
     }
 
     /// <summary>
-    ///  Gets Retrocore's own catalog with the person's sets added.
+    ///  Gets Retrocore's own catalog with the person's sets added, and the ROMs published in the places ROMs come from.
     /// </summary>
     /// <param name="path">Their <see cref="RomSetFile"/>, or null for none.</param>
+    /// <param name="places">The places, or null for none.</param>
     /// <returns>
-    ///  The catalog: Retrocore's own alone when the file isn't there or can't be read. A set based on one that isn't there
-    ///  is left out.
+    ///  The catalog. A file that isn't there or can't be read adds nothing to it, and a set based on one that isn't there
+    ///  is left out. Of two ROMs with one id, the first place's is in it.
     /// </returns>
-    internal static RomCatalog With(string? path)
+    internal static RomCatalog With(string? path, IEnumerable<RomPlace>? places = null)
     {
-        if (path is null || !File.Exists(path)) { return BuiltIn; }
+        string? text = null;
         try
         {
-            string text = File.ReadAllText(path);
-            if (s_last is { } last && last.Item1 == path && last.Item2 == text) { return last.Item3; }
-            RomCatalog catalog = LoadBuiltIn();
-            catalog.Add(text, path, isOwn: true);
-            catalog.RemoveBroken();
-            s_last = Tuple.Create(path, text, catalog);
-            return catalog;
+            if (path is not null && File.Exists(path)) { text = File.ReadAllText(path); }
         }
         catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
         {
-            return BuiltIn;
+            // The same as none.
         }
+
+        List<(string Place, string Text)> published = [];
+        foreach (string place in (places ?? []).Where(place => place.IsOn).Select(place => place.Path).OfType<string>())
+        {
+            if (RomPackage.CatalogIn(place) is { } found) { published.Add((place, found)); }
+        }
+
+        if (text is null && published.Count == 0) { return BuiltIn; }
+        string from = string.Join('\0', [path ?? "", text ?? "", .. published.Select(each => $"{each.Place}\0{each.Text}")]);
+        if (s_last is { } last && last.Item1 == from) { return last.Item2; }
+        RomCatalog catalog = LoadBuiltIn();
+        if (text is not null && path is not null)
+        {
+            try
+            {
+                catalog.Add(text, path, isOwn: true);
+                catalog.RemoveBroken();
+            }
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
+            {
+                if (published.Count == 0) { return BuiltIn; }
+                catalog = LoadBuiltIn();
+            }
+        }
+
+        foreach ((string place, string json) in published)
+        {
+            try
+            {
+                catalog.Add(json, place, from: place);
+            }
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
+            {
+                // Its ROMs before the one that is wrong are there.
+            }
+        }
+
+        s_last = Tuple.Create(from, catalog);
+        return catalog;
     }
 
     /// <summary>
@@ -261,7 +296,8 @@ internal sealed class RomCatalog
         return catalog;
     }
 
-    private void Add(string json, string name, bool isOwn = false)
+    // A place's catalog, whose path is given, adds only ROMs.
+    private void Add(string json, string name, bool isOwn = false, string? from = null)
     {
         JsonObject read;
         try
@@ -275,6 +311,16 @@ internal sealed class RomCatalog
 
         try
         {
+            if (from is not null)
+            {
+                foreach (JsonNode? node in read["roms"]?.AsArray() ?? [])
+                {
+                    AddRom(Rom(Object(node)) with { From = from });
+                }
+
+                return;
+            }
+
             foreach ((string id, JsonNode? node) in read["hardware"]?.AsObject() ?? [])
             {
                 JsonObject entry = Object(node);
@@ -319,7 +365,9 @@ internal sealed class RomCatalog
             ? value
             : throw new InvalidDataException($"{name}: an entry has no {key}.");
 
-        int Size(JsonObject entry) => entry.Int("size") is > 0 and int size ? size : throw new InvalidDataException($"{name}: an entry has no size.");
+        int Size(JsonObject entry) => entry.Int("size") is > 0 and <= LargestRom and int size
+            ? size
+            : throw new InvalidDataException($"{name}: an entry has no size, or one over {LargestRom:N0} bytes.");
 
         int Address(string text) => int.TryParse(text.AsSpan().TrimStart('$'), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int address) && address >= 0
             ? address
@@ -352,7 +400,10 @@ internal sealed class RomCatalog
                         .Select(Object)
                         .Select(reading => new RomReading(Key(reading, size), Required(reading, "order")))
                         .Where(reading => RomOrders.Knows(reading.Order)),
-                ]);
+                ])
+            {
+                Patch = entry["patch"] is { } patch ? RomPatch.Read(Object(patch), size) : null,
+            };
         }
     }
 

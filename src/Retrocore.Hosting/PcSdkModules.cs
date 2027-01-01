@@ -17,6 +17,21 @@ namespace Retrocore.Hosting;
 internal static class PcSdkModules
 {
     /// <summary>
+    ///  Gets the addresses, first and last, of Cassette BASIC in the PC AT's ROM and the PCjr's.
+    /// </summary>
+    internal static (int From, int To) BasicAddresses => (BasicAddress, BasicAddress + PcRoms.BasicSize - 1);
+
+    private const string FolderOfSymbols = "Symbols";
+
+    // The variants of the symbol files: a machine's BIOS with its version, or Cassette BASIC's version. A card is for any
+    // machine.
+    private const string AtClone = "AtClone";
+    private const string Pcjr = "Pcjr";
+    private const string Card = "PcCard";
+    private const string UsualBasicName = "BasicC110";
+    private const string PcjrBasicName = "BasicC120";
+
+    /// <summary>
     ///  Gets the BIOS's source, which includes the others in its folder.
     /// </summary>
     internal static string BiosSource { get; } = Path.Join("Bios", "PcBios.asm");
@@ -88,9 +103,27 @@ internal static class PcSdkModules
     // What Retrocore's own BIOS begins with.
     private static ReadOnlySpan<byte> RetroBiosTitle => "Retrocore BIOS"u8;
 
+    /// <summary>
+    ///  Gets the symbol files of the ROMs, which stand for their sources where those are missing. Retrocore's own BIOS always
+    ///  has its source.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        FolderOfSymbols,
+        ["Pc3", "Pc2", "Pc1", "At3", "At2", "At1", AtClone, Pcjr, UsualBasicName, PcjrBasicName, "BasicC100", Card],
+        static directory =>
+        [
+            .. from source in (string[])
+               [BiosSource, AtBiosSource, PcjrBiosSource, BasicSource, EgaSource, VgaSource, HardDiskSource]
+               select Path.Join(SourceDirectory(directory), source)
+        ],
+        new() { ["ibmpc"] = "Pc3", ["ibmpcat"] = "At3", ["clone286"] = AtClone, ["pcjr"] = Pcjr })
+    {
+        // A card's names and those of the machine's own BASIC are nearer than another machine's.
+        Nearness = static (other, variant) => other == Card || other == (variant == Pcjr ? PcjrBasicName : UsualBasicName) ? 1 : 2
+    };
+
     private const int BiosAddress = 0xF_E000;
     private const int BasicAddress = 0xF_6000;
-    private const int BasicVersions = 3;
     private const int AtBiosAddress = 0xF_0000;
     private const int AtBiosSize = AtRoms.HalfSize * 2;
 
@@ -120,7 +153,10 @@ internal static class PcSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Pc");
+        return SdkFiles.Exists(Path.Join(directory, BiosSource))
+            || SdkFiles.Exists(Path.Join(directory, FolderOfSymbols, "PcBios.Pc3.asm"))
+                ? directory
+                : Path.Join(directory, "Pc");
     }
 
     /// <summary>
@@ -131,11 +167,10 @@ internal static class PcSdkModules
     /// <returns>The 8K assembly at <c>$FE000</c>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBios(string directory, int version = NewestBios) =>
-        Assemble(
-            Path.Join(directory, BiosSource),
-            BiosAddress,
-            PcRoms.BiosSize,
-            new() { ["VERSION"] = version });
+        AssembleBiosAt(Path.Join(directory, BiosSource), version);
+
+    private static AssemblyResult AssembleBiosAt(string path, int version) =>
+        Assemble(path, BiosAddress, PcRoms.BiosSize, new() { ["VERSION"] = version });
 
     /// <summary>
     ///  Assembles the PC AT's BIOS.
@@ -146,8 +181,11 @@ internal static class PcSdkModules
     /// <returns>The 64K assembly at <c>$F0000</c>, the ROM's but for the 32K of Cassette BASIC.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleAtBios(string directory, int version = NewestAtBios, bool anySpeed = false) =>
+        AssembleAtBiosAt(Path.Join(directory, AtBiosSource), version, anySpeed);
+
+    private static AssemblyResult AssembleAtBiosAt(string path, int version, bool anySpeed) =>
         Assemble(
-            Path.Join(directory, AtBiosSource),
+            path,
             AtBiosAddress,
             AtBiosSize,
             new() { ["VERSION"] = version, ["ANY_SPEED"] = anySpeed ? 1 : 0 },
@@ -170,7 +208,10 @@ internal static class PcSdkModules
     /// <returns>The 32K assembly at <c>$F6000</c>, byte-identical to the ROMs.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBasic(string directory, int version = UsualBasic) =>
-        Assemble(Path.Join(directory, BasicSource), BasicAddress, PcRoms.BasicSize, new() { ["VERSION"] = version });
+        AssembleBasicAt(Path.Join(directory, BasicSource), version);
+
+    private static AssemblyResult AssembleBasicAt(string path, int version) =>
+        Assemble(path, BasicAddress, PcRoms.BasicSize, new() { ["VERSION"] = version });
 
     /// <summary>
     ///  Assembles the character generator of the color/graphics and the monochrome adapter.
@@ -191,7 +232,9 @@ internal static class PcSdkModules
     /// </returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssemblePcjrBios(string directory) =>
-        Assemble(Path.Join(directory, PcjrBiosSource), PcjrBiosAddress, PcjrRoms.BiosSize, []);
+        AssemblePcjrBiosAt(Path.Join(directory, PcjrBiosSource));
+
+    private static AssemblyResult AssemblePcjrBiosAt(string path) => Assemble(path, PcjrBiosAddress, PcjrRoms.BiosSize, []);
 
     /// <summary>
     ///  Assembles the hard disk card's BIOS.
@@ -200,7 +243,9 @@ internal static class PcSdkModules
     /// <returns>The 8K assembly at <c>$C8000</c>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleHardDisk(string directory) =>
-        Assemble(Path.Join(directory, HardDiskSource), HardDiskAddress, XtFixedDiskAdapter.RomSize, []);
+        AssembleHardDiskAt(Path.Join(directory, HardDiskSource));
+
+    private static AssemblyResult AssembleHardDiskAt(string path) => Assemble(path, HardDiskAddress, XtFixedDiskAdapter.RomSize, []);
 
     /// <summary>
     ///  Assembles the Enhanced Graphics Adapter's BIOS.
@@ -212,7 +257,9 @@ internal static class PcSdkModules
     /// </returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleEgaBios(string directory) =>
-        Assemble(Path.Join(directory, EgaSource), (int)Ega.BiosAddress, PcRoms.EgaBiosSize, []);
+        AssembleEgaBiosAt(Path.Join(directory, EgaSource));
+
+    private static AssemblyResult AssembleEgaBiosAt(string path) => Assemble(path, (int)Ega.BiosAddress, PcRoms.EgaBiosSize, []);
 
     /// <summary>
     ///  Assembles the BIOS of the VGA card, IBM's PS/2 Display Adapter.
@@ -221,7 +268,9 @@ internal static class PcSdkModules
     /// <returns>The 24K assembly at <c>$C0000</c>, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleVgaBios(string directory) =>
-        Assemble(Path.Join(directory, VgaSource), (int)Vga.BiosAddress, PcRoms.VgaBiosSize, []);
+        AssembleVgaBiosAt(Path.Join(directory, VgaSource));
+
+    private static AssemblyResult AssembleVgaBiosAt(string path) => Assemble(path, (int)Vga.BiosAddress, PcRoms.VgaBiosSize, []);
 
     /// <summary>
     ///  Builds the ROMs of an IBM PC from the SDK's sources, with those of its display adapter.
@@ -314,7 +363,7 @@ internal static class PcSdkModules
 
     /// <summary>
     ///  Adds the PC AT's BIOS's and Cassette BASIC's sources to a session's debug information, each when the machine runs
-    ///  a version that it assembles to.
+    ///  a version that it assembles to, or their symbol files'.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -334,29 +383,16 @@ internal static class PcSdkModules
             return;
         }
 
-        if (!SdkFiles.Exists(Path.Join(sources, AtBiosSource))) { return; }
-
         // IBM's, and the newest for any speed, which a clone runs.
-        (int Version, bool AnySpeed)[] builds = [(NewestAtBios, false), (NewestAtBios, true), (2, false), (1, false)];
-        foreach ((int version, bool anySpeed) in builds)
-        {
-            AssemblyResult result = AssembleAtBios(sources, version, anySpeed);
-            ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+        Part(sources, AtBiosSource, system, AtBiosAddress, "I80286", hasBasic: true).Add(
+            debug,
+            PcMemoryArea.Rom,
+            path => AssembleAtBiosAt(path, NewestAtBios, anySpeed: false),
+            path => AssembleAtBiosAt(path, NewestAtBios, anySpeed: true),
+            path => AssembleAtBiosAt(path, 2, anySpeed: false),
+            path => AssembleAtBiosAt(path, 1, anySpeed: false));
 
-            if (!built[..AtBasicStart].SequenceEqual(system[..AtBasicStart])
-                || !built[AtBasicEnd..].SequenceEqual(system[AtBasicEnd..]))
-            {
-                continue;
-            }
-
-            debug.Add(new SourceMapModule(result, PcMemoryArea.Rom));
-            break;
-        }
-
-        if (SdkFiles.Exists(Path.Join(sources, BasicSource)))
-        {
-            AddMatch(debug, sources, system[AtBasicStart..AtBasicEnd], BasicVersions, AssembleBasic, PcMemoryArea.Rom);
-        }
+        AddBasic(debug, sources, system[AtBasicStart..AtBasicEnd], PcMemoryArea.Rom);
     }
 
     /// <summary>
@@ -377,7 +413,7 @@ internal static class PcSdkModules
 
     /// <summary>
     ///  Adds the PCjr's BIOS's and Cassette BASIC's sources to a session's debug information, each when the machine runs
-    ///  what it assembles to.
+    ///  what it assembles to, or their symbol files'.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -385,30 +421,13 @@ internal static class PcSdkModules
     internal static void AddPcjr(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
         string sources = SourceDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sources, PcjrBiosSource))) { return; }
-        AssemblyResult result = AssemblePcjrBios(sources);
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        if (built[..PcjrBasicOffset].SequenceEqual(bios[..PcjrBasicOffset])
-            && built[PcjrBasicEnd..].SequenceEqual(bios[PcjrBasicEnd..]))
-        {
-            debug.Add(new SourceMapModule(result, PcjrMemoryArea.Rom));
-        }
-
-        if (SdkFiles.Exists(Path.Join(sources, BasicSource)))
-        {
-            AddMatch(
-                debug,
-                sources,
-                bios[PcjrBasicOffset..PcjrBasicEnd],
-                BasicVersions,
-                AssembleBasic,
-                PcjrMemoryArea.Rom);
-        }
+        Part(sources, PcjrBiosSource, bios, PcjrBiosAddress, hasBasic: true).Add(debug, PcjrMemoryArea.Rom, AssemblePcjrBiosAt);
+        AddBasic(debug, sources, bios[PcjrBasicOffset..PcjrBasicEnd], PcjrMemoryArea.Rom);
     }
 
     /// <summary>
     ///  Adds the BIOS's and Cassette BASIC's sources to a session's debug information, each when the machine runs a
-    ///  version that it assembles to.
+    ///  version that it assembles to, or their symbol files'.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -417,36 +436,58 @@ internal static class PcSdkModules
     internal static void Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, ReadOnlySpan<byte> basic)
     {
         string sources = SourceDirectory(directory);
-        if (SdkFiles.Exists(Path.Join(sources, BiosSource)))
-        {
-            AddMatch(debug, sources, bios, NewestBios, AssembleBios, PcMemoryArea.Rom);
-        }
+        Part(sources, BiosSource, bios, BiosAddress).Add(
+            debug,
+            PcMemoryArea.Rom,
+            path => AssembleBiosAt(path, NewestBios),
+            path => AssembleBiosAt(path, 2),
+            path => AssembleBiosAt(path, 1));
 
-        if (!basic.IsEmpty && SdkFiles.Exists(Path.Join(sources, BasicSource)))
-        {
-            AddMatch(debug, sources, basic, BasicVersions, AssembleBasic, PcMemoryArea.Rom);
-        }
+        if (!basic.IsEmpty) { AddBasic(debug, sources, basic, PcMemoryArea.Rom); }
     }
 
-    private static void AddMatch(
-        DebugInfo debug,
-        string sources,
+    private static void AddBasic(DebugInfo debug, string sources, ReadOnlySpan<byte> rom, Enum area) =>
+        Part(sources, BasicSource, rom, BasicAddress).Add(
+            debug,
+            area,
+            path => AssembleBasicAt(path, UsualBasic),
+            path => AssembleBasicAt(path, PcjrBasic),
+            path => AssembleBasicAt(path, 1));
+
+    /// <summary>
+    ///  Gets a part of an installed ROM, for its source or its symbol file to be added.
+    /// </summary>
+    /// <param name="directory">The sources' directory.</param>
+    /// <param name="source">The source, from that directory.</param>
+    /// <param name="rom">The installed ROM.</param>
+    /// <param name="origin">Its first address.</param>
+    /// <param name="cpu">The processor that it is for.</param>
+    /// <param name="hasBasic">Whether it has Cassette BASIC in it, for which the source has nothing.</param>
+    /// <returns>The part.</returns>
+    private static RomPart Part(
+        string directory,
+        string source,
         ReadOnlySpan<byte> rom,
-        int versions,
-        Func<string, int, AssemblyResult> assemble,
-        Enum area)
+        int origin,
+        string cpu = "I8086",
+        bool hasBasic = false)
     {
-        for (int version = versions; version > 0; version--)
+        byte[] bytes = rom.ToArray();
+        RomPart part = new(Symbols, directory, source, Path.GetFileNameWithoutExtension(source), bytes, origin, cpu);
+        return !hasBasic ? part : part with { IsBuildOf = IsBuildButForBasic };
+
+        bool IsBuildButForBasic(AssemblyResult result)
         {
-            AssemblyResult result = assemble(sources, version);
-            if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { continue; }
-            debug.Add(new SourceMapModule(result, area));
-            return;
+            ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
+            return built.Length == bytes.Length
+                && built[..AtBasicStart].SequenceEqual(bytes.AsSpan(0, AtBasicStart))
+                && built[AtBasicEnd..].SequenceEqual(bytes.AsSpan(AtBasicEnd));
         }
     }
 
     /// <summary>
-    ///  Adds the source of the Enhanced Graphics Adapter's BIOS to a session's debug information when the adapter has it.
+    ///  Adds the source of the Enhanced Graphics Adapter's BIOS to a session's debug information when the adapter has it,
+    ///  or its symbol file's.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -454,16 +495,12 @@ internal static class PcSdkModules
     internal static void AddEga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
         string sources = SourceDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sources, EgaSource))) { return; }
-        AssemblyResult result = AssembleEgaBios(sources);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
-        {
-            debug.Add(new SourceMapModule(result, PcMemoryArea.AdapterRom));
-        }
+        Part(sources, EgaSource, bios, (int)Ega.BiosAddress).Add(debug, PcMemoryArea.AdapterRom, AssembleEgaBiosAt);
     }
 
     /// <summary>
-    ///  Adds the source of the VGA card's BIOS to a session's debug information when the adapter has it.
+    ///  Adds the source of the VGA card's BIOS to a session's debug information when the adapter has it,
+    ///  or its symbol file's.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -472,17 +509,12 @@ internal static class PcSdkModules
     internal static void AddVga(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
         string sources = CardDirectory(directory, VgaSource);
-        if (!SdkFiles.Exists(Path.Join(sources, VgaSource))) { return; }
-        AssemblyResult result = AssembleVgaBios(sources);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(bios))
-        {
-            debug.Add(new SourceMapModule(result, area));
-        }
+        Part(sources, VgaSource, bios, (int)Vga.BiosAddress).Add(debug, area, AssembleVgaBiosAt);
     }
 
     /// <summary>
     ///  Adds the hard disk card's BIOS's source to a session's debug information when the machine runs what it
-    ///  assembles to.
+    ///  assembles to, or its symbol file's.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -491,9 +523,7 @@ internal static class PcSdkModules
     internal static void AddHardDisk(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios, Enum area)
     {
         string sources = CardDirectory(directory, HardDiskSource);
-        if (!SdkFiles.Exists(Path.Join(sources, HardDiskSource))) { return; }
-        AssemblyResult result = AssembleHardDisk(sources);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(bios)) { debug.Add(new SourceMapModule(result, area)); }
+        Part(sources, HardDiskSource, bios, HardDiskAddress).Add(debug, area, AssembleHardDiskAt);
     }
 
     /// <summary>
@@ -507,9 +537,12 @@ internal static class PcSdkModules
     internal static string CardDirectory(string? directory, string source)
     {
         string sources = SourceDirectory(directory);
-        if (directory is null || SdkFiles.Exists(Path.Join(sources, source))) { return sources; }
+        if (directory is null || Has(sources)) { return sources; }
         string beside = Path.GetFullPath(Path.Join(directory, "..", "Pc"));
-        return SdkFiles.Exists(Path.Join(beside, source)) ? beside : RomDirectory;
+        return Has(beside) ? beside : RomDirectory;
+
+        bool Has(string folder) => SdkFiles.Exists(Path.Join(folder, source))
+            || SdkFiles.Exists(Path.Join(folder, FolderOfSymbols, $"{Path.GetFileNameWithoutExtension(source)}.{Card}.asm"));
     }
 
     /// <summary>
@@ -532,7 +565,7 @@ internal static class PcSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(usersFirst: SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

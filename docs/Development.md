@@ -190,6 +190,11 @@ Linux into an AppImage, and for macOS into an installer. It publishes them as a 
 [`Pack-Desktop.ps1`](../tools/Pack-Desktop.ps1) makes the installer or the AppImage of a published folder, there or
 here; a Mac's installer needs a Mac.
 
+The app, the VS Code extension and the `retrocore` tool have one version number, in the [`VERSION`](../VERSION) file. A
+release's tag is `v` and that number, on the commit it was built from. Raise the number after each release, as previews
+rank below the release of their number. `extension/package.json`, `extension/package-lock.json` and the tool that
+`sample/adventure/.config/dotnet-tools.json` pins (with `-dev`) repeat it, and an extension test checks that they agree.
+
 The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other
 machines ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set
 `-p:RetrocorePgoProfile=` to measure or publish without it, or set that property to an absolute `.mibc` path to use a

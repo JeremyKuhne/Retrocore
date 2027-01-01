@@ -361,9 +361,10 @@ jobs:
         if: ${{ needs.plan.outputs.run_tool_pack == 'true' }}
         run: |
           rm -rf artifacts/tool
-          unzip -l artifacts/tool-package/retrocore.0.1.0-dev.nupkg | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
+          version="$(cat VERSION)-dev"
+          unzip -l "artifacts/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
           printf '<configuration>\n  <packageSources>\n    <clear />\n    <add key="retrocore" value="." />\n  </packageSources>\n</configuration>\n' > artifacts/tool-package/nuget.config
-          dotnet tool install retrocore --version 0.1.0-dev --tool-path artifacts/tool --configfile artifacts/tool-package/nuget.config
+          dotnet tool install retrocore --version "$version" --tool-path artifacts/tool --configfile artifacts/tool-package/nuget.config
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-ProjectDap.mjs
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-NewProjectDap.mjs
 

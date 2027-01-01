@@ -125,6 +125,32 @@ internal static class Tour
                 window.Pane.PowerOn();
                 Expect(session.Host.HasLiveRoms && session.Host.Running, "the machine runs with an SDK folder's ROM");
             }),
+            ("03ha-live-in-library", () => window.ShowRomLibrary().Select("live/my-iie-fixes/firmware")),
+            ("03hb-publish", () =>
+            {
+                RomTarget? target = RomProject.In(Path.Join(folder, "my-iie-fixes"))?.Targets[0];
+                if (target is not null) { _ = window.ShowRomLibrary().Publish(target); }
+                Until(() => window.ShowRomLibrary().IsPublishing, "the form to publish a ROM");
+            }),
+            ("03hc-published", () =>
+            {
+                string file = Path.Join(folder, "my-iie-fixes", "published", "my-iie-fixes-1.0.zip");
+                Press(window.ShowRomLibrary().FocusManager?.GetFocusedElement() as Control, Key.Enter);
+                Expect(File.Exists(file), "a live ROM is published");
+                session.Stop();
+                Expect(window.Pane.AddRomFile(file, (_, _) => { }), "a published ROM's file is added");
+                session.SetRoms("chips", $"{session.Host.Roms[0].Key}/ef", "my-iie-fixes-1.0");
+                window.Pane.PowerOn();
+                Expect(session.Host.MissingRoms is null && session.Host.Running, "the machine runs with a published ROM");
+                window.ShowRomLibrary().Select("rom/my-iie-fixes-1.0");
+            }),
+            ("03hd-live-again", () =>
+            {
+                window.ShowRomLibrary().Close();
+                session.Stop();
+                JsonObject live = new() { ["sdk"] = "my-iie-fixes/firmware" };
+                session.SetRoms("chips", $"{session.Host.Roms[0].Key}/ef", live);
+            }),
             ("03i-save-as-set", () =>
             {
                 session.Stop();

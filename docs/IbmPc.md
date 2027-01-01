@@ -29,6 +29,19 @@ or in the set's folder:
 The two older BIOSes, of April and October 1981, are not looked for. They run on the board, but they don't look for an
 adapter's ROM, which the EGA and the VGA have.
 
+### ROMs with symbols and no source
+
+Without its source a ROM has its names and documentation from a symbol file in
+[`Roms/Symbols`](../src/Retrocore.Machines.Pc/Roms/Symbols), and the debugger stops in a listing that it writes from the
+installed ROM. There are files for every version of the PC's and [the AT's](IbmPcAt.md) BIOS and of Cassette BASIC, and
+for [the PCjr's](Pcjr.md) BIOS, the EGA's, the VGA's and the hard disk card's. Versions whose names are the same share a
+file. Your own source goes in `Sdk\Roms\Pc` in Retrocore's data folder, at its path in the SDK, such as
+`Bios\PcBios.asm`, and comes before the SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how
+these files and the listing work.
+
+In a listing, a name with `- ROM_BASE` is the offset of that place in the ROM's segment. `Retrocore.Debug --symbols pc
+<folder>` makes the files again after a change to a source.
+
 ## Launching
 
 `"machine": "ibmpc"`, with `"model": "5150"` or none, starts it, as Start Machine and the Desktop's machine list do.

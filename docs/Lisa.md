@@ -147,6 +147,16 @@ Data breakpoints watch any of the 68000's addresses, a word read or write matchi
 Unless `checkContracts` is `off`, the debugger checks the boot ROM's `;; Keeps:` comments, such as `SendCopsCommand`'s
 `Keeps: d0-d4, a0-a2`, each time a call to the routine returns.
 
+### ROMs with symbols and no source
+
+Without `BootRom.asm` the debugger takes the boot ROM's names and documentation from its symbol file,
+[`BootRom.LisaH.asm`](../src/Retrocore.Machines.Lisa/Roms/Symbols/BootRom.LisaH.asm), and stops in a listing that it
+writes from the installed ROM. Your own source goes in `Sdk\Roms\Lisa` in Retrocore's data folder, as `BootRom.asm`, and
+comes before the SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how these files and the
+listing work.
+
+`Retrocore.Debug --symbols lisa <folder>` makes the file again after a change to the source.
+
 ## How the hardware was read
 
 The machine follows the Lisa Hardware Reference Manual (May 1983) and the Lisa Boot ROM Manual, and MAME's Lisa driver

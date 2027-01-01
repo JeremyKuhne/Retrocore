@@ -136,6 +136,11 @@ internal sealed partial class RomLibraryWindow : Window
     internal Func<Action<string, string>, Task<bool>>? AddFolder { get; set; }
 
     /// <summary>
+    ///  Gets or sets what asks for a <c>.zip</c> of ROMs, such as a published one, and adds it to the places.
+    /// </summary>
+    internal Func<Action<string, string>, Task<bool>>? AddFile { get; set; }
+
+    /// <summary>
     ///  Gets the list of sets and ROMs, for the tour.
     /// </summary>
     internal RomTable Table => _table;
@@ -173,7 +178,7 @@ internal sealed partial class RomLibraryWindow : Window
         Paint();
     }
 
-    private RomCatalog Catalog => RomCatalog.With(_session.RomSetsPath);
+    private RomCatalog Catalog => RomCatalog.With(_session.RomSetsPath, _session.RomPlaces);
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
@@ -220,7 +225,14 @@ internal sealed partial class RomLibraryWindow : Window
     private Grid Layout()
     {
         ViewSection places = new("Where ROMs Come From", _places);
-        places.AddButton("add", "Add Folder...", () => _ = AskFolder());
+        FlatButton? add = null;
+        ContextMenu ways = ViewTree.Menu(
+        [[
+            new(Icon: null, "Add Folder...", () => _ = Ask(AddFolder)),
+            new(Icon: null, "Add .zip File...", () => _ = Ask(AddFile)),
+        ]]);
+
+        add = places.AddButton("add", "Add...", () => ways.Open(add));
         StackPanel lists = new() { Spacing = 4 };
         lists.Children.AddRange([new ViewSection("Hardware", RowBox.Around(_hardwareTree)), places]);
         Border left = Side(lists, new Thickness(0, 0, 1, 0));
@@ -265,9 +277,9 @@ internal sealed partial class RomLibraryWindow : Window
         };
     }
 
-    private async Task AskFolder()
+    private async Task Ask(Func<Action<string, string>, Task<bool>>? way)
     {
-        if (AddFolder is not { } add) { return; }
+        if (way is not { } add) { return; }
         if (await add((message, icon) => Notify(message, icon))) { Refresh(); }
     }
 

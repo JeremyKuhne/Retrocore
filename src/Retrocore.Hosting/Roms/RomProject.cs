@@ -45,7 +45,10 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
     /// </summary>
     internal const string RomKind = "rom";
 
-    private static readonly JsonDocumentOptions s_json = new()
+    /// <summary>
+    ///  Gets how the file is read: with comments and commas at the ends of lists, and no name twice.
+    /// </summary>
+    internal static readonly JsonDocumentOptions Json = new()
     {
         AllowTrailingCommas = true,
         CommentHandling = JsonCommentHandling.Skip,
@@ -80,7 +83,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         string name = Path.GetFileName(folder);
         try
         {
-            JsonNode? json = JsonNode.Parse(File.ReadAllText(file), documentOptions: s_json);
+            JsonNode? json = JsonNode.Parse(File.ReadAllText(file), documentOptions: Json);
             name = json.String("name") ?? name;
             List<RomTarget> targets = [];
             foreach ((string target, JsonNode? node) in json.Object("targets") ?? [])
@@ -107,7 +110,11 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         RomSource[] sources = [.. (node.Array("sources") ?? []).Select(Source)];
         if (sources.Length == 0) { throw Wrong("it has no 'sources'"); }
         int size = node.Int("size") ?? socket.Size;
-        if (size <= 0) { throw Wrong("'size' must be more than 0"); }
+        if (size is <= 0 or > RomTarget.AddressSpace)
+        {
+            throw Wrong($"'size' must be from 1 to {RomTarget.AddressSpace}");
+        }
+
         Dictionary<string, long> defines = [];
         foreach (JsonObject given in new[] { json.Object("defines"), node.Object("defines") }.OfType<JsonObject>())
         {
@@ -132,12 +139,13 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             project,
             name,
             node.String("title") ?? name,
-            node.String("description"),
+            node.String("description") is { Length: > 0 } description ? description : null,
             fits,
             ProjectCpu.Named(cpu) ?? throw Wrong($"there is no CPU '{cpu}'"),
             Address(node.String("address")) ?? socket.Address,
             size,
             node.String("sha256")?.ToUpperInvariant(),
+            node.String("version"),
             sources,
             defines);
 

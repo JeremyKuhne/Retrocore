@@ -37,13 +37,13 @@ internal sealed class RomParts(
     /// <param name="path">The SDK's source.</param>
     /// <param name="assemble">Assembles a source.</param>
     /// <returns>Gives the assembly, or null when there is no source.</returns>
-    internal Func<AssemblyResult?> Build(string path, Func<string, AssemblyResult> assemble) => () =>
+    internal Func<AssemblyResult?> Build(string path, Func<string, AssemblyResult?> assemble) => () =>
     {
         string chosen = set.Sources(directory).Contains(path) ? SdkFiles.Chosen(path) : path;
         if (!SdkFiles.IsUsers(chosen)) { return Sdks(); }
         try
         {
-            AssemblyResult result = assemble(chosen);
+            AssemblyResult result = assemble(chosen) ?? throw new InvalidDataException("It has no version.");
             Tell($"Using your source for {Path.GetFileName(chosen)}: {chosen}. {Compared(result)}");
             return result;
         }
@@ -108,10 +108,9 @@ internal sealed class RomParts(
         int same = 0, different = 0;
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
-            // Where the statement is in the ROM, which is not where code that is copied runs.
+            // Where the ROM has it, which isn't the address it is for in a second bank, or in code that is copied. Space the
+            // source only reserves or leaves out is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
             int place = result.Sections[entry.Section].Origin + entry.Offset;
-
-            // Space the source only reserves or leaves out is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
             if (entry.Size == 0
                 || entry.Operation is ".RES" or ".ORG"
                 || place < origin

@@ -245,7 +245,8 @@ internal sealed partial class MacDebugTarget
     ///   The source of the Macintosh Plus's ROM, <c>PlusRom.asm</c> beside them, maps the running ROM when that has
     ///   the same bytes as one of the source's three revisions. The 512K enhanced can have the third too. In the same way
     ///   <c>Rom64K.asm</c> maps the Macintosh 128K's and 512K's, and <c>SeRom.asm</c> the Macintosh SE's and SE FDHD's,
-    ///   and the Classic's but for the startup disk in it and the sums over that.
+    ///   and the Classic's but for the startup disk in it and the sums over that. Without its source, a ROM has its symbol
+    ///   file's listing.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -276,22 +277,27 @@ internal sealed partial class MacDebugTarget
 
     private void AddRom(DebugInfo debug, string root)
     {
-        string source = SourcePath(root, RomSource(_machine.Model));
-        if (!SdkFiles.Exists(source)) { return; }
-
-        // The launch may have built it already, from the same folder.
-        ReadOnlySpan<byte> rom = _machine.Bus.Rom;
-        AssemblyResult result = BuiltRom ?? RomSource(_machine.Model) switch
+        string source = RomSource(_machine.Model);
+        byte[] rom = _machine.Bus.Rom.ToArray();
+        RomPart part = new(
+            Symbols,
+            SourceFolder(root),
+            source,
+            Path.GetFileNameWithoutExtension(source),
+            rom,
+            RomOrigin,
+            M68000Isa.Name)
         {
-            SeRomSource => AssembleSeRom(source, _machine.Model),
-            PlusRomSource => AssemblePlusRom(source, PlusRomRevision(rom)),
-            _ => AssembleRom64K(source, Rom64KModel(rom))
+            IsBuildOf = result => IsBuildOf(rom, RomBytes(result).Span, _machine.Model)
         };
 
-        if (result.Success && IsBuildOf(rom, RomBytes(result).Span, _machine.Model))
+        // The launch may have built it already, from the same folder.
+        part.Add(debug, MacMemoryArea.Rom, path => BuiltRom is { } built && !SdkFiles.IsUsers(path) ? built : source switch
         {
-            debug.Add(new SourceMapModule(result, MacMemoryArea.Rom));
-        }
+            SeRomSource => AssembleSeRom(path, _machine.Model),
+            PlusRomSource => AssemblePlusRom(path, PlusRomRevision(rom)),
+            _ => AssembleRom64K(path, Rom64KModel(rom))
+        });
     }
 
     /// <summary>
@@ -316,6 +322,45 @@ internal sealed partial class MacDebugTarget
 
         return true;
     }
+
+    /// <summary>
+    ///  Gets the symbol files of the ROMs, by model, and for the Macintosh Plus by revision.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["MacPlus3", "MacPlus1", "MacPlus2", "Mac512K", "Mac128K", "MacSE", "MacSEFdhd", "MacClassic"],
+        static directory =>
+        [
+            .. from source in (string[])[PlusRomSource, Rom64KSource, SeRomSource]
+               select Path.Join(SourceFolder(directory ?? SdkModules.RomDirectory), source)
+        ],
+        new()
+        {
+            ["mac128k"] = "Mac128K",
+            ["mac512k"] = "Mac128K",
+            ["mac512ke"] = "MacPlus3",
+            ["macplus"] = "MacPlus3",
+            ["macse"] = "MacSE",
+            ["macsefdhd"] = "MacSEFdhd",
+            ["macclassic"] = "MacClassic"
+        });
+
+    /// <summary>
+    ///  Gets the folder of the ROMs' sources.
+    /// </summary>
+    /// <param name="root">The SDK's ROM folder, or the folder itself.</param>
+    /// <returns>The folder.</returns>
+    internal static string SourceFolder(string root)
+    {
+        string[] sources = [LowMemorySource, PlusRomSource, Rom64KSource, SeRomSource];
+        return sources.Any(source => SdkFiles.Exists(Path.Join(root, source))) ? root : Path.Join(root, "Macintosh");
+    }
+
+    /// <summary>
+    ///  Gets the addresses, first and last, of what the source of the Macintosh Classic's ROM has otherwise than the chip.
+    /// </summary>
+    internal static (int From, int To)[] ClassicDiskAddresses =>
+        [.. s_classicDisk.Select(range => (RomOrigin + range.From, RomOrigin + range.To - 1))];
 
     // The SDK's source of a model's ROM.
     private static string RomSource(MacModel model) =>
@@ -382,7 +427,7 @@ internal sealed partial class MacDebugTarget
             new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, RomOrigin, size)
             {
-                SourceResolver = new SdkSourceResolver(),
+                SourceResolver = new SdkSourceResolver(usersFirst: SdkFiles.IsUsers(full)),
                 PredefinedSymbols = predefined
             });
     }

@@ -20,6 +20,7 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Address">The address of the chip's first byte.</param>
 /// <param name="Size">The chip's size, in bytes.</param>
 /// <param name="Sha256">The SHA-256 of what it builds, or null while it is being worked on.</param>
+/// <param name="Version">The version it was last published as, or null before the first.</param>
 /// <param name="Sources">Its sources.</param>
 /// <param name="Defines">The symbols its sources are given.</param>
 internal sealed record RomTarget(
@@ -33,10 +34,14 @@ internal sealed record RomTarget(
     int Address,
     int Size,
     string? Sha256,
+    string? Version,
     IReadOnlyList<RomSource> Sources,
     IReadOnlyDictionary<string, long> Defines)
 {
-    private const int AddressSpace = 0x10000;
+    /// <summary>
+    ///  The most bytes a ROM can have: the processor's address space.
+    /// </summary>
+    internal const int AddressSpace = 0x10000;
 
     /// <summary>
     ///  Gets what a machine's configuration calls it, such as <c>my-iie-fixes/firmware</c>.
@@ -65,7 +70,7 @@ internal sealed record RomTarget(
         byte[] chip = new byte[Size];
         chip.AsSpan().Fill(0xFF);
         bool isFilled = false;
-        RomSourceResolver resolver = new(Folder);
+        RomSourceResolver resolver = new(Folder, isConfined: RomPackage.IsUnpacked(Folder));
         List<AssemblyResult> built = [];
         foreach (RomSource source in Sources)
         {
@@ -83,7 +88,7 @@ internal sealed record RomTarget(
         }
 
         return isFilled
-            ? new(chip, built)
+            ? new(chip, built, resolver.Files, resolver.Outside)
             : throw new InvalidDataException(
                 $"Nothing in {DisplayName}'s sources is at ${Address:X4}-${Address + Size - 1:X4}; give a source an .org or an 'address'.");
     }

@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Retrocore.Cpu.I80286\Retrocore.Cpu.I80286.csproj" />
     <ProjectReference Include="..\Retrocore.Cpu.I8086\Retrocore.Cpu.I8086.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Chips\Retrocore.Machines.Chips.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Roland\Retrocore.Machines.Roland.csproj" />
     <ProjectReference Include="..\Retrocore.Media\Retrocore.Media.csproj" />
   </ItemGroup>
 

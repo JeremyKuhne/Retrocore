@@ -72,6 +72,7 @@ export const ALL_SAMPLES = [
     "portable-tms9900",
     "portable-8088",
     "adlib",
+    "mt32",
     "vga",
     "basic-menu",
     "basic-menu-commodore",
@@ -257,7 +258,7 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Tandy1000": {
         prefixes: ["Tandy1000"],
         dap: ["tools/Test-Tandy1000Dap.mjs"],
-        samples: ["portable-8088", "adlib", "vga"]
+        samples: ["portable-8088", "adlib", "mt32", "vga"]
     },
     "Retrocore.Machines.Osi": {
         prefixes: ["Osi"],
@@ -267,7 +268,12 @@ const DOMAIN_MAP = {
     "Retrocore.Machines.Pc": {
         prefixes: ["Pc", "Cga", "Ega", "Mda", "Vga"],
         dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-PcjrDap.mjs"],
-        samples: ["portable-8088", "adlib", "vga"]
+        samples: ["portable-8088", "adlib", "mt32", "vga"]
+    },
+    "Retrocore.Machines.Roland": {
+        prefixes: ["Roland", "Mpu401"],
+        dap: ["tools/Test-IbmPcDap.mjs", "tools/Test-Tandy1000Dap.mjs"],
+        samples: []
     },
     "Retrocore.Machines.S100": {
         prefixes: ["S100", "Altair", "Imsai", "Solos"],
@@ -301,6 +307,7 @@ const DOMAIN_MAP = {
     "Retrocore.Cpu.I80186": { prefixes: ["I80186"], dap: [], samples: [] },
     "Retrocore.Cpu.I80286": { prefixes: ["I80286"], dap: [], samples: [] },
     "Retrocore.Cpu.I8086": { prefixes: ["I8086", "Cpu8086"], dap: [], samples: [] },
+    "Retrocore.Cpu.Mcs96": { prefixes: ["Intel8098", "Roland"], dap: [], samples: [] },
     "Retrocore.Cpu.M6502": { prefixes: ["M6502", "Cpu6502", "Opcode", "Processor"], dap: [], samples: [] },
     "Retrocore.Cpu.M6800": { prefixes: ["M6800", "Cpu6800", "Hd6301"], dap: [], samples: [] },
     "Retrocore.Cpu.M68000": { prefixes: ["M68000", "Cpu68000"], dap: [], samples: [] },

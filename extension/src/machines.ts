@@ -1485,7 +1485,8 @@ const pcMidiCard: MachineChoice = {
     label: "MIDI card",
     values: [
         { label: "None", value: "none" },
-        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" }
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" },
+        { label: "Roland LAPC-I", detail: "The MPU-401 and a CM-32L sound module on one card. It needs Roland's ROMs", value: "lapci" }
     ],
     default: "none"
 };
@@ -1495,6 +1496,8 @@ const pcMidiOut: MachineChoice = {
     label: "MIDI out",
     values: [
         { label: "File only", detail: "What the MIDI card sends goes to the file that its device names", value: "none" },
+        { label: "Roland MT-32", detail: "A sound module of 1987. It needs Roland's ROMs", value: "mt32" },
+        { label: "Roland CM-32L", detail: "The MT-32's successor of 1989, with more sounds. It needs Roland's ROMs", value: "cm32l" },
         { label: "MIDI device", detail: "Plays on a MIDI device of this computer: one named MT-32, or the first. Windows only", value: "auto" }
     ],
     default: "none"

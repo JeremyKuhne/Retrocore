@@ -37,9 +37,9 @@ internal sealed partial class PcDebugTarget
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
     ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, a <c>printer</c>,
     ///  what is on the <c>serialPort</c>, <c>file</c> (the default) or <c>mouse</c>, the <c>soundCard</c>, <c>none</c>
-    ///  (the default) or <c>adlib</c>, the <c>midiCard</c>, <c>none</c> (the default) or <c>mpu401</c>, with
-    ///  the host's MIDI device that it plays on in <c>midiOut</c>, <c>none</c> (the default), <c>auto</c> or a part of
-    ///  its name, the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
+    ///  (the default) or <c>adlib</c>, the <c>midiCard</c>, <c>none</c> (the default), <c>mpu401</c> or
+    ///  <c>lapci</c>, with what it plays on in <c>midiOut</c>, <c>none</c> (the default), <c>mt32</c>, <c>cm32l</c>, or
+    ///  the host's MIDI device by <c>auto</c> or a part of its name, the <c>sound</c>, <c>speaker</c> (the default) or <c>off</c>, and <c>controllers</c> false to leave game
     ///  controllers out.
     /// </summary>
     /// <remarks>
@@ -108,9 +108,9 @@ internal sealed partial class PcDebugTarget
             machine.CassetteDrive.Play(tape, full);
         }
 
+        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
-        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         return target;
     }
 

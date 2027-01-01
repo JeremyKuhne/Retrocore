@@ -74,7 +74,7 @@ internal sealed partial class PcDebugTarget
     ///   set's character generator, for an MDA too, or its <c>ega</c> or <c>ibm_vga</c> set's BIOS, in
     ///   <c>romDirectory</c>, <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets'
     ///   folders of it.
-    ///   A PC XT's are the <c>ibm5160</c> set's, and its fixed disk adapter's BIOS of 1982 is in an <c>ibm_xebec</c> folder.
+    ///   A PC XT's are the <c>ibm5160</c> set's, and its fixed disk adapter's is in an <c>ibm_xebec</c> folder.
     ///   Without them, or with <c>roms: sdk</c>, the machine runs the SDK's build of the same ROMs, from <c>sdkRoms</c>,
     ///   else beside the host.
     ///  </para>

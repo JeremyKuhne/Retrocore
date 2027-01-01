@@ -519,7 +519,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         bool pressed = args.Bool("pressed") ?? throw new ArgumentException("pressed is required.");
         if (code is < 0 or > byte.MaxValue) { return []; }
         PcKey key = (PcKey)code;
-        if (!IsKey(key)) { key = Older(key); }
+        if (!IsKey(key) && Enum.IsDefined(key)) { key = Older(key); }
         if (IsKey(key)) { SetKey(key, pressed); }
         return [];
     }

@@ -46,6 +46,7 @@ STATUS_ALL = %00111111
 ; What ended an operation, in <DiskResult>.
 
 ;; The drive had a fault when it wrote.
+;; Also: WRITE_FAULT (FDATR86)
 ERROR_WRITE_FAULT = $CC
 
 ; Interrupt $15, the system's services.

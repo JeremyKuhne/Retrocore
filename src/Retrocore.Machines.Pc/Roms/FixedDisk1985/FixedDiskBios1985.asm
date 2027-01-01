@@ -11,7 +11,7 @@
 ;;   time. BP is its end, and <Command> to <ControlNow> are from there.
 ;; - It waits for just the state of the controller that it needs next, by <WaitForState>, not for any byte at all.
 ;; - While a command runs it calls interrupt $15, so that an operating system can run another program.
-;; - It starts a system only when the first sector looks like a program.
+;; - It starts a system from a diskette only when its first sector looks like a program.
 ;;
 ;; The ROM is in segment $C800, and a label less <ROM_BASE> is an offset in it. It has 4K, and its chip of 8K has it
 ;; twice.

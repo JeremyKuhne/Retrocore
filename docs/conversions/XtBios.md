@@ -16,7 +16,10 @@ Both assemble byte for byte to the ROMs (`PcRomSourceTests`).
   services that the XT's shares with the AT's. **PCAT84** has the names that only its first version has.
 - **XTTR83** and **PCTR83**, the manuals of 1983: the names in the startup and in the adapter's ROM, which these go back to.
 - **XTTR86**, the manual of March 1986 for the PC XT and the Portable PC (6280089), which lists the BIOS of January 1986 and
-  describes the 101-key keyboard. Nearly all of its names are in the manuals above, which the sources cite for them.
+  describes the 101-key keyboard. Most of its names are in the manuals above, which the sources cite for them, and
+  the others are cited from it. The numbered labels inside a routine (`J…`, `K…`) are left out, as in the AT's source.
+- **FDATR86**, the pages of March 17, 1986 on the 20 MB drive's adapter in *Options and Adapters*, which list this very ROM:
+  the names that XTTR83's listing of 1982 doesn't have, and the ones it has at another place.
 - Our own reading of the code, for everything else: how it works, all the comments and the SDK's names. The listings'
   comments aren't used, and the listings aren't in the repository.
 - Not used: any disassembly of the ROMs by others.
@@ -48,8 +51,8 @@ The IDs are XTBIOS.
 Most of these are in the code as it is, and the comments at their places say so.
 
 - January's version has faults that May's corrects: a monochrome mode asked of a color adapter sets the wrong color mode, the
-  service that reads a drive's kind has a wrong number of drives, a bit in the table of features is wrong, and Pause pauses
-  again while the machine is paused.
+  service that reads a drive's kind has a wrong number of drives, a bit in the table of features is wrong, Pause pauses
+  again while the machine is paused, and memory of which only the high byte of a word is bad is taken for good.
 - The startup takes `$EA` for a 101-key keyboard's answer to its reset, while the keyboard's own manual says `$AA`, as of any other.
   The first code that only such a keyboard sends corrects that.
 - On a fault of the display, January's puts the number for the factory in a wrong place, as the one of 1982 does. May's doesn't.
@@ -60,4 +63,4 @@ Most of these are in the code as it is, and the comments at their places say so.
 - The BIOS looks for the word that Ctrl+Alt+Del leaves, `$1234`, in memory each time, where the one of 1982 kept it in BP.
 - The adapter's table has three drives of 20 MB: two with four heads, of 612 and 615 cylinders, of which the second is the
   XT's own, and one with eight. That one has just as many sectors as the drive of 612.
-- The adapter's ROM starts only a sector that looks like a program, and otherwise goes on to Cassette BASIC.
+- The adapter's ROM starts a diskette's sector only when it looks like a program, and otherwise goes on to Cassette BASIC.

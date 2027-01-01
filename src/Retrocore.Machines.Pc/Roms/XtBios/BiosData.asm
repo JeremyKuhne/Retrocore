@@ -45,11 +45,11 @@ KeyBufferTail = $001C
 ;; Also: KB_BUFFER (PCAT86)
 KeyBuffer = $001E
 
-;; Bits 0 and 1 are 1 for a drive whose head has been to track 0 since the last reset. Bit 7 is <DISKETTE_INTERRUPT>.
+;; Bits 0 to 3 are 1 for a drive whose head has been to track 0 since the last reset. Bit 7 is <DISKETTE_INTERRUPT>.
 ;; Also: SEEK_STATUS (PCAT86)
 DrivesAtHome = $003E
 
-;; Bits 0 and 1 are 1 for a drive whose motor is on. Bits 4 and 5 are the drive that is chosen. Bit 7 is <WRITING>.
+;; Bits 0 to 3 are 1 for a drive whose motor is on. Bits 4 and 5 are the drive that is chosen. Bit 7 is <WRITING>.
 ;; Also: MOTOR_STATUS (PCAT86)
 MotorsOn = $003F
 
@@ -169,7 +169,8 @@ DriveTracks = $0094
 ;; Also: KB_FLAG_3 (PCAT86)
 KeyboardType = $0096
 
-;; Bit 0 is 1 while a wait goes on, and bit 7 is 1 when one is over.
+;; The AT's: bit 0 is 1 while a wait by its clock goes on, and bit 7 when one is over. Here <SetUpDiskettes> sets bit
+;; 0 for a while, as on the AT, and nothing reads it.
 ;; Also: RTC_WAIT_FLAG (PCAT86)
 WaitState = $00A0
 
@@ -429,6 +430,7 @@ InterruptSeen = $006B
 TickVector = $1C*4
 
 ;; The days since the machine started, or since they were set: one more at each midnight.
+;; Also: DAY_COUNT (XTTR86)
 Days = $00CE
 
 ;; In <DriveKinds>: the diskette adapter knows the diskettes' data rates.

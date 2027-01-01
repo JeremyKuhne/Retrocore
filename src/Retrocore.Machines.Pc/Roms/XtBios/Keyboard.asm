@@ -8,7 +8,7 @@
 ;;     buffer, $10 to $12, which are 0 to 2 for all of the enhanced keyboard's keys, CX = the key for function 5
 ;; Out: AX = the key: AH its scan code, and AL its character, zero = set by function 1 when there is no key; AL =
 ;;     <ShiftState> for function 2, or 0 for function 5, or 1 when the buffer is full
-;; Keeps: BX, DS
+;; Keeps: BX, CX, DS
 ;; Also: KEYBOARD_IO_1 (PCAT86)
 .proc KeyboardServices
     sti
@@ -255,7 +255,7 @@
     int $15
     jc TakeCode
     jmp Return
-    ;; Also: KB_INT_02 (PCAT86)
+    ;; Also: KB_INT_02 (PCAT86), KB_INT_PC (XTTR86)
     TakeCode:
     mov ah, al
     cmp al, KEYBOARD_OVERRUN            ; the keyboard's own buffer was full

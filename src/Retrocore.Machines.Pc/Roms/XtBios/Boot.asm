@@ -2,9 +2,8 @@
 
 ;; The start of the system, and what follows it: entries of the PC's BIOS, tables and messages.
 
-;; Interrupt $19: starts the system. Reads the first sector of drive 0's diskette to <BootSector>, and runs it. Without
-;; drives, or after four tries, it is Cassette BASIC that starts. The XT always has a drive, and a fixed disk's adapter
-;; takes this interrupt over.
+;; Interrupt $19: starts the system. Reads the first sector of drive 0's diskette to <BootSector>, and runs it. After
+;; four tries it is Cassette BASIC that starts. A fixed disk's adapter takes this interrupt over.
 ;; Also: BOOT_STRAP (PCTR83)
 .proc BootServices
     sti
@@ -106,6 +105,7 @@ ResumeMessage:
 ;; Shows a number of kilobytes as three digits, and <MemoryGoodMessage>.
 ;; In: AX = the number
 ;; Keeps: AX
+;; Also: PRT_SIZ (XTTR83)
 .proc ShowMemorySize
     push ax
     mov bx, 10
@@ -156,7 +156,7 @@ ResumeMessage:
 KeyboardMessage:
     .byte " 301", CARRIAGE_RETURN, LINE_FEED
 
-;; The diskette controller or drive 0 is bad.
+;; The diskette controller or a drive is bad.
 ;; Also: F3 (XTTR83)
 DisketteMessage:
     .byte "601", CARRIAGE_RETURN, LINE_FEED

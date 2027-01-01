@@ -48,7 +48,7 @@
 .if VERSION >= 2
     jnz IsParity
 
-    ; Something else: let the next one through, and go on.
+    ; Something else: go on.
     pop ax
     iret
     ;; Also: NMI_1 (PCAT86)

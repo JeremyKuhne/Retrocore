@@ -257,8 +257,9 @@ MAX_DRIVES = 8
 .endproc
 
 ;; Function 8: what a drive has. The last cylinder is kept for tests, and isn't in it.
-;; Out: carry = set when there is no such drive, CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the
-;;     sectors of a track, DH = the last head, DL = <DriveCount>, AX = 0
+;; Out: carry = set when DL is $88 or more, and then AH = <ERROR_PARAMETERS>, AL = 0, CX = 0, DX = 0; otherwise CH and
+;;     bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the sectors of a track, DH = the last head, DL =
+;;     <DriveCount>, AX = 0
 ;; Keeps: BX, DS, ES
 ;; Also: GET_PARM (XTTR83), GET_PARM_N (XTTR83)
 .proc ReadParameters
@@ -292,6 +293,7 @@ MAX_DRIVES = 8
     jnz HaveKind
     shr al, 1
     shr al, 1
+    ;; Also: G0 (FDATR86)
     HaveKind:
     and al, 3
     mov cl, 4
@@ -399,7 +401,7 @@ DriveTable:
     jnz HaveKind
     shr al, 1
     shr al, 1
-    ;; Also: SW2_OFFS_A (XTTR83)
+    ;; Also: SW2_OFFS_A (XTTR83), B2 (FDATR86)
     HaveKind:
     and al, 3
     mov cl, 4
@@ -567,7 +569,7 @@ DriveTable:
 .endproc
 
 ;; Runs the command without DMA.
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
 ;; Also: NDMA_OPN (XTTR83)
 .proc RunWithoutData
@@ -586,7 +588,7 @@ DriveTable:
 
 ;; Runs the command with DMA.
 ;; In: AL = <DMA_DISK_READ> or <DMA_DISK_WRITE>, ES:BX = the memory
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
 ;; Also: DMA_OPN (XTTR83)
 .proc RunWithData
@@ -657,9 +659,9 @@ DriveTable:
 ;; After an error, asks the controller what it was. It answers four bytes: in the first one, bits 4 and 5 are the kind
 ;; of error, and bits 0 to 3 its number.
 ;; In: DS = <BIOS_DATA>, BP = the end of the command
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
-;; Also: ERROR_CHK (XTTR83), SENSE_ABORT (XTTR83)
+;; Also: ERROR_CHK (XTTR83)
 .proc ReadError
     mov al, [DiskResult]
     or al, al
@@ -691,6 +693,8 @@ DriveTable:
     in al, dx
     test al, STATUS_GIVES               ; an error again
     jz HaveError
+    ;; Also: SENSE_ABORT (XTTR83)
+    NoAnswer:
     mov byte [DiskResult], ERROR_SENSE
     ;; Also: G24 (XTTR83)
     Failed:
@@ -819,7 +823,7 @@ DriveTable:
 ;; In: AH = <STATE>'s bits: <WANTS_DATA>, <GIVES_DATA> or <GIVES_END>, DS = <BIOS_DATA>
 ;; Out: carry = set when it never is, and <DiskResult>, DX = <DiskStatus>, from <PortOffset> on
 ;; Keeps: AH, BX, CX
-;; Also: HD_WAIT_REQ (XTTR83)
+;; Also: HD_WAIT_REQ (XTTR83), HD_WAIT (FDATR86)
 .proc WaitForState
     push cx
     sub cx, cx

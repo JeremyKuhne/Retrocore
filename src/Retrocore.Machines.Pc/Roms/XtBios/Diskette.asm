@@ -215,6 +215,7 @@ DisketteFunctions:
     jz Specify
     call CheckChange
     jc Done
+    ;; Also: NO_CHG_CHECK (XTTR86)
     Specify:
     call IsRateSet
     jz RateGood
@@ -270,7 +271,9 @@ DisketteFunctions:
 ;;     track, DH = the last head, DL = the number of drives, ES:DI = the parameters for <DisketteTableVector>; all but
 ;;     DL 0 when the drive isn't there
 ;;
-;; A fixed disk's number is an error.
+;; With the PC's adapter, a number up to 3 counts as a drive that is there as soon as the machine has one.
+;;
+;; A fixed disk's number is an error, which <DisketteStatus> doesn't get.
 ;; Also: DISK_PARMS (PCAT86)
 .proc ReadDriveParameters
     cmp di, $0080
@@ -295,6 +298,7 @@ DisketteFunctions:
     test byte [DriveKinds], MANY_RATES
     jnz KnowsDrive
     jmp BySwitches
+    ;; Also: DPI_CONT (XTTR86)
     KnowsDrive:
     cmp di, 1
     ja NotThere
@@ -331,7 +335,7 @@ DisketteFunctions:
     mov ch, [bx+MediaLastTrack]
     test byte [di+DriveStates], DRIVE_80_TRACKS
     jz KeepSize
-    ;; Also: PARM144 (PCAT86)
+    ;; Also: PARM144 (PCAT86), PARM_HDR_80T (XTTR86)
     Use1440K:
     mov al, 4
     call FindMedium
@@ -385,6 +389,7 @@ DisketteFunctions:
     je KeepSize
     jmps Use1440K
     ; With the PC's adapter there are up to four drives, of 360K or 720K.
+    ;; Also: DET_PARMS (XTTR86)
     BySwitches:
     cmp di, 3
     ja GiveZeros
@@ -395,6 +400,7 @@ DisketteFunctions:
     jz HaveKind
     mov al, 3
     mov ch, 79
+    ;; Also: SET_TYP1 (XTTR86)
     HaveKind:
     mov [bp+2], al
     mov byte [bp+3], 0
@@ -406,6 +412,9 @@ DisketteFunctions:
 ;; Function $15.
 ;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
 ;;     does
+;;
+;; A fault of version 1, which version 2 corrects: with the PC's adapter, AH = 1 for every number as soon as there is
+;; one drive.
 ;; Also: DISK_TYPE (PCAT86)
 .proc ReadDriveKind
     test byte [DriveKinds], MANY_RATES
@@ -430,6 +439,7 @@ DisketteFunctions:
     push ax
     call PackState
     pop ax
+    ;; Also: DISK_TYPE_EX (XTTR86)
     Give:
     clc
     mov bx, si
@@ -437,12 +447,14 @@ DisketteFunctions:
     ret
 .if VERSION = 1
 
+    ;; Also: NO_DRV (XTTR86)
     NoDrive:
     xor ah, ah
     jmps Done
 .endif
 
     ; With the PC's adapter no drive knows that its diskette was changed.
+    ;; Also: NO_CHNG (XTTR86)
     BySwitches:
     mov ax, [Equipment]
 .if VERSION >= 2
@@ -745,7 +757,7 @@ DisketteFunctions:
     Other:
     mov al, SHOWN_OTHER
     jmps Keep
-    ;; Also: CHK_144 (PCAT86)
+    ;; Also: CHK_144 (PCAT86), CHK_HDR_80T (XTTR86)
     At500K:
     call ReadDriveType
     jc Other
@@ -803,7 +815,7 @@ DisketteFunctions:
     call FindMedium
     jc Assume
 
-    ; The drive's medium with the rate to try.
+    ; The type's medium with the rate to try.
     push di
     xor bx, bx
     mov cx, 6
@@ -915,7 +927,9 @@ DisketteFunctions:
     ret
 .endproc
 
-;; Chooses the data rate for a format by the drive's type, unless the diskette is known already.
+;; Chooses the data rate for a format, unless the diskette is known already. The AT does it by the drive's type, which
+;; the most of this is for. But <ReadDriveType> never gives one where there is more than one rate, so here the drive's
+;; <DriveStates> only becomes 0.
 ;; In: DI = the drive
 ;; Also: FMT_INIT (PCAT86)
 .proc ChooseFormatRate
@@ -1029,6 +1043,7 @@ DisketteFunctions:
     mov dx, DisketteRate
     out dx, al
     pop ax
+    ;; Also: C_S_OUT (XTTR86)
     Return:
     ret
 .endproc
@@ -1436,7 +1451,7 @@ DisketteFunctions:
 ;; Finds a diskette drive's type: whether it is there by the switches, and its tracks by <DriveStates>.
 ;; In: DI = the drive
 ;; Out: AL = the type: 0 for no drive, 1 for 360K, 3 for 720K, carry = set when the adapter has more than one rate, so
-;;     that the type isn't known
+;;     that the type isn't known, and then AL = the last drive's number
 ;; Also: CMOS_TYPE (PCAT86)
 .proc ReadDriveType
     mov al, [Equipment]
@@ -1456,10 +1471,13 @@ DisketteFunctions:
     jz Return
     mov al, 3
     jmps Return
+    ;; Also: TYP_ZERO (XTTR86)
     NoDrive:
     xor al, al
+    ;; Also: CR1 (XTTR86)
     Return:
     ret
+    ;; Also: CR2 (XTTR86)
     Unknown:
     stc
     jmps Return
@@ -1512,6 +1530,7 @@ DisketteFunctions:
     cmp al, 8                           ; at least a second, in eighths
     jae HaveTime
     mov al, 8
+    ;; Also: GP2 (XTTR86)
     HaveTime:
     push ax
     mov dx, 62500                       ; half an eighth of a second in microseconds
@@ -1524,7 +1543,7 @@ DisketteFunctions:
     mov ah, $86
     int $15
     pop ax
-    jnc Done                            ; the clock did the waiting
+    jnc Done                            ; another program did the waiting
     NextEighth:
     mov cx, 8286                        ; refreshes of 15 microseconds: an eighth of a second
     call WaitForRefreshes
@@ -1614,7 +1633,7 @@ DisketteFunctions:
     mov ah, $86
     int $15
     pop ax
-    jnc Done                            ; the clock did the waiting
+    jnc Done                            ; another program did the waiting
     NextMillisecond:
     mov cx, 66                          ; refreshes of 15 microseconds: a millisecond
     call WaitForRefreshes
@@ -1918,7 +1937,8 @@ DisketteFunctions:
 .endproc
 
 ;; Finds out what the diskette drives are, for the startup.
-;; Keeps: AX, BX, CX, DX, DI, DS
+;; Out: carry = set after an error, or when a drive has no track 0
+;; Keeps: AX, BX, CX, DX, SI, DI, DS
 ;; Also: DSKETTE_SETUP (PCAT86)
 .proc SetUpDiskettes
     push ax
@@ -1929,7 +1949,7 @@ DisketteFunctions:
     push si
     push ds
     call SetDataSegment
-    or byte [WaitState], 1              ; no waits by the clock, whose interrupt doesn't work yet
+    or byte [WaitState], 1              ; the AT's, against waits by its clock
     mov word [DriveStates], 0
     and byte [LastDataRate], $33
     or byte [LastDataRate], RATE_BITS   ; a rate that is none, so that the first one is sent
@@ -1949,6 +1969,7 @@ DisketteFunctions:
     test byte [DriveKinds], MANY_RATES
     jnz HaveState
     mov byte [di+DriveStates], MEDIUM_KNOWN+RATE_250K+DRIVE_KNOWN
+    ;; Also: SUP1 (XTTR86)
     HaveState:
     push ax
     call DetectDrive
@@ -1965,6 +1986,7 @@ DisketteFunctions:
     or si, si
     jnz Return
     stc                                 ; a drive has no track 0
+    ;; Also: HOME_OK (XTTR86)
     Return:
     pop ds
     pop si

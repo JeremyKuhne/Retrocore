@@ -92,7 +92,7 @@ MEMORY_GOOD_LENGTH = *-MemoryGoodMessage
 
 ;; Starts the machine: the 8088 comes here from <PowerOn>, and Ctrl, Alt and Del from <KeyboardInterrupt>. There is no
 ;; stack yet. A fault that a test finds before the display and the speaker work halts the machine, and one in the first
-;; 16K of memory shows there for ever.
+;; 64K of memory shows at <StartupCode> for ever.
 ;;
 ;; This part tests the flags and the registers.
 ;; Also: START (XTTR83), RESET (XTTR83)
@@ -335,8 +335,8 @@ MEMORY_GOOD_LENGTH = *-MemoryGoodMessage
     jmp TestMemory
 .endproc
 
-;; Comes from the test of the first 64K of memory. When they are bad, shows the wrong bits and then 4 at
-;; <StartupCode>, over and over.
+;; Comes from the test of the first 64K of memory. When they are bad, shows the wrong bits and 4 at
+;; <StartupCode> by turns, for ever.
 ;; In: zero = set when they are good, AL = the bits that were wrong
 ;; Also: C24 (XTTR83)
 .proc FindMemory
@@ -1241,7 +1241,7 @@ MEMORY_GOOD_LENGTH = *-MemoryGoodMessage
     and al, $FC
     out InterruptMask, al
 
-    ; <PrintMessage> leaves a message's address in BP, which was 0 from the test of the registers.
+    ; <PrintMessage> leaves a message's address in BP, which has been 0 since the test of memory.
     cmp bp, 0
     je TestsGood
     mov dx, 2                           ; two short beeps

@@ -191,7 +191,7 @@ VectorTable:
     .res $FFFF0-*, $CC
 
 ;; The first instruction after a reset, where the 8088 starts.
-;; Also: P_O_R (PCTR83)
+;; Also: P_O_R (XTTR86)
 .proc PowerOn
     jmpf BIOS_SEGMENT:TestProcessor-ROM_BASE
 .endproc
@@ -205,7 +205,7 @@ ReleaseDate:
 .endif
     .byte $CC
 
-;; Which machine it is, for programs: an XT with this BIOS or the next.
+;; Which machine it is, for programs: an XT with one of the BIOSes of 1986.
 MachineModel:
     .byte XT_MODEL
 

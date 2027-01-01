@@ -146,7 +146,7 @@ RETRACE = $08
 ;; Also: RHRZ (PCAT86)
 NO_SNOW = $01
 
-;; The diskette adapter's register: bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 and 5, the drives'
+;; The diskette adapter's register: bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 to 7, the drives'
 ;; motors.
 DisketteControl = $03F2
 

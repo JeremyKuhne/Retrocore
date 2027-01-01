@@ -289,11 +289,15 @@ Done = $C818F
 
 
 ;; Interrupt $19: starts the system from drive 0's diskette, or else from the first fixed disk, when its first sector
-;; has <BOOT_MARK>. Without either, or when the sector doesn't look like a program, it is Cassette BASIC that starts.
+;; has <BOOT_MARK>. Without either, or when a diskette's sector doesn't look like a program, it is Cassette
+;; BASIC that starts.
 ;; Also: BOOT_STRAP (XTTR83)
 BootServices = $C8192
 
 .scope BootServices
+
+;; Also: H0 (FDATR86)
+HasTable = $C81B1
 
 ;; Also: H1 (XTTR83)
 TryDiskette = $C81C6
@@ -301,20 +305,29 @@ TryDiskette = $C81C6
 ;; Also: H2 (XTTR83)
 Check = $C81D5
 
-;; Also: H4 (XTTR83)
+;; Also: H3 (FDATR86)
+CheckProgram = $C81E1
+
+;; Also: H4 (FDATR86)
+NextWord = $C81F1
+
+;; Also: H5 (FDATR86)
 StartSector = $C81FA
 
-;; Also: H5 (XTTR83)
+;; Also: H6 (FDATR86)
 TryFixedDisk = $C81FF
 
-;; Also: H6 (XTTR83)
+;; Also: H7 (FDATR86)
 NextTry = $C8209
 
-;; Also: H7 (XTTR83)
+;; Also: H8 (FDATR86)
 CheckMark = $C8218
 
-;; Also: H8 (XTTR83)
+;; Also: H9 (FDATR86)
 Failed = $C8223
+
+;; Also: H10 (FDATR86)
+StartBasic = $C8225
 
 .endscope
 
@@ -416,13 +429,17 @@ FormatDrive = $C8375
 RunFormat = $C8379
 
 ;; Function 8: what a drive has. The last cylinder is kept for tests, and isn't in it.
-;; Out: carry = set when there is no such drive, CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the
-;;     sectors of a track, DH = the last head, DL = <DriveCount>, AX = 0
+;; Out: carry = set when DL is $88 or more, and then AH = <ERROR_PARAMETERS>, AL = 0, CX = 0, DX = 0; otherwise CH and
+;;     bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the sectors of a track, DH = the last head, DL =
+;;     <DriveCount>, AX = 0
 ;; Keeps: BX, DS, ES
 ;; Also: GET_PARM (XTTR83), GET_PARM_N (XTTR83)
 ReadParameters = $C8380
 
 .scope ReadParameters
+
+;; Also: G0 (FDATR86)
+HaveKind = $C83C0
 
 ;; Also: G5 (XTTR83)
 Done = $C83E9
@@ -460,7 +477,7 @@ SetDriveParameters = $C8458
 ;; Also: B1 (XTTR83)
 FindThem = $C8460
 
-;; Also: SW2_OFFS_A (XTTR83)
+;; Also: SW2_OFFS_A (XTTR83), B2 (FDATR86)
 HaveKind = $C847B
 
 ;; Also: B5 (XTTR83)
@@ -537,7 +554,7 @@ TestDrive = $C8545
 TestController = $C854B
 
 ;; Runs the command without DMA.
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
 ;; Also: NDMA_OPN (XTTR83)
 RunWithoutData = $C854F
@@ -548,7 +565,7 @@ DataTooLong = $C8558
 
 ;; Runs the command with DMA.
 ;; In: AL = <DMA_DISK_READ> or <DMA_DISK_WRITE>, ES:BX = the memory
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
 ;; Also: DMA_OPN (XTTR83)
 RunWithData = $C855E
@@ -589,9 +606,9 @@ NextByte = $C85A2
 ;; After an error, asks the controller what it was. It answers four bytes: in the first one, bits 4 and 5 are the kind
 ;; of error, and bits 0 to 3 its number.
 ;; In: DS = <BIOS_DATA>, BP = the end of the command
-;; Out: AL = for an error that was corrected its length, or 8 when the controller doesn't give it, DiskResult = the
+;; Out: AL = for an error that was corrected its length, or 0 when the controller doesn't give it, DiskResult = the
 ;;     error, 0 for none
-;; Also: ERROR_CHK (XTTR83), SENSE_ABORT (XTTR83)
+;; Also: ERROR_CHK (XTTR83)
 ReadError = $C85AD
 
 .scope ReadError
@@ -601,6 +618,9 @@ Ask = $C85B5
 
 ;; Also: G22 (XTTR83)
 NextByte = $C85C7
+
+;; Also: SENSE_ABORT (XTTR83)
+NoAnswer = $C85E1
 
 ;; Also: G24 (XTTR83)
 Failed = $C85E6
@@ -653,7 +673,7 @@ Unknown = $C8687
 ;; In: AH = <STATE>'s bits: <WANTS_DATA>, <GIVES_DATA> or <GIVES_END>, DS = <BIOS_DATA>
 ;; Out: carry = set when it never is, and <DiskResult>, DX = <DiskStatus>, from <PortOffset> on
 ;; Keeps: AH, BX, CX
-;; Also: HD_WAIT_REQ (XTTR83)
+;; Also: HD_WAIT_REQ (XTTR83), HD_WAIT (FDATR86)
 WaitForState = $C868D
 
 .scope WaitForState

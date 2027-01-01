@@ -12,8 +12,8 @@
 ;;
 ;; - 1: January 10, 1986 (parts 62X0854 and 62X0851).
 ;; - 2: May 9, 1986 (parts 68X4370 and 62X0890), the default, which corrects faults of the first: <SetMode>'s with a
-;;   monochrome mode on a color adapter, <ReadDriveKind>'s number of drives, the wrong bit in <XT_FEATURES>, and a
-;;   Pause key that paused again while the machine was paused.
+;;   monochrome mode on a color adapter, <ReadDriveKind>'s number of drives, the wrong bit in <XT_FEATURES>, a Pause key
+;;   that paused again while the machine was paused, and some bad memory that <TestMemory> took for good.
 ;;
 ;; What these have that the XT's of 1982 doesn't: keyboards with 101 and 102 keys, 720K diskettes, an adapter with more
 ;; data rates, a count of the days, the functions of interrupt $15 that operating systems use to run several programs,

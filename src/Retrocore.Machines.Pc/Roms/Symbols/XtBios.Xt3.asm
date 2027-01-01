@@ -314,11 +314,11 @@ TimerVector = $20
 ;; Also: INTA01 (PCAT86)
 InterruptMask = $21
 
-;; Bits 0 and 1 are 1 for a drive whose head has been to track 0 since the last reset. Bit 7 is <DISKETTE_INTERRUPT>.
+;; Bits 0 to 3 are 1 for a drive whose head has been to track 0 since the last reset. Bit 7 is <DISKETTE_INTERRUPT>.
 ;; Also: SEEK_STATUS (PCAT86)
 DrivesAtHome = $3E
 
-;; Bits 0 and 1 are 1 for a drive whose motor is on. Bits 4 and 5 are the drive that is chosen. Bit 7 is <WRITING>.
+;; Bits 0 to 3 are 1 for a drive whose motor is on. Bits 4 and 5 are the drive that is chosen. Bit 7 is <WRITING>.
 ;; Also: MOTOR_STATUS (PCAT86)
 MotorsOn = $3F
 
@@ -514,11 +514,13 @@ KeyboardType = $96
 ;; Bit 7 lets the interrupt that can't be masked through.
 NmiMask = $A0
 
-;; Bit 0 is 1 while a wait goes on, and bit 7 is 1 when one is over.
+;; The AT's: bit 0 is 1 while a wait by its clock goes on, and bit 7 when one is over. Here <SetUpDiskettes> sets bit
+;; 0 for a while, as on the AT, and nothing reads it.
 ;; Also: RTC_WAIT_FLAG (PCAT86)
 WaitState = $A0
 
 ;; The days since the machine started, or since they were set: one more at each midnight.
+;; Also: DAY_COUNT (XTTR86)
 Days = $CE
 
 ;; 1 while the screen is being printed, and $FF after an error.
@@ -550,7 +552,7 @@ ColorStatus = $03DA
 ;; What kind of diskette adapter there is: $50 in the high five bits is one that has several data rates.
 AdapterId = $03F1
 
-;; The diskette adapter's register: bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 and 5, the drives'
+;; The diskette adapter's register: bits 0 and 1, a drive; 2, no reset; 3, interrupts and DMA; 4 to 7, the drives'
 ;; motors.
 DisketteControl = $03F2
 
@@ -654,6 +656,9 @@ FormatTrack = $F016A
 
 .scope FormatTrack
 
+;; Also: NO_CHG_CHECK (XTTR86)
+Specify = $F0181
+
 ;; Also: FM_WR (PCAT86)
 RateGood = $F018C
 
@@ -672,7 +677,9 @@ RefuseFunction = $F01CD
 ;;     track, DH = the last head, DL = the number of drives, ES:DI = the parameters for <DisketteTableVector>; all but
 ;;     DL 0 when the drive isn't there
 ;;
-;; A fixed disk's number is an error.
+;; With the PC's adapter, a number up to 3 counts as a drive that is there as soon as the machine has one.
+;;
+;; A fixed disk's number is an error, which <DisketteStatus> doesn't get.
 ;; Also: DISK_PARMS (PCAT86)
 ReadDriveParameters = $F01D7
 
@@ -681,13 +688,16 @@ ReadDriveParameters = $F01D7
 ;; Also: DISK_P2 (PCAT86)
 IsDiskette = $F01E3
 
+;; Also: DPI_CONT (XTTR86)
+KnowsDrive = $F0209
+
 ;; Also: CHK_EST (PCAT86)
 TryState = $F022D
 
 ;; Also: USE_EST (PCAT86)
 UseState = $F0236
 
-;; Also: PARM144 (PCAT86)
+;; Also: PARM144 (PCAT86), PARM_HDR_80T (XTTR86)
 Use1440K = $F0252
 
 ;; Also: STO_CX (PCAT86)
@@ -711,12 +721,21 @@ GiveZeros = $F0283
 ;; Also: USE_EST2 (PCAT86)
 HighRate = $F0292
 
+;; Also: DET_PARMS (XTTR86)
+BySwitches = $F02A6
+
+;; Also: SET_TYP1 (XTTR86)
+HaveKind = $F02BC
+
 .endscope
 
 
 ;; Function $15.
 ;; Out: AH = 0 when there is no such drive, 1 for one that doesn't know that its diskette was changed, 2 for one that
 ;;     does
+;;
+;; A fault of version 1, which version 2 corrects: with the PC's adapter, AH = 1 for every number as soon as there is
+;; one drive.
 ;; Also: DISK_TYPE (PCAT86)
 ReadDriveKind = $F02CC
 
@@ -724,6 +743,15 @@ ReadDriveKind = $F02CC
 
 ;; Also: DT_BACK (PCAT86)
 Done = $F02E6
+
+;; Also: DISK_TYPE_EX (XTTR86)
+Give = $F02EB
+
+;; Also: NO_DRV (XTTR86)
+NoDrive = $F02F1
+
+;; Also: NO_CHNG (XTTR86)
+BySwitches = $F02F5
 
 .endscope
 
@@ -868,7 +896,7 @@ HaveKind = $F04BB
 ;; Also: UNKNO (PCAT86)
 Other = $F04D5
 
-;; Also: CHK_144 (PCAT86)
+;; Also: CHK_144 (PCAT86), CHK_HDR_80T (XTTR86)
 At500K = $F04D9
 
 ;; Also: CHK_250 (PCAT86)
@@ -946,7 +974,9 @@ Keep = $F05D5
 .endscope
 
 
-;; Chooses the data rate for a format by the drive's type, unless the diskette is known already.
+;; Chooses the data rate for a format, unless the diskette is known already. The AT does it by the drive's type, which
+;; the most of this is for. But <ReadDriveType> never gives one where there is more than one rate, so here the drive's
+;; <DriveStates> only becomes 0.
 ;; In: DI = the drive
 ;; Also: FMT_INIT (PCAT86)
 ChooseFormatRate = $F05F0
@@ -1007,6 +1037,14 @@ Same = $F0685
 ;; Keeps: DI
 ;; Also: SEND_RATE (PCAT86)
 SendRate = $F0687
+
+.scope SendRate
+
+;; Also: C_S_OUT (XTTR86)
+Return = $F06A7
+
+.endscope
+
 
 ;; Sees whether the data rate is the drive's already.
 ;; In: DI = the drive
@@ -1183,9 +1221,23 @@ Done = $F091E
 ;; Finds a diskette drive's type: whether it is there by the switches, and its tracks by <DriveStates>.
 ;; In: DI = the drive
 ;; Out: AL = the type: 0 for no drive, 1 for 360K, 3 for 720K, carry = set when the adapter has more than one rate, so
-;;     that the type isn't known
+;;     that the type isn't known, and then AL = the last drive's number
 ;; Also: CMOS_TYPE (PCAT86)
 ReadDriveType = $F091F
+
+.scope ReadDriveType
+
+;; Also: TYP_ZERO (XTTR86)
+NoDrive = $F0948
+
+;; Also: CR1 (XTTR86)
+Return = $F094A
+
+;; Also: CR2 (XTTR86)
+Unknown = $F094B
+
+.endscope
+
 
 ;; Reads a byte of the table that <DisketteTableVector> points at: 0 and 1, the head's times; 2, how long the motor
 ;; stays on; 3, the sectors' size; 4, their number in a track; 5, the gap; 6, the data's length; 7, the gap for a
@@ -1205,6 +1257,9 @@ StartMotor = $F0963
 
 ;; Also: M_WAIT (PCAT86)
 WaitForSpeed = $F097D
+
+;; Also: GP2 (XTTR86)
+HaveTime = $F098C
 
 ;; Also: MOT_IS_ON (PCAT86)
 Done = $F09AC
@@ -1365,7 +1420,8 @@ PopAndEnd = $F0BC2
 DisketteInterrupt = $F0BC4
 
 ;; Finds out what the diskette drives are, for the startup.
-;; Keeps: AX, BX, CX, DX, DI, DS
+;; Out: carry = set after an error, or when a drive has no track 0
+;; Keeps: AX, BX, CX, DX, SI, DI, DS
 ;; Also: DSKETTE_SETUP (PCAT86)
 SetUpDiskettes = $F0BDB
 
@@ -1373,6 +1429,12 @@ SetUpDiskettes = $F0BDB
 
 ;; Also: SUP0 (PCAT86)
 NextDrive = $F0C1E
+
+;; Also: SUP1 (XTTR86)
+HaveState = $F0C2A
+
+;; Also: HOME_OK (XTTR86)
+Return = $F0C4F
 
 .endscope
 
@@ -1382,7 +1444,7 @@ NextDrive = $F0C1E
 ;;     buffer, $10 to $12, which are 0 to 2 for all of the enhanced keyboard's keys, CX = the key for function 5
 ;; Out: AX = the key: AH its scan code, and AL its character, zero = set by function 1 when there is no key; AL =
 ;;     <ShiftState> for function 2, or 0 for function 5, or 1 when the buffer is full
-;; Keeps: BX, DS
+;; Keeps: BX, CX, DS
 ;; Also: KEYBOARD_IO_1 (PCAT86)
 KeyboardServices = $F0C57
 
@@ -1459,7 +1521,7 @@ KeyboardInterrupt = $F0D78
 
 .scope KeyboardInterrupt
 
-;; Also: KB_INT_02 (PCAT86)
+;; Also: KB_INT_02 (PCAT86), KB_INT_PC (XTTR86)
 TakeCode = $F0D9F
 
 ;; Also: TEST_E1 (PCAT86)
@@ -1539,9 +1601,7 @@ KeypadCharacters = $F12AC
 ;;     0 to 3
 ;; Out: AH = the status: bit 0, a time out; 3, an error; 4, it is selected; 5, out of paper; 6, it acknowledges; 7, it
 ;;     is not busy
-;; Keeps: BX, CX, DX, SI, DS
-;;
-;; AL stays too where a printer is there.
+;; Keeps: AL, BX, CX, DX, SI, DS
 ;; Also: PRINTER_IO_1 (PCAT86)
 PrinterServices = $F12BE
 
@@ -2044,7 +2104,7 @@ WaitForByte = $FE049
 
 ;; Starts the machine: the 8088 comes here from <PowerOn>, and Ctrl, Alt and Del from <KeyboardInterrupt>. There is no
 ;; stack yet. A fault that a test finds before the display and the speaker work halts the machine, and one in the first
-;; 16K of memory shows there for ever.
+;; 64K of memory shows at <StartupCode> for ever.
 ;;
 ;; This part tests the flags and the registers.
 ;; Also: START (XTTR83), RESET (XTTR83)
@@ -2098,8 +2158,8 @@ SetOthers = $FE15E
 ;; Tests the first 64K of memory, or only clears them after a warm start.
 TestLowMemory = $FE166
 
-;; Comes from the test of the first 64K of memory. When they are bad, shows the wrong bits and then 4 at
-;; <StartupCode>, over and over.
+;; Comes from the test of the first 64K of memory. When they are bad, shows the wrong bits and 4 at
+;; <StartupCode> by turns, for ever.
 ;; In: zero = set when they are good, AL = the bits that were wrong
 ;; Also: C24 (XTTR83)
 FindMemory = $FE181
@@ -2440,9 +2500,8 @@ StartSystem = $FE6A4
 .endscope
 
 
-;; Interrupt $19: starts the system. Reads the first sector of drive 0's diskette to <BootSector>, and runs it. Without
-;; drives, or after four tries, it is Cassette BASIC that starts. The XT always has a drive, and a fixed disk's adapter
-;; takes this interrupt over.
+;; Interrupt $19: starts the system. Reads the first sector of drive 0's diskette to <BootSector>, and runs it. After
+;; four tries it is Cassette BASIC that starts. A fixed disk's adapter takes this interrupt over.
 ;; Also: BOOT_STRAP (PCTR83)
 BootServices = $FE6F2
 
@@ -2494,7 +2553,7 @@ OldKeyboardInterrupt = $FE987
 ;; Also: F1 (XTTR83)
 KeyboardMessage = $FE98A
 
-;; The diskette controller or drive 0 is bad.
+;; The diskette controller or a drive is bad.
 ;; Also: F3 (XTTR83)
 DisketteMessage = $FE990
 
@@ -2528,7 +2587,7 @@ ReadTicks = $FE9CE
 ;; Also: RTC_10 (PCAT86)
 SetTicks = $FE9DF
 
-;; Functions 2 to 9, which are those of the PC AT's clock.
+;; Functions 2 to 9. Those to 7 are the PC AT's clock's.
 ;; Out: carry = set
 NoFunction = $FE9ED
 
@@ -2578,18 +2637,24 @@ Wait = $FECA7
 ;; Also: PRT_SEG (PCAT86)
 PrintSegment = $FECBA
 
-;; Tests memory: writes each number (but 0 in version 2) to its first byte, fills it, and goes over it five times, down
-;; and up by turns, reading what the last pass wrote and writing something else. The words are $55AA, $AA55, $FFFE, $0201
-;; and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
+;; Tests memory: writes each number (but 0 in version 2) to its first byte, fills it, and goes over it five times,
+;; down and up by turns, reading what the last pass wrote and writing something else. The words are $55AA, $AA55,
+;; $FFFE, $0201 and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
 ;; In: CX = the number of words, DS = the memory's segment, ES = the same
 ;; Out: zero = set when it is good, AL = the bits that were wrong, or 0 after a parity error
+;;
+;; A fault of version 1, which version 2 corrects: zero is set too when only a word's high byte was wrong, so the memory
+;; is taken for good.
 ;; Also: STGTST_CNT (XTTR83)
 TestMemory = $FECCF
 
 .scope TestMemory
 
-;; Also: C2_A (XTTR83)
+;; Also: C2_1 (XTTR83)
 NextNumber = $FECD6
+
+;; Also: C7 (XTTR83)
+Return = $FED57
 
 .endscope
 
@@ -2963,13 +3028,13 @@ Done = $FFFD7
 PrintNewLine = $FFFDD
 
 ;; The first instruction after a reset, where the 8088 starts.
-;; Also: P_O_R (PCTR83)
+;; Also: P_O_R (XTTR86)
 PowerOn = $FFFF0
 
 ;; When the BIOS was made, for programs that want to know which one it is.
 ReleaseDate = $FFFF5
 
-;; Which machine it is, for programs: an XT with this BIOS or the next.
+;; Which machine it is, for programs: an XT with one of the BIOSes of 1986.
 MachineModel = $FFFFE
 
 ;; Makes the sum of the ROM's bytes 0, together with Cassette BASIC.

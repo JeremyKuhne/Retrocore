@@ -94,6 +94,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | PCTR81 | IBM Personal Computer Technical Reference (6025008), whose appendix A lists the BIOS of April 24, 1981 | August 1981 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/pc/> |
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
 | XTTR83 | IBM Personal Computer XT Technical Reference (1502237), whose appendix A lists the BIOS of November 8, 1982 and the Fixed Disk Adapter's | April 1983 | IBM | |
+| FDATR86 | IBM Personal Computer 20MB Fixed Disk Drive Adapter, in the Technical Reference Options and Adapters, which lists the adapter's BIOS of October 28, 1985 | March 1986 | IBM | |
 | PCAT84 | IBM Personal Computer AT Technical Reference (1502494), which lists the BIOS of January 10, 1984 | March 1984 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
 | XTTR86 | IBM Personal Computer XT and Portable Personal Computer Technical Reference (6280089), which lists the XT's BIOS of January 10, 1986 | March 1986 | IBM | |
 | PCAT86 | IBM Personal Computer AT Technical Reference (6183355), which lists the BIOS of November 15, 1985 | March 1986 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
@@ -403,6 +404,8 @@ where the check found that the document gives that name for that thing:
   of the 352 names that the sources cite in it with the letters and digits that look alike taken as one.
 - **PCAT86** and **PCAT84:** the names, in the same way; in the PC XT's BIOS of 1986, those of the services that are the AT's. PCAT84 is cited for the names that only the version of January 10,
   1984 has.
+- **XTTR86** and **FDATR86:** the names that the manuals above don't have, in the listings of the manuals' scans, on the page
+  where the text was misread. A script compared each label of FDATR86 with the source's by its address.
 - **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
   in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.
 - **EGATR84:** the names, in the text of the document's scan. A script went through the listing beside the ROM in the same

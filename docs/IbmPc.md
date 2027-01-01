@@ -202,8 +202,8 @@ With `biosYear` 1986 the four are others:
 
 A new disk has nothing on it. PC DOS 2.00 or later makes it one that starts the machine: start from the DOS disk, run
 `FDISK` and take its first choice, and after the restart `FORMAT C: /S`. Then take the diskette out. A disk that is
-inserted while the machine runs is there after the next start. `media partition create` with `pc-xt` makes a table for
-these drives, and the image explorer and `media ls` read [a partition's](DiskImages.md#a-hard-disks-partitions) files.
+inserted while the machine runs is there after the next start. `media partition create` makes a
+table for new disks of these with `pc`, and for the drives of the adapter of 1982 with `pc-xt`, and the image explorer and `media ls` read [a partition's](DiskImages.md#a-hard-disks-partitions) files.
 
 An adapter without a first disk is a fault to its BIOS, as an unplugged drive was: the XT shows `1701`, asks for F1, and
 then starts from a diskette or in BASIC.
@@ -254,10 +254,13 @@ cursor keys, Home, End, Page Up, Page Down, Ins and Del only on its keypad, wher
 
 | Keys | What they do |
 | --- | --- |
-| Ctrl+Pause or Ctrl+Scroll Lock | Break, which stops a program |
+| Ctrl+Pause, or with 83 keys Ctrl+Scroll Lock too | Break, which stops a program |
 | Ctrl+Num Lock, or with 101 keys only the Pause key | Pause |
 | Shift+Print Screen, or with 83 keys Shift+`*` on the keypad | PrtSc |
 | F1 to F10, or VS Code's buttons | F1 to F10 |
+
+The BIOS of 1986 takes its keyboard for one of 101 keys only once it has sent a key that the other doesn't have, as the
+keyboard answers the reset as IBM's manual says and not as the BIOS expects. Until then the 83 keys' combinations work too.
 
 Text that is pasted, or typed through the debugger, takes the key and shift that make each character, and waits
 while the BIOS's buffer of 15 characters is full.

@@ -227,7 +227,8 @@ MOST_DRIVES = 2
 .endproc
 
 ;; Interrupt $19: starts the system from drive 0's diskette, or else from the first fixed disk, when its first sector
-;; has <BOOT_MARK>. Without either, or when the sector doesn't look like a program, it is Cassette BASIC that starts.
+;; has <BOOT_MARK>. Without either, or when a diskette's sector doesn't look like a program, it is Cassette
+;; BASIC that starts.
 ;; Also: BOOT_STRAP (XTTR83)
 .proc BootServices
     sub ax, ax
@@ -242,6 +243,7 @@ MOST_DRIVES = 2
     jnc HasTable
     mov word [DisketteTableVector], DisketteTable-ROM_BASE
     mov [DisketteTableVector+2], cs
+    ;; Also: H0 (FDATR86)
     HasTable:
     sti
 
@@ -277,29 +279,31 @@ MOST_DRIVES = 2
     jmps TryFixedDisk
 
     ; A diskette's sector that begins with a byte below 6, or with nine words that are all the same, is no program.
+    ;; Also: H3 (FDATR86)
     CheckProgram:
     cmp byte [BootSector], 6
     jb StartBasic
     mov di, BootSector
     mov cx, 8
     mov ax, [BootSector]
+    ;; Also: H4 (FDATR86)
     NextWord:
     add di, 2
     cmp ax, [di]
     loope NextWord
     jz StartBasic
-    ;; Also: H4 (XTTR83)
+    ;; Also: H4 (XTTR83), H5 (FDATR86)
     StartSector:
     jmpf 0:BootSector
 
     ; Three tries with the fixed disk, after a reset of the diskettes' drives.
-    ;; Also: H5 (XTTR83)
+    ;; Also: H5 (XTTR83), H6 (FDATR86)
     TryFixedDisk:
     sub ax, ax
     int $13
     mov cx, 3
     mov dx, $0080
-    ;; Also: H6 (XTTR83)
+    ;; Also: H6 (XTTR83), H7 (FDATR86)
     NextTry:
     push cx
     sub ax, ax
@@ -308,16 +312,17 @@ MOST_DRIVES = 2
     mov ax, $0201
     mov cx, 1
     int $13
-    ;; Also: H7 (XTTR83)
+    ;; Also: H7 (XTTR83), H8 (FDATR86)
     CheckMark:
     pop cx
     jc Failed
     mov ax, [BootSector+SECTOR_MARK]
     cmp ax, BOOT_MARK
     jz StartSector
-    ;; Also: H8 (XTTR83)
+    ;; Also: H8 (XTTR83), H9 (FDATR86)
     Failed:
     loop NextTry
+    ;; Also: H10 (FDATR86)
     StartBasic:
     int $18
     ; Should BASIC return, the next byte is an IRET.

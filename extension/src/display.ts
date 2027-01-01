@@ -294,7 +294,7 @@ ${frontPanelStyle}</style></head>
 <button id="cpc-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <span class="keys" data-machine="ibmpc">
-<button data-tap="70" title="Scroll Lock (Pause or Scroll Lock; with Ctrl it is Break)">Scroll Lock</button>
+<button data-tap="70" title="Scroll Lock (on 83 keys also by your Pause key, and Break with Ctrl)">Scroll Lock</button>
 <button data-tap="59" title="F1">F1</button><button data-tap="60" title="F2">F2</button>
 <button data-tap="61" title="F3">F3</button><button data-tap="62" title="F4">F4</button>
 <button data-tap="63" title="F5">F5</button><button data-tap="64" title="F6">F6</button>

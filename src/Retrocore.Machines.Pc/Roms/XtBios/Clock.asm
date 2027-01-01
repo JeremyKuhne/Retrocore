@@ -69,7 +69,7 @@ ClockFunctions:
     ret
 .endproc
 
-;; Functions 2 to 9, which are those of the PC AT's clock.
+;; Functions 2 to 9. Those to 7 are the PC AT's clock's.
 ;; Out: carry = set
 .proc NoFunction
     stc
@@ -196,6 +196,9 @@ ClockFunctions:
 ;; $FFFE, $0201 and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
 ;; In: CX = the number of words, DS = the memory's segment, ES = the same
 ;; Out: zero = set when it is good, AL = the bits that were wrong, or 0 after a parity error
+;;
+;; A fault of version 1, which version 2 corrects: zero is set too when only a word's high byte was wrong, so the memory
+;; is taken for good.
 ;; Also: STGTST_CNT (XTTR83)
 .proc TestMemory
     mov bx, cx
@@ -208,7 +211,7 @@ ClockFunctions:
 .else
     sub ax, ax
 .endif
-    ;; Also: C2_A (XTTR83)
+    ;; Also: C2_1 (XTTR83)
     NextNumber:
 .if VERSION >= 2
     mov [di], ah
@@ -332,7 +335,6 @@ ClockFunctions:
     in al, BoardStatus
     and al, $C0                         ; the parity errors
     mov al, 0
-    ;; Also: C7 (XTTR83)
 .if VERSION >= 2
     Done:
     jmps Return
@@ -343,10 +345,12 @@ ClockFunctions:
     cmp al, 0
     jnz Return
     or al, ah
+    ;; Also: C7 (XTTR83)
     Return:
     cld
     ret
 .else
+    ;; Also: C7 (XTTR83)
     Return:
     cld
     ret

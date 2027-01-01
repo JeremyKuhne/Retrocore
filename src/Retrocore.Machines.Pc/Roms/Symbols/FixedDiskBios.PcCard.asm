@@ -438,8 +438,9 @@ FormatDrive = $C8380
 RunFormat = $C8385
 
 ;; Function 8: what a drive has. The last cylinder is kept for tests, and isn't in it.
-;; Out: carry = set when there is no such drive, CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the
-;;     sectors of a track, DH = the last head, DL = <DriveCount>, AX = 0
+;; Out: carry = set when there is no such drive, and then AH = <ERROR_PARAMETERS>, AL = 0, CX = 0, DX = 0; otherwise
+;;     CH and bits 6 and 7 of CL = the last cylinder, bits 0 to 5 of CL = the sectors of a track, DH = the last head,
+;;     DL = <DriveCount>, AX = 0
 ;; Keeps: BX, DS, ES
 ;; Also: GET_PARM (XTTR83), GET_PARM_N (XTTR83)
 ReadParameters = $C8390

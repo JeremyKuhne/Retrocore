@@ -32,7 +32,8 @@ STATUS_GIVES = %00000010
 ;; In <DiskStatus>: it interrupts.
 STATUS_INTERRUPT = %00100000
 
-;; In <DiskStatus>, of bits 0 to 3: busy, and wants the first byte of a command.
+;; In <DiskStatus>, of bits 0 to 3: busy, and wants the first byte of a command. Bit 3 is IBM's `R1_BUSY`, and bit 2 its
+;; `R1_BUS` (FDATR86).
 WANTS_COMMAND = %00001101
 
 ;; For <DiskEnable>: DMA and the interrupt.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
@@ -83,10 +84,11 @@ internal sealed partial class Vic20DebugTarget
 
         // BASIC's addresses, so a basic launch knows where BASIC's prompt and statements are before the session adds
         // the SDK's modules.
-        if (SdkFiles.Exists(Path.Join(sdk, "Basic.asm")))
-        {
-            target.SetBasicSymbols(Vic20SdkModules.AssembleBasic(sdk, standard).SymbolsWithHistoricalNames);
-        }
+        AssemblyResult? basic = SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))
+            ? Vic20SdkModules.AssembleBasic(sdk, standard)
+            : target.Listing(sdk, "Basic");
+
+        if (basic is not null) { target.SetBasicSymbols(basic.SymbolsWithHistoricalNames); }
 
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
         string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));

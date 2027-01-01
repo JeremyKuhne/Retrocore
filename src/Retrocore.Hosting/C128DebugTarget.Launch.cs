@@ -183,7 +183,8 @@ internal sealed partial class C128DebugTarget
     internal static (string C128, string C64) SdkDirectories(string? directory)
     {
         if (directory is null) { return (C128SdkModules.RomDirectory, C64SdkModules.RomDirectory); }
-        if (SdkFiles.Exists(Path.Join(directory, "Basic7.asm")))
+        if (SdkFiles.Exists(Path.Join(directory, "Basic7.asm"))
+            || SdkFiles.Exists(Path.Join(directory, "Symbols", "Basic7.C128Year1986.asm")))
         {
             return (directory, Path.GetFullPath(Path.Join(directory, "..", "C64")));
         }

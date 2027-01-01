@@ -20,7 +20,8 @@ internal static partial class SymbolsCommand
     /// </summary>
     internal static (string Name, Action<string> Write)[] Families { get; } =
     [
-        ("apple2", WriteApple2)
+        ("apple2", WriteApple2),
+        ("commodore", WriteCommodore)
     ];
 
     /// <summary>

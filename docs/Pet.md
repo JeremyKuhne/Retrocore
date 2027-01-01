@@ -253,7 +253,8 @@ stops at a BRK, which on BASIC 2 and 4 enters the machine-language monitor. The 
 their keys; `retro/media` takes the same requests by `device` `cassette1` or `cassette2`.
 
 BASIC, the editor and the kernal each debug against their source when the machine runs that source's build, dumps
-included. BASIC's source covers its end in the editor's chip, which the debugger shows as BASIC's memory area.
+included. BASIC's source covers its end in the editor's chip, which the debugger shows as BASIC's memory area. Without a
+source, each debugs against a listing made from the ROM and its [symbol file](C64.md#roms-with-symbols-and-no-source).
 
 **BASIC programs.** PET BASIC programs have the BASIC thread, the program document and `basic` launches, as AppleSoft
 and Color BASIC do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is

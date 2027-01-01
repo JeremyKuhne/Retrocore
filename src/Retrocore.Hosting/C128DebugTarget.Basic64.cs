@@ -11,7 +11,8 @@ namespace Retrocore.Hosting;
 // target follows it (C64DebugTarget.Basic.cs): NEWSTT fetches each statement and GONE starts it, FOR and GOSUB keep
 // their entries on the 8502's stack, and the program and its variables are in the RAM the 8502 reaches, bank 0's
 // unless the MMU is set otherwise. Every address comes from the SDK's assembly of the 64's BASIC,
-// C64/Basic.asm, for the kernal revision the chip holds, when it builds C64 mode's ROM.
+// C64/Basic.asm, for the kernal revision the chip holds, when it builds C64 mode's ROM, else
+// from the ROM's symbol file.
 internal sealed partial class C128DebugTarget
 {
     // The entries the 64's BASIC keeps on the 8502's stack: FOR's, and GOSUB's five bytes over the statement fetcher's
@@ -29,7 +30,8 @@ internal sealed partial class C128DebugTarget
 
     /// <summary>
     ///  Assembles the SDK's source of the 64's BASIC for C64 mode's kernal revision and, when it builds C64 mode's
-    ///  BASIC, takes its addresses from it. Another BASIC, or none in the SDK, gets no BASIC thread in C64 mode.
+    ///  BASIC, takes its addresses from it. Otherwise they are from the ROM's symbol file. A BASIC with neither gets no
+    ///  BASIC thread in C64 mode.
     /// </summary>
     /// <param name="sixtyFour">The 64's sources' directory.</param>
     internal void SetBasic64Symbols(string sixtyFour)
@@ -38,12 +40,9 @@ internal sealed partial class C128DebugTarget
         _basic64Assembly = null;
         _basic64Symbols = null;
         _basic64Rom = null;
-        if (!SdkFiles.Exists(Path.Join(sixtyFour, "Basic.asm"))) { return; }
-        if (Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision)) is not { } basic
-            || !BuildsBasic64(basic))
-        {
-            return;
-        }
+        AssemblyResult? basic = Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision));
+        if (basic is null || !BuildsBasic64(basic)) { basic = Listing64(sixtyFour, "Basic"); }
+        if (basic is null) { return; }
 
         _basic64Assembly = basic;
         _basic64Symbols = basic.SymbolsWithHistoricalNames;

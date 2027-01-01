@@ -35,7 +35,8 @@ internal sealed record RomSymbolSet(
     /// </summary>
     internal static RomSymbolSet[] All { get; } =
     [
-        SdkModules.Apple2Symbols
+        SdkModules.Apple2Symbols,
+        .. CommodoreSymbols.All
     ];
 
     /// <summary>

@@ -149,7 +149,7 @@ internal static class CocoSdkModules
             ["microsep3"] = "Coco3",
             ["dragon32"] = "Dragon32",
             ["dragon64"] = "Dragon64",
-            ["tano64"] = "Dragon64",
+            ["tano64"] = "SuperDosE7T",
             ["dragon200"] = "Dragon64",
             ["dragon200e"] = "Dragon200E"
         })
@@ -160,7 +160,11 @@ internal static class CocoSdkModules
         {
             const int Count = 20;
 
-            // The CP 400's, the Color 64's and the CD-6809's Color BASIC is 1.1.
+            // The Tano, whose DOS is SuperDOS, has the Dragon 64's names in BASIC.
+            if (other == "Dragon64" && variant == "SuperDosE7T") { return 1; }
+
+            // The CP 400's, the Color 64's and the CD-6809's Color BASIC is 1.1. The last two have Extended BASIC 1.0, which
+            // has the same addresses but for one.
             if (other == "Coco11" && variant is ("Cp400" or "Color64" or "Cd6809")) { return 1; }
             int place = Array.IndexOf(Symbols?.Variants ?? [], other) + 2;
             return IsDragon(other) == IsDragon(variant) ? place : Count + place;
@@ -173,7 +177,7 @@ internal static class CocoSdkModules
     internal static string[] BasicNames { get; } = ["GONE2", "OKPRMT", "ERROR", "RUN", "CONT", "STOP", "END", "ENDPRG"];
 
     /// <summary>
-    ///  Gets the names it looks up in the CoCo 3's Extended Color BASIC: where the statement loop runs CLOAD and CSAVE
+    ///  Gets the names it looks up in Extended Color BASIC: where the statement loop runs CLOAD and CSAVE
     ///  itself, and where it runs a statement.
     /// </summary>
     internal static string[] CassetteNames { get; } = ["XVEC20_CLOAD", "XVEC20_CSAVE", "XVEC20_RUN"];

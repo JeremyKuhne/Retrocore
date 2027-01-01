@@ -1,4 +1,5 @@
 ; rom: $C000-$FFFF sha256=b42c5ac902f2fa5daea11438ddbb928a7cd5a1d3a9e7c69dd33b8b3c3f8913db
+; rom: $C000-$FFFF sha256=48c1e39091334978ef9762349045481060eb872ee8254fdaa2f213d61d5a89d6
 ; data: $C22E-$C259
 ; data: $C25B-$C25D
 ; data: $C261-$C263

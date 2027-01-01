@@ -23,6 +23,7 @@ internal static partial class SymbolsCommand
         string colorBasic = Path.Join(roms, CocoSdkModules.ColorBasicSource);
         string extendedBasic = Path.Join(roms, CocoSdkModules.ExtendedBasicSource);
         string diskBasic = Path.Join(roms, CocoSdkModules.DiskBasicSource);
+        string coco3 = Path.Join(roms, CocoSdkModules.Coco3Source);
         string dragonBasic = Path.Join(roms, CocoSdkModules.DragonBasicSource);
         string dragonDos = Path.Join(roms, CocoSdkModules.DragonDosSource);
 
@@ -39,7 +40,8 @@ internal static partial class SymbolsCommand
                 .. from model in (CocoModel[])
                    [CocoModel.Cp400, CocoModel.Mx1600, CocoModel.Color64, CocoModel.Cd6809, CocoModel.Microsep1600]
                    select (model.ToString(), CocoSdkModules.AssembleColorBasic(colorBasic, CocoBoard.For(model).ColorBasicVersion, model)),
-                ("Coco3", CocoSdkModules.AssembleCoco3Part(colorBasic, CocoSdkModules.ColorBasicOrigin))
+                ("Coco3", CocoSdkModules.AssembleCoco3Part(colorBasic, CocoSdkModules.ColorBasicOrigin)),
+                ("Microsep3", CocoSdkModules.AssembleCoco3Part(colorBasic, CocoSdkModules.ColorBasicOrigin, CocoModel.Microsep3))
             ]);
 
         Add(
@@ -54,7 +56,8 @@ internal static partial class SymbolsCommand
                    select (
                        model.ToString(),
                        CocoSdkModules.AssembleExtendedBasic(extendedBasic, CocoBoard.For(model).ExtendedBasicVersion, model)),
-                ("Coco3", CocoSdkModules.AssembleCoco3Part(extendedBasic, CocoSdkModules.ExtendedBasicOrigin))
+                ("Coco3", CocoSdkModules.AssembleCoco3Part(extendedBasic, CocoSdkModules.ExtendedBasicOrigin)),
+                ("Microsep3", CocoSdkModules.AssembleCoco3Part(extendedBasic, CocoSdkModules.ExtendedBasicOrigin, CocoModel.Microsep3))
             ]);
 
         Add(
@@ -68,12 +71,14 @@ internal static partial class SymbolsCommand
                 ("Cd6809", CocoSdkModules.AssembleDiskBasic(diskBasic, 10, CocoModel.Cd6809))
             ]);
 
-        // The Micro-SEP Model 3's ROM is the same.
         Add(
             "Coco3",
             "CoCo 3's start-up and Super Extended Color BASIC",
             CocoSdkModules.Coco3Origin,
-            [("Coco3", CocoSdkModules.AssembleCoco3Part(Path.Join(roms, CocoSdkModules.Coco3Source), CocoSdkModules.Coco3Origin))]);
+            [
+                ("Coco3", CocoSdkModules.AssembleCoco3Part(coco3, CocoSdkModules.Coco3Origin)),
+                ("Microsep3", CocoSdkModules.AssembleCoco3Part(coco3, CocoSdkModules.Coco3Origin, CocoModel.Microsep3))
+            ]);
 
         Add(
             "SpanishBasic",

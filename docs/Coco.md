@@ -476,8 +476,8 @@ Each version of the Color Computers' and the clones' ROMs, and of the RS-232 Pak
 here it is `ColorBasic.asm`, `ExtendedBasic.asm`, `DiskBasic.asm`, `Coco3.asm`, `SpanishBasic.asm` or `Rs232Pak.asm`,
 with the files it includes, in `Sdk\Roms\Coco` in Retrocore's data folder. The ROMs then come from dumps in `romDirectory`.
 
-ROMs with the same names at the same addresses share a file, as Color BASIC 1.2 and 1.3 do, and the CP 400's Color BASIC
-and 1.1. The CoCo 3's ROM has a file for each of its three parts. Its patches are listed at the addresses in RAM that they
+ROMs with the same names at the same addresses share a file, as Color BASIC 1.2 and 1.3 do, or the CP 400's, the Color
+64's and the CD-6809's with 1.1. The CoCo 3's ROM has a file for each of its three parts. Its patches are listed at the addresses in RAM that they
 go to, as the BASICs run there.
 
 `Retrocore.Debug --symbols coco <folder>` makes the files again after a change to a source, the

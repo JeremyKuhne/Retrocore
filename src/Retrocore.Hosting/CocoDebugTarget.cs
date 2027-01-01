@@ -457,8 +457,8 @@ internal sealed partial class CocoDebugTarget
         if (_machine.Bus.DiskController is { } controller)
         {
             int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
-            CocoModel maker = disk is null ? model : CocoModel.Coco2;
-            bool isMakers = maker is CocoModel.Cp400 or CocoModel.Cd6809;
+            bool isMakers = disk is null && (model is CocoModel.Cp400 or CocoModel.Cd6809);
+            CocoModel maker = isMakers ? model : CocoModel.Coco2;
             AddRom(
                 debug,
                 sdk,

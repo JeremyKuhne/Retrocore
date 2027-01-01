@@ -1,4 +1,5 @@
 ; rom: $A000-$BFFF sha256=fcf5943eab778b90321ed580942fbf5d2a2edd20fb833e82668b5ca17a62db93
+; rom: $A000-$BFFF sha256=8b2bdaa5d5de42cb90dccc618c893aa0f5c39fb26e35c724daf8e9c5648a3ee5
 ; data: $A000-$A00D
 ; data: $A0E1-$A0E1
 ; data: $A10D-$A11C

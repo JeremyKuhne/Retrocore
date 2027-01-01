@@ -293,6 +293,8 @@ public sealed class FamilySymbolFileTests
     [DataRow("coco2", 3, "ColorBasic.Coco12.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
     [DataRow("coco2 1.3", 3, "ColorBasic.Coco12.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
     [DataRow("coco3", 4, "ColorBasic.Coco3.asm A000", "ExtendedBasic.Coco3.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("microsep3", 4, "ColorBasic.Coco3.asm A000", "ExtendedBasic.Coco3.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("color64", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco10.asm 8000", "DiskBasic.Coco11.asm C000")]
     [DataRow("cp400", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Cp400.asm C000")]
     [DataRow("mx1600", 3, "ColorBasic.Mx1600.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
     [DataRow("cd6809", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco10.asm 8000", "DiskBasic.Cd6809.asm C000")]
@@ -334,6 +336,24 @@ public sealed class FamilySymbolFileTests
             string[] entry = listing.Split(' ');
             CheckListing(debug, target, entry[0], Convert.ToInt32(entry[1], 16), entry[0].StartsWith("SpanishBasic", StringComparison.Ordinal) ? 0xF00 : 0x2000);
         }
+    }
+
+    /// <summary>
+    ///  A clone with a disk ROM that is neither Tandy's nor its maker's is debugged without names for that ROM.
+    /// </summary>
+    /// <param name="model">The clone.</param>
+    [TestMethod]
+    [DataRow(CocoModel.Mx1600)]
+    [DataRow(CocoModel.Microsep1600)]
+    [DataRow(CocoModel.Cd6809)]
+    public void ACloneWithAnotherDiskRomHasItsBasicsNames(CocoModel model)
+    {
+        CocoConfiguration configuration = new() { Model = model };
+        CocoDebugTarget target = new(new(configuration, CocoTestRoms.Load(model), new CocoDiskController(new byte[0x2000])));
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, directory: null);
+        target.BasicRom.Should().NotBeNull();
+        debug.Position(target, 0xC100).Should().BeNull();
     }
 
     /// <summary>

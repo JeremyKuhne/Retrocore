@@ -1,4 +1,5 @@
 ; rom: $8000-$9FFF sha256=d8a2e3f9f2041cb830738305127f5379999b82abd4d524651c6bcffdac335a6a
+; rom: $8000-$9FFF sha256=202dd9ae7fc234bdd08750af324e9473a49f70cedff988b2ff6332de47c86e25
 ; data: $8000-$8001
 ; data: $80C0-$80C0
 ; data: $80DE-$813B

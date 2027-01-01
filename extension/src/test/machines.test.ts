@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 import * as assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
 import { catalogMachine, dropsDoubleSidedDrive, groupedMachines, holdsDoubleSidedDisk, launchConfiguration, machineById, machines, settingValue, withSetting, shownChoices, type MachineChoice } from "../machines";
@@ -190,14 +190,11 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.equal(machineById("nothing"), undefined);
 });
 
-test("the opening supported-machine list includes the catalog's Adam", () => {
+test("the listing page's links to the repository name files that are there", () => {
     const readme = readFileSync(path.resolve(__dirname, "../../README.md"), "utf8");
-    const opening = readme.split(/\r?\n\r?\n/, 2).join("\n\n");
-    assert.ok(opening.includes("ColecoVision"));
-    assert.ok(opening.includes("Coleco Adam"));
-    assert.ok(machineById("adam"));
-    assert.match(readme, /the Lisa, the ColecoVision \(NTSC or PAL\) and the Adam can also launch without dumps/);
-    assert.match(readme, /shows OS7, EOS and SmartWriter sources/);
+    const files = [...readme.matchAll(/github\.com\/JeremyKuhne\/Retrocore\/blob\/main\/([^)#]+)/g)].map(match => match[1]);
+    assert.ok(files.includes("docs/ColecoAdam.md") && files.includes("docs/VSCode.md"));
+    for (const file of files) assert.ok(existsSync(path.resolve(__dirname, "../../..", file)), file);
 });
 
 test("the PET disk model descriptions distinguish read formats from Save As", () => {

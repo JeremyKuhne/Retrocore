@@ -1,6 +1,6 @@
 # Backlog: BASIC programs on disks and tapes
 
-Status: **debugging is built** for every BASIC here. The [extension README](../../extension/README.md#basic-programs)
+Status: **debugging is built** for every BASIC here. The [extension guide](../VSCode.md#basic-programs)
 describes the program documents, the BASIC thread, variables, language support and `basic` launches. What is left is
 for the editor's **Import** and **Export**:
 

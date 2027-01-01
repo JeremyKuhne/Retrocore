@@ -5,7 +5,8 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import { randomBytes } from "node:crypto";
-import { restartLanguageClient, shadowCopy, stopLanguageClient } from "./languageClient";
+import { languageServerRuns, restartLanguageClient, shadowCopy, stopLanguageClient } from "./languageClient";
+import { needDotnet, noDotnetMessage, onDidInstallDotnet } from "./dotnet";
 import { defaultHost, isBundled } from "./host";
 import { registerLaunchBreakpoints } from "./launchBreakpoints";
 import { driveIcons, registerDevices, screenOf } from "./devices";
@@ -44,8 +45,12 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     // The first start, queued as a restart is, so a restart asked for during it waits for it.
     restartLanguageClient(context, targets).catch(error => console.error(`retrocore: the language server did not start: ${String(error)}`));
     registerToolStatus(context, () => restartLanguageClient(context, targets));
+    context.subscriptions.push(onDidInstallDotnet(() => {
+        if (languageServerRuns()) return;
+        restartLanguageClient(context, targets).catch(error => console.error(`retrocore: the language server did not start: ${String(error)}`));
+    }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.restartLanguageServer",
-        () => restartLanguageClient(context, targets)));
+        async () => await needDotnet() !== undefined && await restartLanguageClient(context, targets)));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.newProject",
         (answers?: NewProjectAnswers) => newProject(context, answers)));
     registerInactiveRanges(context, targets);
@@ -259,6 +264,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.ejectDisk", () => onDrive("retrocore.device.eject", "disk")));
     context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("retrocore", {
         async createDebugAdapterDescriptor(session) {
+            // First, as the host chosen depends on which ones run.
+            const dotnet = await needDotnet();
+            if (dotnet === undefined) throw new Error(noDotnetMessage);
             const host: unknown = session.configuration.debugHost;
             const filename = typeof host === "string" ? host : await defaultHost(context);
             if (filename === undefined) {
@@ -272,7 +280,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
             } catch (error) {
                 console.warn(`retrocore: running the debug adapter in place: ${String(error)}`);
             }
-            return new vscode.DebugAdapterExecutable("dotnet", [adapter, "--sdk-roms", path.join(path.dirname(filename), "Sdk", "Roms")]);
+            return new vscode.DebugAdapterExecutable(dotnet, [adapter, "--sdk-roms", path.join(path.dirname(filename), "Sdk", "Roms")]);
         }
     }));
     context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider("retrocore", {

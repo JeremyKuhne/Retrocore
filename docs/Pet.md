@@ -256,7 +256,7 @@ BASIC, the editor and the kernal each debug against their source when the machin
 included. BASIC's source covers its end in the editor's chip, which the debugger shows as BASIC's memory area.
 
 **BASIC programs.** PET BASIC programs have the BASIC thread, the program document and `basic` launches, as AppleSoft
-and Color BASIC do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is
+and Color BASIC do; the [extension guide](VSCode.md#basic-programs) describes them. The dialect is
 `cbmbasic` (files named `*.cbmbasic.bas`, or with `REM retrocore cbmbasic`; `petbasic`, its old name, still works),
 tokenized as each ROM's `Tokenize` (CRUNCH) does: BASIC 1 skips spaces inside reserved words and has no GO, BASIC 2
 crunches `GO TO` as GO and TO, and BASIC 4 adds its fifteen disk commands after GO. A file's dialect is BASIC 4, which

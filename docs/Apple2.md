@@ -657,9 +657,9 @@ IIc's memory card test, and where; `; label:` lines say where its names are in t
 ## Debugging
 
 Each model is in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts one with a program, a BASIC
-file, a disk or a source on a fresh DOS disk, all without a launch.json; the extension README's
-[Starting a machine](../extension/README.md#starting-a-machine) explains both. The launch options for the family, besides those every machine has (`source`, `program`, `basic`, `speed` and the
-rest, in the [extension README](../extension/README.md)), are below. *With slots* is every model but the [IIc](#the-apple-iic) and [IIc Plus](#the-apple-iic-plus):
+file, a disk or a source on a fresh DOS disk, all without a launch.json; the extension guide's
+[Starting a machine](VSCode.md#starting-a-machine) explains both. The launch options for the family, besides those every machine has (`source`, `program`, `basic`, `speed` and the
+rest, in the [extension guide](VSCode.md)), are below. *With slots* is every model but the [IIc](#the-apple-iic) and [IIc Plus](#the-apple-iic-plus):
 
 | Option | Models | What it does |
 | --- | --- | --- |

@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 // A Retrocore project's sources are Retrocore assembly. *.s is not claimed in general, as ca65 and the GNU assembler
-// use it too (see the README's "Select the assembly language"). A plain-text *.s or *.inc in a folder with a project's
+// use it too (see docs/VSCode.md's "Select the assembly language"). A plain-text *.s or *.inc in a folder with a project's
 // retrocore.json, or below it, opens as retrocore-asm, so the language server analyzes it for the active target. Only
 // a plain-text document is changed: each time it opens as one, and each time the projects are read. A file in another
 // installed language (another extension's, or one files.associations maps it to) is left alone.

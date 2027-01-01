@@ -12,6 +12,7 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { findDotnet } from "./dotnet";
 import { chooseHost, findPin, packagesFolder, restoredHost, sameVersion, type HostChoice, type ToolPin } from "./pinnedTool";
 
 const hostName = "Retrocore.Debug.dll";
@@ -76,8 +77,11 @@ export function hostVersion(host: string): Promise<string | undefined> {
     let version = versions.get(key);
     if (version === undefined) {
         version = new Promise(resolve => {
-            childProcess.execFile("dotnet", [host, "--version"], { encoding: "utf8", timeout: 20000 },
-                (error, stdout) => resolve(error === null ? stdout.trim() || undefined : undefined));
+            void findDotnet().then(dotnet => {
+                if (dotnet === undefined) { resolve(undefined); return; }
+                childProcess.execFile(dotnet, [host, "--version"], { encoding: "utf8", timeout: 20000 },
+                    (error, stdout) => resolve(error === null ? stdout.trim() || undefined : undefined));
+            });
         });
         versions.set(key, version);
         // A host that did not run is asked again next time, as its runtime may have been installed since.

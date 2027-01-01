@@ -302,19 +302,21 @@ internal sealed partial class MachinePane
         _window.Notify(string.Join("\n", missing.OfType<string>()), "error", ways);
     }
 
-    // Asks for a ROM's file, and adds the one that has it to the places looked in.
+    // Asks for a ROM's file, and adds the one that has it to the places looked in. For a patch, it is the original's.
     private async Task LocateRom(RomEntry rom)
     {
+        RomEntry asked = rom.Patch is { } patch ? RomPatchSource.Original(RomCatalog.BuiltIn, rom, patch) : rom;
         IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = $"Locate {rom.Id}, {rom.Title}",
+            Title = $"Locate {asked.Id}, {asked.Title}",
             AllowMultiple = false,
         });
 
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) { return; }
-        if (new RomFolderSource(path, RomScanner.BuiltIn).Find(rom) is null)
+        RomFolderSource source = new(path, RomScanner.BuiltIn);
+        if (source.Find(asked) is null && source.Find(rom) is null)
         {
-            _window.Notify($"{Path.GetFileName(path)} isn't {rom.Id}: its size or SHA-256 differs.");
+            _window.Notify($"{Path.GetFileName(path)} isn't {asked.Id}: its size or SHA-256 differs.");
             return;
         }
 

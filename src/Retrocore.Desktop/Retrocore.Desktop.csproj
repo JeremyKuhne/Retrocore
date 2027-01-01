@@ -8,6 +8,10 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>Retrocore.Desktop</RootNamespace>
     <AssemblyName>retrocore-desktop</AssemblyName>
+    <!-- The number in the VERSION file, which the extension and the retrocore tool have too. The Desktop workflow gives
+         the whole version. -->
+    <VersionPrefix>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

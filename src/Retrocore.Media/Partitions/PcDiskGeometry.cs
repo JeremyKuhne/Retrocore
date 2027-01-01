@@ -13,9 +13,10 @@ namespace Retrocore.Media.Partitions;
 /// <remarks>
 ///  <para>
 ///   The BIOSes know a drive by a table of cylinders and heads, each with 17 sectors a track: the AT's from the
-///   <em>IBM Personal Computer AT Technical Reference</em> (1502494, 1984), and at address <c>38h</c> of their ROMs the
-///   WD1002S-WX2 adapter's and that of IBM's for the PC XT. A disk is of the entry whose size it has, or the largest that it has the sectors for, or the first when
-///   it is smaller than all, as <c>Retrocore.Machines.Pc.PcFixedDisk</c> chooses.
+///   <em>IBM Personal Computer AT Technical Reference</em> (1502494, 1984), the WD1002S-WX2 adapter's at address
+///   <c>38h</c> of its ROM, and that of IBM's adapter for the PC XT at <c>3E7h</c> of its own. A disk is of the entry
+///   whose size it has, or the largest that it has the sectors for, or the first when it is smaller than all,
+///   as <c>Retrocore.Machines.Pc.PcFixedDisk</c> chooses.
 ///  </para>
 /// </remarks>
 internal readonly record struct PcDiskGeometry(int Cylinders, int Heads, int SectorsPerTrack)

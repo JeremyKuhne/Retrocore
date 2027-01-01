@@ -309,7 +309,7 @@ FAULT_LENGTH = *-FaultMessage
 ;; The diskette drives' table, the same as the BIOS's own. Its first byte is the last instruction of <BootServices> too.
 ;; Also: DISKETTE_TBL (XTTR83)
 DisketteTable:
-    .byte $CF                           ; step rate 6 ms, heads up after 480 ms
+    .byte $CF                           ; the step rate, and the time until the heads go up
     .byte 2                             ; heads down in 4 ms, and DMA
     .byte 37                            ; ticks until the motor goes off
     .byte 2                             ; 512 bytes a sector

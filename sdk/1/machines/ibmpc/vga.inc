@@ -19,7 +19,7 @@
 ;; Set once a build has included this header, so its body is assembled once.
 RC_VGA_INC = 1
 
-.assert .defined(RC_MACHINE_IBMPC) || .defined(RC_MODEL_TANDY1000SX), "vga.inc is for the PC, AT and Tandy 1000 SX."
+.assert .defined(RC_MACHINE_IBMPC) || .defined(RC_MODEL_TANDY1000SX), "vga.inc is for the PC, XT, AT and Tandy 1000 SX."
 
 ; The video modes that <VIDEO_SET_MODE> sets besides the PC's.
 

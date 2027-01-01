@@ -185,9 +185,10 @@ dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
 [`desktop.yml`](../.github/workflows/desktop.yml), started by hand, builds that on GitHub into a zip and an
-[installer](Desktop.md#updates) that need no .NET installed, with the [LaunchBox plugin](Desktop.md#launchbox), and for
-Linux into an AppImage. It publishes them as a release only when told to.
-[`Pack-Desktop.ps1`](../tools/Pack-Desktop.ps1) makes the installer or the AppImage of a published folder, there or here.
+[installer](Desktop.md#updates) that need no .NET installed, with the [LaunchBox plugin](Desktop.md#launchbox), for
+Linux into an AppImage, and for macOS into an installer. It publishes them as a release only when told to.
+[`Pack-Desktop.ps1`](../tools/Pack-Desktop.ps1) makes the installer or the AppImage of a published folder, there or
+here; a Mac's installer needs a Mac.
 
 The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other
 machines ([`Apple2-win-x64-net11.mibc`](../src/Retrocore.Desktop/Profiles/Apple2-win-x64-net11.mibc)). Set

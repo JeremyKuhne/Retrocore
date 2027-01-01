@@ -119,7 +119,7 @@ internal sealed class LauncherSettings : StackPanel
     }
 
     // The program ES-DE is to start: this one.
-    private static string App => Path.Join(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "retrocore-desktop.exe" : "retrocore-desktop");
+    private static string App => AppImage.File ?? Path.Join(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "retrocore-desktop.exe" : "retrocore-desktop");
 
     private static TextBlock Line(double size, double opacity = 1) => new TextBlock
     {

@@ -403,17 +403,21 @@ daily or weekly, but is **Never** until it is changed. The person starts everyth
   off until a look in another run of the app finds it again, and **Skip** on the card until there is a newer one.
 - **Update** downloads it while the app goes on. Only what changed is downloaded, when that is possible.
 - **Restart to Update** closes the app, installs the version and opens the app again. It can be pressed once the
-  machine is stopped, no other window has changes to ask about, and no other Retrocore of the same copy is open, as
-  installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
+  machine is stopped, no other window has changes to ask about, and, on Windows, no other Retrocore of the same copy is
+  open, as installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
 
-Only an installed copy updates itself. One that was unpacked from a zip or built from the source says so, and looks for
-nothing.
+Only an installed copy or an AppImage updates itself. One that was unpacked from a zip or built from the source says so,
+and looks for nothing.
 
-The `Desktop` workflow makes the installer, `RetrocoreDesktop-win-Setup.exe`, beside the zip, and publishes both when it
-is asked to. It installs as soon as it is run, needs no administrator, and puts the app in
-`%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
-media and settings. An update downloads what changed in each release since the copy's; a copy more than ten releases
-behind downloads the whole app.
+The `Desktop` workflow makes what people install, and publishes it when it is asked to. An update downloads what changed
+in each release since the copy's; a copy more than ten releases behind downloads the whole app, and so does an AppImage
+the first time.
+
+- **Windows:** `RetrocoreDesktop-win-Setup.exe` installs as soon as it is run, needs no administrator, and puts the app in
+  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
+  media and settings.
+- **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
+  later. It replaces itself when it updates. Deleting it removes the app.
 
 ## How it is built
 
@@ -442,7 +446,8 @@ behind downloads the whole app.
 - **The ROM cache.** The app keeps the ROMs it builds in the `RomCache` folder beside the program, so only a machine's
   first start assembles them. They are used only by the same program with the same archive: an update builds them again
   and removes the old ones. With an `Sdk` folder, an edited source's ROM is built again too. The folder can be deleted at any
-  time. Where the app may not write to its folder, nothing is kept. Only the app keeps them, but for
+  time. An AppImage's are in local data, as it can't be written to. Where the app may not write to its folder, nothing
+  is kept. Only the app keeps them, but for
   `--benchmark`; the debugger needs more of an assembly than the ROM.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.

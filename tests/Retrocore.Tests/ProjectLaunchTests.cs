@@ -824,34 +824,44 @@ public sealed class ProjectLaunchTests
                 """);
 
             SolosEnvironment.ProgramName(RetrocoreProject.Load(_folder).Target("tape")).Should().Be("SOL10");
-
-            JsonObject bareLaunch = Launch("bare");
-            bareLaunch["roms"] = "sdk";
-            bareLaunch["memoryGuard"] = "stop";
-            bareLaunch["stopOnEntry"] = false;
-            JsonObject bareStarted = client.Request("launch", bareLaunch);
-            bareStarted["project"]?["model"]?.GetValue<string>().Should().Be("sol10");
-            client.Request("sol/key", []).String("model").Should().Be("Sol-10");
-            client.Request("threads", [])["threads"]?[0]?["name"]?.GetValue<string>().Should().Be("Sol-10 8080A");
-            client.Request("setBreakpoints", new JsonObject
-            {
-                ["source"] = new JsonObject { ["path"] = bare },
-                ["breakpoints"] = new JsonArray { new JsonObject { ["line"] = 13 } }
-            });
-
-            client.Request("configurationDone", []);
-            _ = client.Event("stopped");
-            JsonObject bareMem = client.Request("readMemory", new JsonObject
-            {
-                ["memoryReference"] = "0xCC00",
-                ["count"] = 64 * 16
-            });
-
-            string bareScreen = new([.. Convert.FromBase64String(bareMem.String("data") ?? "")
-                .Select(value => (char)(value & 0x7F))]);
-
-            bareScreen.Should().Contain("BARE OK");
         }
+        else
+        {
+            Write("retrocore.json", $$"""
+                { "sdk": "1", "name": "sol-bare", "cpu": "8080", "sources": ["src/bare.asm"], "entry": "Main",
+                  "targets": {
+                    "bare": { "machine": "{{machine}}", "environment": "bare" }
+                  } }
+                """);
+        }
+
+        JsonObject bareLaunch = Launch("bare");
+        bareLaunch["roms"] = "sdk";
+        bareLaunch["memoryGuard"] = "stop";
+        bareLaunch["stopOnEntry"] = false;
+        JsonObject bareStarted = client.Request("launch", bareLaunch);
+        bareStarted["project"]?["model"]?.GetValue<string>().Should().Be(machine);
+        bareStarted["project"]?["entry"]?.GetValue<int>().Should().Be(expectedLoad);
+        client.Request("sol/key", []).String("model").Should().Be(expectedModel);
+        client.Request("threads", [])["threads"]?[0]?["name"]?.GetValue<string>().Should().Be($"{expectedModel} 8080A");
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = bare },
+            ["breakpoints"] = new JsonArray { new JsonObject { ["line"] = 13 } }
+        });
+
+        client.Request("configurationDone", []);
+        _ = client.Event("stopped");
+        JsonObject bareMem = client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = "0xCC00",
+            ["count"] = 64 * 16
+        });
+
+        string bareScreen = new([.. Convert.FromBase64String(bareMem.String("data") ?? "")
+            .Select(value => (char)(value & 0x7F))]);
+
+        bareScreen.Should().Contain("BARE OK");
     }
 
     /// <summary>

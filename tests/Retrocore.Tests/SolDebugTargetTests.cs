@@ -68,26 +68,21 @@ public sealed class SolDebugTargetTests
             missing.Should().Throw<MissingRomsException>().WithMessage($"*{personality}.bin*");
         }
 
-        string? previousRoms = Environment.GetEnvironmentVariable(SolDebugTarget.RomVariable);
-        try
+        using (SolDebugTarget sdk = SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" }))
         {
-            Environment.SetEnvironmentVariable(SolDebugTarget.RomVariable, value: null);
-            using SolDebugTarget sdk = SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" });
             sdk.SdkRoms.Should().BeTrue();
             sdk.PersonalityName.Should().Be("SOLOS");
             sdk.Hardware().Single(row => row.Id == "personality").Value
                 .Should().Contain("from the SDK's source");
+        }
 
-            using SolDebugTarget auto = SolDebugTarget.Launch(new JsonObject { ["roms"] = "auto" });
+        using (SolDebugTarget auto = SolDebugTarget.Launch(new JsonObject { ["roms"] = "auto" }))
+        {
             if (auto.SdkRoms)
             {
                 auto.Hardware().Single(row => row.Id == "personality").Value
                     .Should().Contain("from the SDK's source");
             }
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(SolDebugTarget.RomVariable, previousRoms);
         }
 
         string validFolder = WriteDumpFolder("solos.bin");

@@ -14,7 +14,7 @@ namespace Retrocore.Hosting.Roms;
 /// </summary>
 internal static class JsonText
 {
-    // People read and edit the file, so only what has to be escaped is.
+    // People read and edit the file, so accented letters and apostrophes stay as they are.
     private static readonly JsonSerializerOptions s_plain = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping

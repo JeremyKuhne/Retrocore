@@ -110,7 +110,7 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
                 if (IsWhole(path, folder)) { return folder; }
 
                 // Someone's changes to it, perhaps, so it is kept. What was published is what the ROM is built from.
-                Directory.Move(folder, $"{folder} changed {DateTime.Now:yyyy-MM-dd HHmmss}");
+                Directory.Move(folder, $"{folder} changed {DateTime.Now:yyyy-MM-dd HHmmssfff}");
             }
 
             // Under another name until it is whole, as two machines can start at once.
@@ -153,13 +153,15 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
         }
     }
 
-    // Whether a folder still has each of a package's files as they were.
+    // Whether a folder still has each of a package's files as they were, and no other in place of one of the SDK's.
     private static bool IsWhole(string path, string folder)
     {
         using ZipArchive zip = ZipFile.OpenRead(path);
+        HashSet<string> files = [with(StringComparer.FromComparison(LaunchMedia.PathComparison))];
         foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.Length != 0))
         {
-            FileInfo file = new(Path.Join(folder, entry.FullName));
+            FileInfo file = new(Path.GetFullPath(entry.FullName, folder));
+            files.Add(file.FullName);
             if (!file.Exists || file.Length != entry.Length) { return false; }
             using Stream stream = entry.Open();
             byte[] bytes = new byte[entry.Length];
@@ -167,7 +169,8 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
             if (!bytes.AsSpan().SequenceEqual(File.ReadAllBytes(file.FullName))) { return false; }
         }
 
-        return true;
+        return !Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Any(file => !files.Contains(file) && SdkFiles.Exists(Path.Join(SdkModules.SdkDirectory, Path.GetRelativePath(folder, file))));
     }
 
     private static void Unpack(string path, string folder)
@@ -175,6 +178,7 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
         string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         using ZipArchive zip = ZipFile.OpenRead(path);
         long left = MostBytes;
+        HashSet<string> written = [with(StringComparer.FromComparison(LaunchMedia.PathComparison))];
         foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.Length != 0))
         {
             if (zip.Entries.Count > MostFiles || entry.Length < 0 || entry.Length > left)
@@ -188,6 +192,8 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
             {
                 throw new InvalidDataException($"{path} has a file outside its folder.");
             }
+
+            if (!written.Add(to)) { throw new InvalidDataException($"{path} has {entry.FullName} twice."); }
 
             Directory.CreateDirectory(Path.GetDirectoryName(to) ?? root);
 

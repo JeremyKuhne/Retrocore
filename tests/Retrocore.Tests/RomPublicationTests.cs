@@ -4,6 +4,7 @@
 
 using System.IO.Compression;
 using System.Text.Json.Nodes;
+using Retrocore.Debug.Language;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Roms;
 
@@ -182,6 +183,7 @@ public sealed class RomPublicationTests
     [DataRow("../outside.asm", "a.asm", 8192)]
     [DataRow("a\0b.asm", "a.asm", 8192)]
     [DataRow("", "a.asm", 8192)]
+    [DataRow("retrocore.json", "a.asm", 8192)]
     [DataRow("a.asm", "a.asm", int.MaxValue)]
     [DataRow("a.asm", "{outside}", 8192)]
     [DataRow("a.asm", "../../secret.asm", 8192)]
@@ -271,6 +273,16 @@ public sealed class RomPublicationTests
         RomPackage.Unpacked(Zip).Should().Be(folder);
         File.ReadAllText(file).Should().Be(before);
         Directory.GetDirectories(RomPackage.Folder).Should().HaveCount(2);
+
+        // Another of the SDK's would be built in place of it, and any other file is not.
+        string other = Path.Join(Path.GetDirectoryName(file), "Apple2cEquates.asm");
+        File.Exists(Path.Join(SdkModules.SdkDirectory, Path.GetRelativePath(folder, other))).Should().BeTrue();
+        File.WriteAllText(Path.Join(folder, "notes.txt"), "Mine.");
+        RomPackage.Unpacked(Zip);
+        File.Exists(Path.Join(folder, "notes.txt")).Should().BeTrue();
+        File.WriteAllText(other, "; Mine.");
+        RomPackage.Unpacked(Zip);
+        File.Exists(other).Should().BeFalse();
     }
 
     /// <summary>
@@ -285,6 +297,17 @@ public sealed class RomPublicationTests
         RomSourceResolver.IsRefused(Path.Join(folder, "a.asm"), Path.Join(folder, "b", "c.asm")).Should().BeFalse();
         RomSourceResolver.IsRefused(Path.Join(folder, "a.asm"), Path.Join(SdkModules.SdkDirectory, "c.asm")).Should().BeFalse();
         RomSourceResolver.IsRefused(Path.Join(Mine, "a.asm"), secret).Should().BeFalse();
+
+        string json = """{ "sdk": "1", "name": "any", "cpu": "6502", "targets": { "a": { "machine": "apple2-iiplus", "environment": "bare", "sources": ["a.asm", "../../secret.asm"] } } }""";
+        foreach ((string each, bool isOwn) in new[] { (folder, false), (Path.Join(_folder, "own", "any"), true) })
+        {
+            Directory.CreateDirectory(each);
+            string source = Path.Join(each, "a.asm");
+            File.WriteAllText(source, $"    .include \"{secret}\"\n");
+            File.WriteAllText(Path.Join(each, RomProject.FileName), json);
+            SourceIncludes.IncludesOf(source).Any().Should().Be(isOwn);
+            ProjectSources.RootsIn(each).Any().Should().Be(isOwn);
+        }
     }
 
     /// <summary>

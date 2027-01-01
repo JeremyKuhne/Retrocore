@@ -24,6 +24,10 @@ internal sealed partial class SpectrumDebugTarget
     private const ushort EditError = 0x107F;
     private const ushort EditFull = 0x1167;
 
+    // WaitForKey::Again, where the editor waits for a key, and the seconds that a write waits for BASIC to come there.
+    private const ushort KeyLoop = 0x15DE;
+    private const int LongestCommand = 5;
+
     // MainLoop::EditAgain; Report, which is also the address errors return to; ReportErrorInL; and the handlers of RUN and
     // CONTINUE.
     private const ushort EditAgain = 0x12AC;
@@ -315,7 +319,52 @@ internal sealed partial class SpectrumDebugTarget
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   At the prompt BASIC first comes to wait for a key. Before that the main loop still empties the line to edit, at
+    ///   an address it has in a register, where the new program would be by then. A running program is at a statement, or
+    ///   in the ROM, as at INPUT, and the caller sends BASIC to its prompt.
+    ///  </para>
+    /// </remarks>
+    public override void WriteBasicProgram(BasicProgram program)
+    {
+        if (BasicRom is { } rom && BasicInDirectMode && !WaitForEditor(rom))
+        {
+            throw new InvalidOperationException("BASIC is busy with a command. Wait until it ends, or stop it.");
+        }
+
+        base.WriteBasicProgram(program);
+    }
+
+    /// <inheritdoc/>
     public override bool InRom(uint address) => _machine.Bus.AreaAt((ushort)address) != SpectrumMemoryArea.Ram;
+
+    // Runs until the editor waits for a key of a line, and not of an answer to INPUT. Returns whether it came to that.
+    // A program that a typed RUN starts meanwhile is stopped at its first statement.
+    private bool WaitForEditor(BasicRom rom)
+    {
+        ulong end = MachineTicks + (ulong)(MachineHertz * LongestCommand);
+        while (true)
+        {
+            if (Processor.IsInstructionBoundary)
+            {
+                bool isEditing = _machine.Processor.Registers.PC == KeyLoop
+                    && !InInterface1
+                    && Word(Word(ErrorStack)) == EditError
+                    && (Peek(AssignmentFlags) & InputMode) == 0;
+
+                if (isEditing || MachineTicks >= end) { return isEditing; }
+                bool isProgram = _machine.Processor.Registers.PC == rom.StatementStart
+                    && !InInterface1
+                    && (Peek(Flags) & Running) != 0
+                    && !BasicDialect.Spectrum.InDirectMode(BasicMemory);
+
+                if (isProgram) { EnterBasicPrompt(rom); }
+            }
+
+            Processor.StepCycle();
+        }
+    }
 
     // Where the address that a program's errors go to is on the stack: ErrorStack's, or while INPUT edits, the one that the
     // editor and INPUT have kept above their own.

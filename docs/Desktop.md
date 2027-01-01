@@ -125,7 +125,7 @@ closing or dragging it never moves or resizes the machine's picture.
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
   data's: the libraries in `locations.json`, and the ROM files and ES-DE's folder in `desktop.json`. **Launchers** adds
-  Retrocore to ES-DE ([below](#es-de)).
+  Retrocore to ES-DE ([below](#es-de)). **About Retrocore** has the app's version, and [newer ones](#updates).
 
 ## The picture
 
@@ -383,6 +383,27 @@ switches, and leaves them the arrows on a Color Computer, a Dragon, a BBC Micro,
 1000s, as most programs there read the arrows as keys. On the VIC-20, the 128, the Color Computers, the Dragons and the
 BBC Micro B only Desktop reads game controllers; a debug session's `controllers` doesn't.
 
+## Updates
+
+**Settings → About Retrocore** shows the version, and **Check Now** looks for a newer one. **Automatically check** does so
+daily or weekly, but is **Never** until it is changed. The person starts everything else:
+
+- When there is a newer version, the card offers it, and the status bar says **Update available**. **Later** there puts it
+  off until a look in another run of the app finds it again, and **Skip** on the card until there is a newer one.
+- **Update** downloads it while the app goes on. Only what changed is downloaded, when that is possible.
+- **Restart to Update** closes the app, installs the version and opens the app again. It can be pressed once the
+  machine is stopped, no other window has changes to ask about, and no other Retrocore of the same copy is open, as
+  installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
+
+Only an installed copy updates itself. One that was unpacked from a zip or built from the source says so, and looks for
+nothing.
+
+The `Desktop` workflow makes the installer, `RetrocoreDesktop-win-Setup.exe`, beside the zip, and publishes both when it
+is asked to. It installs as soon as it is run, needs no administrator, and puts the app in
+`%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
+media and settings. An update downloads what changed in each release since the copy's; a copy more than ten releases
+behind downloads the whole app.
+
 ## How it is built
 
 - **Avalonia 12** has the windows, with compiled bindings only and no XAML loaded at run time, as its [Native AOT
@@ -417,8 +438,12 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
 - **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
   local data (`%LOCALAPPDATA%\Retrocore\Crashes` on Windows), which keeps the newest 20. One in work that nothing waited
   for is written there too, and the app goes on.
+- **Updates** are [Velopack](https://velopack.io)'s: it installs the app for the user, in a folder of its own, and replaces
+  the program's folder with a newer version's, the ROM cache with it. `AppUpdates` looks for versions in the files of the
+  repository's latest release, or in the folder or at the address that `RETROCORE_UPDATES` names, to try an update. Local
+  data's `updates.json` has when it last looked, what it found and which version to skip.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
-  starts, and is the default only when nothing else is.
+  starts, and is the default only when nothing else is. Uninstalling the app ends that.
 
 ## Command line
 

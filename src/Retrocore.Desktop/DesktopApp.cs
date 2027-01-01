@@ -38,6 +38,7 @@ namespace Retrocore.Desktop;
 /// </param>
 /// <param name="startup">The optional startup report.</param>
 /// <param name="basicTour">For a tour of the BASIC editor, the folder its pictures go in; null for none.</param>
+/// <param name="updates">The newer versions of the app, or null for none.</param>
 internal sealed class DesktopApp(
     MachineSession session,
     DesktopSettings settings,
@@ -53,7 +54,8 @@ internal sealed class DesktopApp(
     bool fullScreen = false,
     Action<bool>? launched = null,
     StartupTimes? startup = null,
-    string? basicTour = null) : Application
+    string? basicTour = null,
+    AppUpdates? updates = null) : Application
 {
     /// <inheritdoc/>
     public override void Initialize()
@@ -78,13 +80,15 @@ internal sealed class DesktopApp(
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow window = new(session, settings, first);
+            MainWindow window = new(session, settings, first, updates);
             if (startup is not null)
             {
                 startup.Window = Stopwatch.GetTimestamp();
                 startup.Attach(window, start && session.Crashed is null, () => desktop.Shutdown());
             }
 
+            // A launcher's game is only for playing.
+            if (launched is null) { updates?.Watch(settings); }
             if (fullScreen) { window.OpenFullScreen(); }
             desktop.MainWindow = window;
             if (smokeSeconds is not null) { session.Host.Smoke = new(); }

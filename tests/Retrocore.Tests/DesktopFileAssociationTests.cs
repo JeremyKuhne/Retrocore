@@ -60,6 +60,32 @@ public sealed class DesktopFileAssociationTests
         });
     }
 
+    /// <summary>
+    ///  Uninstalling removes the association, but not another copy's nor another app's default.
+    /// </summary>
+    [TestMethod]
+    public void UninstallingRemovesOnlyItsOwn()
+    {
+        if (!OperatingSystem.IsWindows()) { Assert.Inconclusive("The association is registered on Windows."); }
+        WithClasses(classes =>
+        {
+            FileAssociation.Register(classes, App);
+            FileAssociation.Remove(classes, App + ".other").Should().BeFalse("it opens them with another copy");
+            FileAssociation.Remove(classes, App).Should().BeTrue();
+            classes.GetSubKeyNames().Should().NotContain(FileAssociation.ProgId);
+            using RegistryKey extension = classes.OpenSubKey(FileAssociation.Extension, writable: true)
+                ?? throw new InvalidOperationException("No extension.");
+
+            extension.GetValue("").Should().BeNull();
+            extension.SetValue("", "Other.App");
+            FileAssociation.Register(classes, App);
+            FileAssociation.Remove(classes, App).Should().BeTrue();
+            extension.GetValue("").Should().Be("Other.App");
+            using RegistryKey openWith = extension.OpenSubKey("OpenWithProgids") ?? throw new InvalidOperationException("No Open With.");
+            openWith.GetValueNames().Should().BeEmpty();
+        });
+    }
+
     // A classes key of the test's own, removed after.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static void WithClasses(Action<RegistryKey> test)

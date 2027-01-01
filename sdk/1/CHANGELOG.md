@@ -86,6 +86,11 @@ recorded on 2026-12-18 with:
 
 - **The IMSAI 8080 under CP/M:** the `cpm` environment on `imsai`, with the `imsai-64k` map, whose programs go on z80pack's
   54K CP/M 2.2 disk for it.
+- **The Processor Technology Sol-20 and Sol-10:** `sol20` and `sol10` targets for `bare` and `solos`, with
+  `machines/sol/machine.inc` (ports `$F8`-`$FF`, memory map, and SOLOS 1.3 entry points),
+  `environments/solos/environment.inc`, the `sol20` and `sol10` memory maps in `bare` and `solos`, and dump-free
+  SDK launches using `Solos.asm`. The `solos` environment builds a 1200-baud CUTS `.wav` tape that SOLOS's `XEQ`
+  command loads and runs.
 
 ### Changed
 

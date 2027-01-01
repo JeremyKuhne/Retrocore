@@ -27,15 +27,16 @@ public sealed class SolDebugTargetTests
     public void Cleanup() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>
-    ///  Launching with an empty dump folder throws <see cref="MissingRomsException"/>, while <c>roms: "sdk"</c>
-    ///  assembles SOLOS from SDK sources and rejects non-SOLOS personalities or explicit <c>rom</c> dumps.
+    ///  Launching with an explicit empty <c>romDirectory</c> throws <see cref="MissingRomsException"/>, while
+    ///  <c>roms: "auto"</c> (without dumps) and <c>roms: "sdk"</c> build SOLOS from <c>Solos.asm</c>, and non-SOLOS
+    ///  personalities refuse <c>roms: "sdk"</c>.
     /// </summary>
     [TestMethod]
     public void LaunchWithoutDumpsThrowsMissingRoms()
     {
         string empty = Directory.CreateDirectory(Path.Join(_folder, "empty")).FullName;
-        Action auto = () => SolDebugTarget.Launch(new JsonObject { ["romDirectory"] = empty });
-        auto.Should().Throw<MissingRomsException>()
+        Action namedEmpty = () => SolDebugTarget.Launch(new JsonObject { ["romDirectory"] = empty });
+        namedEmpty.Should().Throw<MissingRomsException>()
             .Which.Message.Should().Contain("solos.bin").And.Contain("romDirectory");
 
         using (SolDebugTarget sdk = SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" }))
@@ -44,19 +45,52 @@ public sealed class SolDebugTargetTests
             sdk.Machine.Roms.Personality.Length.Should().Be(SolRoms.MaximumPersonalitySize);
         }
 
-        Action sdkConsol = () => SolDebugTarget.Launch(new JsonObject
-        {
-            ["roms"] = "sdk",
-            ["personality"] = "consol"
-        });
-
-        sdkConsol.Should().Throw<ArgumentException>().WithMessage("*only SOLOS*");
-
         string rom = WriteSolosDump("solos.bin");
         Action conflict = () => SolDebugTarget.Launch(new JsonObject { ["rom"] = rom, ["roms"] = "sdk" });
         conflict.Should().Throw<ArgumentException>().WithMessage("*roms is sdk*");
 
+        foreach (string personality in (string[])["consol", "bootload", "dpmon"])
+        {
+            Action refuseSdk = () => SolDebugTarget.Launch(new JsonObject
+            {
+                ["personality"] = personality,
+                ["roms"] = "sdk"
+            });
+
+            refuseSdk.Should().Throw<ArgumentException>().WithMessage("*only SOLOS has an SDK source*");
+
+            Action missing = () => SolDebugTarget.Launch(new JsonObject
+            {
+                ["personality"] = personality,
+                ["romDirectory"] = empty
+            });
+
+            missing.Should().Throw<MissingRomsException>().WithMessage($"*{personality}.bin*");
+        }
+
+        using (SolDebugTarget sdk = SolDebugTarget.Launch(new JsonObject { ["roms"] = "sdk" }))
+        {
+            sdk.SdkRoms.Should().BeTrue();
+            sdk.PersonalityName.Should().Be("SOLOS");
+            sdk.Hardware().Single(row => row.Id == "personality").Value
+                .Should().Contain("from the SDK's source");
+        }
+
+        using (SolDebugTarget auto = SolDebugTarget.Launch(new JsonObject { ["roms"] = "auto" }))
+        {
+            if (auto.SdkRoms)
+            {
+                auto.Hardware().Single(row => row.Id == "personality").Value
+                    .Should().Contain("from the SDK's source");
+            }
+        }
+
         string validFolder = WriteDumpFolder("solos.bin");
+        using SolDebugTarget fromDump = SolDebugTarget.Launch(new JsonObject { ["romDirectory"] = validFolder });
+        fromDump.SdkRoms.Should().BeFalse();
+        fromDump.Hardware().Single(row => row.Id == "personality").Value
+            .Should().NotContain("from the SDK's source");
+
         LaunchRoms.Holds(new JsonObject { ["machine"] = "sol" }, validFolder, args => _ = SolDebugTarget.Launch(args))
             .Should().BeTrue();
 
@@ -264,7 +298,6 @@ public sealed class SolDebugTargetTests
         sol10.Load(0xCAB4, [0x00, 0x76]);
         sol10.Machine.Bus.IsPhantomActive.Should().BeFalse();
         sol10.Peek(0xCAB5).Should().Be(0x76);
-
         sol10.MaximumKey.Should().Be((int)SolKey.Clear);
         sol10.Key((int)SolKey.Keypad0).Should().BeFalse();
         Action keypadOnSol10 = () => sol10.Requests["sol/key"](new JsonObject
@@ -314,6 +347,34 @@ public sealed class SolDebugTargetTests
         DebugInfo consolDebug = new();
         consol.AddSdkModules(consolDebug, directory: null);
         consolDebug.Modules.Should().BeEmpty();
+    }
+
+    /// <summary>
+    ///  <see cref="SolSdkModules.SourceDirectory"/> accepts <c>&lt;sdk&gt;</c>, <c>&lt;sdk&gt;/Roms</c>,
+    ///  <c>&lt;sdk&gt;/Roms/Sol</c>, and a folder containing <c>Solos.asm</c> directly, and dump-free launches map
+    ///  SOLOS symbols cleanly.
+    /// </summary>
+    [TestMethod]
+    public void SdkRomsAcceptsEveryFolderShapeAndMapsSymbols()
+    {
+        string sdkRoot = SdkModules.SdkDirectory;
+        string romsRoot = SdkModules.RomDirectory;
+        string solFolder = SolSdkModules.RomDirectory;
+        foreach (string shape in (string[])[sdkRoot, romsRoot, solFolder])
+        {
+            using SolDebugTarget target = SolDebugTarget.Launch(new JsonObject
+            {
+                ["roms"] = "sdk",
+                ["sdkRoms"] = shape
+            });
+
+            target.SdkRoms.Should().BeTrue();
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, shape);
+            debug.Modules.Should().ContainSingle();
+            debug.Resolve("CharacterOut", target).Should().Be(0xC019u);
+            debug.Resolve("UserArea", target).Should().Be(0xCAB4u);
+        }
     }
 
     /// <summary>

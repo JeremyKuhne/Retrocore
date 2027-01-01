@@ -179,6 +179,11 @@ internal static class Palette
     internal const string WidgetShadow = "Retrocore.WidgetShadow";
 
     /// <summary>
+    ///  A link's text.
+    /// </summary>
+    internal const string Link = "Retrocore.Link";
+
+    /// <summary>
     ///  A text box's background.
     /// </summary>
     internal const string Input = "Retrocore.Input";
@@ -406,6 +411,7 @@ internal static class Palette
         (Clear, "#00000000", "#00000000"),
         (Widget, "#222222", "#F8F8F8"),
         (WidgetBorder, "#313131", "#E5E5E5"),
+        (Link, "#4DAAFC", "#005FB8"),
         (WidgetShadow, "#0000005C", "#00000029"),
         (Input, "#313131", "#FFFFFF"),
         (InputBorder, "#3C3C3C", "#CECECE"),

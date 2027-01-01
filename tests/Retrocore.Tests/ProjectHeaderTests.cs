@@ -334,6 +334,10 @@ public sealed partial class ProjectHeaderTests
     [DataRow("apple2-iic-plus", "prodos", "Monitor")]
     [DataRow("trs80-model1-level2", "level2", "Level2")]
     [DataRow("trs80-model3", "level2", "Level2")]
+    [DataRow("sol20", "bare", "Solos")]
+    [DataRow("sol20", "solos", "Solos")]
+    [DataRow("sol10", "bare", "Solos")]
+    [DataRow("sol10", "solos", "Solos")]
     [DataRow("trs80-model3", "trsdos", "Level2")]
     [DataRow("trs80-model4", "trsdos", "Level2")]
     [DataRow("coco2", "colorbasic", "ColorBasic")]
@@ -369,8 +373,9 @@ public sealed partial class ProjectHeaderTests
             { "sdk": "1", "cpu": "{{cpu}}", "sources": ["main.s"], "targets": { "t": { "machine": "{{machine}}", "environment": "{{environment}}" } } }
             """);
 
-        string end = cpu switch { "z80" or "8088" => "ret", "tms9900" => "b *R11", _ => "rts" };
-        Write("main.s", $".include <cpu.inc>\n.include <machine.inc>\n.include <environment.inc>\n{end}");
+        string cpuInclude = cpu is "8080" or "8085" ? "" : ".include <cpu.inc>\n";
+        string end = cpu switch { "z80" or "8088" or "8080" or "8085" => "ret", "tms9900" => "b *R11", _ => "rts" };
+        Write("main.s", $"{cpuInclude}.include <machine.inc>\n.include <environment.inc>\n{end}");
         ProjectTarget target = RetrocoreProject.Load(_folder).Target("t");
         SourceAnalysis analysis = SourceAnalysis.Assemble(ProjectSources.RootFor(target), _ => null);
         analysis.Result.Success.Should().BeTrue(string.Join(Environment.NewLine, analysis.Result.Diagnostics.Select(error => error.Message)));

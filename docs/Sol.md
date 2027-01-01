@@ -83,9 +83,13 @@ Unanswered ports (`$00`–`$F7`) float high and read `$FF`.
 
 ### Personality modules and ROMs
 
-Supply personality ROM dumps in `romDirectory` or via `RETROCORE_SOL_ROMS` (checking the directory and its `sol20/`
-subfolder). Optional character generator dumps `6574.bin` / `6575.bin` load automatically when present or from
-`characterGenerator`; otherwise built-in patterns transcribed from Figures 8-5 and 8-6 are used.
+SOLOS is built from the SDK's [`Solos.asm`](../src/Retrocore.Machines.Sol/Roms/Solos.asm) source when no dump is
+present (`roms: "auto"`, the default) or when `roms: "sdk"` is requested. To run an external dump instead, supply
+personality ROM dumps in `romDirectory` or via `RETROCORE_SOL_ROMS` (checking the directory and its `sol20/`
+subfolder); `roms: "dumps"` refuses to fall back to the SDK source. The `consol`, `bootload`, and `dpmon` modules
+have no SDK sources and require dumps (`roms: "sdk"` is refused for them). Optional character generator dumps
+`6574.bin` / `6575.bin` load automatically when present or from `characterGenerator`; otherwise built-in patterns
+transcribed from Figures 8-5 and 8-6 are used.
 
 | `personality` | Files searched | Notes |
 | --- | --- | --- |
@@ -102,6 +106,7 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | --- | --- | --- |
 | `model` | `sol20` | `sol20` (five S-100 slots, 85 keys) or `sol10` (no slots, 70 keys). |
 | `personality` | `solos` | `solos`, `consol`, `bootload`, or `dpmon`. |
+| `roms` | `auto` | `auto` (use dumps if found, else build SOLOS from `Solos.asm`), `sdk` (always build SOLOS from source; refused for other modules or explicit `rom`), or `dumps` (require dumps). |
 | `rom` | | Explicit personality ROM file path or name in `romDirectory`/`RETROCORE_SOL_ROMS`. |
 | `ramKilobytes` | `48` | Sol-20 S-100 RAM (`0`–`48` KB); ignored on Sol-10. |
 | `characterSet` | `6574` | `6574` (geometric symbols) or `6575` (ASCII mnemonics). |
@@ -192,10 +197,21 @@ NO_CONTC:
     ret
 ```
 
+## Projects (`sol20`, `sol10`, and `solos`)
+
+Retrocore projects (`retrocore.json`, `sdk: "1"`, `cpu: "8080"`) support both `sol20` (48 KB S-100 RAM, loading at
+`$0100`) and `sol10` (1 KB onboard system RAM, loading at `$CAB4`, SOLOS's `UserArea`, with the top 32 bytes
+`$CBE0`–`$CBFF` reserved writable for SOLOS's stack). Both include `<machine.inc>` (`sdk/1/machines/sol/machine.inc`)
+for ports `$F8`–`$FF`, screen geometry, RAM addresses, and SOLOS 1.3 entry points `$C000`–`$C022`.
+
+The `solos` environment (`sdk/1/environments/solos/environment.inc`) builds a 1200-baud CUTS `.wav` tape holding one
+executable SOLOS block (type `0x00`, project name truncated to five uppercase ASCII letters/digits, default `PROG`).
+Launching with F5 mounts the tape in Recorder 1 (`cassette1`), boots SOLOS to its `>` prompt, types `XEQ`, and stops
+at the program's entry address with source symbols mapped.
+
 ## Not emulated yet
 
 - **North Star MDS-A-D double-density floppy controller** (Phase 6).
-- **Dump-free SDK launch and `sol` project target** (Phase 7).
 - **Helios II disk memory system** (Phase 8).
 
 ## Documents

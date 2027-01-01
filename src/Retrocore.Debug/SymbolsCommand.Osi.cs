@@ -14,7 +14,7 @@ internal static partial class SymbolsCommand
     private static void WriteOsi(string folder)
     {
         string roms = Osi400SdkModules.SdkDirectory(directory: null);
-        SymbolFileWriter writer = new(folder, roms);
+        SymbolFileWriter writer = new(folder, roms) { HasLineComments = true };
         Write(Osi400SdkModules.Monitor65ASource, "65A serial monitor", Osi400SdkModules.Assemble65A, Osi400SdkModules.PromOrigin, "Osi65A");
         Write(Osi400SdkModules.BootSource, "H/D/M boot PROM", Osi400SdkModules.AssembleBoot, Osi400SdkModules.SecondPromOrigin, "Osi65A");
         Write(

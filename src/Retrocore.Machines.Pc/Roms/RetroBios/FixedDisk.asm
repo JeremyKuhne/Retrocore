@@ -229,6 +229,8 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     or byte [bp+Caller::FLAGS + 1],$02
     sti
     and dl,$7F
+    mov al,1
+    out DISK_SHORTCUT,al
     mov bl,ah
     mov ah,ERROR_INVALID
     cmp dl,[FixedDiskCount]
@@ -275,6 +277,8 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     je Done
     or byte [bp+Caller::FLAGS],CARRY_FLAG
     Done:
+    mov al,0
+    out DISK_SHORTCUT,al
     LeaveService
 
     ;; The routines. Each returns the error in AH.

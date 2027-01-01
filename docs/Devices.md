@@ -138,6 +138,9 @@ The display offers **Tape speed** and **Disk speed** for the kinds of drives ins
 
 Unspecified tape and disk speeds both default to Fast, independently.
 
+On a 286 clone with Retrocore's own BIOS, Fast and Skip also turn on [the disk
+shortcut](IbmPcAt.md#the-286-clone), with which the BIOS's disk calls take fewer guest cycles. Normal turns it off.
+
 On the Altair, disk activity for pacing expires one revolution after the last disk controller access, unless a write is
 still running. A loaded head alone does not keep the host unthrottled.
 On the BBC, CoCo and TRS-80 cassettes, stopping the tape restores pacing even if the motor relay remains on.
@@ -1036,11 +1039,12 @@ workspace, only once it is started again.
 Retrocore Desktop ([MachineSession.cs](../src/Retrocore.Desktop/MachineSession.cs)) shows one machine file at a time:
 the one it is given (`retrocore-desktop <file>`, the command its file association runs on Windows for a `.retrocore`
 file, as Windows reads a machine file's extension from its last dot; one that is not a machine file, as a library's
-`library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, else a new quick start of the Apple IIe;
+`library.retrocore`, is said and not opened; a disk, tape, cartridge or program starts in the machine it is for), else the one it showed last, or
+the last quick start that is free when another window has that one, else a new quick start of the Apple IIe;
 local data's `desktop.json` names it and the machines set aside. **Start Machine**, **New Machine** and `--machine`
 make a new recent quick start; the one left is set aside while its journal keeps anything, offered as the app starts
 with **Show It** and **Discard**. Nothing starts by itself: a plain launch opens the Machine view with the last
-machine set up, off, or the **Machine Library** when there is none; a file or `--machine` opens the Machine view with
+machine set up, off, or the **Machine Library** when there is none or another window has it; a file or `--machine` opens the Machine view with
 it off; `--start` starts it. Off, a setting is written into the file's options and the cards and media into its state, as the extension's off machine writes
 them. The **Machine Library** view has **New Machine** and **Open Machine File** in its header, then **Recent** (the machines
 opened last, quick starts and saved ones), **Starred** and **Saved** (each data folder's `Machines`, in a box of its own), each

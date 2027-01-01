@@ -204,13 +204,6 @@ IMPLIED = 15
 ;; See: <SlotPointer>, <ExpansionRomSlot>
 LOC1 = $01
 
-.scope Commands continued
-
-CommandCount = $17
-
-.endscope
-
-
 ;; The cursor's line on the screen, 0-23.
 ;;
 ;; It counts from the top of the screen, not of the window. <VerticalTabTo>, <CursorUp> and <LineFeed> change it, and
@@ -293,8 +286,6 @@ CursorCharacter = $07FB
 
 .endscope
 
-
-MnemonicBits = $A0C0
 
 ;; Swaps the two ROM banks: any access to $C028.
 ;; Also: ROMBANK (IICTRM89)

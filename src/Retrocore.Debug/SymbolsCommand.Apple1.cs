@@ -17,6 +17,7 @@ internal static partial class SymbolsCommand
         AssemblyResult basic = Apple1SdkModules.AssembleBasic(Apple1SdkModules.BasicPath(roms));
         SymbolFileWriter writer = new(folder, roms)
         {
+            HasLineComments = true,
             Keep = Apple1SdkModules.BasicNames,
             // The Monitor's vectors alone name its two handlers.
             Historical = [.. IndexedLocations(basic), "NMI_HANDLER", "IRQ_HANDLER"]

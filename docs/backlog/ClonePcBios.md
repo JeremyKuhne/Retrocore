@@ -1,6 +1,6 @@
 # Backlog: a BIOS of our own for the 286 clone
 
-Status: **the BIOS is built** and [the 286 clone](../IbmPcAt.md#the-286-clone) runs it. What is below under
+Status: **the BIOS and the disk shortcut are built** and [the 286 clone](../IbmPcAt.md#the-286-clone) has them. What is below under
 [What is left](#what-is-left) isn't.
 
 On 2026-12-31 Jeremy asked for the clone first, "then consider making our own BIOS. Our BIOS can be specific to and optimized
@@ -32,10 +32,14 @@ IBM's BIOS of November 15, 1985 ran beside it, as a program whose answers to som
 `RetrocoresBiosAnswersAsIbms` keeps the main ones of those. PC DOS 3.30 starts from a diskette and a fixed disk, with a
 CGA, an MDA, an EGA and a VGA, and formats a diskette. MS-DOS 5's Setup and Alley Cat start.
 
+## The shortcut
+
+Port `E0h` doesn't move data, as first thought of. It takes the time out of the drives while the BIOS's calls last, so the
+ROM has one way to read and write, by the chips, whether the shortcut is there or not. Nothing has to be settled for the
+debugger, which shows each instruction, and a program that drives the controllers itself isn't touched.
+
 ## What is left
 
-- **The emulator's shortcut**, as above. To settle in it: how a program or a user switches it off, and what the debugger
-  shows when a transfer takes no instructions. With it off, the ROM must do all that it does now, by the chips.
 - **Disks of any size** up to `INT 13h`'s limit, by an image's own cylinders and heads rather than IBM's table of types,
   whose largest is 117 MB.
 - **Diskettes of 720 KB and 1.44 MB**, if the board gets those drives.

@@ -1200,7 +1200,8 @@ fast it really goes. Sound plays only at 1x.
 **Disk speed** and **Tape speed** offer **Normal**, **Fast** and **Skip** for the
 installed drive kinds. Normal uses the chosen machine speed. Fast unthrottles
 the whole machine while the media is active, then returns to the chosen speed;
-it runs the same guest cycles, so timing-sensitive programs still work. Skip
+it runs the same guest cycles, so timing-sensitive programs still work (but on
+a 286 clone, whose BIOS's disk calls then take fewer). Skip
 skips supported operations and falls back to Fast without changing the selection.
 Both speeds default to Fast.
 The [media speed guide](../docs/Devices.md#media-speed) lists current support.

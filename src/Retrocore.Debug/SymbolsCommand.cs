@@ -22,7 +22,10 @@ internal static partial class SymbolsCommand
     [
         ("apple2", WriteApple2),
         ("apple1", WriteApple1),
-        ("osi", WriteOsi)
+        ("osi", WriteOsi),
+        ("spectrum", WriteSpectrum),
+        ("zx81", WriteZx81),
+        ("jupiterace", WriteJupiterAce)
     ];
 
     /// <summary>

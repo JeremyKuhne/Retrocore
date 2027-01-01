@@ -43,6 +43,9 @@ internal sealed partial class MainWindow : Window
     private readonly DesktopSettings _settings;
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
+
+    // Listens for another copy of the app that is asked for the machine this window has.
+    private readonly WindowCaller _caller;
     private readonly DockPanel _root = new();
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
@@ -282,6 +285,7 @@ internal sealed partial class MainWindow : Window
         _mediaButton.Click += (_, _) => ShowMediaLibrary();
         Closed += (_, _) =>
         {
+            _caller?.Dispose();
             _mediaLibrary?.Close();
             _explorer?.Close();
             _romLibrary?.Close();
@@ -382,8 +386,24 @@ internal sealed partial class MainWindow : Window
             _screen.ForgetPicture();
         };
 
+        // Called by another window, this one may be the active one already, and so is not activated.
+        _caller = new(() =>
+        {
+            ComeForward();
+            RefreshLibrary();
+        });
+
+        // Another window may have opened or closed a machine meanwhile.
+        Activated += (_, _) => RefreshLibrary();
+        void RefreshLibrary()
+        {
+            if (_pane.IsVisible && _view == PaneView.Library) { _machinePane.RefreshMachines(); }
+        }
+
+        _caller.Listen(session.ListensAs);
         session.Changed += (_, _) =>
         {
+            _caller.Listen(session.ListensAs);
             UpdateTitle();
             Refresh();
             FollowFrontPanel();

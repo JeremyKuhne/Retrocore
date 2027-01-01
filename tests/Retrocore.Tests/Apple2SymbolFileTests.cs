@@ -269,6 +269,20 @@ public sealed class Apple2SymbolFileTests
         // Its calls of its own routines and its operands from a table's start less an index have their names.
         second.Should().Contain("SwitchRomIn:").And.Contain(line => line.Contains("ChipIndex,X  ", StringComparison.Ordinal));
         second.Should().NotContain(line => line.Contains("jsr $", StringComparison.Ordinal));
+
+        // The memory card's test, which versions 3 and up have, is copied to RAM: it is listed at the address it runs at.
+        if (romVersion != "0")
+        {
+            second.Should().Contain(".logicalorg $2000").And.Contain("TestRegisters:").And.Contain(".logicalorg");
+            debug.Modules.SelectMany(module => module.AddressConstants).Should().NotContain(name => name.Name == "MemoryCardTest::Run");
+
+            // The IIc Plus's ROM test runs in page 0: its names are for its own operands, and not for the disk code's.
+            if (romVersion == "5")
+            {
+                second.Should().Contain("SumRom:").And.NotContain(line => line.Contains("SumRom),Y", StringComparison.Ordinal));
+                second.Should().Contain(line => line.Contains("BootCode,Y", StringComparison.Ordinal));
+            }
+        }
     }
 
     /// <summary>

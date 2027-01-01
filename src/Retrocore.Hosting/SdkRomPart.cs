@@ -36,8 +36,8 @@ internal static class SdkRomPart
     /// <param name="folder">The folder of the family's ROM sources.</param>
     /// <param name="source">The source, from that folder; its name without the extension is the part's.</param>
     /// <param name="versions">
-    ///  The versions that the ROM can be, the likeliest first. Each is built until one is the ROM, and the first stands for a
-    ///  user's source that builds another.
+    ///  The versions that the ROM can be, the likeliest first. Each is built until one is the ROM. A user's source that builds
+    ///  none of them exactly is built as the one with the most of its bytes.
     /// </param>
     /// <param name="assemble">Assembles a version of a source.</param>
     /// <param name="area">The memory area the ROM is in.</param>
@@ -70,22 +70,30 @@ internal static class SdkRomPart
         AssemblyResult Assemble(string path)
         {
             isUsers = false;
-            AssemblyResult? first = null;
+            AssemblyResult? nearest = null;
+            int most = -1;
             foreach (T version in versions)
             {
                 AssemblyResult result = assemble(path, version);
+                int same = Same(result.Sections[0].Bytes.Span, installed);
+                if (same > most) { (nearest, most) = (result, same); }
                 isInstalled = result.Sections[0].Bytes.Span.SequenceEqual(installed);
-                if (isInstalled)
-                {
-                    first = result;
-                    break;
-                }
-
-                first ??= result;
+                if (isInstalled) { break; }
             }
 
             isUsers = SdkFiles.IsUsers(path);
-            return first ?? throw new InvalidDataException($"{path} has no versions.");
+            return nearest ?? throw new InvalidDataException($"{path} has no versions.");
+        }
+
+        static int Same(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> others)
+        {
+            int count = 0;
+            for (int index = 0; index < Math.Min(bytes.Length, others.Length); index++)
+            {
+                if (bytes[index] == others[index]) { count++; }
+            }
+
+            return count;
         }
     }
 }

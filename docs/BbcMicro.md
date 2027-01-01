@@ -85,6 +85,19 @@ must hold them all; the cache's folder, lacking one, builds them all. A blank `r
 | DNFS 1.20 | `dnfs120.rom` |
 | SAA5050 | `saa5050` |
 
+### ROMs with symbols and no source
+
+The MOS, BASIC II and DNFS 1.20 each have a symbol file in [`Symbols`](../src/Retrocore.Machines.Acorn/Roms/Symbols),
+which the debugger and the editor use when the source isn't there.
+[The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how they work and where a source of your own goes:
+here it is `Mos.asm`, `BbcBasic.asm` or `Dnfs.asm` in `Sdk\Roms\Acorn` in Retrocore's data folder. The ROMs then come from
+dumps in `romDirectory`. `MosEquates.asm`, `MosEntries.asm` and `Saa5050.asm` stay: the project header includes the first
+two, the symbol files the first, and the character ROM is built from the third. The parts of DNFS that run in RAM, its Tube and
+NMI code, are listed at the addresses they run at. With a ROM that isn't one of these three, a source of your own is
+used only if it builds exactly that ROM, and the console says nothing when it doesn't.
+
+`Retrocore.Debug --symbols bbc <folder>` makes the files again after a change to a source.
+
 ## Debugging
 
 The Model B and Model A are in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts them with a

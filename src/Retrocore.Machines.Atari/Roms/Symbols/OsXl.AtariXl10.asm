@@ -1,0 +1,4660 @@
+; rom: $C000-$FFFF sha256=a904ce4b3aa61a0dd32f6bc2350fc3ffb8a98f4fb3c94d37c9dfaa346c62844a
+; data: $C000-$C00B
+; data: $C0E8-$C0F7
+; data: $C4FA-$C53C
+; data: $C8AE-$C8C5
+; data: $C961-$C96A
+; data: $C9DE-$C9E9
+; data: $CBEC-$CFFF
+; data: $D13A-$D290
+; data: $D44A-$D44F
+; data: $D545-$D553
+; data: $D6B3-$D726
+; data: $D789-$D7FF
+; data: $DE4D-$DE94
+; data: $DF66-$DFF5
+; data: $DFFE-$E40B
+; data: $E40F-$E41B
+; data: $E41F-$E42B
+; data: $E42F-$E43B
+; data: $E43F-$E44B
+; data: $E44F-$E44F
+; data: $E48F-$E4BF
+; data: $E72D-$E738
+; data: $E909-$E911
+; data: $E915-$E928
+; data: $E956-$E958
+; data: $E95C-$E975
+; data: $EAC6-$EACB
+; data: $EC16-$EC39
+; data: $EC40-$EC43
+; data: $EEC1-$EECC
+; data: $FA58-$FC0B
+; data: $FCD1-$FCD7
+; data: $FCDB-$FCE0
+; data: $FDA0-$FE91
+; data: $FEEC-$FFFF
+; runs: $D000-$D7FF at $5000
+; label: $D000 SELF_TEST_START
+; label: $D003 SELF_TEST_MEMORY_ENTRY
+; label: $D009 SELF_TEST_BEGIN
+; label: $D00C SELF_TEST_MENU
+; label: $D043 SELF_TEST_MENU_SETTLE
+; label: $D049 SELF_TEST_MENU_TOP
+; label: $D059 SELF_TEST_MENU_WAIT
+; label: $D075 SELF_TEST_RUN_ALL
+; label: $D07D SELF_TEST_RUN_MEMORY
+; label: $D080 SELF_TEST_RUN_AUDIO
+; label: $D083 SELF_TEST_RUN_KEYBOARD
+; label: $D086 SELF_TEST_SET_UP
+; label: $D09E SELF_TEST_SHOW_LIST
+; label: $D0D0 SELF_TEST_MENU_DLI
+; label: $D0D3 SELF_TEST_MENU_LINE
+; label: $D0E9 SELF_TEST_MENU_COLOUR
+; label: $D0FA SELF_TEST_MENU_FRAME
+; label: $D114 SELF_TEST_MENU_RELEASE
+; label: $D11F SELF_TEST_MENU_NEXT
+; label: $D12D SELF_TEST_MENU_IDLE
+; label: $D137 SELF_TEST_MENU_GO_ON
+; label: $D13A SELF_TEST_MENU_LIST
+; label: $D161 SELF_TEST_MENU_TITLE
+; label: $D171 SELF_TEST_MENU_CHOICES
+; label: $D1B1 SELF_TEST_MENU_HELP
+; label: $D1D1 SELF_TEST_MEMORY_LIST
+; label: $D1ED SELF_TEST_HELP_LIST
+; label: $D1F5 SELF_TEST_HELP
+; label: $D215 SELF_TEST_KEYBOARD_LIST
+; label: $D231 SELF_TEST_AUDIO_LIST
+; label: $D271 SELF_TEST_AUDIO_TITLE
+; label: $D291 SELF_TEST_MEMORY
+; label: $D2A9 SELF_TEST_MEMORY_PASS
+; label: $D2C2 SELF_TEST_MEMORY_ROM_1_BAD
+; label: $D2C4 SELF_TEST_MEMORY_ROM_1_SHOW
+; label: $D2C7 SELF_TEST_MEMORY_ROM_2
+; label: $D2E0 SELF_TEST_MEMORY_ROM_2_BAD
+; label: $D2E2 SELF_TEST_MEMORY_ROM_2_SHOW
+; label: $D2E5 SELF_TEST_MEMORY_RAM
+; label: $D2F7 SELF_TEST_MEMORY_BLOCK
+; label: $D318 SELF_TEST_MEMORY_SKIPPED
+; label: $D326 SELF_TEST_MEMORY_PAGE
+; label: $D328 SELF_TEST_MEMORY_PATTERN
+; label: $D32A SELF_TEST_MEMORY_WRITE
+; label: $D335 SELF_TEST_MEMORY_READ
+; label: $D34B SELF_TEST_MEMORY_BAD
+; label: $D356 SELF_TEST_MEMORY_SKIP
+; label: $D359 SELF_TEST_MEMORY_GOOD
+; label: $D35E SELF_TEST_MEMORY_NEXT
+; label: $D368 SELF_TEST_MEMORY_ADVANCE
+; label: $D37D SELF_TEST_MEMORY_DONE
+; label: $D388 SELF_TEST_MEMORY_RIGHT
+; label: $D38E SELF_TEST_FILL_ROM_1
+; label: $D399 SELF_TEST_FILL_ROM_2
+; label: $D3A4 SELF_TEST_SET_LIGHTS
+; label: $D3B1 SELF_TEST_WAIT_SECOND
+; label: $D3B5 SELF_TEST_WAIT_LONG
+; label: $D3B7 SELF_TEST_WAIT
+; label: $D3B9 SELF_TEST_WAIT_LINE
+; label: $D3C3 SELF_TEST_SET_MARK
+; label: $D3DA SELF_TEST_DLI
+; label: $D3FD SELF_TEST_DLI_CONSOLE
+; label: $D40C SELF_TEST_DLI_START
+; label: $D40E SELF_TEST_DLI_SHOW_START
+; label: $D41C SELF_TEST_DLI_SELECT
+; label: $D41E SELF_TEST_DLI_SHOW_SELECT
+; label: $D42C SELF_TEST_DLI_OPTION
+; label: $D42E SELF_TEST_DLI_SHOW_OPTION
+; label: $D443 SELF_TEST_DLI_QUIET
+; label: $D445 SELF_TEST_DLI_VOLUME
+; label: $D448 SELF_TEST_DLI_DONE
+; label: $D44A SELF_TEST_SKIPPED_BLOCKS
+; label: $D450 SELF_TEST_KEYBOARD
+; label: $D462 SELF_TEST_KEYBOARD_REDRAW
+; label: $D483 SELF_TEST_KEYBOARD_WAIT
+; label: $D491 SELF_TEST_KEYBOARD_SHOW
+; label: $D4A0 SELF_TEST_KEYBOARD_SHIFT
+; label: $D4B0 SELF_TEST_KEYBOARD_KEY
+; label: $D4D3 SELF_TEST_KEYBOARD_FIND
+; label: $D4DE SELF_TEST_KEYBOARD_SOUND
+; label: $D4F5 SELF_TEST_KEYBOARD_HELD
+; label: $D4F8 SELF_TEST_KEYBOARD_RELEASE
+; label: $D505 SELF_TEST_KEY_TONE
+; label: $D510 SELF_TEST_SILENCE
+; label: $D51F SELF_TEST_KEYBOARD_SPACE
+; label: $D527 SELF_TEST_KEYBOARD_BACK_SPACE
+; label: $D52F SELF_TEST_KEYBOARD_TAB
+; label: $D539 SELF_TEST_KEYBOARD_RETURN
+; label: $D545 SELF_TEST_AUTOMATIC_KEYS
+; label: $D554 SELF_TEST_AUDIO
+; label: $D559 SELF_TEST_AUDIO_AGAIN
+; label: $D55D SELF_TEST_AUDIO_VOICE
+; label: $D57A SELF_TEST_AUDIO_STAFF
+; label: $D596 SELF_TEST_AUDIO_CLEF
+; label: $D660 SELF_TEST_AUDIO_NEXT
+; label: $D663 SELF_TEST_AUDIO_DONE
+; label: $D669 SELF_TEST_PLAY_NOTE
+; label: $D682 SELF_TEST_DRAW_SHAPE
+; label: $D691 SELF_TEST_DRAW_SHAPE_ROW
+; label: $D6A7 SELF_TEST_NEXT_ROW
+; label: $D6B2 SELF_TEST_NEXT_ROW_DONE
+; label: $D6B3 SELF_TEST_NOTE_LENGTHS
+; label: $D6B9 SELF_TEST_NOTE_UP
+; label: $D6B9 SELF_TEST_SHAPES
+; label: $D6BF SELF_TEST_TAIL
+; label: $D6C5 SELF_TEST_CLEF_SHAPES
+; label: $D701 SELF_TEST_HEAD
+; label: $D707 SELF_TEST_STEM_DOWN
+; label: $D70D SELF_TEST_FLAT
+; label: $D713 SELF_TEST_CLEF_POSITIONS
+; label: $D727 SELF_TEST_FILL
+; label: $D73E SELF_TEST_FILL_LOOP
+; label: $D747 SELF_TEST_FILL_TEST
+; label: $D756 SELF_TEST_DRAW_TEXT
+; label: $D763 SELF_TEST_DRAW_TEXT_LOOP
+; label: $D770 SELF_TEST_SET_COLOURS
+; label: $D789 SELF_TEST_COLOUR_0
+; label: $D78D SELF_TEST_COLOUR_1
+; label: $D791 SELF_TEST_COLOUR_2
+; label: $D795 SELF_TEST_COLOUR_4
+; label: $D799 SELF_TEST_KEY_NAMES
+; label: $D7D9 SELF_TEST_RANGES
+; label: $D7D9 SELF_TEST_SCREEN_RANGE
+; label: $D7DD SELF_TEST_ROM_1_RANGE
+; label: $D7E1 SELF_TEST_ROM_2_RANGE
+; label: $D7E5 SELF_TEST_RULE_RANGE
+; label: $D7E9 SELF_TEST_TEXT_LENGTHS
+; label: $D7F3 SELF_TEST_TEXT_POSITIONS
+; equate: AUDC1
+; equate: AUDC2
+; equate: AUDC3
+; equate: AUDC4
+; equate: AUDCTL
+; equate: AUDF1
+; equate: AUDF2
+; equate: AUDF3
+; equate: AUDF4
+; equate: CHACTL
+; equate: CHBASE
+; equate: COLPF0
+; equate: COLPF1
+; equate: COLPF2
+; equate: COLPM0
+; equate: CONSOL
+; equate: DLISTH
+; equate: DLISTL
+; equate: DMACTL
+; equate: HPOSP0
+; equate: IRQEN
+; equate: IRQST
+; equate: KBCODE
+; equate: NMIEN
+; equate: NMIRES
+; equate: NMIST
+; equate: PACTL
+; equate: PAL
+; equate: PBCTL
+; equate: PENH
+; equate: PENV
+; equate: PORTA
+; equate: PORTB
+; equate: POT0
+; equate: POT4
+; equate: POTGO
+; equate: PRIOR
+; equate: SERIN
+; equate: SEROUT
+; equate: SETVBV_REV_A
+; equate: SKCTL
+; equate: SKREST
+; equate: SKSTAT
+; equate: TRIG0
+; equate: TRIG1
+; equate: TRIG3
+; equate: VCOUNT
+; equate: VSCROL
+; equate: WSYNC
+; location: ADRESS, APPMHI, ATACHR, ATRACT
+; location: BFENHI, BFENLO, BITMSK, BLIM
+; location: BOOTAD, BOOTQ, BOTSCR, BPTR
+; location: BRKKEY, BRKKY, BUFADR, BUFCNT
+; location: BUFRFL, BUFRHI, BUFRLO, BUFSTR
+; location: CART, CARTAD, CARTCK, CARTCS
+; location: CARTFG, CASBUF, CASFLG, CASINI
+; location: CASSBT, CAUX1, CAUX2, CBAUDH
+; location: CBAUDL, CCOMND, CDEVIC, CDTMA1
+; location: CDTMA2, CDTMF3, CDTMV1, CDTMV3
+; location: CH, CH1, CHACT, CHAR
+; location: CHBAS, CHKSNT, CHKSUM, CHLINK
+; location: CIOCHR, CIX, CKEY, COLAC
+; location: COLCRS, COLDST, COLINC, COLOR0
+; location: COLOR1, COLOR2, COLOR4, COLRSH
+; location: COUNTR, CRETRY, CRITIC, CRSINH
+; location: DAUX1, DAUX2, DBSECT, DBUFHI
+; location: DBUFLO, DBYTHI, DBYTLO, DCOMND
+; location: DDEVIC, DELTAC, DELTAR, DFLAGS
+; location: DIGRT, DINDEX, DMASAV, DMASK
+; location: DOSINI, DOSVEC, DRETRY, DRKMSK
+; location: DSCTLN, DSKTIM, DSPFLG, DSTAT
+; location: DSTATS, DTIMLO, DUNIT, DVSTAT
+; location: EEXP, ENDPT, ERRFLG, ESCFLG
+; location: ESIGN, FCHRFLG, FEOF, FILDAT
+; location: FILFLG, FINE, FKDEF, FLPTR
+; location: FPTR2, FR0, FR1, FR2
+; location: FRE, FREQ, FRX, FTYPE
+; location: GBYTEA, GINTLK, GPRIOR, HATABS
+; location: HELPFG, HIBYTE, HIUSED, HNDLOD
+; location: HOLD1, HOLD3, HOLD4, HOLDCH
+; location: ICAX1, ICAX1Z, ICAX2, ICAX2Z
+; location: ICAX3, ICAX4, ICBAH, ICBAHZ
+; location: ICBAL, ICBALZ, ICBLH, ICBLHZ
+; location: ICBLL, ICBLLZ, ICCOM, ICCOMT
+; location: ICCOMZ, ICDNOZ, ICHID, ICHIDZ
+; location: ICIDNO, ICPTH, ICPTHZ, ICPTL
+; location: ICPTLZ, ICSPRZ, ICSTAZ, INBUFF
+; location: INSDAT, INTEMP, INVFLG, JMPERS
+; location: KEYDEF, KEYDEL, KEYDIS, KEYREP
+; location: KRPDEL, LBPR2, LBUFF, LCOUNT
+; location: LMARGN, LNFLG, LOADAD, LOGCOL
+; location: LOGMAP, LPENH, LPENV, LTEMP
+; location: MEMLO, MEMTOP, NEWADR, NEWCOL
+; location: NEWROW, NGFLAG, NOCKSM, NOCLIK
+; location: NSIGN, OLDADR, OLDCHR, OLDCOL
+; location: OLDROW, PADDL0, PADDL4, PALNTS
+; location: PBPNT, PBUFSZ, PCOLR0, POKMSK
+; location: PRNBUF, PTIMOT, PTRIG0, PTRIG1
+; location: PTRIG4, PTRIG5, PUPBT1, PUPBT2
+; location: PUPBT3, RAMLO, RAMSIZ, RAMTOP
+; location: RECLEN, RECVDN, RELADR, RMARGN
+; location: ROWAC, ROWCRS, ROWINC, RTCLOK
+; location: RUNADR, SAVADR, SAVIO, SAVMSC
+; location: SCRFLG, SDLSTH, SDLSTL, SDMCTL
+; location: SHFAMT, SHFLOK, SOUNDR, SRTIMR
+; location: SSFLAG, SSKCTL, STACKP, STATUS
+; location: STICK0, STICK1, STICK2, STICK3
+; location: STRIG0, STRIG1, STRIG2, STRIG3
+; location: SUBTMP, SUPERF, SWPFLG, TABMAP
+; location: TEMP, TEMP1, TEMP2, TEMP3
+; location: TIMER1, TIMER2, TIMFLG, TINDEX
+; location: TMPCHR, TMPROW, TOADR, TRAMSZ
+; location: TSTAT, TXTCOL, TXTMSC, TXTROW
+; location: VBREAK, VDSLST, VIMIRQ, VINTER
+; location: VPRCED, VSERIN, VSFLAG, VVBLKD
+; location: VVBLKI, WARMST, WMODE, XMTDON
+; location: ZCHAIN, ZLOADA, ZTEMP1, ZTEMP3
+; location: ZTEMP4
+;; The names of the Atari XL's and XE's OS, $C000-$FFFF
+;;
+;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
+;; ROM comes from a file, or from a full source where there is one.
+
+OS_1200XL = 1
+XL = 1
+.include "../OsEquates.asm"
+
+;; the offset of a handler's OPEN routine's address, less 1, in its vector table
+HANDLER_OPEN = 0
+
+;; DRETRY's start: the whole command is tried twice
+SIO_DEVICE_RETRIES = 1
+
+;; the bit set in the byte commands' codes ($06-$07, $0A-$0B), clear in records'
+CIO_BINARY = 2
+
+;; what POKEY adds to a 1.79 MHz channel's divider
+SIO_POKEY_OFFSET = 7
+
+;; the input's changes timed for the baud rate: ten bits
+SIO_BAUD_EDGES = 10
+
+;; the divider's change for each line pair the ten bits take
+SIO_DIVIDER_STEP = 11
+
+;; CRETRY's start: the command frame is sent up to 14 times
+SIO_COMMAND_RETRIES = 13
+
+;; the first device-specific command: every command from here up calls SPECIAL
+CIO_FIRST_SPECIAL = 14
+
+;; the VCOUNT at which the vertical blank counts RTCLOK up
+SIO_VBLANK_LINE = 124
+
+;; no character: the key, or its combination with SHIFT or CTRL, is ignored
+KEYDEF_NONE = 128
+
+;; CTRL+3, which ends the input with an end-of-file status
+KEYDEF_END_OF_FILE = 133
+
+;; CTRL+F3, which turns the keys' click off and on (NOCLIK)
+KEYDEF_CLICK = 137
+
+;; F1, whose character is in FKDEF's table, with F2-F4 after it
+KEYDEF_F1 = 138
+
+;; the cursor's move to the top left, with three more after it
+KEYDEF_SUPER = 142
+
+;; the menu's frames without a choice (2 bytes)
+SELF_TEST_IDLE = $80
+
+;; $FF while every test runs in turn, with keys that press themselves
+SELF_TEST_ALL = $82
+
+;; ANTIC's jump to the start of the screen's display list (3 bytes)
+SELF_TEST_LIST_JUMP = $83
+
+;; the menu's choice, a bit for each line, in both nibbles so that ROL moves it
+SELF_TEST_CHOICE = $86
+
+;; the menu's lines still to colour, lowest bit first, then a 1 for the end
+SELF_TEST_LINES = $87
+
+;; nonzero while SELECT stays held
+SELF_TEST_SELECT_HELD = $88
+
+;; nonzero when the interrupt shows the console keys, in the keyboard test
+SELF_TEST_KEYS_SHOWN = $8A
+
+;; the sum of the bytes so far (2 bytes)
+CHECKSUM_SUM = $8B
+
+;; which half of its byte a block's mark is: $C0, or $0C; $FF for a bank's
+SELF_TEST_NIBBLE = $8D
+
+;; the block's or bank's mark's offset in <SELF_TEST_RAM_BAR>
+SELF_TEST_MARK = $8E
+
+;; the first page of the 1K block under test; revision 3, the blocks left
+SELF_TEST_BLOCK = $8F
+
+;; the page under test (2 bytes)
+SELF_TEST_POINTER = $90
+
+;; the pages of the block left to test
+SELF_TEST_PAGES = $92
+
+;; the byte the test expects next
+SELF_TEST_PATTERN = $93
+
+;; the next of <SELF_TEST_AUTOMATIC_KEYS>
+SELF_TEST_KEY = $94
+
+;; where the search for a key's name on the screen starts (2 bytes)
+SELF_TEST_KEY_POINTER = $95
+
+;; the voice playing, times 2
+SELF_TEST_VOICE = $97
+
+;; the note playing, 0 to 5
+SELF_TEST_NOTE = $98
+
+;; the offset in <SELF_TEST_CLEF_POSITIONS> of the clef's next piece
+SELF_TEST_CLEF_PLACE = $99
+
+;; the offset in <SELF_TEST_SHAPES> of the clef's next piece
+SELF_TEST_CLEF_SHAPE = $9A
+
+;; where a shape's next row goes (2 bytes)
+SELF_TEST_DOTS = $9B
+
+;; how many times to draw a shape's row
+SELF_TEST_REPEATS = $9D
+
+;; the next byte to add (2 bytes)
+CHECKSUM_POINTER = $9E
+
+;; the next byte to fill (2 bytes); also a text's characters left
+SELF_TEST_FILL_POINTER = $9E
+
+;; the address after the range's last byte (2 bytes)
+CHECKSUM_END = $A0
+
+;; the byte to stop filling at (2 bytes)
+SELF_TEST_FILL_END = $A0
+
+;; counts for the flash of the menu's choice, which bit 5 turns on
+SELF_TEST_FLASH = $A2
+
+;; a shape's rows left
+SELF_TEST_ROWS = $A3
+
+;; the lights' bits in PORTB, swapped for each block
+SELF_TEST_LIGHTS = $A4
+
+;; the bits `SELF_TEST_SET_LIGHTS` stores
+SELF_TEST_LIGHTS_NEW = $A5
+
+;; the shape the audio-visual test draws, in `SELF_TEST_STEP_NOTES`; revision 3
+SELF_TEST_STEP = $A6
+
+;; the bank under test, in `SELF_TEST_BANK_BITS`; revision 3
+SELF_TEST_BANK = $A9
+
+;; the next of <LOGO_RUNS> (2 bytes)
+LOGO_POINTER = $D0
+
+;; the row on the screen
+LOGO_ROW = $D2
+
+;; twice the rainbow's first colour's place, one less for each frame
+LOGO_COLOUR = $D4
+
+;; with X = S after the NMI handler's pushes, the interrupted code's P is here,X
+VBLANK_STACKED_P = $0104
+
+;; nonzero lets S:'s mode 0 have a text window, but nothing in the ROM sets it
+DISPLAY_SPLIT_TEXT = $0247
+
+;; the IRQ handler's jump vector, and its place for A while it tests for BRK
+IRQ_JUMP = $028C
+
+;; the record's control byte
+CASSETTE_CONTROL = $03FF
+
+;; $0400, where each boot sector or cassette record's data is read
+BOOT_BUFFER = $0400
+
+;; the record's data bytes
+CASSETTE_DATA = $0400
+
+;; where the first block holds the booted program's DOSINI
+BOOT_DOSINI = $0404
+
+;; a partial record's last byte, its count of data bytes
+CASSETTE_COUNT = $047F
+
+;; MEMLO's start-up value, the bottom of free memory before a boot moves it
+RESET_MEMLO = $0700
+
+;; the RAM test's first byte: the machine has at least 16K
+MEMORY_TEST_START = $2800
+
+;; the screen of every test, its first line of text
+SELF_TEST_SCREEN = $3000
+
+;; the voice's number, after "VOICE #"
+SELF_TEST_DIGIT = $300B
+
+;; S, which the interrupt shows for START
+SELF_TEST_START_NAME = $301C
+
+;; S, for SELECT
+SELF_TEST_SELECT_NAME = $301E
+
+;; O, for OPTION
+SELF_TEST_OPTION_NAME = $3020
+
+;; the first half of the ROM's bar (4 bytes)
+SELF_TEST_ROM_1_BAR = $3020
+
+;; where the search for a pressed key's name starts
+SELF_TEST_KEY_SEARCH = $3021
+
+;; the second half's (4 bytes)
+SELF_TEST_ROM_2_BAR = $3024
+
+;; the RAM's marks, half a byte for each 1K
+SELF_TEST_RAM_BAR = $3038
+
+;; TAB's two arrows
+SELF_TEST_TAB_NAME = $3052
+
+;; RETURN's two letters
+SELF_TEST_RETURN_NAME = $306D
+
+;; the first of the staff's five lines
+SELF_TEST_STAFF = $3150
+
+;; The self-test's start, SLFTSV's target: shows the menu.
+;; See: <SLFTSV>, `SELF_TEST`
+SELF_TEST_START = $5000
+
+;; The memory test's start, where a power-up that finds bad ROM or RAM comes.
+;; See: <COLD_START>
+SELF_TEST_MEMORY_ENTRY = $5003
+
+SELF_TEST_BEGIN = $5009
+
+SELF_TEST_MENU = $500C
+
+SELF_TEST_MENU_SETTLE = $5043
+
+SELF_TEST_MENU_TOP = $5049
+
+SELF_TEST_MENU_WAIT = $5059
+
+SELF_TEST_RUN_ALL = $5075
+
+SELF_TEST_RUN_MEMORY = $507D
+
+SELF_TEST_RUN_AUDIO = $5080
+
+SELF_TEST_RUN_KEYBOARD = $5083
+
+;; Sets up what every screen shares: the menu's first choice, the narrow screen, the interrupts, and the jump that ends
+;; each display list.
+;; Uses: A
+;; Keeps: X, Y
+SELF_TEST_SET_UP = $5086
+
+;; Clears the screen and shows a display list, with the tests' interrupt.
+;; In: X, Y = the display list, low byte and high byte; A = nonzero to show the console keys
+;; Uses: A, X, Y
+;; See: <SELF_TEST_DLI>
+SELF_TEST_SHOW_LIST = $509E
+
+;; The menu's display list interrupt, before each of its four lines: colours the line, flashing the choice.
+;;
+;; When all four are done, at the next frame's first line, it reads SELECT, which moves the choice down a line, and
+;; counts the frame towards running all the tests; then it goes on to colour the line.
+SELF_TEST_MENU_DLI = $50D0
+
+SELF_TEST_MENU_LINE = $50D3
+
+SELF_TEST_MENU_COLOUR = $50E9
+
+SELF_TEST_MENU_FRAME = $50FA
+
+SELF_TEST_MENU_RELEASE = $5114
+
+SELF_TEST_MENU_NEXT = $511F
+
+SELF_TEST_MENU_IDLE = $512D
+
+SELF_TEST_MENU_GO_ON = $5137
+
+;; The menu's display list. A line in colour 2 comes above and below the choices, whose four interrupts colour them.
+;; See: <SELF_TEST_MENU_DLI>
+SELF_TEST_MENU_LIST = $513A
+
+;; The menu's title.
+SELF_TEST_MENU_TITLE = $5161
+
+;; The menu's choices, in the order of SELF_TEST_CHOICE's bits.
+SELF_TEST_MENU_CHOICES = $5171
+
+;; The menu's line of help.
+SELF_TEST_MENU_HELP = $51B1
+
+;; The memory test's display list: the title, "ROM" and its bars, "RAM" and four rows of its blocks, the last always
+;; empty but in revision 3, which has the extra memory's there.
+SELF_TEST_MEMORY_LIST = $51D1
+
+;; The end of every test's display list: the tests' interrupt, the line of help, and the jump through zero page to the
+;; list's start.
+;; See: <SELF_TEST_DLI>
+SELF_TEST_HELP_LIST = $51ED
+
+;; The tests' line of help.
+SELF_TEST_HELP = $51F5
+
+;; The keyboard test's display list: the title, then the console keys and, except in revision 3, the function keys, and
+;; five rows of keys.
+SELF_TEST_KEYBOARD_LIST = $5215
+
+;; The audio-visual test's display list: the title, 43 rows of dots for the staff, and the voice's number.
+SELF_TEST_AUDIO_LIST = $5231
+
+;; The audio-visual test's title.
+SELF_TEST_AUDIO_TITLE = $5271
+
+;; The memory test: checks the ROM's two halves against their checksums and tests the RAM 1K at a time, showing each
+;; good or bad in its colour, for ever, or on to the audio-visual test when all the tests run.
+;;
+;; Each page of a block is filled with each of 256 patterns of rising bytes and read back; revision 3's test is in
+;; SelfTestBanks.asm. The blocks that hold zero page and the stack, the screen and the self-test's own ROM only wait and
+;; pass. A block once bad isn't tested again.
+SELF_TEST_MEMORY = $5291
+
+SELF_TEST_MEMORY_PASS = $52A9
+
+SELF_TEST_MEMORY_ROM_1_BAD = $52C2
+
+SELF_TEST_MEMORY_ROM_1_SHOW = $52C4
+
+SELF_TEST_MEMORY_ROM_2 = $52C7
+
+SELF_TEST_MEMORY_ROM_2_BAD = $52E0
+
+SELF_TEST_MEMORY_ROM_2_SHOW = $52E2
+
+SELF_TEST_MEMORY_RAM = $52E5
+
+SELF_TEST_MEMORY_BLOCK = $52F7
+
+SELF_TEST_MEMORY_SKIPPED = $5318
+
+SELF_TEST_MEMORY_PAGE = $5326
+
+SELF_TEST_MEMORY_PATTERN = $5328
+
+SELF_TEST_MEMORY_WRITE = $532A
+
+SELF_TEST_MEMORY_READ = $5335
+
+SELF_TEST_MEMORY_BAD = $534B
+
+SELF_TEST_MEMORY_SKIP = $5356
+
+SELF_TEST_MEMORY_GOOD = $5359
+
+SELF_TEST_MEMORY_NEXT = $535E
+
+SELF_TEST_MEMORY_ADVANCE = $5368
+
+SELF_TEST_MEMORY_DONE = $537D
+
+SELF_TEST_MEMORY_RIGHT = $5388
+
+;; Fills the bar of the ROM's first half with a mark.
+;; In: A = the mark
+;; Uses: A, X, Y
+SELF_TEST_FILL_ROM_1 = $538E
+
+;; Fills the bar of the ROM's second half with a mark.
+;; In: A = the mark
+;; Uses: A, X, Y
+SELF_TEST_FILL_ROM_2 = $5399
+
+;; Sets the 1200XL's two lights, each on when its bit is 0.
+;; In: A = PORTB_LED_1 and PORTB_LED_2, for each light that is off
+;; Uses: A
+SELF_TEST_SET_LIGHTS = $53A4
+
+;; Waits about a second.
+;; Uses: X, Y
+SELF_TEST_WAIT_SECOND = $53B1
+
+;; Waits about 2.4 seconds.
+;; Uses: X, Y
+SELF_TEST_WAIT_LONG = $53B5
+
+;; Waits 255 scan lines, X times.
+;; In: X = the count
+;; Uses: X, Y
+SELF_TEST_WAIT = $53B7
+
+SELF_TEST_WAIT_LINE = $53B9
+
+;; Sets the mark of the block under test.
+;; In: A = the mark, in both halves
+;; Uses: A, X
+SELF_TEST_SET_MARK = $53C3
+
+;; The tests' display list interrupt, above the line of help: colours it, goes back to the menu when HELP was pressed,
+;; and in the keyboard test shows START, SELECT and OPTION in inverse video while they are up, with a tone while one is
+;; held.
+SELF_TEST_DLI = $53DA
+
+SELF_TEST_DLI_CONSOLE = $53FD
+
+SELF_TEST_DLI_START = $540C
+
+SELF_TEST_DLI_SHOW_START = $540E
+
+SELF_TEST_DLI_SELECT = $541C
+
+SELF_TEST_DLI_SHOW_SELECT = $541E
+
+SELF_TEST_DLI_OPTION = $542C
+
+SELF_TEST_DLI_SHOW_OPTION = $542E
+
+SELF_TEST_DLI_QUIET = $5443
+
+SELF_TEST_DLI_VOLUME = $5445
+
+SELF_TEST_DLI_DONE = $5448
+
+;; The first pages of the blocks the memory test leaves alone: zero page and the stack's, the self-test's ROM's two, and
+;; the screen's.
+SELF_TEST_SKIPPED_BLOCKS = $544A
+
+;; The keyboard test: turns each key's name over, between normal and inverse video, while it is held, with a
+;; tone, for ever.
+;;
+;; When all the tests run it presses the keys of <SELF_TEST_AUTOMATIC_KEYS> itself, then goes on to the memory test.
+SELF_TEST_KEYBOARD = $5450
+
+SELF_TEST_KEYBOARD_REDRAW = $5462
+
+SELF_TEST_KEYBOARD_WAIT = $5483
+
+SELF_TEST_KEYBOARD_SHOW = $5491
+
+SELF_TEST_KEYBOARD_SHIFT = $54A0
+
+SELF_TEST_KEYBOARD_KEY = $54B0
+
+SELF_TEST_KEYBOARD_FIND = $54D3
+
+SELF_TEST_KEYBOARD_SOUND = $54DE
+
+SELF_TEST_KEYBOARD_HELD = $54F5
+
+SELF_TEST_KEYBOARD_RELEASE = $54F8
+
+;; Starts a pressed key's tone, on channel 1.
+;; Uses: A
+SELF_TEST_KEY_TONE = $5505
+
+;; Turns all four channels off.
+;; Uses: A
+SELF_TEST_SILENCE = $5510
+
+SELF_TEST_KEYBOARD_SPACE = $551F
+
+SELF_TEST_KEYBOARD_BACK_SPACE = $5527
+
+SELF_TEST_KEYBOARD_TAB = $552F
+
+SELF_TEST_KEYBOARD_RETURN = $5539
+
+;; The key codes the keyboard test presses by itself: "Copyright 1983 Atari" (1985 in revision 3), without the spaces,
+;; or on the 1200XL and 600XL "Michael Colburn".
+SELF_TEST_AUTOMATIC_KEYS = $5545
+
+;; The audio-visual test: draws a staff with a clef, then plays six notes, drawing each as it sounds, on each of the
+;; four voices in turn, for ever, or once when all the tests run.
+;;
+;; The notes are G, F, B flat, C, F and D; the fourth and fifth are half as long as the others.
+SELF_TEST_AUDIO = $5554
+
+SELF_TEST_AUDIO_AGAIN = $5559
+
+SELF_TEST_AUDIO_VOICE = $555D
+
+SELF_TEST_AUDIO_STAFF = $557A
+
+SELF_TEST_AUDIO_CLEF = $5596
+
+SELF_TEST_AUDIO_NEXT = $5660
+
+SELF_TEST_AUDIO_DONE = $5663
+
+;; Plays a note on the voice under test, for as long as <SELF_TEST_NOTE_LENGTHS> says.
+;; In: A = the note's divider
+;; Uses: A, X, Y
+SELF_TEST_PLAY_NOTE = $5669
+
+;; Draws a shape over what is on the screen: its first byte sixteen times, down the screen, then its other five below.
+;;
+;; The first byte is a note's stem or the clef's upright, or a blank to leave the rows as they are.
+;; In: A = the shape's offset in <SELF_TEST_SHAPES>, X, Y = where it goes, low byte and high byte
+;; Uses: A, X, Y
+SELF_TEST_DRAW_SHAPE = $5682
+
+SELF_TEST_DRAW_SHAPE_ROW = $5691
+
+;; Moves SELF_TEST_DOTS down a row.
+;; Uses: A
+SELF_TEST_NEXT_ROW = $56A7
+
+SELF_TEST_NEXT_ROW_DONE = $56B2
+
+;; The six notes' lengths, for <SELF_TEST_WAIT>.
+SELF_TEST_NOTE_LENGTHS = $56B3
+
+SELF_TEST_NOTE_UP = $56B9
+
+;; The shapes, six bytes each, for <SELF_TEST_DRAW_SHAPE>. This first one is a note with its stem up.
+SELF_TEST_SHAPES = $56B9
+
+;; The tail of a note half as long, at the foot of its stem.
+SELF_TEST_TAIL = $56BF
+
+;; The clef, in ten pieces, which <SELF_TEST_CLEF_POSITIONS> places.
+SELF_TEST_CLEF_SHAPES = $56C5
+
+;; The head of a note with its stem down.
+SELF_TEST_HEAD = $5701
+
+;; The stem of a note, down from its head.
+SELF_TEST_STEM_DOWN = $5707
+
+;; The flat sign.
+SELF_TEST_FLAT = $570D
+
+;; Where each of the clef's pieces goes on the screen.
+SELF_TEST_CLEF_POSITIONS = $5713
+
+;; Fills a range of the screen with a byte.
+;; In: A = the byte, X = the range's offset in <SELF_TEST_RANGES>
+;; Out: Y = 0
+;; Keeps: A, X
+SELF_TEST_FILL = $5727
+
+SELF_TEST_FILL_LOOP = $573E
+
+SELF_TEST_FILL_TEST = $5747
+
+;; Draws a text at its place on the screen.
+;; In: X = the text's number
+;; Uses: A, X, Y
+;; See: <SELF_TEST_TEXT_OFFSETS>
+SELF_TEST_DRAW_TEXT = $5756
+
+SELF_TEST_DRAW_TEXT_LOOP = $5763
+
+;; Sets a screen's colours.
+;; In: X = the screen: 0 the menu, 1 the memory test, 2 the audio-visual test, 3 the keyboard test
+;; Uses: A
+;; Keeps: X, Y
+SELF_TEST_SET_COLOURS = $5770
+
+;; COLOR0 for each of <SELF_TEST_SET_COLOURS>'s screens.
+SELF_TEST_COLOUR_0 = $5789
+
+;; COLOR1 for each screen.
+SELF_TEST_COLOUR_1 = $578D
+
+;; COLOR2 for each screen.
+SELF_TEST_COLOUR_2 = $5791
+
+;; COLOR4, the background, for each screen.
+SELF_TEST_COLOUR_4 = $5795
+
+;; Each key's name on the screen, by its key code, 0 for a code no key gives. RETURN's, TAB's and HELP's are never
+;; looked up, nor is BACK S's, but as DELETE in revision 3.
+SELF_TEST_KEY_NAMES = $5799
+
+;; The ranges <SELF_TEST_FILL> fills, each a first byte and the byte after the last. This first is the screen.
+SELF_TEST_RANGES = $57D9
+
+SELF_TEST_SCREEN_RANGE = $57D9
+
+;; The bar of the ROM's first half.
+SELF_TEST_ROM_1_RANGE = $57DD
+
+;; The bar of the ROM's second half.
+SELF_TEST_ROM_2_RANGE = $57E1
+
+;; The line above and below the menu's choices.
+SELF_TEST_RULE_RANGE = $57E5
+
+;; The lengths of the texts in <SELF_TEST_TEXT>, by number.
+SELF_TEST_TEXT_LENGTHS = $57E9
+
+;; The places of the texts in <SELF_TEST_TEXT>, by number, from the top of the screen.
+SELF_TEST_TEXT_POSITIONS = $57F3
+
+;; the first of the 256 bytes <CHECKSUM_CARTRIDGE> adds up
+CHECKSUM_CARTRIDGE_FIRST = $BFF0
+
+;; The checksum of the ROM's first half, which <CHECKSUM_ROM_1> compares: the 16-bit sum of the bytes of $C002-$CFFF,
+;; the self-test and the floating point package.
+ROM_1_CHECKSUM = $C000
+
+;; The first half's identity: the date (day, month and year, in BCD), an option byte, the part number (two letters and
+;; six BCD digits) and the revision, the build's VERSION.
+;; See: <ROM_2_IDENTITY>
+ROM_1_IDENTITY = $C002
+
+;; Sets up the interrupt hardware: enables the vertical blank NMI (and no display list interrupts), and notes whether a
+;; cartridge is in, for the vertical blank to watch.
+;;
+;; INTINV jumps here, at power-up and SYSTEM RESET. <CLEAR_HARDWARE> has set up the PIA already, but for the 1200XL,
+;; which does it here.
+;; Out: GINTLK = TRIG3, 1 with a cartridge in
+;; Uses: A
+;; Keeps: X, Y
+;; See: <INTINV>, <SYSTEM_VBLANK>
+INIT_INTERRUPTS = $C00C
+
+;; The 6502's NMI handler: a display list interrupt goes to VDSLST with nothing pushed; the vertical blank goes to
+;; VVBLKI with A, X and Y pushed and decimal mode clear.
+;;
+;; The XL's RESET key pulls the 6502's reset line, so there is no third cause as on the 400 and 800.
+;; Calls: VDSLST, VVBLKI
+;; See: <CPU_VECTORS>
+NMI_HANDLER = $C03C
+
+NMI_HANDLER_VBLANK = $C044
+
+;; The 6502's IRQ handler: clears decimal mode and jumps through VIMIRQ, normally to <IRQ_HANDLER>.
+;; Calls: VIMIRQ
+;; See: <CPU_VECTORS>
+IRQ_ENTRY = $C050
+
+;; The OS's IRQ handler, VIMIRQ's default: finds one pending interrupt, clears it, and jumps through its vector.
+;;
+;; Serial input ready comes first, as the most urgent. Then, except on the 1200XL, a device on the parallel bus that
+;; PDIMSK allows, to VPIRQ, which is entered with X pushed after A, so its handler pulls both. Then the other POKEY
+;; interrupts in <IRQ_SOURCE_BITS> from serial output needed down to BREAK, where serial output finished counts only
+;; while POKMSK enables it; a POKEY interrupt is cleared by writing IRQEN with its bit clear, then POKMSK again. Then
+;; the PIA's CA1 (the serial bus's proceed line, to VPRCED) and CB1 (its interrupt line, to VINTER), each cleared by
+;; reading its port. Last, a BRK goes to VBREAK. Each other vector is entered with the interrupted A on the stack, so
+;; its handler ends PLA, RTI; with nothing found, the handler returns at once. One interrupt is handled each time, so
+;; several pending ones each raise the IRQ again.
+;; Calls: VSERIN, VPIRQ (except on the 1200XL), VSEROR, VSEROC, VTIMR1, VTIMR2, VTIMR4, VKEYBD, BRKKY, VPRCED, VINTER,
+;; VBREAK
+;; See: <IRQ_ENTRY>, <IRQ_SOURCE_BITS>, <IRQ_SOURCE_VECTORS>
+IRQ_HANDLER = $C054
+
+IRQ_HANDLER_SCAN = $C069
+
+IRQ_HANDLER_LOOP = $C06D
+
+IRQ_HANDLER_TEST = $C078
+
+IRQ_HANDLER_NEXT = $C07D
+
+IRQ_HANDLER_FOUND = $C083
+
+IRQ_HANDLER_DISPATCH = $C096
+
+;; The BREAK key's handler: notes the key in BRKKEY and clears the start/stop flag, the cursor's inhibit flag and
+;; attract mode.
+;;
+;; It is BRKKY's default, which <IRQ_HANDLER> jumps through, leaving the interrupted A on the stack for this to pull.
+;; Out: BRKKEY = 0
+;; Uses: SSFLAG, CRSINH, ATRACT
+;; See: <IRQ_HANDLER>
+BREAK_KEY_HANDLER = $C0AB
+
+IRQ_HANDLER_PIA = $C0B9
+
+IRQ_HANDLER_PORT_B = $C0C6
+
+IRQ_HANDLER_BRK = $C0D1
+
+IRQ_HANDLER_RETURN = $C0E2
+
+;; Returns from an IRQ, pulling the A that the IRQ handler pushed: the default of VPRCED, VINTER, VBREAK, VTIMR1,
+;; VTIMR2 and VTIMR4.
+IGNORE_IRQ = $C0E6
+
+;; Returns from an NMI at once: VDSLST's default.
+IGNORE_NMI = $C0E7
+
+;; The POKEY interrupts the IRQ handler scans, by IRQST bit, from the last entry down; <IRQ_SOURCE_VECTORS> holds
+;; each one's vector.
+;;
+;; The scan starts at entry 6, since <IRQ_HANDLER> tests serial input ready first, so entry 7 is never read.
+;; See: <IRQ_HANDLER>, <IRQ_SOURCE_VECTORS>
+IRQ_SOURCE_BITS = $C0E8
+
+;; The page-two vector of each interrupt in <IRQ_SOURCE_BITS>, as an offset from VDSLST.
+;;
+;; BREAK goes through BRKKY, which points at <BREAK_KEY_HANDLER>.
+;; See: <IRQ_HANDLER>, <IRQ_SOURCE_BITS>
+IRQ_SOURCE_VECTORS = $C0F0
+
+;; Stops the machine, once a cartridge has gone in or come out with the power on: only RESET or the power gets out. The
+;; 1200XL and 600XL wait instead, about a fifth of a second with the vertical blank off, and start the machine again
+;; themselves.
+;; See: <SYSTEM_VBLANK>, <WARM_START>
+CARTRIDGE_CHANGED = $C0F8
+
+CARTRIDGE_CHANGED_DELAY = $C100
+
+;; The OS's vertical blank, VVBLKI's default, which SYSVBV jumps to: counts the clock, runs attract mode and the
+;; timers, copies the shadow registers to the hardware and back, repeats keys, and reads the controllers.
+;;
+;; Stage 1 always runs: RTCLOK counts up, ATRACT counts up each 256 frames, DRKMSK and COLRSH follow attract mode,
+;; and system timer 1 counts down, calling through CDTMA1 at zero. Stage 2 is skipped, straight to <EXIT_VBLANK>,
+;; during a critical section (CRITIC nonzero) or when the interrupted code had IRQs masked. It reads the light pen,
+;; writes the display list, DMA, priority, colour (with attract mode), character set and character control shadows
+;; to the hardware, counts system timer 2 (calling through CDTMA2) and timers 3-5 (clearing their
+;; flags), counts down the keyboard's debounce, auto-repeats a held key into CH, and reads the joysticks, the paddles
+;; and their triggers into their shadows. It ends through VVBLKD, whose default is <EXIT_VBLANK>.
+;;
+;; IRQs stay masked until the colours are about to be copied. A cartridge that has gone in or come out since the
+;; start-up, by TRIG3 and GINTLK, stops it at <CARTRIDGE_CHANGED>. A fine scroll in progress moves on a scan line.
+;; <NMI_HANDLER> enters with A, X and Y pushed, which <EXIT_VBLANK> pulls.
+;; Calls: CDTMA1, CDTMA2, VVBLKD
+;; See: <SYSVBV>, <XITVBV>, <SET_VBLANK_VECTOR>
+SYSTEM_VBLANK = $C109
+
+SYSTEM_VBLANK_ATTRACT = $C115
+
+SYSTEM_VBLANK_DIM = $C123
+
+SYSTEM_VBLANK_CRITICAL = $C131
+
+SYSTEM_VBLANK_SKIP = $C13D
+
+SYSTEM_VBLANK_STAGE_2 = $C140
+
+SYSTEM_VBLANK_COPY_COLOURS = $C17F
+
+SYSTEM_VBLANK_COLOURS = $C184
+
+SYSTEM_VBLANK_TIMERS = $C1A8
+
+SYSTEM_VBLANK_TIMER_LOOP = $C1AA
+
+SYSTEM_VBLANK_TIMER_NEXT = $C1BA
+
+SYSTEM_VBLANK_REPEAT = $C1CD
+
+SYSTEM_VBLANK_STOP_REPEAT = $C207
+
+SYSTEM_VBLANK_STICKS = $C20C
+
+SYSTEM_VBLANK_PADDLE_LOOP = $C238
+
+SYSTEM_VBLANK_TRIGGER_LOOP = $C24B
+
+;; Calls system timer 1's routine, through CDTMA1, when the timer reaches zero.
+;; See: <SYSTEM_VBLANK>
+CALL_TIMER_1 = $C268
+
+;; Calls system timer 2's routine, through CDTMA2, when the timer reaches zero.
+;; See: <SYSTEM_VBLANK>
+CALL_TIMER_2 = $C26B
+
+;; Counts a system timer down by one, unless it is already zero.
+;; In: X = the timer's offset from CDTMV1 (0, 2, 4, 6 or 8)
+;; Out: A = 0 when the timer reached zero on this call, $FF otherwise, zero = set when it reached zero
+;; Uses: Y
+;; Keeps: X
+;; See: <SYSTEM_VBLANK>
+COUNT_DOWN_TIMER = $C26E
+
+COUNT_DOWN_TIMER_LOW = $C27B
+
+COUNT_DOWN_TIMER_RUNNING = $C288
+
+;; Sets a system timer or a vertical blank vector, which SETVBV jumps to, so that no vertical blank sees half of it.
+;;
+;; It waits for the end of a scan line with WSYNC, then a few cycles more, past the point in the next line where ANTIC
+;; raises the vertical blank's NMI, before storing both bytes. Item n's word is at VIMIRQ + 2n. The
+;; NMIs stay on, so no vertical blank or display list interrupt is lost.
+;; In: A = the item: 1-5 for CDTMV1-CDTMV5, 6 for VVBLKI, 7 for VVBLKD, X = the value's high byte, Y = its low byte
+;; Out: X = A times two
+;; Uses: A, INTEMP
+;; Keeps: Y
+;; See: <SETVBV>, <SYSTEM_VBLANK>
+SET_VBLANK_VECTOR = $C28B
+
+SET_VBLANK_VECTOR_DELAY = $C295
+
+;; Ends the vertical blank, which XITVBV jumps to and VVBLKD's default: pulls the Y, X and A that the NMI handler
+;; pushed and returns from the interrupt.
+;; See: <XITVBV>, <SYSTEM_VBLANK>
+EXIT_VBLANK = $C2A3
+
+;; Initializes the disk handler, through DISKIV: sets the format timeout, DSKTIM, to 160 seconds, and the sector's size,
+;; DSCTLN, to 128 bytes.
+;; Out: A = 0
+;; Keeps: X, Y
+;; See: <DISK_HANDLER>
+DISK_INIT = $C2A9
+
+;; Runs a disk command, through DSKINV: completes the device control block for the drive and calls SIO.
+;;
+;; The caller sets DUNIT, DCOMND, the buffer (DBUFLO/DBUFHI) and the sector (DAUX1/DAUX2). The writes,
+;; with verify ('W') and without ('P'), send DSCTLN bytes, and every other command but a status ('S') receives as
+;; many. A status reads 4 bytes into DVSTAT, whatever the buffer, and keeps the drive's format timeout from it in
+;; DSKTIM. A format ('!') waits DSKTIM seconds, and afterwards DBYTLO/DBYTHI count the bytes of the list of bad sectors
+;; at the start of the buffer, the words before the $FFFF that ends it. Every other command waits 7 seconds.
+;; In: DUNIT = the drive (1-4), DCOMND = the command, DBUFLO/DBUFHI = the buffer, DAUX1/DAUX2 = the sector
+;; Out: Y = the status, also in DSTATS, negative = set on an error
+;; Uses: A, X, DDEVIC, DTIMLO, DBYTLO/DBYTHI, BUFADR, DVSTAT, DBUFLO/DBUFHI, DSKTIM
+;; Errors: Y = SIO's status: TIMOUT, DNACK, DERROR, FRMERR, OVRRUN, CHKERR or BRKABT
+;; See: <DISK_INIT>, <DSKINV>, <SIOV>
+DISK_HANDLER = $C2B9
+
+DISK_HANDLER_TIMEOUT = $C2CA
+
+DISK_HANDLER_SEND = $C2DA
+
+DISK_HANDLER_DIRECTION = $C2DC
+
+DISK_HANDLER_SIZE = $C2F0
+
+DISK_HANDLER_CALL = $C2F6
+
+DISK_HANDLER_STATUS = $C305
+
+DISK_HANDLER_FORMAT = $C316
+
+DISK_HANDLER_NEXT = $C322
+
+DISK_HANDLER_LOW = $C324
+
+DISK_HANDLER_DONE = $C33C
+
+;; Points BUFADR at the device control block's buffer.
+;; Out: BUFADR = DBUFLO/DBUFHI
+;; Uses: A
+;; Keeps: X, Y
+DISK_POINT_BUFFER = $C340
+
+;; The warm start, WARMSV, which the RESET key reaches: starts the OS again, keeping the program in memory.
+;;
+;; It becomes a cold start when a cartridge has come, gone or changed since the start-up, or when the last start-up
+;; didn't finish (COLDST). Otherwise WARMST = $FF tells the start-up, which <COLD_START_FLAG> shares, to keep the memory
+;; and what was booted.
+;; See: <COLD_START>, <WARMSV>, <CHECKSUM_CARTRIDGE>
+WARM_START = $C34B
+
+WARM_START_CHECK = $C35C
+
+;; The 6502's reset, from the power and the RESET key: a warm start when PUPBT1-PUPBT3 are as the last start-up left
+;; them, otherwise a cold start.
+;; See: <CPU_VECTORS>, <WARM_START>, <COLD_START>
+RESET = $C365
+
+;; The cold start, COLDSV, as when the power comes on: tests and clears the memory, checks the ROM, and starts
+;; everything afresh.
+;;
+;; The start-up tests and sizes the RAM; clears it and checks the ROM, or on a warm start clears only the OS's
+;; variables; notes the state of BASIC, except on the 1200XL; sets the margins, the auto-repeat, the vectors, HATABS and
+;; the OS's parts; goes to the self-test's memory test when the ROM or RAM is bad, on the 1200XL only with jumper J1;
+;; and starts the cartridge or BASIC, boots the cassette or the disk, and runs what it found: the cartridge or BASIC
+;; through CARTCS, or DOSVEC.
+;;
+;; The 1200XL's ROM test always fails at a power-up: PBCTL is still 0, as <CLEAR_HARDWARE> leaves it there, so PORTB is
+;; the direction register and the self-test's ROM, which the first checksum covers, doesn't come in. Without J1 nothing
+;; shows it.
+;; See: <WARM_START>, <COLDSV>, <TEST_MEMORY>, <INIT_OS>, <DISK_BOOT>, <CASSETTE_BOOT>
+COLD_START = $C37B
+
+COLD_START_FLAG = $C37D
+
+COLD_START_CLEAR_RAM = $C399
+
+COLD_START_CLEAR_ZEROS = $C3A3
+
+COLD_START_CLEAR_NEXT = $C3AD
+
+COLD_START_ROM_BAD = $C3D2
+
+COLD_START_ROM_TESTED = $C3D4
+
+COLD_START_WARM_CLEAR = $C3E3
+
+COLD_START_WARM_CLEAR_PAGES = $C3E6
+
+COLD_START_WARM_CLEAR_NEXT = $C3F0
+
+COLD_START_WARM_CLEAR_ZERO_PAGE = $C3F5
+
+COLD_START_SET_UP = $C3FA
+
+COLD_START_NTSC = $C420
+
+COLD_START_KEY_TIMES = $C426
+
+COLD_START_VECTORS = $C430
+
+COLD_START_HANDLERS = $C43E
+
+COLD_START_JUMPERS = $C45A
+
+COLD_START_CARTRIDGE = $C48A
+
+COLD_START_LEFT_CART = $C494
+
+COLD_START_OPEN_EDITOR = $C4A8
+
+COLD_START_DELAY = $C4C6
+
+COLD_START_DISK_BOOT = $C4D9
+
+COLD_START_FINISHED = $C4DF
+
+COLD_START_DOS = $C4F2
+
+INIT_LEFT_CART = $C4F5
+
+;; The handler table that start-up copies to <HATABS>: the printer, the cassette, the screen editor, the display
+;; and the keyboard.
+;;
+;; HATABS is cleared first, so the zero after these entries ends the table until DOS adds its own.
+;; See: <COLD_START>, <HATABS>
+DEFAULT_HANDLERS = $C4FA
+
+;; The message a failed boot prints.
+BOOT_ERROR_MESSAGE = $C509
+
+;; The screen editor's name, for the start-up's open of IOCB 0.
+EDITOR_NAME = $C514
+
+;; The defaults of page two's interrupt vectors and system timers, VDSLST-VVBLKD, which the start-up code copies there.
+;;
+;; The handlers that do nothing return at once: the display list interrupt's with an RTI, the IRQ sources' with a PLA
+;; and an RTI, since the IRQ handler pushed A before dispatching. The timers start stopped, at zero.
+;; See: <VDSLST>, <VVBLKD>
+DEFAULT_INTERRUPT_VECTORS = $C517
+
+;; Starts a diagnostic cartridge, or clears the hardware and turns the built-in BASIC on or off, neither on the 1200XL,
+;; and finds the size of the RAM.
+;;
+;; At power-up BASIC goes on unless OPTION is held; on a warm start it stays as BASICF has it. The test looks at one
+;; byte in every page from $2800 up, stopping at the first that doesn't hold what is written to it, and puts each byte
+;; back, so a warm start loses nothing.
+;; Out: TRAMSZ = the top of RAM, in pages
+;; Uses: A, X, Y, RAMLO
+;; See: <COLD_START>, <CLEAR_HARDWARE>
+TEST_MEMORY = $C53D
+
+TEST_MEMORY_BASIC = $C550
+
+TEST_MEMORY_SIZE = $C550
+
+TEST_MEMORY_LOOP = $C559
+
+TEST_MEMORY_DONE = $C56F
+
+;; Tells whether the cartridge's end is as it was, so that a warm start does not run a cartridge it has not started.
+;; Out: CARTCK = the sum of $BFF0-$C0EF, whose first 16 bytes are the cartridge's; zero = set if CARTCK was that
+;;   already
+;; Uses: A, X
+CHECKSUM_CARTRIDGE = $C570
+
+CHECKSUM_CARTRIDGE_LOOP = $C574
+
+;; Clears the custom chips' registers and sets up the PIA and POKEY; on the 1200XL <INIT_INTERRUPTS> sets up the PIA.
+;;
+;; Every register of GTIA, POKEY and ANTIC gets 0, and so does every address in the PIA's page but $D301, PORTB, whose
+;; bits hold the memory map. Port A becomes an input for the joysticks, and port B an output, with every bit 1. The
+;; cassette's motor is off and the serial bus's command line high. On the 1200XL the PIA gets 0 throughout, which makes
+;; both ports inputs.
+;; Uses: A, X
+;; Keeps: Y
+CLEAR_HARDWARE = $C581
+
+CLEAR_HARDWARE_LOOP = $C587
+
+CLEAR_HARDWARE_NEXT = $C593
+
+;; Sets the OS's variables, starts the handlers, CIO, SIO, the interrupts and, except on the 1200XL, the parallel bus's
+;; devices, and notes START held for a cassette boot.
+;;
+;; BRKKEY becomes $FF (BREAK not pressed), BRKKY points at the BREAK key's handler, RAMSIZ and MEMTOP at the top of RAM,
+;; and MEMLO at $0700. Each handler starts through the JMP at the end of its table of vectors: the screen editor, the
+;; display, the keyboard, the printer and the cassette.
+;; Out: CKEY = 1 when START is held, otherwise 0
+;; Uses: A, X, Y
+;; See: <COLD_START>, <CIOINV>, <SIOINV>, <INTINV>, <DISKIV>, `PARALLEL_INIT`
+INIT_OS = $C5AE
+
+INIT_OS_DONE = $C5F6
+
+;; Boots the disk at power-up, or calls the disk-booted program's initialization after SYSTEM RESET.
+;;
+;; When drive 1 answers a status command, the boot reads sector 1 into $0400 and goes on in <BOOT_LOAD>. An error
+;; reading sector 1, or from the initialization, prints "BOOT ERROR" and starts again from sector 1; one reading a
+;; later sector prints it and reads that sector again, for as long as it fails. After SYSTEM RESET, it calls DOSINI
+;; if a disk boot succeeded.
+;; Uses: A, X, Y
+;; See: <BOOT_LOAD>, <BOOTQ>, <DOSINI>
+DISK_BOOT = $C5F7
+
+DISK_BOOT_COLD = $C604
+
+DISK_BOOT_START = $C613
+
+;; Loads a boot from the disk or the cassette, block by block, and starts it.
+;;
+;; The first block's header gives the boot's flags (DFLAGS), its number of blocks (DBSECT), where it loads (BOOTAD)
+;; and its initialization (DOSINI). Each 128-byte block is copied from $0400 to its place; a cassette boot then reads
+;; the end of the file. The boot's code at BOOTAD+6 is called, and returns carry set on failure; then DOSINI is
+;; called, and BOOTQ gets bit 0.
+;;
+;; On a disk, a failed read is tried again and a failed initialization restarts the boot. On the cassette, a
+;; failure prints "BOOT ERROR" and returns (printing it twice when a block after the first fails).
+;; Out: BOOTQ = incremented on success
+;; Uses: A, X, Y, RAMLO
+;; See: <DISK_BOOT>, <CASSETTE_BOOT>, <DFLAGS>, <DBSECT>, <BOOTAD>, <DOSINI>
+BOOT_LOAD = $C627
+
+BOOT_LOAD_FAILED = $C62C
+
+DISK_BOOT_DONE = $C634
+
+BOOT_LOAD_HEADER = $C635
+
+BOOT_LOAD_HEADER_LOOP = $C637
+
+BOOT_LOAD_BLOCK = $C654
+
+BOOT_LOAD_COPY = $C656
+
+BOOT_LOAD_NEXT = $C673
+
+BOOT_LOAD_LAST = $C682
+
+BOOT_LOAD_INIT = $C68A
+
+;; Calls the boot's own code, 6 bytes into what it loaded, which returns carry set when the boot failed.
+;; Out: carry = set when the boot failed
+;; Uses: RAMLO
+;; See: <BOOTAD>
+CALL_BOOT_INIT = $C695
+
+;; Calls the disk-booted program's initialization through DOSINI.
+;; See: <DOSINI>
+CALL_DOSINI = $C6A7
+
+;; Prints "BOOT ERROR" on the screen editor.
+;; Out: Y = the status
+;; Uses: A, X
+;; See: <SHOW_MESSAGE>
+SHOW_BOOT_ERROR = $C6AA
+
+;; Prints a message, ending with an end of line, through IOCB 0, the screen editor.
+;; In: X = the message's address, low byte, Y = its high byte
+;; Out: Y = the status, negative = an error
+;; Uses: A, X
+;; See: <CIOV>
+SHOW_MESSAGE = $C6AE
+
+;; Reads a boot's next block into $0400: a cassette record when CASSBT is set, and otherwise sector DAUX1 from
+;; drive 1.
+;; Out: Y = the status, negative = an error
+;; Uses: A, X
+;; See: <RBLOKV>, <DSKINV>
+READ_BOOT_BLOCK = $C6C5
+
+READ_BOOT_BLOCK_DISK = $C6CD
+
+;; Boots the cassette at power-up when START was held, or calls the cassette-booted program's initialization after
+;; SYSTEM RESET.
+;;
+;; The boot opens the cassette for reading with short gaps between records and loads through <BOOT_LOAD>. Then,
+;; whether or not it succeeded, BOOTQ's bit 0 moves to bit 1 and DOSINI is copied to CASINI; a failure leaves BOOTQ 0.
+;; Uses: A, X, Y
+;; See: <BOOT_LOAD>, <CKEY>, <CASINI>, <BOOTQ>
+CASSETTE_BOOT = $C6DA
+
+CASSETTE_BOOT_COLD = $C6E7
+
+CASSETTE_BOOT_DONE = $C70B
+
+CASSETTE_BOOT_EXIT = $C70B
+
+;; Calls the cassette-booted program's initialization through CASINI.
+;; See: <CASINI>
+CALL_CASINI = $C70C
+
+;; Loads a relocatable file through GBYTEA, a routine that returns the next byte in A, or carry set at the end.
+;; In: LOADAD = where to load it, ZLOADA = where its zero-page variables go, GBYTEA = the byte routine
+;; Out: Y = SUCCES, RUNADR = where it runs, or 0 for nowhere; HIUSED = the address after its highest byte,
+;;   ZHIUSE = the one after its highest in zero page
+;; Uses: A, X, LCOUNT, RECLEN, HIBYTE, RELADR, NEWADR, LTEMP
+;; Errors: Y = LOAD_ENDED_EARLY, Y = LOAD_NO_ROOM
+LOAD_RELOCATABLE = $C70F
+
+LOAD_RELOCATABLE_CLEAR = $C711
+
+LOAD_RELOCATABLE_RECORD = $C719
+
+LOAD_RELOCATABLE_BYTE = $C747
+
+LOAD_RELOCATABLE_DONE = $C75E
+
+LOAD_END_RECORD = $C75F
+
+LOAD_END_RUN = $C78A
+
+LOAD_END_SUCCESS = $C790
+
+LOAD_END_DONE = $C792
+
+LOAD_END_NO_RUN = $C793
+
+;; Gets the file's next byte, through GBYTEA.
+;; Out: A = the byte, carry = set at the end of the file
+LOAD_GET_BYTE = $C799
+
+;; Runs the record type's routine for the byte in A, through RUNADR, which holds the run address only at the end.
+LOAD_CALL_ROUTINE = $C79C
+
+;; Takes a byte of a text record: its address first, low byte then high, then the bytes to store.
+;;
+;; With the address in, it relocates it into NEWADR, notes the address after the record's last byte in HIUSED or ZHIUSE
+;; when it is the highest yet, and gives up when that address, outside zero page, reaches
+;; MEMTOP.
+;; In: A = the byte, LCOUNT = its number in the record, HIBYTE = the record's type
+;; Uses: A, X, Y, LTEMP
+;; Errors: Y = LOAD_NO_ROOM, returning to <LOAD_RELOCATABLE>'s caller
+LOAD_TEXT = $C79F
+
+LOAD_TEXT_HIGH = $C7B0
+
+LOAD_TEXT_RELOCATE = $C7C3
+
+LOAD_TEXT_END = $C7D6
+
+LOAD_TEXT_HIGHEST = $C7EB
+
+LOAD_TEXT_NEW_HIGHEST = $C7FA
+
+LOAD_TEXT_CHECK_ROOM = $C803
+
+LOAD_TEXT_NO_ROOM = $C816
+
+LOAD_TEXT_DONE = $C81A
+
+LOAD_TEXT_STORE = $C81B
+
+;; Relocates a word: adds LOADAD to the word at an offset in the last text record.
+;; In: A = the offset
+;; Uses: A, Y, LTEMP
+LOAD_WORD_FIXUP = $C837
+
+LOAD_WORD_FIXUP_HIGH = $C854
+
+;; Relocates a low byte: adds the low byte of LOADAD, or of ZLOADA for types $04 and $05, to the byte at an offset in
+;; the last text record.
+;; In: A = the offset, HIBYTE = the record's type
+;; Uses: A, X, Y, LTEMP
+LOAD_LOW_FIXUP = $C85C
+
+LOAD_LOW_FIXUP_ADD = $C867
+
+;; Relocates a high byte, from a pair of bytes: the high byte's offset in the last text record, then the low byte that
+;; goes with it, which may carry when LOADAD is added.
+;; In: A = the byte, LCOUNT = its number in the record, HIBYTE = the high byte, between the pair's two
+;; Uses: A, Y, LTEMP, HIBYTE
+LOAD_HIGH_FIXUP = $C87F
+
+LOAD_HIGH_FIXUP_DONE = $C89B
+
+LOAD_HIGH_FIXUP_LOW = $C89C
+
+;; The routines for the bytes of each type of record, $00 to $0B; the loader handles $0B itself before it looks here.
+;; See: <LOAD_RELOCATABLE>
+LOAD_ROUTINES = $C8AE
+
+;; Starts the peripherals' handlers: at power-up, those the peripherals load in answer to the poll; on a warm start,
+;; those on the chain, up to the first with a bad checksum.
+;; Uses: A, X, Y, ZCHAIN, MEMLO, DDEVIC..DAUX2, TEMP1, TEMP2, TEMP3
+;; See: <COLD_START>, <HANDLER_ADD>
+HANDLER_INITIALIZE = $C8C6
+
+HANDLER_WARM_LOOP = $C8D2
+
+HANDLER_COLD = $C8EF
+
+HANDLER_POLL = $C8FB
+
+HANDLER_INITIALIZE_DONE = $C903
+
+HANDLER_POLL_ANSWERED = $C904
+
+HANDLER_POLL_REJECT = $C926
+
+HANDLER_POLL_SEND = $C928
+
+HANDLER_POLL_LOAD = $C92F
+
+;; Sends a poll on the serial bus.
+;; In: A, Y = the auxiliary bytes: 0 and 0 for the type 3 poll, and a device's letter and number for the type 4
+;; Out: Y = the status, negative when no peripheral answers; DVSTAT = the size, the bus ID and the revision
+;; Uses: A, X
+;; See: <SIOV>
+HANDLER_SEND_POLL = $C94B
+
+HANDLER_SEND_POLL_LOOP = $C94E
+
+;; The device control block for a poll, DDEVIC to DBYTHI.
+HANDLER_POLL_DCB = $C961
+
+;; Loads a peripheral's handler from the serial bus, in blocks of 128 bytes.
+;; In: A = the bus ID to load it from, DVSTAT+2 = where it goes (2 bytes), made even
+;; Out: Y = the status, RUNADR = where it runs, as <LOAD_RELOCATABLE> returns
+;; Uses: A, X, TEMP1, TEMP2, TEMP3, CASBUF
+;; See: <LOAD_RELOCATABLE>, <HANDLER_GET_BYTE>
+HANDLER_LOAD = $C96B
+
+HANDLER_LOAD_ADDRESS = $C985
+
+;; The loader's byte routine: gets the next byte of a peripheral's handler, reading a block when the buffer is empty.
+;; Out: A = the byte, carry = set when the block can't be read
+;; Uses: X, Y, TEMP1, TEMP3
+;; See: <GBYTEA>
+HANDLER_GET_BYTE = $C9A3
+
+HANDLER_GET_BYTE_BUFFERED = $C9AC
+
+HANDLER_GET_BYTE_BLOCK = $C9B4
+
+;; Reads a handler's next block into CASBUF.
+;; In: TEMP1 = the block's number, TEMP2 = the bus ID
+;; Out: Y = the status, negative = an error, TEMP1 = the next block's number
+;; Uses: A, X
+HANDLER_READ_BLOCK = $C9C0
+
+HANDLER_READ_BLOCK_LOOP = $C9C2
+
+;; The device control block to read a handler's block, DDEVIC to DAUX2.
+HANDLER_READ_DCB = $C9DE
+
+;; Adds up a handler's header, its first 18 bytes, for the checksum that the header keeps at $0F.
+;; In: ZCHAIN = the handler
+;; Out: A = the ones' complement of the sum with its last carry, 0 when the header is good; the zero flag as A
+;; Uses: Y
+;; Keeps: X
+;; See: <HANDLER_FIND>, <HANDLER_RESERVE>
+HANDLER_CHECKSUM = $C9EA
+
+HANDLER_CHECKSUM_LOOP = $C9EF
+
+;; Finds the handler on the chain that links to an address.
+;; In: A = the address's high byte, Y = its low byte; both 0 to find the last
+;; Out: ZCHAIN = the handler before it, or HANDLER_CHAIN; A, X = the address again; carry = clear
+;; Uses: A, X, Y, TEMP1, TEMP2
+;; Errors: carry = set when it isn't on the chain, or a handler's checksum is bad
+HANDLER_FIND = $C9F9
+
+HANDLER_FIND_LOOP = $CA07
+
+HANDLER_FIND_LINK = $CA1B
+
+HANDLER_FIND_FAILED = $CA23
+
+HANDLER_FIND_NEXT = $CA25
+
+;; Starts a handler already on the chain again, on a warm start, and adds its size to MEMLO.
+;;
+;; When the handler's start fails, <HANDLER_REMOVE> gets the address in DVSTAT+2, which a warm start doesn't set.
+;; In: ZCHAIN = the handler
+;; Out: carry = set when it failed
+;; See: <HANDLER_ADD>
+HANDLER_WARM_START = $CA30
+
+;; PHINIV: puts a handler that a program has loaded on the chain, and starts it.
+;; In: A = the handler's address's high byte, Y = its low byte, carry = set to add its size to MEMLO
+;; Out: carry = set when it failed; it is off the chain again only if <HANDLER_REMOVE> allows it
+;; See: <PHINIV>
+HANDLER_ADD_AT = $CA34
+
+;; Puts a handler at the end of the chain, starts it, and gives its header its checksum.
+;; In: DVSTAT+2 = the handler (2 bytes), carry = set to add its size to MEMLO, or clear to zero its size
+;; Out: carry = set when the chain is bad or the handler's initialization failed, after which it is off
+;;   the chain again only if <HANDLER_REMOVE> allows it
+;; Uses: A, X, Y, ZCHAIN, MEMLO, TEMP1, TEMP2
+;; Entry: HANDLER_START = starts the handler at ZCHAIN, with the carry pushed as this has it
+HANDLER_ADD = $CA3A
+
+HANDLER_START = $CA5C
+
+HANDLER_START_FAILED = $CA6A
+
+HANDLER_STARTED = $CA6D
+
+;; Adds a handler's size to MEMLO, and gives its header its checksum.
+;; In: ZCHAIN = the handler
+;; Out: carry = clear
+;; Uses: A, Y
+HANDLER_RESERVE = $CA79
+
+;; Calls a handler's initialization, the JMP in its table.
+;; In: ZCHAIN = the handler
+;; Out: carry = set when it failed
+;; Uses: A, X, Y, TEMP1
+HANDLER_CALL_INIT = $CA9C
+
+;; PENTV: adds a device's letter and its handler's table to HATABS.
+;; In: X = the letter, A = the table's address's high byte, Y = its low byte
+;; Out: carry = clear when it was added, with A as it was and Y = the letter
+;; Uses: X, Y
+;; Errors: carry = set with X = the offset of the address in the entry that has the letter already; carry = set,
+;;   Y = HANDLER_NAME_NO_ROOM when the table is full
+;; See: <PENTV>, <HATABS>
+HANDLER_NAME_ENTER = $CAAE
+
+HANDLER_NAME_FIND = $CAB4
+
+HANDLER_NAME_FREE = $CAC5
+
+HANDLER_NAME_EXISTS = $CAD7
+
+HANDLER_NAME_STORE = $CADD
+
+;; PHUNLV: takes a handler off the chain.
+;;
+;; Except during a cold start, only a handler whose size is 0 can go, as the memory of the others is below MEMLO.
+;; In: A = the handler's address's high byte, Y = its low byte
+;; Out: carry = set when it isn't on the chain, can't go or has a bad checksum
+;; Uses: A, X, Y, ZCHAIN, TEMP1, TEMP2
+;; See: <PHUNLV>
+HANDLER_REMOVE = $CAEB
+
+HANDLER_REMOVE_UNLINK = $CB0F
+
+HANDLER_REMOVE_REFUSED = $CB29
+
+HANDLER_REMOVE_FAILED = $CB2B
+
+;; Asks the serial bus, with the type 4 poll, for a device that HATABS doesn't have, and opens the IOCB for it when one
+;; answers, until its handler is loaded.
+;;
+;; The IOCB gets CIO_POLLED for its handler, <CIO_PUT_LOAD_HANDLER> for its PUT BYTE, the letter in ICAX3 and the bus ID
+;; to load the handler from in ICAX4.
+;; In: ICBALZ/ICBAHZ = the device's name, ICDNOZ = the device's number, ICIDNO = the IOCB's offset
+;; Out: Y = SUCCES
+;; Uses: A, X, DVSTAT
+;; Errors: Y = NONDEV when nothing answers
+;; See: <HANDLER_SEND_POLL>, <LOAD_OPEN_HANDLER>
+CIO_POLL_DEVICE = $CB2D
+
+CIO_POLL_DEVICE_ANSWERED = $CB3B
+
+;; Loads the handler that a type 4 poll found at OPEN, puts it on the chain, and opens the device with it.
+;;
+;; CIO comes here on an open IOCB's first use, when HNDLOD allows loading: <CIO_POLL_DEVICE> left the handler's serial
+;; bus address in ICAX4 and the device's letter in ICAX3.
+;; In: ICIDNO = the IOCB's offset, ICHIDZ..ICAX2Z = the IOCB
+;; Out: Y = the status, as an OPEN's
+;; Errors: Y = NONDEV when it doesn't load or start, or isn't then in HATABS
+;; See: <CIO_POLL_DEVICE>, <HANDLER_LOAD>, <HANDLER_ADD>
+LOAD_OPEN_HANDLER = $CB5A
+
+LOAD_OPEN_HANDLER_FAILED = $CB85
+
+;; Checks the first half of the ROM: $C002-$CFFF, the self-test, which must be in, and the floating point package.
+;; Out: carry = set when the checksum is wrong
+;; Uses: A, X, Y, CHECKSUM_SUM, CHECKSUM_POINTER, CHECKSUM_END
+;; See: <ROM_1_CHECKSUM>
+CHECKSUM_ROM_1 = $CB88
+
+CHECKSUM_ROM_1_LOOP = $CB8E
+
+CHECKSUM_COMPARE = $CB9B
+
+CHECKSUM_BAD = $CBA5
+
+;; Checks the second half of the ROM: $E000-$FFFF, but for its checksum.
+;; Out: carry = set when the checksum is wrong
+;; Uses: A, X, Y, CHECKSUM_SUM, CHECKSUM_POINTER, CHECKSUM_END
+;; See: <ROM_2_CHECKSUM>
+CHECKSUM_ROM_2 = $CBA7
+
+;; Adds the bytes of a range to the sum.
+;; In: X = the range's offset in <CHECKSUM_RANGES>
+;; Out: X = the next range's
+;; Uses: A, Y, CHECKSUM_SUM, CHECKSUM_POINTER, CHECKSUM_END
+CHECKSUM_RANGE = $CBBE
+
+CHECKSUM_RANGE_ADDRESSES = $CBC0
+
+CHECKSUM_RANGE_LOOP = $CBCE
+
+CHECKSUM_RANGE_NEXT = $CBD9
+
+CHECKSUM_RANGE_TEST = $CBDF
+
+;; The ranges <CHECKSUM_ROM_1> adds up, each a first byte and the byte after the last.
+CHECKSUM_RANGES = $CBEC
+
+;; The ranges <CHECKSUM_ROM_2> adds up. The second ends past $FFFF, at 0.
+CHECKSUM_ROM_2_RANGES = $CBF8
+
+;; The international character set. Each GLYPH's comment gives its ATASCII code.
+INTERNATIONAL_CHARACTER_SET = $CC00
+
+;; Reads a number from text, the OS User's Manual's ASCII to floating point conversion.
+;;
+;; Spaces before the number are skipped. The number is an optional sign, digits with at most one decimal point,
+;; and an optional exponent: E, an optional sign and one or two digits. AFP stops at the first character that can't
+;; continue the number. Only the first nine significant digits count; later ones are dropped, not rounded. An E that
+;; no exponent follows isn't part of the number.
+;;
+;; The manual doesn't say so, but CIX isn't restored when the text doesn't start a number: it's left past the characters
+;; tried. And when the exponent comes to zero once the dropped digits are counted (as in 1E0), CIX is left on the E,
+;; though the number is right.
+;; In: INBUFF = the text, CIX = the index in it of the number's first character, or of spaces before it
+;; Out: FR0 = the number, CIX = the index of the first character after the number, carry = clear
+;; Errors: carry = set if the text after the spaces doesn't start a number, or the number is too large
+;; Uses: A, X, Y, FRE, FRX, EEXP, NSIGN, ESIGN, FCHRFLG, DIGRT
+;; See: <FASC>, <IFP>
+AFP = $D800
+
+AFP_NEXT_CHARACTER = $D818
+
+AFP_FIRST_CHARACTER = $D81C
+
+AFP_EXTRA_DIGIT = $D837
+
+AFP_EXTRA_DONE = $D83E
+
+AFP_NOT_NUMBER = $D841
+
+AFP_NOT_DIGIT = $D842
+
+AFP_SIGN = $D856
+
+AFP_POINT = $D85A
+
+AFP_EXPONENT = $D863
+
+AFP_EXPONENT_DIGITS = $D86C
+
+AFP_EXPONENT_SIGN = $D88E
+
+AFP_ADD_EXPONENT = $D89B
+
+AFP_EXPONENT_SIGN_CHARACTER = $D8A3
+
+AFP_EXPONENT_AFTER_SIGN = $D8AD
+
+AFP_NO_EXPONENT = $D8B2
+
+AFP_END = $D8B6
+
+AFP_HALVE_EXPONENT = $D8C3
+
+AFP_SET_EXPONENT = $D8CE
+
+AFP_POSITIVE = $D8E4
+
+AFP_DONE = $D8E5
+
+;; Writes FR0 as text in LBUFF, the OS User's Manual's floating point to ASCII conversion.
+;;
+;; Numbers from 0.01 up to below 10^10 are written plainly (123.45, 0.05); others in E notation with a sign and two
+;; exponent digits (1.5E+12, 2.5E-05). Trailing zeros after the point, and the point when nothing follows it, are
+;; left out, except that E notation keeps a point and a zero after a single digit that was the first byte's tens
+;; digit, at an odd power of ten (2.0E-05, but 1E-06). A negative number starts with a minus sign, and zero is a
+;; single 0. The text can start just before LBUFF, at LBPR1 or LBPR2.
+;; In: FR0 = the number
+;; Out: INBUFF = the text's first character, its last character having bit 7 set (no end of line follows)
+;; Uses: A, X, Y, CIX, EEXP, ZTEMP4, LBPR1, LBPR2, LBUFF
+;; Keeps: FR0
+;; See: <AFP>
+FASC = $D8E6
+
+FASC_FRACTION = $D914
+
+FASC_ZERO = $D91A
+
+FASC_E_NOTATION = $D920
+
+FASC_NEXT_POWER = $D94C
+
+FASC_WRITE_EXPONENT = $D94F
+
+FASC_PLUS = $D969
+
+FASC_EXPONENT_SIGN = $D96B
+
+FASC_TENS = $D972
+
+FASC_UNITS = $D97A
+
+FASC_SKIP_ZERO = $D988
+
+FASC_SIGN = $D99C
+
+FASC_DONE = $D9A9
+
+;; Turns an unsigned 16-bit integer into a number, the OS User's Manual's integer to floating point conversion.
+;;
+;; The integer's bits are shifted, high bit first, into a BCD integer in FR0+1..FR0+3 that doubles at each bit.
+;; In: FR0/FR0+1 = the integer, 0-65535
+;; Out: FR0 = the number, carry = clear
+;; Uses: A, X, Y, FRE, ZTEMP4
+;; See: <FPI>, <AFP>
+IFP = $D9AA
+
+IFP_BIT = $D9B8
+
+IFP_DOUBLE = $D9BE
+
+;; Rounds a number to an unsigned 16-bit integer, the OS User's Manual's floating point to integer conversion.
+;;
+;; The digits before the point are gathered one by one into ZTEMP4, high byte first, and the first digit after them
+;; rounds. Two cases differ from the manual: 65535.5 up to below 65536 gives 0 without an error, since the
+;; rounding's carry is lost; and a number below 0.01 rounds by its first digit, so 0.005 gives 1.
+;; In: FR0 = the number
+;; Out: FR0/FR0+1 = the integer, carry = clear
+;; Errors: carry = set if the number is negative or 65536 or more
+;; Uses: A, X, Y, FR0, FRX, ZTEMP1, ZTEMP3, ZTEMP4
+;; See: <IFP>, <FASC>
+FPI = $D9D2
+
+FPI_DIGIT = $D9EA
+
+FPI_ROUND = $DA24
+
+FPI_RESULT = $DA38
+
+FPI_ERROR = $DA42
+
+;; Clears FR0, making it zero.
+;;
+;; It loads FR0's address and falls into <ZF1>.
+;; Out: FR0 = 0, A = 0, X = FR0+6, Y = 0, zero = set
+;; Keeps: carry
+;; See: <ZF1>
+ZFR0 = $DA44
+
+;; Clears the floating point number at X in zero page, making it zero.
+;; In: X = the number's address in zero page
+;; Out: the six bytes at X = 0, A = 0, X = past the number, Y = 0, zero = set
+;; Keeps: carry
+;; See: <ZFR0>, <FP_CLEAR_BYTES>
+ZF1 = $DA46
+
+;; Clears a run of bytes in zero page.
+;; In: X = the first byte's address, Y = how many bytes (1-256, 0 for 256)
+;; Out: the bytes = 0, A = 0, X = past the last byte, Y = 0, zero = set
+;; Keeps: carry
+FP_CLEAR_BYTES = $DA48
+
+FP_CLEAR_BYTES_LOOP = $DA4A
+
+;; Points INBUFF at LBUFF, where FASC writes its text.
+;; Out: INBUFF = LBUFF
+;; Uses: A
+;; Keeps: X, Y
+FP_SET_INBUFF_LBUFF = $DA51
+
+;; Doubles the 16-bit number in ZTEMP4, stored high byte first, for FPI.
+;; In: ZTEMP4 = the high byte, ZTEMP4+1 = the low byte
+;; Out: ZTEMP4 = doubled, carry = set when it overflowed
+;; Keeps: A, X, Y
+FP_DOUBLE_ZTEMP4 = $DA5A
+
+;; Subtracts FR1 from FR0.
+;;
+;; It turns FR1's sign over and falls into <FADD>.
+;; In: FR0 = the number to subtract from, FR1 = the number to subtract
+;; Out: FR0 = FR0 - FR1, carry = clear when the result is in range
+;; Errors: carry = set when the result is out of range (1E98 or more)
+;; Uses: A, X, Y, FR1, FRE, ZTEMP3, ZTEMP4
+;; See: <FADD>
+FSUB = $DA60
+
+;; Adds FR1 to FR0.
+;;
+;; The larger number goes to FR0 (the two swap when FR1's exponent is larger), and FR1's mantissa shifts right by
+;; the difference in exponents to line its digits up; when they differ by five or more, FR1 is too small to matter
+;; and FR0 is the result. Numbers of the same sign then add, a carry out shifting the sum a byte right; numbers of
+;; different signs subtract, a borrow meaning FR1 was larger, so the difference is negated and its sign turned over.
+;; <FP_NORMALIZE> then normalizes the result and checks its range. The digits shifted out of FR1 are dropped, not
+;; rounded.
+;; In: FR0, FR1 = the numbers to add
+;; Out: FR0 = FR0 + FR1, carry = clear when the result is in range
+;; Errors: carry = set when the result is out of range (1E98 or more)
+;; Uses: A, X, Y, FR1 (shifted, or swapped with FR0), FRE, ZTEMP3, ZTEMP4
+;; See: <FSUB>
+FADD = $DA66
+
+FADD_SWAP = $DA77
+
+FADD_ALIGN = $DA85
+
+FADD_ALIGNED = $DA8E
+
+FADD_ADD = $DA98
+
+FADD_NORMALIZE = $DAA4
+
+FADD_CARRY = $DAA7
+
+FADD_SUBTRACT = $DAB3
+
+FADD_SUBTRACT_LOOP = $DAB6
+
+FADD_NEGATE = $DAC5
+
+FADD_NEGATE_LOOP = $DACE
+
+;; Multiplies FR0 by FR1.
+;;
+;; The product builds up in the twelve bytes of FR0 and FRE, with FR0's mantissa in FRE: for each of its five bytes,
+;; from the last, FR1 is added as many times as the byte's low digit and ten times FR1 (in FR2) as many times as its
+;; high digit, then the twelve bytes shift a byte right, dropping the byte just used. <FP_NORMALIZE_FRE> then
+;; normalizes the product, dropping the digits beyond ten.
+;;
+;; An exponent that does not fit in seven bits is an error even when the product is tiny, so a product below about
+;; 1E-130 gives carry set rather than zero; one between that and 1E-98 becomes zero.
+;; In: FR0, FR1 = the numbers to multiply
+;; Out: FR0 = FR0 * FR1, carry = clear when the result is in range
+;; Errors: carry = set when the result is out of range
+;; Uses: A, X, Y, FR1 (its exponent byte cleared; on overflow only its sign bit), FR2, FRE, FRX, EEXP, NSIGN, ZTEMP1,
+;;   ZTEMP4
+;; See: <FDIV>
+FMUL = $DADB
+
+FMUL_BYTE = $DAF1
+
+FMUL_LOW_DIGIT = $DAF7
+
+FMUL_HIGH = $DB01
+
+FMUL_HIGH_DIGIT = $DB09
+
+FMUL_NEXT_BYTE = $DB13
+
+FMUL_DONE = $DB1A
+
+FMUL_ZERO = $DB21
+
+FMUL_OK = $DB24
+
+FMUL_ERROR = $DB26
+
+;; Divides FR0 by FR1.
+;;
+;; The dividend's mantissa goes to FRE and the quotient builds up in FR0, a byte at a time in FR0+5: ten times the
+;; divisor (in FR2) is subtracted from FRE until it borrows, counting the high digit, then the divisor itself,
+;; counting the low digit, each borrow added back. FR0 and FRE then shift a byte left together for the next byte.
+;; After six bytes <FP_NORMALIZE_FRE> normalizes the quotient, dropping the digits beyond ten.
+;;
+;; As in <FMUL>, an exponent that does not fit in seven bits is an error even when the quotient is tiny.
+;; In: FR0 = the dividend, FR1 = the divisor
+;; Out: FR0 = FR0 / FR1, carry = clear when the result is in range
+;; Errors: carry = set when FR1 is zero or the result is out of range
+;; Uses: A, X, Y, FR1 (its exponent byte cleared; on overflow only its sign bit), FR2, FRE, FRX, EEXP, NSIGN, ZTEMP1,
+;;   ZTEMP4
+;; See: <FMUL>
+FDIV = $DB28
+
+FDIV_NEXT_BYTE = $DB43
+
+FDIV_SHIFT = $DB45
+
+FDIV_HIGH_DIGIT = $DB4E
+
+FDIV_SUBTRACT_FR2 = $DB52
+
+FDIV_LOW = $DB65
+
+FDIV_LOW_DIGIT = $DB70
+
+FDIV_SUBTRACT_FR1 = $DB74
+
+FDIV_BYTE_DONE = $DB87
+
+;; Reads AFP's next character from INBUFF at CIX, as a digit's value when it is one.
+;; In: INBUFF = the text, CIX = the character's index
+;; Out: A = the digit's value (carry clear) or the character (carry set), CIX = Y = past the character
+;; Entry: FP_READ_CHARACTER_ADVANCE = only advances CIX, to Y + 1
+;; Keeps: X
+FP_READ_CHARACTER = $DB94
+
+FP_READ_CHARACTER_ADVANCE = $DB9D
+
+;; Skips the spaces in INBUFF at CIX.
+;; In: INBUFF = the text, CIX = where to start
+;; Out: Y, CIX = the first character that is not a space
+;; Uses: A
+;; Keeps: X
+FP_SKIP_SPACES = $DBA1
+
+FP_SKIP_SPACES_LOOP = $DBA5
+
+FP_SKIP_SPACES_DONE = $DBAC
+
+;; Tells whether the character in INBUFF at CIX is a digit.
+;; In: INBUFF = the text, CIX = the character's index
+;; Out: carry = clear for a digit, A = the digit's value (when a digit), Y = CIX
+;; Keeps: X
+FP_TEST_DIGIT = $DBAF
+
+;; Tells whether the text in INBUFF at CIX starts a number, for AFP.
+;;
+;; A number starts with a digit, a point and a digit, or a sign followed by either. When it does, CIX is put back;
+;; when it doesn't, CIX is left past the characters looked at.
+;; In: INBUFF = the text, CIX = where it starts
+;; Out: carry = clear when a number starts there, CIX = unchanged when it does
+;; Uses: A, Y
+;; Keeps: X
+FP_CHECK_NUMBER = $DBBB
+
+FP_CHECK_NUMBER_NO = $DBCF
+
+FP_CHECK_NUMBER_NOT_DIGIT = $DBD0
+
+FP_CHECK_NUMBER_SIGN = $DBD2
+
+FP_CHECK_NUMBER_POINT = $DBDB
+
+FP_CHECK_NUMBER_YES = $DBE2
+
+;; Shifts FR2's mantissa a digit left, for FR1 times ten in <FP_MUL_DIV_SETUP>.
+;; In: FR2 = the number
+;; Out: FR2+1..FR2+5 = shifted, a 0 coming in last, FRX = the digit shifted out in its low four bits
+;; Uses: X, Y
+;; Keeps: A
+FP_SHIFT_FR2_DIGIT = $DBE7
+
+;; Shifts FR0's mantissa a digit left.
+;; In: FR0 = the number
+;; Out: FR0+1..FR0+5 = shifted, a 0 coming in last, FRX = the digit shifted out in its low four bits
+;; Entry: FP_SHIFT_DIGIT = shifts the five bytes at X
+;; Uses: X, Y
+;; Keeps: A
+FP_SHIFT_FR0_DIGIT = $DBEB
+
+FP_SHIFT_DIGIT = $DBED
+
+FP_SHIFT_DIGIT_LOOP = $DBEF
+
+;; Normalizes FR0 and checks its range: every operation's result passes through here.
+;;
+;; It clears FRE's first byte and joins <FP_NORMALIZE_FRE>. FADD's results come here, with no digits beyond FR0.
+;; In: FR0 = the result
+;; Out: FR0 = normalized, or 0, carry = clear when in range
+;; Errors: carry = set when FR0 is 1E98 or more
+;; Entry: FP_NORMALIZE_FRE = normalizes FR0 with FRE's first byte as its next two digits
+;; Uses: A, X, Y, FRE
+FP_NORMALIZE = $DC00
+
+FP_NORMALIZE_FRE = $DC04
+
+FP_NORMALIZE_BYTE = $DC0A
+
+FP_NORMALIZE_SHIFT = $DC10
+
+FP_NORMALIZE_RANGE = $DC28
+
+FP_NORMALIZE_SMALL = $DC31
+
+FP_NORMALIZE_OK = $DC38
+
+;; Shifts FR0's mantissa right by whole bytes, raising its exponent to match.
+;; In: A = how many bytes (1-255)
+;; Out: FR0 = shifted, zeros coming in first, the bytes shifted out dropped
+;; Uses: A, X, Y, ZTEMP3, ZTEMP4
+;; See: <FP_SHIFT_FR1_RIGHT>
+FP_SHIFT_FR0_RIGHT = $DC3A
+
+;; Shifts FR1's mantissa right by whole bytes, raising its exponent to match, to line it up with FR0's in FADD.
+;; In: A = how many bytes (1-255)
+;; Out: FR1 = shifted, zeros coming in first, the bytes shifted out dropped
+;; Entry: FP_SHIFT_RIGHT = shifts the number at X in zero page
+;; Uses: A, X, Y, ZTEMP3, ZTEMP4
+FP_SHIFT_FR1_RIGHT = $DC3E
+
+FP_SHIFT_RIGHT = $DC40
+
+FP_SHIFT_RIGHT_LOOP = $DC46
+
+FP_SHIFT_RIGHT_BYTE = $DC48
+
+;; Shifts the twelve bytes of FR0 and FRE a byte right, for FMUL and FDIV.
+;; In: FR0, FRE = the product or quotient
+;; Out: FR0..FRE+5 = shifted, FR0 = 0, the last byte of FRE dropped
+;; Uses: A, X
+;; Keeps: Y
+FP_SHIFT_PRODUCT_RIGHT = $DC62
+
+FP_SHIFT_PRODUCT_RIGHT_LOOP = $DC64
+
+;; Writes FR0's ten digits to LBUFF as text, with a decimal point among them, for FASC.
+;;
+;; The digits are left unchanged: FASC trims and marks them afterwards. Once the point is written, ZTEMP4 counts on
+;; down from the point's character code, so it is never written again.
+;; In: FR0 = the number, A = how many mantissa bytes (digit pairs) come before the point (0-5)
+;; Out: LBUFF = the ten digits and the point, Y = 11, X = 5
+;; Uses: A, ZTEMP4
+;; See: <FP_FIND_LAST_DIGIT>
+FP_WRITE_DIGITS = $DC70
+
+FP_WRITE_DIGITS_LOOP = $DC76
+
+;; Writes the decimal point to LBUFF at Y when its time has come, for <FP_WRITE_DIGITS>.
+;; In: ZTEMP4 = 0 when the point is due, Y = where to write it
+;; Out: A = ZTEMP4, or the point when written, Y = past it when written
+;; Keeps: X
+FP_WRITE_POINT = $DC93
+
+FP_WRITE_POINT_DONE = $DC9C
+
+;; Writes a digit to LBUFF at Y as its character.
+;; In: A = the digit (0-9), Y = where to write it
+;; Out: Y = past it, A = the character
+;; Keeps: X
+FP_WRITE_DIGIT = $DC9D
+
+;; Writes a character to LBUFF at Y.
+;; In: A = the character, Y = where to write it
+;; Out: Y = past it
+;; Keeps: A, X
+FP_WRITE_CHARACTER = $DC9F
+
+;; Finds the last character of FASC's number in LBUFF, ignoring trailing zeros and a point with nothing after it.
+;;
+;; It looks back from index 10, the last of <FP_WRITE_DIGITS>' eleven characters. A point found first means every
+;; digit after it was a zero, and the digit before it is the last.
+;; In: LBUFF = the digits and point <FP_WRITE_DIGITS> wrote
+;; Out: X = the last character's index, A = that character
+;; Keeps: Y
+FP_FIND_LAST_DIGIT = $DCA4
+
+FP_FIND_LAST_DIGIT_LOOP = $DCA6
+
+FP_FIND_LAST_DIGIT_POINT = $DCB4
+
+FP_FIND_LAST_DIGIT_DONE = $DCB8
+
+;; Takes FR0's first digit off, shifting the rest up a digit, for FPI to read the integer part a digit at a time.
+;; In: FR0 = the number
+;; Out: A = the digit taken, FR0+1..FR0+5 = shifted a digit left
+;; Uses: X, Y, FRX
+;; See: <FP_SHIFT_FR0_DIGIT>
+FP_TAKE_FR0_DIGIT = $DCB9
+
+;; Moves INBUFF back a byte, for FASC to put a character before its text.
+;; In: INBUFF = the pointer
+;; Out: INBUFF = one less
+;; Uses: A
+;; Keeps: X, Y
+FP_DECREMENT_INBUFF = $DCC1
+
+;; Works out the sign of FMUL's or FDIV's result and strips FR1's.
+;; In: FR0, FR1 = the operands
+;; Out: NSIGN = the result's sign in bit 7, FR1 = without its sign, A = FR0's exponent without its sign
+;; Keeps: X, Y
+FP_MUL_DIV_SIGN = $DCCF
+
+;; Sets FMUL and FDIV up: the result's exponent, the operands' mantissas, and FR1 times ten.
+;;
+;; The mantissas become twelve-digit numbers in six bytes, their exponent bytes cleared, for the six-byte BCD
+;; additions and subtractions: FR0's goes to FRE, FR1's stays, and ten times it goes to FR2.
+;; In: A = the result's exponent without its sign, NSIGN = its sign, FR0, FR1 = the operands
+;; Out: EEXP = the result's exponent byte, FRE = FR0's mantissa, FR1 = its mantissa, FR2 = ten times FR1,
+;;   FR0 = 0, ZTEMP1 = 5
+;; Uses: A, X, Y, FRX
+FP_MUL_DIV_SETUP = $DCE0
+
+;; Adds FR1 to FR0 as six-byte BCD numbers, for FMUL.
+;; In: FR0, FR1 = the numbers
+;; Out: FR0 = FR0 + FR1
+;; Uses: A, X, Y, ZTEMP4
+FP_ADD_FR1_TO_FR0 = $DD01
+
+;; Adds FR2 to FR0 as six-byte BCD numbers, for FMUL.
+;; In: FR0, FR2 = the numbers
+;; Out: FR0 = FR0 + FR2
+;; Uses: A, X, Y, ZTEMP4
+FP_ADD_FR2_TO_FR0 = $DD05
+
+;; Adds FR1 to FRE as six-byte BCD numbers, for FDIV.
+;; In: FRE, FR1 = the numbers
+;; Out: FRE = FRE + FR1
+;; Entry: FP_ADD_FR1 = adds FR1 to the six bytes ending at X
+;; Uses: A, X, Y, ZTEMP4
+FP_ADD_FR1_TO_FRE = $DD09
+
+FP_ADD_FR1 = $DD0B
+
+;; Adds FR2 to FRE as six-byte BCD numbers, for FDIV.
+;;
+;; The addition runs in decimal mode, from the last byte to the first, and drops a carry out of the first.
+;; In: FRE, FR2 = the numbers
+;; Out: FRE = FRE + FR2
+;; Entry: FP_ADD_FR2 = adds FR2 to the six bytes ending at X, FP_ADD_NUMBERS = adds the six bytes ending at Y to
+;;   the six bytes ending at X
+;; Uses: A, X, Y, ZTEMP4
+FP_ADD_FR2_TO_FRE = $DD0F
+
+FP_ADD_FR2 = $DD11
+
+FP_ADD_NUMBERS = $DD13
+
+FP_ADD_NUMBERS_LOOP = $DD19
+
+;; Copies FR1 to FR2.
+;; Out: FR2 = FR1, Y = $FF
+;; Uses: A
+;; Keeps: X
+FP_COPY_FR1_TO_FR2 = $DD28
+
+FP_COPY_FR1_TO_FR2_LOOP = $DD2A
+
+;; Copies FR0 to FRE.
+;; Out: FRE = FR0, Y = $FF
+;; Uses: A
+;; Keeps: X
+FP_COPY_FR0_TO_FRE = $DD34
+
+FP_COPY_FR0_TO_FRE_LOOP = $DD36
+
+;; Evaluates a polynomial in FR0, from a table of coefficients highest power first.
+;;
+;; Works by Horner's rule, P(Z) = (...(A(n)*Z + A(n-1))*Z + ... + A(1))*Z + A(0), keeping Z in PLYARG and counting
+;; the coefficients in ESIGN. It also uses whatever <FMUL> and <FADD> use. The manual's calling sequence; with one
+;; coefficient it returns carry as it found it, and A = 0 counts as 256 coefficients.
+;; In: FR0 = Z, X = the table's address, low byte, Y = its high byte, A = the number of coefficients
+;; Out: FR0 = the polynomial's value, carry = set on overflow
+;; Uses: A, X, Y, FR1, ESIGN, FPTR2, FLPTR, PLYARG
+;; Errors: carry = set when a multiply or add is out of range
+;; See: <FLD0R>, <FMUL>, <FADD>, <EXP_COEFFICIENTS>, <LOG_COEFFICIENTS>, <ATN_COEFFICIENTS>
+PLYEVL = $DD40
+
+PLYEVL_LOOP = $DD5B
+
+PLYEVL_ADD = $DD6F
+
+PLYEVL_DONE = $DD88
+
+;; Loads FR0 from the floating point number at X/Y.
+;; In: X = the number's address, low byte, Y = its high byte
+;; Out: FR0 = the number, FLPTR = its address, Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; Entry: FLD0P = takes the address from FLPTR
+;; See: <FLD1R>, <FST0R>
+FLD0R = $DD89
+
+;; Loads FR0 from the floating point number FLPTR points to.
+;; In: FLPTR = the number's address
+;; Out: FR0 = the number, Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; See: <FLD0R>
+FLD0P = $DD8D
+
+FLD0P_LOOP = $DD8F
+
+;; Loads FR1 from the floating point number at X/Y.
+;; In: X = the number's address, low byte, Y = its high byte
+;; Out: FR1 = the number, FLPTR = its address, Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; Entry: FLD1P = takes the address from FLPTR
+;; See: <FLD0R>, <FMOVE>
+FLD1R = $DD98
+
+;; Loads FR1 from the floating point number FLPTR points to.
+;; In: FLPTR = the number's address
+;; Out: FR1 = the number, Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; See: <FLD1R>
+FLD1P = $DD9C
+
+FLD1P_LOOP = $DD9E
+
+;; Stores FR0 at X/Y.
+;; In: FR0 = the number, X = where it goes, low byte, Y = the high byte
+;; Out: FLPTR = the address, Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; Entry: FST0P = takes the address from FLPTR
+;; See: <FLD0R>
+FST0R = $DDA7
+
+;; Stores FR0 where FLPTR points.
+;; In: FR0 = the number, FLPTR = where it goes
+;; Out: Y = $FF, negative = set
+;; Uses: A
+;; Keeps: X, carry
+;; See: <FST0R>
+FST0P = $DDAB
+
+FST0P_LOOP = $DDAD
+
+;; Copies FR0 to FR1.
+;; In: FR0 = the number
+;; Out: FR1 = the number, X = $FF, negative = set
+;; Uses: A
+;; Keeps: Y, carry, FR0
+;; See: <FLD1R>
+FMOVE = $DDB6
+
+FMOVE_LOOP = $DDB8
+
+;; Raises e to the power in FR0.
+;;
+;; Multiplies by log10(e) and goes on into <EXP10>, as e^X = 10^(X * log10(e)).
+;; In: FR0 = the power, X
+;; Out: FR0 = e^X, carry = set on overflow
+;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
+;; Errors: carry = set when the result is out of range
+;; See: <EXP10>, <LOG>
+EXP = $DDC0
+
+;; Raises 10 to the power in FR0.
+;;
+;; Splits |X| into an integer I, which <FPI> rounds to the nearest, and a fraction F = |X| - I (from -0.5 to 0.5),
+;; or takes I = 0 and F = |X| when |X| is below 1. 10^F is the square of <EXP_COEFFICIENTS>' polynomial, which
+;; approximates 10^(F/2); 10^I is a number made with I/2 as its power of 100 and a mantissa of 1 or 10. A negative X
+;; then takes the reciprocal. It also uses whatever the arithmetic routines use.
+;;
+;; A result too large for the format, from X about 98 up, is reported as an overflow, and so is X from about -128
+;; down, whose power of 100 overflows. A result too small, from X about -99 to -127, comes back as 0 without an
+;; error, since the reciprocal is taken last; but from about -126 to -126.5 and -127 to -127.5, where 10^F * 10^I
+;; overflows unchecked, it comes back as a wrong number below 1 (-126.2 gives 0.631). FPI's failure isn't checked
+;; either: from 65536 up, a negative X can come back as a wrong, tiny number without an error (-65536 and -100000 do).
+;; In: FR0 = the power, X
+;; Out: FR0 = 10^X, carry = set on overflow
+;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
+;; Errors: carry = set when the result is out of range
+;; See: <EXP>, <LOG10>
+EXP10 = $DDCC
+
+EXP10_FRACTION = $DE03
+
+EXP10_MANTISSA = $DE20
+
+EXP10_CLEAR = $DE26
+
+EXP10_SIGN = $DE39
+
+EXP10_DONE = $DE4A
+
+EXP10_OVERFLOW = $DE4B
+
+;; The coefficients of 10^(F/2) for F from -0.5 to 1, highest power first, for <EXP10>, which squares the result.
+;; See: <EXP10>, <PLYEVL>
+EXP_COEFFICIENTS = $DE4D
+
+;; log10(e), 0.4342944819, which turns a power of e into a power of 10 and a common logarithm into a natural one.
+;; See: <EXP>, <LOG>
+FP_LOG10_E = $DE89
+
+;; 1.0, which <EXP10> divides to take a reciprocal.
+;; See: <EXP10>
+FP_ONE = $DE8F
+
+;; Gives (x - c) / (x + c), for x in FR0 and the constant c at X/Y.
+;;
+;; <LOG> uses it with sqrt(10). Atari BASIC's ATN uses it with the last of <ATN_COEFFICIENTS>, 0.9999999999, for
+;; about (x - 1) / (x + 1), which brings an arctangent's argument below 1, to go with <FP_PI_OVER_4>. The add's and
+;; subtract's errors are not checked.
+;; In: FR0 = x, X = c's address, low byte, Y = its high byte
+;; Out: FR0 = (x - c) / (x + c), carry = set when the divide is out of range
+;; Uses: A, X, Y, FR1, FPTR2, FLPTR, PLYARG, FPSCR
+;; See: <LOG>
+FP_DIFFERENCE_OVER_SUM = $DE95
+
+;; Takes the natural logarithm of FR0.
+;;
+;; Takes the common logarithm, as <LOG10> describes, and divides it by log10(e).
+;; In: FR0 = the number
+;; Out: FR0 = its natural logarithm, carry = set for a negative number, and on the XL for 0
+;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
+;; Errors: carry = set for a negative number, and on the XL for 0
+;; See: <LOG10>, <EXP>
+LOG = $DECD
+
+;; Takes the common (base 10) logarithm of FR0.
+;;
+;; Divides the number Z by 10^Y, the largest power of 10 not above it, leaving F from 1 to 10. With t = (F - sqrt(10))
+;; / (F + sqrt(10)), log10(F) = 0.5 + t * P(t^2), where P is <LOG_COEFFICIENTS>' polynomial, and log10(Z) = Y +
+;; log10(F). It also uses whatever the arithmetic routines use.
+;;
+;; As the manual says, zero is no error: it gives about -129.5. In the XL's OS it is an error. Unlike the manual, the
+;; code never reports an overflow; it returns carry clear for any number it takes, whatever the arithmetic reported.
+;; In: FR0 = the number
+;; Out: FR0 = its common logarithm, carry = set for a negative number, and on the XL for 0
+;; Uses: A, X, Y, FR1, DIGRT, FCHRFLG, ESIGN, FPTR2, FLPTR, PLYARG, FPSCR
+;; Errors: carry = set for a negative number, and on the XL for 0
+;; See: <LOG>, <EXP10>
+LOG10 = $DED1
+
+LOG_COMMON = $DED3
+
+LOG_FAILED = $DEDE
+
+LOG_SCALE = $DEE0
+
+LOG_ODD_POWER = $DEEF
+
+LOG_POWER_MANTISSA = $DEF3
+
+LOG_CLEAR = $DEF9
+
+LOG_POWER = $DF46
+
+LOG_ADD_POWER = $DF53
+
+LOG_DONE = $DF64
+
+;; sqrt(10), 3.16227766, the middle of <LOG10>'s range of F, 1 to 10.
+;; See: <LOG10>
+FP_SQRT10 = $DF66
+
+;; 0.5, log10(sqrt(10)), which <LOG10> adds to its polynomial's value.
+;; See: <LOG10>
+FP_HALF = $DF6C
+
+;; The coefficients of P, where log10(F) = 0.5 + t * P(t^2) and t = (F - sqrt(10)) / (F + sqrt(10)), for F from 1 to
+;; 10, highest power first.
+;; See: <LOG10>, <PLYEVL>
+LOG_COEFFICIENTS = $DF72
+
+;; The coefficients of P, where atan(x) = x * P(x^2) for x from -1 to 1, highest power first.
+;;
+;; The package never reads them; Atari BASIC reads them by address for its ATN. The last is 0.9999999999, as in
+;; <EXP_COEFFICIENTS>, and BASIC also uses it as the c of <FP_DIFFERENCE_OVER_SUM>, so an argument beyond 1 is
+;; brought below it with (x - c) / (x + c), adding <FP_PI_OVER_4>.
+;; See: <PLYEVL>, <FP_PI_OVER_4>, <FP_DIFFERENCE_OVER_SUM>
+ATN_COEFFICIENTS = $DFAE
+
+;; pi/4, 0.7853981634, atan(1), for an arctangent of an argument beyond 1; the package never reads it.
+;; See: <ATN_COEFFICIENTS>
+FP_PI_OVER_4 = $DFF0
+
+;; The start of the logarithm of a positive number, moved here to make room for the test for 0.
+;; See: <LOG_COMMON>
+LOG_POSITIVE = $DFF6
+
+;; The character set, whose page the editor's open stores in CHBAS. Each GLYPH's comment gives its ATASCII code.
+DISPLAY_CHARACTER_SET = $E000
+
+;; The screen editor's (E:) vector table, which HATABS lists for E:.
+;;
+;; Its GET BYTE reads a logical line from the keyboard, echoing it; its PUT BYTE writes through the display; and its
+;; SPECIAL does nothing, so CIO returns FNCNOT for it. Its CLOSE turns fine scrolling off, but not in the 1200XL's
+;; revision 10. The start-up code calls the initialization through EDITRV+HANDLER_INIT, as it does every handler's.
+;; See: <HATABS>, <EDITOR_INIT>
+EDITRV = $E400
+
+;; The display handler's (S:) vector table, which HATABS lists for S:.
+;;
+;; OPEN sets up a graphics mode from ICAX1 and ICAX2, GET BYTE and PUT BYTE read and plot at the cursor, and SPECIAL
+;; runs DRAWTO ($11) and FILL ($12). It shares the screen editor's initialization and CLOSE.
+;; See: <HATABS>, <SCREEN_SPECIAL>
+SCRENV = $E410
+
+;; The keyboard handler's (K:) vector table, which HATABS lists for K:.
+;;
+;; Only GET BYTE does anything: OPEN, CLOSE and STATUS share the screen editor's routine, which returns the display
+;; handler's status, and PUT BYTE and SPECIAL return at once, so CIO reports FNCNOT for them.
+;; See: <HATABS>, <KEYBOARD_GET>
+KEYBDV = $E420
+
+;; The printer handler's (P:) vector table, which HATABS lists for P:.
+;;
+;; GET BYTE and SPECIAL return at once, so CIO reports FNCNOT for them.
+;; See: <HATABS>, <PRINTER_INIT>
+PRINTV = $E430
+
+;; The cassette handler's (C:) vector table, which HATABS lists for C:.
+;;
+;; SPECIAL returns at once, so CIO reports FNCNOT for it.
+;; See: <HATABS>, <CASSETTE_INIT>
+CASETV = $E440
+
+;; Initializes the disk handler (an OS-internal vector).
+;; See: <DISK_INIT>
+DISKIV = $E450
+
+;; Reads or writes a disk sector, or gets a drive's status, as the device control block says.
+;; See: <DISK_HANDLER>, <DDEVIC>
+DSKINV = $E453
+
+;; CIO's entry: carries out the command in the IOCB that X selects.
+;; See: <CIO_MAIN>
+CIOV = $E456
+
+;; SIO's entry: carries out the serial bus operation the device control block describes, or a parallel device's, except
+;; on the 1200XL.
+;; See: `PARALLEL_SIO_ENTRY`, <SIO_MAIN>, <DDEVIC>
+SIOV = $E459
+
+;; Sets a system timer, or the vertical blank vectors, so that no vertical blank sees half of the value.
+;; See: <SET_VBLANK_VECTOR>
+SETVBV = $E45C
+
+;; The vertical blank's first stage, which VVBLKI points to by default; a program's own VVBLKI routine jumps here when
+;; it is done.
+;; See: <SYSTEM_VBLANK>, <VVBLKI>
+SYSVBV = $E45F
+
+;; The vertical blank's exit, which VVBLKD points to by default; a program's own VVBLKD routine jumps here when it is
+;; done.
+;; See: <EXIT_VBLANK>, <VVBLKD>
+XITVBV = $E462
+
+;; Initializes SIO (an OS-internal vector).
+;; See: <SIO_INIT>
+SIOINV = $E465
+
+;; Enables POKEY's serial output interrupts to send (an OS-internal vector).
+;; See: <SIO_SEND_ENABLE>
+SENDEV = $E468
+
+;; Turns on the vertical blank's NMI and notes whether a cartridge is in (an OS-internal vector).
+;; See: <INIT_INTERRUPTS>
+INTINV = $E46B
+
+;; Initializes CIO, marking every IOCB closed (an OS-internal vector).
+;; See: <CIO_INIT>
+CIOINV = $E46E
+
+;; What the machine does with nothing to run: the self-test, or the 1200XL's logo, where the 400 and 800 had the
+;; blackboard mode.
+;; See: <POWER_UP_DISPLAY>, <DOSVEC>
+BLKBDV = $E471
+
+;; The warm start, as SYSTEM RESET does.
+;; See: <WARM_START>
+WARMSV = $E474
+
+;; The cold start, as at power-up, which programs jump to to start the machine again.
+;; See: <COLD_START>
+COLDSV = $E477
+
+;; Reads a block from the cassette (an OS-internal vector).
+;; See: <CASSETTE_READ_BLOCK>
+RBLOKV = $E47A
+
+;; Opens the cassette for reading (an OS-internal vector), as the cassette boot does.
+;; See: <CASSETTE_OPEN_READ>
+CSOPIV = $E47D
+
+;; Starts what the machine shows with nothing to run, the self-test, or on the 1200XL its logo. DOSVEC points at the
+;; routine itself.
+;; See: <POWER_UP_DISPLAY>
+PUPDIV = $E480
+
+;; Starts the self-test, with its ROM already at $5000, as `SELF_TEST` or the 1200XL's `SHOW_LOGO` leaves it.
+;; See: <SELF_TEST_START>
+SLFTSV = $E483
+
+;; Adds a device's letter and its handler's table to HATABS.
+;; See: <HANDLER_NAME_ENTER>
+PENTV = $E486
+
+;; Takes a loaded handler off the chain.
+;; See: <HANDLER_REMOVE>
+PHUNLV = $E489
+
+;; Puts a loaded handler on the chain, and starts it.
+;; See: <HANDLER_ADD_AT>
+PHINIV = $E48C
+
+;; Initializes CIO: marks all eight IOCBs closed, with their put-byte vectors at <CIO_PUT_NOT_OPEN>.
+;; Uses: A, X
+;; See: <CIOINV>
+CIO_INIT = $E4C1
+
+CIO_INIT_LOOP = $E4C3
+
+;; A closed IOCB's put-byte routine, which ICPTL/ICPTH point to (less 1): it fails with NOTOPN.
+;; Out: Y = NOTOPN
+CIO_PUT_NOT_OPEN = $E4DC
+
+;; Carries out the command in an IOCB: CIOV's routine.
+;;
+;; It copies the IOCB to the zero-page IOCB, dispatches on the command through <CIO_COMMAND_OFFSETS>, and copies the
+;; zero-page IOCB back, with the buffer address as it was and the buffer length set to the number of bytes moved.
+;; Commands below COPN fail with NVALID, and those from <CIO_FIRST_SPECIAL> up go to the handler's SPECIAL routine.
+;; GET and PUT with a buffer length of 0 move the single byte in A.
+;; In: A = the byte for a single-byte PUT, X = the IOCB's number times 16, ICCOM,X.. = the IOCB
+;; Out: A = the byte from a single-byte GET, Y = the status, negative = set on error
+;; Uses: ICHIDZ..ICAX2Z, ICCOMT, ICSPRZ, ICIDNO, CIOCHR
+;; Keeps: X
+;; Errors: Y = BADIOC for an invalid IOCB number, NVALID, PRVOPN, NONDEV, NOTOPN, WRONLY, RDONLY, TRNRCD, or the
+;;   handler's status
+;; See: <CIOV>, <ICHID>, <HATABS>
+CIO_MAIN = $E4DF
+
+CIO_BAD_IOCB = $E4EC
+
+CIO_MAIN_COPY = $E4F1
+
+CIO_MAIN_COPY_LOOP = $E4F3
+
+CIO_NO_DEVICE = $E510
+
+CIO_MAIN_FAILED = $E512
+
+CIO_LOAD_HANDLER = $E515
+
+CIO_MAIN_COMMAND = $E51A
+
+CIO_MAIN_DISPATCH = $E529
+
+;; Opens the IOCB: finds the device named in the buffer, calls its handler's OPEN, and sets the put-byte vector.
+;;
+;; The IOCB counts as open even when the handler's OPEN fails, so it must still be closed.
+;; In: ICBALZ/ICBAHZ = the device's name, such as "D1:FILE", ICAX1Z/ICAX2Z = the handler's open options
+;; Errors: Y = PRVOPN when the IOCB is already open, NONDEV when HATABS has no such device and none answers
+;;   the poll, or the handler's status
+;; Entry: CIO_OPEN_FAIL = returns the status in Y, for the other commands' checks too
+CIO_OPEN = $E53F
+
+CIO_OPEN_FAIL = $E547
+
+CIO_OPEN_DEVICE = $E54A
+
+;; Opens the device in ICHIDZ, with its handler's OPEN, and keeps its PUT BYTE's address in the IOCB.
+;;
+;; <LOAD_OPEN_HANDLER> comes here too, with the handler it has just loaded.
+CIO_OPEN_HANDLER = $E55C
+
+CIO_OPEN_POLL = $E576
+
+;; Closes the IOCB, calling its handler's CLOSE when it is open, and points its put-byte vector at
+;; <CIO_PUT_NOT_OPEN>.
+;;
+;; Closing a closed IOCB succeeds.
+;; Errors: Y = the handler's status
+CIO_CLOSE = $E57C
+
+CIO_CLOSE_MARK = $E588
+
+;; Carries out STATUS or a device-specific command through the handler's STATUS or SPECIAL routine.
+;;
+;; On a closed IOCB it finds the device from the name in the buffer, as OPEN does, and leaves the IOCB closed.
+;; Errors: Y = NONDEV when a closed IOCB names no device in HATABS, or the handler's status
+CIO_STATUS = $E597
+
+CIO_STATUS_CALL = $E5A2
+
+;; Gets a record or bytes into the buffer, or a single byte into A when the buffer length is 0.
+;;
+;; A record (a get command with <CIO_BINARY> clear, $04-$05) ends with its <EOL>, which is stored. When the
+;; buffer fills first, the rest of the record is read and dropped, the status is TRNRCD, and the buffer's last byte
+;; becomes an <EOL>, as it does when the rest ends with an error.
+;; In: ICBALZ/ICBAHZ = the buffer, ICBLLZ/ICBLHZ = its length
+;; Out: CIOCHR = the last byte read
+;; Errors: Y = WRONLY when the IOCB isn't open for reading, NOTOPN, TRNRCD, or the handler's status
+CIO_GET = $E5B2
+
+CIO_GET_FAIL = $E5BA
+
+CIO_GET_OPEN = $E5BD
+
+CIO_GET_LOOP = $E5D0
+
+CIO_GET_NEXT = $E5F0
+
+CIO_GET_DISCARD = $E5FB
+
+CIO_GET_DONE = $E60C
+
+CIO_GET_COUNT = $E618
+
+;; Puts a record or bytes from the buffer, or the single byte in CIOCHR when the buffer length is 0.
+;;
+;; A record ends at its first <EOL>; when the buffer holds none, an EOL is put after it. So a single-byte put
+;; record of anything but an EOL puts the byte and then an EOL.
+;; In: ICBALZ/ICBAHZ = the buffer, ICBLLZ/ICBLHZ = its length, CIOCHR = the single byte
+;; Errors: Y = RDONLY when the IOCB isn't open for writing, NOTOPN, or the handler's status
+CIO_PUT = $E61E
+
+CIO_PUT_FAIL = $E626
+
+CIO_PUT_OPEN = $E629
+
+CIO_PUT_LOOP = $E63A
+
+CIO_PUT_BYTE = $E640
+
+CIO_PUT_NEXT = $E659
+
+CIO_PUT_DONE = $E66A
+
+;; Returns from CIOV with the status in Y, copying the zero-page IOCB back to the IOCB.
+;;
+;; The IOCB keeps its own buffer address, which CIO advanced only in the zero-page copy.
+;; In: Y = the status, ICIDNO = the IOCB
+;; Out: A = CIOCHR, X = ICIDNO, Y = the status, negative = set on error
+;; Entry: CIO_RETURN = returns the status already in ICSTAZ
+CIO_RETURN_STATUS = $E670
+
+CIO_RETURN = $E672
+
+CIO_RETURN_LOOP = $E683
+
+;; Finds the address, less 1, of the handler's routine for the command in ICCOMT.
+;; In: ICHIDZ = the handler's offset in HATABS, ICCOMT = the command, $03-$0E
+;; Out: ICSPRZ = the routine's address, less 1, carry = set when the IOCB isn't open
+;; Uses: A, X, Y
+;; Errors: Y = NOTOPN
+CIO_FIND_ROUTINE = $E695
+
+CIO_FIND_ROUTINE_1 = $E69F
+
+CIO_FIND_ROUTINE_DONE = $E6BA
+
+;; Counts the zero-page IOCB's buffer length down.
+;; Out: zero = set when it reaches 0
+;; Uses: A
+CIO_COUNT_DOWN = $E6BB
+
+CIO_COUNT_DOWN_LOW = $E6C1
+
+;; Moves the zero-page IOCB's buffer address back a byte.
+;; Uses: A
+CIO_PREVIOUS_ADDRESS = $E6C8
+
+CIO_PREVIOUS_ADDRESS_LOW = $E6CE
+
+;; Advances the zero-page IOCB's buffer address by one.
+;; Keeps: A, X, Y
+CIO_NEXT_ADDRESS = $E6D1
+
+CIO_NEXT_ADDRESS_DONE = $E6D7
+
+;; Sets the zero-page IOCB's buffer length to the number of bytes moved: the IOCB's length less what is left.
+;; Out: X = ICIDNO
+;; Uses: A
+CIO_SET_COUNT = $E6D8
+
+;; Calls the handler's routine that ICSPRZ points to (less 1), and keeps the status it returns.
+;;
+;; The routine starts with Y = FNCNOT, so one that only returns reports the function as not implemented.
+;; In: A = the byte for the handler, ICSPRZ = the routine's address, less 1
+;; Out: A = the handler's byte, X = ICIDNO (on the handler's entry), Y = the status, negative = set on error
+;; See: <HANDLER_OPEN>
+CIO_CALL_HANDLER = $E6EA
+
+;; Jumps to the routine ICSPRZ points to (less 1), by pushing it and returning, with X = ICIDNO.
+;; In: A = the byte for the handler, ICSPRZ = the routine's address, less 1
+;; Keeps: A, Y
+CIO_JUMP_TO_ROUTINE = $E6F4
+
+;; Finds the device named at the buffer in HATABS, and its device number.
+;;
+;; A digit from 1 to 9 after the letter is the number; anything else is number 1.
+;; Out: ICHIDZ = the offset in HATABS, ICDNOZ = the device's number, carry = clear
+;; Uses: A, X, Y
+;; Errors: Y = NONDEV, carry = set when HATABS doesn't have it
+CIO_FIND_DEVICE = $E6FF
+
+CIO_FIND_DEVICE_DEFAULT = $E70C
+
+CIO_FIND_DEVICE_UNIT = $E70E
+
+CIO_FIND_NAME = $E716
+
+CIO_FIND_DEVICE_LOOP = $E71A
+
+CIO_FIND_DEVICE_NONE = $E724
+
+CIO_FIND_DEVICE_FOUND = $E728
+
+CIO_FIND_DEVICE_DONE = $E72C
+
+;; The offset in a handler's vector table of the routine for each command, from COPN to <CIO_FIRST_SPECIAL>.
+;;
+;; The commands' codes are indexed from COPN, so the code reads it at CIO_COMMAND_OFFSETS - COPN. The undocumented
+;; codes $04, $06, $08 and $0A act as $05, $07, $09 and $0B.
+;; See: <HANDLER_OPEN>, <CIO_MAIN>, <CIO_FIND_ROUTINE>
+CIO_COMMAND_OFFSETS = $E72D
+
+;; SIOINV: initializes SIO, at power-up and SYSTEM RESET: stops the cassette motor, releases the command line, sets
+;; POKEY's serial port idle with the keyboard scanning, and makes serial I/O noisy.
+;; Out: SOUNDR = 3, SSKCTL = 3
+;; Uses: A
+;; Keeps: X, Y
+;; See: <SIOINV>, <SIO_MAIN>
+SIO_INIT = $E739
+
+;; SIOV: runs the command in the device control block (DDEVIC-DAUX2) on its serial bus device, or on the cassette.
+;;
+;; The command frame goes out with the command line asserted, and is sent again, up to <SIO_COMMAND_RETRIES> more
+;; times, until the device acknowledges it. For a write (DSTATS bit 7) the data frame from DBUFLO/DBUFHI, DBYTLO/DBYTHI
+;; long, follows, and must be acknowledged too. Then the device has DTIMLO seconds to answer COMPLETE or ERROR, and
+;; for a read (DSTATS bit 6) to send the data frame. A failure tries the whole command once more
+;; (<SIO_DEVICE_RETRIES>). The cassette goes to <SIO_CASSETTE> instead. Interrupts run throughout, with CRITIC set
+;; to keep the vertical blank short; BREAK ends the command at once through <SIO_BREAK>.
+;; In: DDEVIC..DAUX2 = the command, DSTATS = $80 to send data, $40 to receive it, 0 for neither
+;; Out: Y = the status, DSTATS = the status, negative = set on an error
+;; Uses: A, X, CDEVIC..TEMP, CRETRY, DRETRY, ERRFLG, TSTAT, STATUS, CASFLG
+;; Errors: DSTATS = TIMOUT, DNACK, DERROR, FRMERR, OVRRUN, CHKERR or BRKABT
+;; Entry:
+;;   SIO_MAIN_DONE = stops the serial interrupts and the noise and returns STATUS, for the cassette and BREAK
+;; See: <SIOV>, <SIO_CASSETTE>, <SIO_SEND_AND_WAIT>, <SIO_RECEIVE_FRAME>
+SIO_MAIN = $E74E
+
+SIO_MAIN_BUS = $E760
+
+SIO_MAIN_RETRY_COMMAND = $E76A
+
+SIO_MAIN_SEND_COMMAND = $E76F
+
+SIO_MAIN_COMMAND_FAILED = $E7B6
+
+SIO_MAIN_ACKNOWLEDGED = $E7BE
+
+SIO_MAIN_AWAIT_COMPLETE = $E7D0
+
+SIO_MAIN_RECEIVE_DATA = $E7E9
+
+SIO_MAIN_CHECK_ERROR = $E7EF
+
+SIO_MAIN_CHECK_STATUS = $E7F9
+
+SIO_MAIN_RETRY = $E7FF
+
+SIO_MAIN_DONE = $E807
+
+;; Receives the device's one-byte answer to a frame or a command into TEMP, and judges it.
+;;
+;; ACK and COMPLETE are success. ERROR sets STATUS to DERROR and anything else to DNACK; those, and a bad byte, set
+;; ERRFLG. A timeout leaves ERRFLG clear.
+;; In: CDTMV1 = the time allowed, running
+;; Out: Y = $FF when a byte came, 0 when it timed out, STATUS = the status, TSTAT = the status
+;; Uses: A, X, ERRFLG, TEMP
+;; See: <SIO_AWAIT_RESPONSE>, <SIO_RECEIVE_FRAME>
+SIO_GET_RESPONSE = $E814
+
+SIO_GET_RESPONSE_NAK = $E84C
+
+SIO_GET_RESPONSE_FAILED = $E850
+
+SIO_GET_RESPONSE_TIMED_OUT = $E85D
+
+SIO_GET_RESPONSE_DONE = $E85F
+
+;; Sends the frame from BUFRLO/BUFRHI to BFENLO/BFENHI, then its checksum, and waits until the last bit is out.
+;;
+;; It sends the first byte; <SIO_OUTPUT_NEEDED> and <SIO_OUTPUT_FINISHED> send the rest and set XMTDON. There is no
+;; timeout, but BREAK ends the command through <SIO_BREAK>.
+;; In: BUFRLO/BUFRHI = the frame, BFENLO/BFENHI = its end
+;; Out: STATUS = SUCCES
+;; Uses: A, X, Y, CHKSUM, CHKSNT, XMTDON
+;; See: <SIO_SEND_ENABLE>, <SIO_OUTPUT_NEEDED>, <SIO_OUTPUT_FINISHED>
+SIO_SEND_FRAME = $E865
+
+SIO_SEND_FRAME_WAIT = $E87B
+
+SIO_SEND_FRAME_CHECK = $E882
+
+;; The serial output needed interrupt's handler (VSEROR): sends the frame's next byte, adding it to the checksum, then
+;; the checksum, then enables the output finished interrupt.
+;;
+;; The IRQ handler has pushed A, which the routine pulls before its RTI.
+;; Keeps: X, Y
+;; See: <VSEROR>, <SIO_SEND_FRAME>, <SIO_OUTPUT_FINISHED>
+SIO_OUTPUT_NEEDED = $E88A
+
+SIO_OUTPUT_NEEDED_CHECK_END = $E892
+
+SIO_OUTPUT_NEEDED_FINISH = $E8AB
+
+SIO_OUTPUT_NEEDED_RETURN = $E8B4
+
+SIO_OUTPUT_NEEDED_NEXT_BYTE = $E8B8
+
+;; The serial output finished interrupt's handler (VSEROC): once the checksum has gone, sets XMTDON and disables the
+;; interrupt.
+;;
+;; The IRQ handler has pushed A, which the routine pulls before its RTI.
+;; Keeps: X, Y
+;; See: <VSEROC>, <SIO_SEND_FRAME>
+SIO_OUTPUT_FINISHED = $E8C9
+
+SIO_OUTPUT_FINISHED_RETURN = $E8D8
+
+;; Receives a frame into BUFRLO/BUFRHI to BFENLO/BFENHI, and its checksum unless NOCKSM is set, and releases the
+;; command line.
+;;
+;; <SIO_INPUT_READY> takes the bytes and sets RECVDN. For the cassette, the checksum goes on from the speed bytes
+;; <SIO_MEASURE_BAUD> stored.
+;; In: BUFRLO/BUFRHI = the buffer, BFENLO/BFENHI = its end, CDTMV1 = the time allowed, running
+;; Out: STATUS = the status
+;; Uses: A, X, Y, CHKSUM, BUFRFL, RECVDN
+;; Errors: STATUS = TIMOUT, FRMERR, OVRRUN or CHKERR
+;; See: <SIO_RECEIVE_ENABLE>, <SIO_INPUT_READY>, <SIO_TIMED_OUT>
+SIO_RECEIVE_FRAME = $E8DA
+
+SIO_RECEIVE_FRAME_START = $E8E3
+
+SIO_RECEIVE_FRAME_WAIT = $E8F3
+
+SIO_RECEIVE_FRAME_CHECK = $E8FA
+
+;; Reports a timeout.
+;; Out: STATUS = TIMOUT
+;; Uses: A
+;; Keeps: X, Y
+SIO_TIMED_OUT = $E904
+
+;; <SET_VBLANK_VECTOR>'s address in rev. A
+SETVBV_REV_A = $E912
+
+;; The serial input ready interrupt's handler (VSERIN): stores the byte received and adds it to the checksum, or, when
+;; the frame is in, compares it with the checksum; records frame errors and overruns.
+;;
+;; Once the last byte is in it sets RECVDN; without a checksum (NOCKSM) at once, clearing NOCKSM, and otherwise when
+;; the checksum byte arrives, setting BUFRFL until then.
+;;
+;; The IRQ handler has pushed A, which the routine pulls before its RTI.
+;; Keeps: X, Y
+;; Errors: STATUS = FRMERR, OVRRUN or CHKERR
+;; See: <VSERIN>, <SIO_RECEIVE_FRAME>
+SIO_INPUT_READY = $E929
+
+SIO_INPUT_READY_OVERRUN = $E937
+
+SIO_INPUT_READY_CHECK_FULL = $E93F
+
+SIO_INPUT_READY_RECEIVED = $E94E
+
+SIO_INPUT_READY_RETURN = $E952
+
+;; <SIO_MAIN>'s address in rev. B
+SIO_REV_B = $E959
+
+SIO_INPUT_READY_STORE = $E976
+
+SIO_INPUT_READY_CHECK_END = $E98A
+
+SIO_INPUT_READY_FULL = $E99E
+
+;; Points SIO's buffer at the device control block's: BUFRLO/BUFRHI at DBUFLO/DBUFHI, BFENLO/BFENHI DBYTLO/DBYTHI
+;; bytes on.
+;; Out: BUFRLO/BUFRHI, BFENLO/BFENHI
+;; Uses: A
+;; Keeps: X, Y
+SIO_SET_BUFFER = $E9A4
+
+;; Reads or writes one cassette record, for <SIO_MAIN>.
+;;
+;; A write starts the motor with the mark tone playing, waits out the leader, and sends the record at 600 baud. A read
+;; starts the motor, skips the leader's time, measures the record's baud rate and receives it, within DTIMLO seconds.
+;; DAUX2 bit 7 asks for short gaps: shorter leaders, and the motor left running afterward.
+;; In: DSTATS = bit 7 set to write, DAUX2 = bit 7 set for short gaps, DBUFLO..DBYTHI = the record
+;; Out: Y = the status, DSTATS = the status, negative = set on an error
+;; See: <SIO_MAIN>, <SIO_MEASURE_BAUD>
+SIO_CASSETTE = $E9BA
+
+SIO_CASSETTE_WRITE_LEADER = $E9D9
+
+SIO_CASSETTE_WRITE_WAIT = $E9E3
+
+SIO_CASSETTE_READ = $E9F1
+
+SIO_CASSETTE_READ_LEADER = $EA03
+
+SIO_CASSETTE_READ_WAIT = $EA0D
+
+SIO_CASSETTE_DONE = $EA21
+
+SIO_CASSETTE_EXIT = $EA2B
+
+;; System timer 1's routine while SIO waits (CDTMA1): clears TIMFLG, which ends the wait as a timeout.
+;; Out: TIMFLG = 0
+;; Uses: A
+;; Keeps: X, Y
+;; See: <SIO_START_TIMER>
+SIO_TIMEOUT = $EA2E
+
+;; SENDEV: sets POKEY up to send: the serial mode, the cassette's two tones when DDEVIC is the cassette, the serial
+;; output needed interrupt, and the noise.
+;; Uses: A, X, Y, SSKCTL, POKMSK
+;; See: <SENDEV>, <SIO_ENABLE_INTERRUPTS>, <SIO_SEND_FRAME>
+SIO_SEND_ENABLE = $EA34
+
+SIO_SEND_ENABLE_SET = $EA4E
+
+;; Sets POKEY up to receive: the serial mode, its error bits cleared, the serial input ready interrupt, and the noise.
+;; Uses: A, X, Y, SSKCTL, POKMSK
+;; See: <SIO_ENABLE_INTERRUPTS>, <SIO_RECEIVE_FRAME>
+SIO_RECEIVE_ENABLE = $EA5D
+
+;; Enables the serial interrupts given, and sets the sound channels to play the traffic while SOUNDR is nonzero:
+;; channel 4 always, and channels 1 and 2 (the tones) for the cassette; channel 3 stays silent.
+;; In: A = POKMSK's new value
+;; Uses: A, X, Y, POKMSK
+SIO_ENABLE_INTERRUPTS = $EA73
+
+SIO_ENABLE_INTERRUPTS_LOOP = $EA87
+
+SIO_ENABLE_INTERRUPTS_DONE = $EAA0
+
+;; Disables the serial interrupts and silences the four sound channels.
+;; Uses: A, X, POKMSK
+;; Keeps: Y
+SIO_STOP = $EAA1
+
+SIO_STOP_LOOP = $EAAF
+
+;; Converts the device's timeout, DTIMLO in seconds, to vertical blanks for <SIO_START_TIMER>: DTIMLO times 64.
+;; Out: X = the high byte, Y = the low byte
+;; Uses: A
+SIO_DEVICE_TIMEOUT = $EAB7
+
+;; Sends a frame after a short pause and waits for the device's answer.
+;; In: BUFRLO/BUFRHI = the frame, BFENLO/BFENHI = its end
+;; Out: Y = $FF when a byte came, 0 when it timed out, A = Y, zero = set when it timed out, TEMP = the answer
+;; Uses: X, STATUS, TSTAT, ERRFLG
+;; See: <SIO_SEND_FRAME>, <SIO_GET_RESPONSE>
+SIO_SEND_AND_WAIT = $EACC
+
+SIO_SEND_AND_WAIT_DELAY = $EACE
+
+SIO_SEND_AND_WAIT_DELAY_INNER = $EAD0
+
+;; Waits for the device's one-byte answer, with a timeout.
+;; In: X = the time allowed in vertical blanks, high byte, Y = its low byte
+;; Out: Y = $FF when a byte came, 0 when it timed out, A = Y, zero = set when it timed out, TEMP = the answer
+;; Uses: X, STATUS, TSTAT, ERRFLG
+;; See: <SIO_GET_RESPONSE>
+SIO_AWAIT_RESPONSE = $EADD
+
+;; Turns the speed bytes' timing into POKEY's divider for the tape's baud rate.
+;;
+;; TIMER1 and TIMER2 hold VCOUNT and RTCLOK's low byte at the start and the end of <SIO_BAUD_EDGES> changes of the
+;; input. Their difference in line pairs, from 88 up, indexes <SIO_BAUD_TABLE> in steps of eight, and the remainder
+;; interpolates, adding <SIO_DIVIDER_STEP> for each; the result is less <SIO_POKEY_OFFSET>.
+;; In: A = VCOUNT at the end, Y = RTCLOK+2 at the end, TIMER1 = the start
+;; Out: CBAUDL/CBAUDH = the divider
+;; Uses: A, X, Y, TIMER1, TIMER2, TEMP1
+;; See: <SIO_MEASURE_BAUD>, <SIO_ADJUST_LINE>
+SIO_COMPUTE_BAUD = $EAE5
+
+SIO_COMPUTE_BAUD_FRAMES = $EB14
+
+SIO_COMPUTE_BAUD_INTERPOLATE = $EB2E
+
+SIO_COMPUTE_BAUD_ADD = $EB3C
+
+;; Counts a VCOUNT from where the vertical blank counts RTCLOK up, so that line pairs and RTCLOK's frames line up.
+;; In: A = VCOUNT
+;; Out: A = the line pairs since <SIO_VBLANK_LINE>, 0 to the frame's less 1
+;; Uses: X
+;; Keeps: Y
+SIO_ADJUST_LINE = $EB4B
+
+SIO_ADJUST_LINE_BEFORE = $EB53
+
+;; Measures the cassette's baud rate from the start of a record, sets POKEY to it, and starts the record's buffer
+;; and checksum with the two speed bytes it has used.
+;;
+;; With interrupts disabled, it waits for the input to go to 0 (the first $55's start bit), times
+;; <SIO_BAUD_EDGES> changes of the input with VCOUNT and RTCLOK, computes CBAUDL/CBAUDH through
+;; <SIO_COMPUTE_BAUD>, and then lets nine more changes pass, to the second $55's stop bit. It stores $55 twice in
+;; the buffer and $AA in CHKSUM, and resets the serial port for the record's third byte.
+;; In: BUFRLO/BUFRHI = the record's buffer, CDTMV1 = the time allowed, running
+;; Out: CBAUDL/CBAUDH = the divider, BUFRLO/BUFRHI = 2 bytes on, CHKSUM = $AA, STATUS = TIMOUT on a timeout
+;; Uses: A, X, Y, TIMER1, TIMER2, TEMP1, TEMP3, SAVIO
+;; See: <SIO_CASSETTE>, <SIO_COMPUTE_BAUD>
+SIO_MEASURE_BAUD = $EB5A
+
+SIO_MEASURE_BAUD_START = $EB61
+
+SIO_MEASURE_BAUD_LEVEL = $EB69
+
+SIO_MEASURE_BAUD_EDGE = $EB85
+
+SIO_MEASURE_BAUD_TIMED_OUT = $EB8E
+
+SIO_MEASURE_BAUD_CHECK_EDGE = $EB92
+
+SIO_MEASURE_BAUD_DONE = $EBB3
+
+;; Ends the command when BREAK has been pressed: silences POKEY, stops the motor, releases the command line and returns
+;; BRKABT from <SIO_MAIN> with the stack as it was there.
+;; Out: STATUS = BRKABT, BRKKEY = $FF
+;; See: <SIO_MAIN>
+SIO_BREAK = $EBE4
+
+;; Starts system timer 1 for SIO's timeout: TIMFLG is set now, and <SIO_TIMEOUT> clears it when the time is up.
+;; In: X = the time in vertical blanks, high byte, Y = its low byte
+;; Out: TIMFLG = 1
+;; Uses: A, X, CDTMA1, CDTMV1
+;; Keeps: Y
+;; See: <SIO_TIMEOUT>, <SETVBV>
+SIO_START_TIMER = $EBFF
+
+;; The dividers for the tape's baud rate, by the line pairs ten bits take: 88, 96, ... 176, about 11.4 a line pair.
+;; See: <SIO_COMPUTE_BAUD>
+SIO_BAUD_TABLE = $EC16
+
+;; The tone written before a record with normal gaps, in vertical blanks (3 seconds).
+SIO_WRITE_LEADERS = $EC2E
+
+;; The tape skipped before reading a record with normal gaps, in vertical blanks (2 seconds).
+SIO_READ_LEADERS = $EC30
+
+;; The tone written before a record with short gaps, in vertical blanks.
+SIO_WRITE_SHORT_LEADERS = $EC32
+
+;; The tape skipped before reading a record with short gaps, in vertical blanks.
+SIO_READ_SHORT_LEADERS = $EC34
+
+;; The line pairs in a frame, as VCOUNT counts them.
+SIO_FRAME_LINE_PAIRS = $EC36
+
+;; The line pairs from the vertical blank, where RTCLOK counts up, to the frame's end.
+;; See: <SIO_VBLANK_LINE>
+SIO_BAUD_ADJUST = $EC38
+
+;; Initializes the printer handler: sets the timeout, PTIMOT, to 30 seconds.
+;; Out: A = PRINTER_FIRST_TIMEOUT
+;; Keeps: X, Y
+;; See: <PRINTER_STATUS>
+PRINTER_INIT = $EC3A
+
+;; The address of DVSTAT, where a status goes, for <PRINTER_SET_DCB>.
+PRINTER_STATUS_ADDRESS = $EC40
+
+;; The address of PRNBUF, the line buffer, for <PRINTER_SET_DCB>.
+PRINTER_BUFFER_ADDRESS = $EC42
+
+;; The printer's STATUS: reads its 4-byte status into DVSTAT, and keeps its timeout from it in PTIMOT.
+;;
+;; The command's auxiliary byte is also 'S'. PBUFSZ is left at 4 until the next put or close sets it from the mode.
+;; Out: Y = the status, negative = set on an error (on success the flags follow PTIMOT), DVSTAT = the printer's status
+;; Uses: A, X, PBUFSZ, DDEVIC..DAUX1
+;; Errors: Y = SIO's status: TIMOUT, DNACK, DERROR, FRMERR, OVRRUN, CHKERR or BRKABT
+;; Entry: PRINTER_STATUS_DONE = returns at once, for GET and SPECIAL, which the printer lacks: Y is CIO's FNCNOT
+;; See: <PRINTER_SAVE_TIMEOUT>
+PRINTER_STATUS = $EC44
+
+PRINTER_STATUS_DONE = $EC62
+
+;; The printer's OPEN: reads the printer's status, for its timeout, and empties the line buffer.
+;;
+;; The printer's mode is read from ICAX2Z on each put and close, so the open doesn't look at it.
+;; Out: Y = the status; the flags don't follow it
+;; Uses: A, X, PBPNT, PBUFSZ, DDEVIC..DAUX1
+;; Errors: Y = SIO's status: TIMOUT, DNACK, DERROR, FRMERR, OVRRUN, CHKERR or BRKABT
+;; See: <PRINTER_STATUS>
+PRINTER_OPEN = $EC63
+
+;; The printer's PUT BYTE: puts the character in the line buffer, and prints the line when it is full or ended.
+;; In: A = the character, X = the IOCB's offset, which only the 800XL's and later builds use
+;; Out: Y = the status
+;; Uses: A, X, PRNBUF, PBPNT, PBUFSZ
+PRINTER_PUT = $EC6C
+
+PRINTER_PUT_PAD = $EC87
+
+PRINTER_PUT_PAD_LOOP = $EC89
+
+PRINTER_PUT_LINE = $EC92
+
+;; The printer's CLOSE: ends and prints a line that is waiting.
+;; Out: Y = the status
+;; Uses: A, X
+PRINTER_CLOSE = $ECA3
+
+;; Fills in DDEVIC..DAUX1 for the printer, with DCOMND and DAUX1 already set.
+;;
+;; A status receives; a line is sent. The byte count is PBUFSZ and the timeout PTIMOT.
+;; In: X = the buffer's low byte, Y = its high byte, DCOMND = the command
+;; Uses: A, X, DBUFLO/DBUFHI, DDEVIC, DUNIT, DSTATS, DBYTLO/DBYTHI, DTIMLO
+;; Keeps: Y
+PRINTER_SET_DCB = $ECB0
+
+PRINTER_SET_DCB_1 = $ECCB
+
+;; Keeps the printer's timeout from the status in DVSTAT, in PTIMOT.
+;; Out: A = PTIMOT = the timeout, in seconds
+;; Keeps: X, Y
+PRINTER_SAVE_TIMEOUT = $ECE0
+
+;; Sets up a line for the mode in ICAX2Z: its length in PBUFSZ, and a write command with the mode as its auxiliary
+;; byte.
+;;
+;; A mode other than 'N', 'D' or 'S' is taken as 'N'. The OS User's Manual names 'W' for wide printing, but the code
+;; tests 'D'.
+;; In: ICAX2Z = the mode
+;; Out: PBUFSZ = the line's length, DCOMND = 'W', DAUX1 = the mode
+;; Uses: A, X, Y
+PRINTER_SET_MODE = $ECE7
+
+PRINTER_SET_MODE_TEST = $ECEB
+
+PRINTER_SET_MODE_DOUBLE = $ECF3
+
+PRINTER_SET_MODE_SIDEWAYS = $ECFB
+
+PRINTER_SET_MODE_STORE = $ED01
+
+PRINTER_SET_MODE_UNKNOWN = $ED0B
+
+;; Initializes the cassette handler: sets the baud rate, CBAUDL/CBAUDH, to 600 baud.
+;; Out: A = >SIO_CASSETTE_DIVIDER
+;; Keeps: X, Y
+;; Entry: CASSETTE_SPECIAL = returns at once, for SPECIAL, which the cassette lacks: Y is CIO's FNCNOT
+CASSETTE_INIT = $ED0F
+
+CASSETTE_SPECIAL = $ED19
+
+;; The cassette's OPEN: opens the tape for reading or writing, as ICAX1Z says.
+;;
+;; ICAX2Z picks the gaps between records, kept in FTYPE: negative for short ones, written and read without stopping
+;; the motor. An open mode that is neither reading nor writing returns with CIO's FNCNOT, where the OS User's Manual
+;; says NVALID.
+;; In: ICAX1Z = the open mode, OREAD or OWRIT, ICAX2Z = the gaps' type
+;; Out: Y = the status; the flags don't follow it
+;; Uses: A, X, FTYPE, WMODE, FEOF, BPTR, BLIM, FREQ, PACTL, CDTMV3, CDTMF3, AUDF3, AUDF4, DDEVIC, SSKCTL, SKCTL, POKMSK
+;; Errors: Y = BRKABT for BREAK, or the keyboard's status
+;; See: <CASSETTE_OPEN_READ>, <CASSETTE_OPEN_WRITE>
+CASSETTE_OPEN = $ED1A
+
+;; Opens the tape for reading, through CSOPIV: beeps once, waits for a key, then starts the motor and waits about 10
+;; seconds for the leader to go by.
+;;
+;; The buffer is left empty, so the first get reads a record. BREAK isn't tested during the wait.
+;; In: FTYPE = the gaps' type
+;; Out: Y = the status; the flags don't follow it
+;; Uses: A, X, WMODE, FEOF, BPTR, BLIM, FREQ, CDTMV3, CDTMF3, PACTL
+;; Errors: Y = the keyboard's status: BRKABT for BREAK, EOFERR for CTRL+3
+;; Entry: CASSETTE_OPEN_BREAK = ends an open for BREAK, with Y = BRKABT and BRKKEY set again,
+;;   CASSETTE_OPEN_FAILED = ends an open that failed, with Y = the status
+;; See: <CSOPIV>, <CASSETTE_BEEP>
+CASSETTE_OPEN_READ = $ED2B
+
+CASSETTE_OPEN_MOTOR = $ED39
+
+CASSETTE_OPEN_READ_WAIT = $ED4F
+
+CASSETTE_OPEN_BREAK = $ED5E
+
+CASSETTE_OPEN_FAILED = $ED62
+
+;; Opens the tape for writing: beeps twice, waits for a key, then starts the motor and writes about 20 seconds of
+;; leader.
+;;
+;; SENDEV puts POKEY in two-tone mode, so the leader is the steady mark tone, channel 1's.
+;; In: FTYPE = the gaps' type
+;; Out: Y = the status; the flags don't follow it
+;; Uses: A, X, WMODE, BPTR, FREQ, PACTL, AUDF3, AUDF4, DDEVIC, CDTMV3, CDTMF3, SSKCTL, SKCTL, POKMSK (SENDEV)
+;; Errors: Y = BRKABT for BREAK, or the keyboard's status
+;; Entry: CASSETTE_OPEN_DONE = ends an open that succeeded, with Y = SUCCES
+;; See: <CASSETTE_BEEP>, <SENDEV>
+CASSETTE_OPEN_WRITE = $ED68
+
+CASSETTE_OPEN_WRITE_WAIT = $ED9E
+
+CASSETTE_OPEN_DONE = $EDAB
+
+;; The cassette's GET: returns the next byte of the file, reading a record when the buffer is used up.
+;; Out: A = the byte, Y = the status, negative = set on an error or at the end of the file
+;; Uses: X, BPTR, BLIM, FEOF, DDEVIC..DAUX2
+;; Errors: Y = EOFERR at the end of the file, or SIO's status
+;; Entry: CASSETTE_GET_DONE = returns, for <CASSETTE_READ_BLOCK>'s errors
+;; See: <CASSETTE_READ_BLOCK>
+CASSETTE_GET = $EDAE
+
+CASSETTE_GET_DONE = $EDC0
+
+;; Reads a record into CASBUF, through RBLOKV, then returns its first byte as <CASSETTE_GET> does.
+;;
+;; A full record holds 128 bytes and a partial one as many as its last byte says. An end-of-file record sets FEOF, and
+;; every get after it returns EOFERR. A partial record that counts 0 bytes is passed over to the next record.
+;; In: FTYPE = the gaps' type
+;; Out: A = the byte, Y = the status, negative = set on an error or at the end of the file
+;; Uses: X, BPTR, BLIM, FEOF, DDEVIC..DAUX2
+;; Errors: Y = EOFERR at the end of the file, or SIO's status
+;; Entry: CASSETTE_READ_BLOCK_EOF = returns EOFERR, for <CASSETTE_GET>
+;; See: <RBLOKV>, <CASSETTE_SIO>
+CASSETTE_READ_BLOCK = $EDC1
+
+CASSETTE_READ_BLOCK_LIMIT = $EDDD
+
+CASSETTE_READ_BLOCK_END = $EDE3
+
+CASSETTE_READ_BLOCK_EOF = $EDE5
+
+;; The cassette's PUT: adds a byte to the record in CASBUF, writing it as a full record when it holds 128 bytes.
+;; In: A = the byte
+;; Out: Y = SUCCES, or the status when a record was written; the flags don't follow it
+;; Uses: A, X, BPTR, DDEVIC..DAUX2
+;; Errors: Y = SIO's status
+;; See: <CASSETTE_WRITE_RECORD>
+CASSETTE_PUT = $EDE8
+
+CASSETTE_PUT_RECORD = $EDF6
+
+;; The cassette's STATUS, which has nothing to tell.
+;; Out: Y = SUCCES
+;; Keeps: A, X
+CASSETTE_STATUS = $EE00
+
+;; The cassette's CLOSE: after writing, writes what is left in a partial record and then the end-of-file record; then
+;; stops the motor.
+;;
+;; A partial record's unused bytes are whatever the buffer held. An error writing it skips the end-of-file record.
+;; In: WMODE = negative when writing
+;; Out: Y = the status; the flags don't follow it
+;; Uses: A, X, CASBUF, DDEVIC..DAUX2
+;; Errors: Y = SIO's status
+;; See: <CASSETTE_WRITE_RECORD>
+CASSETTE_CLOSE = $EE03
+
+CASSETTE_CLOSE_MOTOR_OFF = $EE0A
+
+CASSETTE_CLOSE_WRITE = $EE10
+
+CASSETTE_CLOSE_END = $EE1E
+
+CASSETTE_CLOSE_CLEAR = $EE22
+
+;; Beeps the console speaker a number of times, then waits for a key, the prompt to set up the tape.
+;;
+;; Each beep is half a second of a tone made by toggling CONSOL's speaker bit in a delay loop, timed by RTCLOK, and the
+;; beeps are a sixth of a second apart. The key comes from the keyboard handler's GET.
+;; In: A = the number of beeps
+;; Out: Y = the keyboard's status, A = Y, negative = set on an error
+;; Uses: X, FREQ, CONSOL
+;; Errors: Y = BRKABT for BREAK, EOFERR for CTRL+3
+;; See: <CASSETTE_WAIT_KEY>
+CASSETTE_BEEP = $EE30
+
+CASSETTE_BEEP_NEXT = $EE32
+
+CASSETTE_BEEP_CYCLE = $EE3B
+
+CASSETTE_BEEP_HIGH = $EE44
+
+CASSETTE_BEEP_LOW = $EE4C
+
+CASSETTE_BEEP_GAP_WAIT = $EE5F
+
+CASSETTE_BEEP_KEY = $EE65
+
+;; Waits for a key through the keyboard handler's GET, whose address less 1 it pushes from KEYBDV and returns to.
+;; Out: A = the key, Y = the status: BRKABT for BREAK, EOFERR for CTRL+3
+;; See: <KEYBDV>
+CASSETTE_WAIT_KEY = $EE6A
+
+;; Reads or writes a record of CASBUF through SIO, with the gaps FTYPE asks for.
+;; In: A = CASSETTE_READ or CASSETTE_WRITE, FTYPE = the gaps' type
+;; Out: Y = the status, negative = set on an error
+;; Uses: A, X, DDEVIC..DAUX2
+;; Errors: Y = SIO's status
+;; See: <SIOV>
+CASSETTE_SIO = $EE73
+
+CASSETTE_SIO_DIRECTION = $EEA4
+
+;; Writes CASBUF's record with its speed bytes and the control byte given.
+;; In: A = the control byte, CASSETTE_FULL, CASSETTE_PARTIAL or CASSETTE_END
+;; Out: Y = the status, negative = set on an error
+;; Uses: A, X, CASBUF..CASBUF+2, DDEVIC..DAUX2
+;; Errors: Y = SIO's status
+;; See: <CASSETTE_SIO>
+CASSETTE_WRITE_RECORD = $EEB0
+
+;; The high byte of the leader written, about 20 seconds.
+CASSETTE_WRITE_LEADERS_HIGH = $EEC1
+
+;; The low byte of the leader written.
+CASSETTE_WRITE_LEADERS_LOW = $EEC3
+
+;; The high byte of the wait for the leader to go by when reading, about 10 seconds.
+CASSETTE_READ_WAITS_HIGH = $EEC5
+
+;; The low byte of the wait for the leader when reading.
+CASSETTE_READ_WAITS_LOW = $EEC7
+
+;; The length of a beep, half a second.
+CASSETTE_BEEP_TIMES = $EEC9
+
+;; The gap between two beeps.
+CASSETTE_BEEP_GAPS = $EECB
+
+;; Initializes the display, editor and keyboard handlers, at power-up and SYSTEM RESET: no key waiting, RAMTOP from
+;; RAMSIZ, caps lock on, and the ROM's keyboard and function key definitions.
+;;
+;; All three handlers' tables have this as their initialization.
+;; Out: CH = KEY_NONE, RAMTOP, SHFLOK = KEY_SHIFT, KEYDEF, FKDEF
+;; Uses: A
+;; Keeps: X, Y
+;; See: <EDITRV>, <SCRENV>, <KEYBDV>
+EDITOR_INIT = $EECD
+
+;; The display handler's (S:) open: sets up the display mode ICAX2 asks for, with a text window and a cleared screen
+;; as ICAX1 asks.
+;;
+;; Mode 0 opens as the screen editor does (<EDITOR_OPEN>), full and cleared whatever ICAX1 says; but the 1200XL's
+;; revision 10, which has no CHSALT or DERRF, does as ICAX1 says there too once a program sets `DISPLAY_SPLIT_TEXT`. The
+;; open sets the character set, the colours and the tab stops, then allocates the screen memory down from RAMTOP and
+;; builds the display list below it, backwards, ending at the top of a page in modes 7-11, 14 and 15 so that it doesn't
+;; cross a 1K boundary. Modes 8-11 and 15 take a second LMS at the 4K boundary their screen crosses, and modes 9-11 set
+;; GTIA's mode in GPRIOR. A split screen's window is four text lines at RAMTOP-$A0, which TXTMSC holds; the graphics'
+;; screen starts at SAVMSC. MEMTOP ends just below the display list. Unless ICAX1 says not to, the screen is cleared and
+;; the window's cursor homed. On an error the screen editor is opened again in mode 0.
+;; In: ICAX1Z = the open mode (OSPLIT for a text window, OCLEAR not to clear), ICAX2Z = the display mode
+;; Out: Y = the status, A = ATACHR (Y again on an error), DSTAT = SUCCES
+;; Errors: Y = SCRMEM when the screen would reach APPMHI
+;; Uses: X, DINDEX, CHBAS, CHACT, SDMCTL, POKMSK, IRQEN, TINDEX, SWPFLG, CRSINH, TABMAP, COLOR0..COLOR4, TXTMSC,
+;;   GPRIOR, SAVMSC, BOTSCR, SDLSTL, SDLSTH, MEMTOP, TXTROW, TXTCOL, HOLD1, ADRESS, SAVADR, TOADR, CHSALT,
+;;   SUBTMP, NMIEN, VDSLST, DERRF
+;; See: <EDITOR_OPEN>, <DISPLAY_SHOW_CURSOR>
+DISPLAY_OPEN = $EEED
+
+;; The screen editor's (E:) open, and the display handler's for mode 0: a full text screen, cleared.
+;;
+;; <SCREEN_EDITOR_CHECK> calls it to put mode 0 back when the editor is used on a full graphics screen.
+;; It changes what <DISPLAY_OPEN> lists.
+;; In: ICAX1Z = the open mode
+;; Out: Y = the status, A = ATACHR (Y again on an error), DSTAT = SUCCES
+;; See: <DISPLAY_OPEN>
+EDITOR_OPEN = $EEF8
+
+EDITOR_OPEN_MODE = $EF00
+
+EDITOR_OPEN_CHARACTERS = $EF0B
+
+EDITOR_OPEN_NMIS = $EF3B
+
+EDITOR_OPEN_TABS = $EF4E
+
+EDITOR_OPEN_COLOURS = $EF56
+
+EDITOR_OPEN_VALID = $EF6F
+
+EDITOR_OPEN_ALLOCATE = $EF78
+
+EDITOR_OPEN_BOUNDARY = $EF9D
+
+EDITOR_OPEN_PRIORITY = $EFAB
+
+EDITOR_OPEN_WAIT = $EFB6
+
+EDITOR_OPEN_LIST = $EFCB
+
+EDITOR_OPEN_SPLIT = $EFEC
+
+EDITOR_OPEN_WINDOW = $F001
+
+EDITOR_OPEN_LINES = $F025
+
+EDITOR_OPEN_LOWER = $F03A
+
+EDITOR_OPEN_BOUNDARY_LMS = $F050
+
+EDITOR_OPEN_UPPER = $F066
+
+EDITOR_OPEN_TOP = $F06E
+
+EDITOR_OPEN_ERROR = $F0B3
+
+EDITOR_OPEN_CLEAR = $F0BA
+
+EDITOR_OPEN_ENABLE = $F0CB
+
+;; The display handler's (S:) get: reads the character or pixel at the cursor and moves the cursor on.
+;;
+;; <EDITOR_GET> reads a logical line's characters from the screen with it.
+;; Out: A = the ATASCII character or the pixel's colour, Y = the status, DSTAT = SUCCES
+;; Errors: Y = CRSROR when the cursor is outside the screen, BRKABT for BREAK
+;; Uses: X, ATACHR, CHAR, COLCRS, ROWCRS, LOGCOL
+DISPLAY_GET = $F0D6
+
+;; Reads the data at the cursor: a character's internal code, or a pixel's colour.
+;; Out: A = CHAR = the data, zero = it is 0
+;; Uses: X, Y, ADRESS, SHFAMT
+DISPLAY_READ = $F0E5
+
+DISPLAY_READ_SHIFT = $F0ED
+
+DISPLAY_READ_DONE = $F0F4
+
+;; The display handler's (S:) put: writes a character or a pixel at the cursor and moves the cursor on.
+;;
+;; Of the control codes, only clear screen and EOL are obeyed; the rest are shown.
+;; In: A = the ATASCII character, or the colour
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Errors: Y = CRSROR when the cursor is outside the screen, BRKABT for BREAK
+;; Uses: X, ATACHR, CHAR, COLCRS, ROWCRS, LOGCOL, OLDROW, OLDCOL
+DISPLAY_PUT = $F0FA
+
+DISPLAY_PUT_CHARACTER = $F107
+
+;; Shows the character in ATACHR at the cursor and moves the cursor on, or starts a new line for EOL.
+;;
+;; <EDITOR_PUT_CHARACTER> joins here for a character it doesn't obey; on the 1200XL it calls <DISPLAY_PUT_CHARACTER>,
+;; just above.
+;; In: ATACHR = the character
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Uses: X, CHAR, COLCRS, ROWCRS, LOGCOL, OLDROW, OLDCOL
+DISPLAY_SHOW = $F10A
+
+DISPLAY_SHOW_CHARACTER = $F117
+
+;; Writes the character or colour in ATACHR at the cursor, after waiting while CTRL+1 has stopped the screen.
+;;
+;; The cursor's position is kept in OLDROW and OLDCOL, where DRAWTO starts. The character goes from ATASCII to the
+;; internal code; a colour's bits pass through, the rest being masked off.
+;; In: ATACHR = the character or colour
+;; Uses: A, X, Y, CHAR, OLDROW, OLDCOL, TMPCHR
+;; See: <ATASCII_TO_INTERNAL>
+DISPLAY_PLOT = $F120
+
+DISPLAY_PLOT_CURSOR = $F127
+
+;; Writes a character's internal code, or a colour, at the cursor.
+;; In: A = the data
+;; Out: CHAR = the data
+;; Uses: A, X, Y, ADRESS, SHFAMT, TMPCHR
+DISPLAY_WRITE = $F13F
+
+DISPLAY_WRITE_SHIFT = $F148
+
+DISPLAY_WRITE_MERGE = $F150
+
+;; Keeps the data under the cursor in OLDCHR and, in mode 0 unless CRSINH hides it, shows the cursor by inverting
+;; it; then returns the status.
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Uses: X, OLDCHR, CHAR
+DISPLAY_SHOW_CURSOR = $F161
+
+;; Returns the display handler's status and resets it: the end of each handler call, and the close of K:.
+;; E: and S: close with <EDITOR_CLOSE>.
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Keeps: X
+DISPLAY_RETURN = $F174
+
+;; Only returns: the SPECIAL of E: and K:, and K:'s PUT BYTE.
+DISPLAY_IGNORE = $F17D
+
+;; The close of E: and S:. It ends fine scrolling, by opening the editor again without it; the 1200XL's revision 10 only
+;; puts VDSLST back, with FINE and the interrupt still on.
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES, as <DISPLAY_RETURN> returns
+EDITOR_CLOSE = $F17E
+
+;; The screen editor's (E:) get: returns the next character of a logical line, reading the line from the screen once
+;; RETURN has been pressed.
+;;
+;; When no line is waiting, it echoes the keys typed and obeys their control codes, sounding the bell as the logical
+;; line nears its end, until RETURN. It then measures the logical line from BUFSTR, where the input began or the
+;; cursor moves put it, to its last character that isn't blank, and returns it a character a call, then an EOL,
+;; after which the cursor goes to the next line. With a forced read open, <KEYBOARD_GET> answers RETURN at once, so
+;; the line already on the screen is read. BREAK and CTRL+3 end the line with their status.
+;; Out: A = the character, Y = the status, DSTAT = SUCCES
+;; Errors: Y = BRKABT for BREAK, EOFERR for CTRL+3, CRSROR when the cursor is outside the screen
+;; Uses: X, ATACHR, BUFCNT, BUFSTR, ROWCRS, COLCRS, LOGCOL, OLDCHR, SWPFLG
+;; See: <EDITOR_PUT_CHARACTER>, <SCREEN_MEASURE_LINE>
+EDITOR_GET = $F18F
+
+EDITOR_GET_KEY = $F1A1
+
+EDITOR_GET_NEXT = $F1BC
+
+EDITOR_GET_LINE = $F1BF
+
+EDITOR_GET_BUFFERED = $F1CD
+
+EDITOR_GET_SKIP = $F1D1
+
+EDITOR_GET_END = $F1E2
+
+;; Jumps to the routine at ADRESS, so that a JSR here calls it.
+;; In: ADRESS = the routine
+EDITOR_CALL_ADRESS = $F1F2
+
+;; The screen editor's (E:) put: obeys a control code, or shows any other character, in the text window.
+;; In: A = the ATASCII character
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Errors: Y = CRSROR when the cursor is outside the screen, BRKABT for BREAK
+;; Uses: X, ATACHR, ESCFLG, ROWCRS, COLCRS, LOGCOL, OLDCHR, SWPFLG
+;; See: <EDITOR_PUT_CHARACTER>
+EDITOR_PUT = $F1F5
+
+;; Obeys the control code in ATACHR or shows the character, with the text window's variables swapped in, and swaps
+;; them out again.
+;;
+;; A control code is shown instead when DSPFLG is set or it follows ESC; either way ESCFLG is cleared. Its routine
+;; comes from the control code table, <CONTROL_CODES>.
+;; In: ATACHR = the character
+;; Out: Y = the status, A = ATACHR, DSTAT = SUCCES
+;; Uses: X, ESCFLG, ADRESS, ROWCRS, COLCRS, LOGCOL, OLDCHR, SWPFLG
+EDITOR_PUT_CHARACTER = $F203
+
+EDITOR_PUT_SHOW = $F20B
+
+EDITOR_PUT_CONTROL = $F214
+
+EDITOR_PUT_CALL = $F22A
+
+KEYBOARD_GET_AGAIN = $F23D
+
+;; The keyboard handler's (K:) get: waits for a key and returns its ATASCII character.
+;;
+;; The keys that type nothing (the Atari key, CAPS, CTRL+F3 and the unused codes) take effect and are discarded, and
+;; the next key is waited for. With caps lock on, an unshifted letter is looked up again as SHIFT or CTRL with it.
+;; Characters other than the control codes are inverted while inverse video is on. A forced read (ICAX1Z bit 0)
+;; returns EOL at once, without a key, which is how the screen editor reads the screen without waiting for RETURN.
+;; In: ICAX1Z = the open mode
+;; Out: A = ATACHR = the character, Y = the status, DSTAT = SUCCES, SUPERF = nonzero for a function key's cursor move
+;; Errors: Y = BRKABT, A = EOL for BREAK; Y = EOFERR, A = EOL for CTRL+3
+;; Uses: X, CH, HOLDCH, INVFLG, SHFLOK, NOCLIK, BRKKEY
+;; See: <KEYBOARD_IRQ>, <KEYBOARD_DEFINITIONS>, <FUNCTION_KEY_DEFINITIONS>
+KEYBOARD_GET = $F242
+
+KEYBOARD_GET_WAIT = $F247
+
+KEYBOARD_GET_CLICK = $F260
+
+KEYBOARD_GET_LOOKUP = $F268
+
+KEYBOARD_GET_TRANSLATED = $F26F
+
+KEYBOARD_GET_SPECIAL = $F278
+
+KEYBOARD_GET_LOWER = $F28A
+
+KEYBOARD_GET_UPPER = $F29A
+
+KEYBOARD_GET_UPPER_CASE = $F29E
+
+KEYBOARD_GET_CONTROL = $F2A5
+
+KEYBOARD_GET_EOF = $F2B1
+
+KEYBOARD_GET_ERROR = $F2B7
+
+KEYBOARD_GET_RETURN = $F2BB
+
+KEYBOARD_GET_GONZO = $F2C0
+
+KEYBOARD_GET_GONZO_LOOP = $F2C4
+
+KEYBOARD_GET_CLICK_KEY = $F2C7
+
+KEYBOARD_GET_DISCARD = $F2D8
+
+KEYBOARD_GET_FUNCTION = $F2DB
+
+KEYBOARD_GET_FUNCTION_KEY = $F2EB
+
+KEYBOARD_GET_CURSOR = $F2F1
+
+KEYBOARD_GET_CHARACTER = $F300
+
+KEYBOARD_GET_INVERSE = $F31B
+
+KEYBOARD_GET_STORE = $F326
+
+KEYBOARD_GET_DONE = $F329
+
+;; ESC ($1B): shows the next character, rather than obeying it.
+;; Out: ESCFLG = $80
+;; Uses: A
+;; Keeps: X, Y
+EDIT_ESCAPE = $F32C
+
+;; Cursor up ($1C): moves the cursor up a row, from the top row to the bottom one.
+;;
+;; The column stays. The cursor's logical line is found again, and BUFSTR pointed at its start.
+;; Out: ROWCRS, LOGCOL, BUFSTR
+;; Uses: A, X, BITMSK, HOLD1
+;; See: <SCREEN_SET_BUFSTR>
+EDIT_CURSOR_UP = $F332
+
+EDIT_CURSOR_UP_ROW = $F33A
+
+EDIT_CURSOR_UP_DONE = $F33C
+
+;; Cursor down ($1D): moves the cursor down a row, from the bottom row to the top one.
+;;
+;; The column stays. The cursor's logical line is found again, and BUFSTR pointed at its start.
+;; Out: ROWCRS, LOGCOL, BUFSTR
+;; Uses: A, X, BITMSK, HOLD1
+;; See: <SCREEN_SET_BUFSTR>
+EDIT_CURSOR_DOWN = $F33F
+
+;; Cursor left ($1E): moves the cursor left a column, from the left margin to the right margin of the same row.
+;; Out: COLCRS, LOGCOL
+;; Uses: A, X, BITMSK, HOLD1
+;; See: <SCREEN_FIND_LOGCOL>
+EDIT_CURSOR_LEFT = $F34C
+
+EDIT_RIGHT_EDGE = $F356
+
+EDIT_CURSOR_LEFT_COLUMN = $F358
+
+EDIT_CURSOR_LEFT_DONE = $F35A
+
+;; Cursor right ($1F): moves the cursor right a column, from the right margin to the left margin of the same row.
+;; Out: COLCRS, LOGCOL
+;; Uses: A, X, BITMSK, HOLD1
+;; See: <SCREEN_FIND_LOGCOL>
+EDIT_CURSOR_RIGHT = $F35D
+
+EDIT_LEFT_EDGE = $F367
+
+;; Clear screen ($7D): clears the screen, makes every row a logical line of its own, and homes the cursor.
+;;
+;; The screen's open uses it too. It clears from SAVMSC to RAMTOP and no further.
+;; Out: A = 0, the cursor at the top left (see <HOME_CURSOR>)
+;; Uses: X, Y, ADRESS
+EDIT_CLEAR_SCREEN = $F36C
+
+EDIT_CLEAR_SCREEN_LOOP = $F375
+
+EDIT_CLEAR_SCREEN_MAP = $F384
+
+;; Puts the cursor in the top row at the left margin, or at column 0 in a graphics mode, as the start of a logical
+;; line.
+;;
+;; The screen handler uses it when the cursor is out of range.
+;; Out: A = 0, ROWCRS = 0, COLCRS, LOGCOL and BUFSTR+1 = the column, BUFSTR = 0
+;; Uses: X
+;; See: <SCREEN_LEFT_COLUMN>
+HOME_CURSOR = $F38C
+
+;; Backspace ($7E): moves the cursor left and blanks the character there, going back to the end of the row above
+;; from the start of a row.
+;;
+;; At the start of a logical line it does nothing. At the start of a later row of the logical line, that row is
+;; deleted first when it's blank (<SCREEN_DROP_BLANK_LINE>).
+;; Out: ROWCRS, COLCRS, LOGCOL, ATACHR = a space
+;; Uses: A, X, Y
+EDIT_BACKSPACE = $F39C
+
+EDIT_BACKSPACE_LEFT = $F3AB
+
+EDIT_BACKSPACE_BLANK = $F3BB
+
+EDIT_BACKSPACE_DONE = $F3C3
+
+;; Tab ($7F): moves the cursor right to the next tab stop in its logical line, or to the start of the next logical
+;; line.
+;; Out: ROWCRS, COLCRS, LOGCOL
+;; Uses: A, X, Y
+;; See: <TABMAP>
+EDIT_TAB = $F3C6
+
+EDIT_TAB_TEST = $F3D7
+
+EDIT_TAB_DONE = $F3DE
+
+;; Set tab ($9F): makes the cursor's column in its logical line a tab stop.
+;; Uses: A, X, BITMSK
+;; See: <TABMAP>
+EDIT_SET_TAB = $F3E1
+
+;; Clear tab ($9E): stops the cursor's column in its logical line being a tab stop.
+;; Uses: A, X, BITMSK
+;; See: <TABMAP>
+EDIT_CLEAR_TAB = $F3E6
+
+;; Insert character ($FF): moves the characters from the cursor to the end of its logical line right one place, and
+;; blanks the cursor's place.
+;;
+;; A character moved past the end of a row moves to the next; when that row starts another logical line and the
+;; character isn't a blank, a row is inserted for it (<SCREEN_ADVANCE_KEEP>), so the logical line grows. A blank
+;; carried there is dropped. The last character of a full logical line is lost. The cursor stays where it was, less
+;; any rows the screen scrolled up to make room (counted in SCRFLG).
+;; Uses: A, X, Y, INSDAT, SCRFLG, TMPROW, TMPCOL
+EDIT_INSERT_CHARACTER = $F3EB
+
+EDIT_INSERT_CHARACTER_LOOP = $F3F8
+
+EDIT_INSERT_CHARACTER_END = $F412
+
+EDIT_INSERT_CHARACTER_SCROLLED = $F415
+
+EDIT_INSERT_CHARACTER_DONE = $F41E
+
+;; Delete character ($FE): removes the character at the cursor, moving the rest of its logical line left one place.
+;;
+;; The place at the end of the logical line is blanked, and its last row is deleted when that leaves it blank
+;; (<SCREEN_DROP_BLANK_LINE>), so the logical line shrinks. The cursor stays.
+;; Uses: A, X, Y, ADRESS, SAVADR, INSDAT, TMPROW, TMPCOL
+EDIT_DELETE_CHARACTER = $F421
+
+EDIT_DELETE_CHARACTER_LOOP = $F424
+
+EDIT_DELETE_CHARACTER_END = $F44A
+
+;; Insert line ($9D): moves the cursor's row and those below it down a row, and blanks the cursor's row as the start
+;; of a new logical line.
+;; Out: COLCRS = LMARGN, LOGCOL
+;; Uses: A, X, Y, ADRESS, SAVADR, TOADR, BITMSK
+;; See: <INSERT_ROW>
+EDIT_INSERT_LINE = $F458
+
+;; Inserts a blank row at the cursor's row, moving it and the rows below it down; the bottom row is lost.
+;;
+;; The rows move whole, 40 bytes at a time, down to the screen's or the text window's last. The blank row is blanked
+;; from its left margin to its right.
+;;
+;; The screen handler uses it with carry clear when a logical line grows into the row below.
+;; In: carry = set for the new row to start a logical line, clear for it to continue the one above
+;; Out: COLCRS = LMARGN, LOGCOL
+;; Uses: A, X, Y, ADRESS, SAVADR, TOADR, BITMSK
+;; See: <SCREEN_INSERT_LOGMAP>, <SCREEN_PUSH_LINES>, <SCREEN_CLEAR_LINE>
+INSERT_ROW = $F459
+
+INSERT_ROW_BLANK = $F466
+
+;; Delete line ($9C): deletes the cursor's logical line, moving the screen below it up, and puts the cursor at its
+;; start.
+;; Out: ROWCRS, COLCRS = LMARGN, LOGCOL
+;; Uses: A, X, Y, ADRESS, BITMSK, HOLD1, COUNTR
+;; See: <DELETE_ROWS>
+EDIT_DELETE_LINE = $F46C
+
+;; Deletes the cursor's row, and the rows after it up to the next logical line, moving the screen below up a row
+;; each time.
+;;
+;; Each new bottom row is blank and starts a logical line. The screen handler uses it to delete a blank row that
+;; continues a logical line.
+;; Out: COLCRS = LMARGN, LOGCOL
+;; Uses: A, X, Y, ADRESS, BITMSK, HOLD1, COUNTR
+;; See: <SCREEN_SCROLL_FROM>
+DELETE_ROWS = $F473
+
+DELETE_ROWS_MAP = $F475
+
+;; Bell ($FD): sounds the console speaker, as 33 key clicks.
+;;
+;; The editor also rings it when the cursor reaches column $71 of a logical line, seven from its end.
+;; Uses: X, Y
+;; See: <SCREEN_CLICK>
+EDIT_BELL = $F4A1
+
+EDIT_BELL_LOOP = $F4A3
+
+;; SHIFT+F1: moves the cursor to the top left corner of the screen.
+;; Out: A = 0, ROWCRS, COLCRS, LOGCOL
+;; See: <HOME_CURSOR>
+EDIT_SHIFT_F1 = $F4AA
+
+;; SHIFT+F2: moves the cursor to the bottom left corner of the screen.
+;; Out: ROWCRS, COLCRS, LOGCOL
+;; Uses: A, X, Y
+EDIT_CURSOR_BOTTOM = $F4AD
+
+;; SHIFT+F3: moves the cursor to the row's left margin.
+;; Out: COLCRS, LOGCOL
+;; See: <EDIT_LEFT_EDGE>
+EDIT_SHIFT_F3 = $F4B3
+
+;; SHIFT+F4: moves the cursor to the row's right margin.
+;; Out: COLCRS, LOGCOL
+;; See: <EDIT_RIGHT_EDGE>
+EDIT_SHIFT_F4 = $F4B6
+
+;; Reserves two bytes below ADRESS, for the address of the display list's closing JVB, which is written later.
+;; Out: ADRESS = two bytes lower
+;; Uses: A, SUBTMP
+;; Keeps: X, Y
+;; Errors: DSTAT = SCRMEM when the room reaches APPMHI
+;; See: <SCREEN_RESERVE>
+SCREEN_RESERVE_2 = $F4B9
+
+;; Puts a mode line in the display list, scrolled when FINE is set.
+;; In: A = the line's instruction
+;; Out: ADRESS = one byte lower
+;; Uses: A, Y, SUBTMP
+;; Keeps: X
+;; See: <SCREEN_PUT_BYTE>
+SCREEN_PUT_SCROLLED = $F4BD
+
+;; Puts a byte of the display list, which is built downward from its end, and moves ADRESS down past it.
+;;
+;; Once DSTAT holds an error, it does nothing.
+;; In: A = the byte, ADRESS = where it goes
+;; Out: ADRESS = one byte lower
+;; Uses: A, Y, SUBTMP
+;; Keeps: X
+;; Errors: DSTAT = SCRMEM when the room reaches APPMHI
+;; See: <SCREEN_RESERVE>
+SCREEN_PUT_BYTE = $F4C4
+
+;; Reserves a byte below ADRESS.
+;; Out: ADRESS = one byte lower
+;; Uses: A, SUBTMP
+;; Keeps: X, Y
+;; Errors: DSTAT = SCRMEM when the room reaches APPMHI
+;; See: <SCREEN_RESERVE>
+SCREEN_RESERVE_1 = $F4CC
+
+;; Moves ADRESS down by A bytes, reserving them for the screen or its display list, and checks that it stays above
+;; APPMHI, the top of the application's memory.
+;;
+;; The screen's open reserves memory downward from RAMTOP with it. Once DSTAT holds an error, it does nothing.
+;; In: A = the number of bytes, ADRESS = the lowest byte reserved so far
+;; Out: ADRESS = A bytes lower
+;; Uses: A, SUBTMP
+;; Keeps: X, Y
+;; Errors: DSTAT = SCRMEM when ADRESS is at or below APPMHI
+SCREEN_RESERVE = $F4CE
+
+SCREEN_RESERVE_CHECK = $F4E1
+
+SCREEN_RESERVE_FULL = $F4EF
+
+SCREEN_RESERVE_DONE = $F4F3
+
+;; Puts the last two lines of a finely scrolling text screen in the display list: the last, which doesn't scroll, and
+;; the one before it, whose interrupt hides the last line's text.
+;; In: X = the lines left to put
+;; Out: X = one less, ADRESS = two bytes lower
+;; Uses: A, Y, SUBTMP
+;; Errors: DSTAT = SCRMEM when the room reaches APPMHI
+;; See: <FINE_SCROLL_DLI>
+SCREEN_PUT_LAST_LINE = $F4F4
+
+;; Finds the cursor's byte on the screen and its pixel's mask in the byte.
+;;
+;; The row times 5, doubled as <MODE_LINE_SHIFTS> says, is the row's start; the column shifted right by
+;; <MODE_PIXEL_SHIFTS> is the byte in it. TOADR starts at 1 and shifts left as often, so TOADR plus the pixel's place in
+;; the byte indexes <PIXEL_MASKS>.
+;; In: ROWCRS, COLCRS, DINDEX
+;; Out: ADRESS = OLDADR = the byte's address, DMASK = SHFAMT = the pixel's mask, Y = 0
+;; Uses: A, X, TOADR
+SCREEN_LOCATE = $F500
+
+SCREEN_LOCATE_BYTES = $F517
+
+SCREEN_LOCATE_BYTES_LOOP = $F51C
+
+SCREEN_LOCATE_COLUMN_LOOP = $F52D
+
+SCREEN_LOCATE_ADD = $F533
+
+SCREEN_LOCATE_SCREEN = $F539
+
+SCREEN_ADVANCE_DONE = $F55D
+
+;; Moves the cursor on one column without changing the screen, wrapping to the next line at the right margin.
+;;
+;; INSDAT = 0 says the cursor is only moving: it neither scrolls nor extends a logical line.
+;; Out: INSDAT = 0, LOGCOL = the cursor's column in its logical line
+;; Uses: A, X, Y, HOLD1, HOLD3, BITMSK
+;; See: <SCREEN_ADVANCE_KEEP>
+SCREEN_ADVANCE = $F55E
+
+;; Moves the cursor on one column after writing a character, wrapping to the next line at the right margin.
+;;
+;; INSDAT = EOL says a character was written: at the bottom the screen scrolls, and a full logical line ends.
+;; Out: INSDAT = EOL, LOGCOL = the cursor's column in its logical line
+;; Uses: A, X, Y, HOLD1, HOLD3, BITMSK, ADRESS, SAVADR, TOADR, COUNTR, SCRFLG, BUFSTR
+;; See: <SCREEN_ADVANCE_KEEP>
+SCREEN_ADVANCE_WRITE = $F562
+
+SCREEN_ADVANCE_1 = $F564
+
+;; Moves the cursor on one column, wrapping to the next line at the right margin (GRAPHICS 0) or the screen's edge.
+;;
+;; A wrap in GRAPHICS 0 depends on INSDAT, which is zero when the cursor is only moving. A wrap off the third line of
+;; a logical line, which can't grow further, starts a new logical line, and ends the line with an EOL when INSDAT is
+;; nonzero. A wrap into a line that starts the next logical line inserts a blank line, to extend this logical line,
+;; when INSDAT is nonzero. Wrapping off the bottom scrolls when INSDAT is nonzero (see <SCREEN_NEW_LINE>).
+;; In: INSDAT = 0 to move only, or the character being written
+;; Out: LOGCOL = the cursor's column in its logical line
+;; Uses: A, X, Y, HOLD1, HOLD3, BITMSK, ADRESS, SAVADR, TOADR, COUNTR, SCRFLG, BUFSTR
+;; See: <MODE_COLUMNS>
+SCREEN_ADVANCE_KEEP = $F566
+
+SCREEN_ADVANCE_CHECK = $F56E
+
+SCREEN_ADVANCE_EDGE = $F581
+
+SCREEN_ADVANCE_WRAP = $F589
+
+SCREEN_ADVANCE_NEXT = $F59D
+
+SCREEN_ADVANCE_FIND = $F5B2
+
+;; Ends the line with an EOL: moves the cursor to the start of the next line, which starts a new logical line, and
+;; scrolls if it was the last.
+;;
+;; The screen editor's routine for EOL in <CONTROL_CODES>.
+;; Out: INSDAT = EOL, ROWCRS, COLCRS = the start of the next line, LOGCOL = its column in its logical line
+;; Uses: A, X, Y, HOLD1, HOLD3, BITMSK, ADRESS, COUNTR, SCRFLG, BUFSTR
+;; See: <SCREEN_NEW_LINE>
+SCREEN_NEW_LINE_EOL = $F5B5
+
+;; Moves the cursor to the start of the next line, scrolling a text screen when it goes past the bottom and INSDAT is
+;; nonzero.
+;;
+;; The bottom is the 24th line, the 4th of a split screen's text window when it is swapped in, or the mode's last row
+;; (where the cursor is left out of range). Scrolling repeats until the top line starts a logical line, so whole
+;; logical lines leave the screen; each scroll counts in SCRFLG and moves BUFSTR, the row the editor's input starts
+;; on, up a line. The first line scrolled in starts a logical line when INSDAT is EOL, and continues the last one
+;; otherwise.
+;; In: INSDAT = 0 to move only, EOL to end the line, or the character being written
+;; Out: ROWCRS, COLCRS = the start of the next line, LOGCOL = its column in its logical line
+;; Uses: A, X, Y, HOLD1, HOLD3, BITMSK, ADRESS, COUNTR, SCRFLG, BUFSTR
+SCREEN_NEW_LINE = $F5B9
+
+SCREEN_NEW_LINE_ROWS = $F5CF
+
+SCREEN_NEW_LINE_BOTTOM = $F5D2
+
+SCREEN_NEW_LINE_SCROLL = $F5E5
+
+SCREEN_NEW_LINE_LOGICAL = $F5F1
+
+SCREEN_NEW_LINE_DONE = $F5FF
+
+;; Subtracts ENDPT from DRAWTO's row or column accumulator.
+;; In: X = 0 for ROWAC, 2 for COLAC
+;; Uses: A
+;; Keeps: X, Y
+SCREEN_SUBTRACT_ENDPT = $F602
+
+;; Checks the cursor before a screen editor operation, first reopening a full screen in GRAPHICS 0 when it is in
+;; another mode.
+;;
+;; A split screen's text window is left as it is.
+;; Out: DSTAT = SUCCES
+;; Uses: A, X, Y, BRKKEY
+;; Errors: as <SCREEN_CHECK_CURSOR>'s
+;; See: <EDITOR_OPEN>
+SCREEN_EDITOR_CHECK = $F610
+
+;; Checks that the cursor is on the screen and that BREAK hasn't been pressed, and if not returns to the handler's
+;; caller with an error.
+;;
+;; It first limits RMARGN to 39. A cursor out of range is moved home (<HOME_CURSOR>). On an error it drops its caller's
+;; return address, swaps a swapped-in text window back, and leaves through the handlers' return, <DISPLAY_RETURN>, with
+;; the status in Y.
+;; Out: DSTAT = SUCCES, BRKKEY = $80
+;; Uses: A, X
+;; Errors: DSTAT, Y = CRSROR when the cursor is out of range, BRKABT when BREAK was pressed; the return is to the
+;;   caller's caller
+SCREEN_CHECK_CURSOR = $F61E
+
+SCREEN_CHECK_CURSOR_ROW = $F626
+
+SCREEN_CHECK_CURSOR_NARROW = $F63F
+
+SCREEN_CHECK_CURSOR_COLUMN = $F643
+
+SCREEN_CHECK_CURSOR_IN = $F64C
+
+SCREEN_CHECK_CURSOR_OUT = $F659
+
+SCREEN_CHECK_CURSOR_ERROR = $F65E
+
+SCREEN_CHECK_CURSOR_RETURN = $F669
+
+;; Takes the cursor off the screen, putting back the character it covered.
+;; In: OLDCHR = the character, OLDADR = its address
+;; Out: Y = 0
+;; Uses: A
+;; Keeps: X
+SCREEN_ERASE_CURSOR = $F66C
+
+SCREEN_ERASE_CURSOR_DONE = $F676
+
+;; Finds a bit of the map that TABMAP and LOGMAP make together: bits 0-119 are TABMAP's tab stops, one for each
+;; column of a logical line, and bits 120-143 are LOGMAP's, one for each row that starts a logical line.
+;;
+;; Each byte's bit 7 comes first.
+;; In: A = the bit's number
+;; Out: A, X = the byte's offset from TABMAP, BITMSK = the bit's mask
+;; Keeps: Y
+;; See: <BIT_MASKS>
+SCREEN_MAP_POSITION = $F677
+
+;; Moves LOGMAP's bits up a row, for a scroll, with carry as the bottom row's.
+;; In: carry = set when the bottom row starts a logical line
+;; Keeps: A, X, Y
+SCREEN_SCROLL_LOGMAP = $F686
+
+;; Sets or clears a bit of the tab and logical line map, as carry says.
+;; In: A = the bit's number, carry = set to set it, clear to clear it
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+;; See: <SCREEN_MAP_POSITION>
+SCREEN_MAP_WRITE = $F690
+
+;; Sets a bit of the tab and logical line map, such as a tab stop.
+;; In: A = the bit's number
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+;; See: <SCREEN_MAP_POSITION>
+SCREEN_MAP_SET = $F692
+
+;; Clears a bit of the tab and logical line map, such as a tab stop.
+;; In: A = the bit's number
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+;; See: <SCREEN_MAP_POSITION>
+SCREEN_MAP_CLEAR = $F69E
+
+;; Tests whether the cursor's row starts a logical line.
+;; Out: carry = set when it does
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+SCREEN_CURSOR_LINE_STARTS = $F6AC
+
+;; Tests whether a row starts a logical line.
+;; In: A = the row
+;; Out: carry = set when it does
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+SCREEN_ROW_STARTS = $F6AE
+
+;; Tests whether a row, plus carry, starts a logical line: with carry set, the row after A.
+;; In: A = the row, carry = set for the next row
+;; Out: carry = set when it starts a logical line
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+SCREEN_ROW_STARTS_PLUS = $F6AF
+
+;; Tests a bit of the tab and logical line map.
+;; In: A = the bit's number
+;; Out: carry = set when the bit is set
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+;; See: <SCREEN_MAP_POSITION>
+SCREEN_MAP_TEST = $F6B1
+
+SCREEN_MAP_TEST_DONE = $F6BD
+
+;; Converts the internal code in CHAR to ATASCII, in ATACHR; in the pixel modes, GRAPHICS 3-11 and 14-15, the value is
+;; copied as it is.
+;; In: CHAR = the internal code or pixel value, DINDEX = the display mode
+;; Out: A, ATACHR = the ATASCII character or pixel value
+;; Uses: X, Y
+;; See: <INTERNAL_TO_ATASCII>
+SCREEN_TO_ATASCII = $F6BE
+
+SCREEN_TO_ATASCII_TEXT = $F6CF
+
+SCREEN_TO_ATASCII_DONE = $F6DE
+
+SCREEN_PUSH_LINES_DONE = $F6E1
+
+;; Moves the rows from the cursor's down a row, losing the last, for an inserted line.
+;; In: ROWCRS = the row
+;; Uses: A, X, Y, SAVADR, TOADR
+SCREEN_PUSH_LINES = $F6E2
+
+SCREEN_PUSH_LINES_LOOP = $F6F3
+
+SCREEN_PUSH_LINES_COPY = $F6FB
+
+;; Moves LOGMAP's bits from the cursor's row down a row, for an inserted line, with carry as the inserted row's.
+;; In: ROWCRS = the inserted row, carry = set when it starts a logical line
+;; Uses: A, X, Y, BITMSK
+SCREEN_INSERT_LOGMAP = $F716
+
+SCREEN_INSERT_LOGMAP_LOOP = $F719
+
+SCREEN_INSERT_LOGMAP_ROW = $F72D
+
+;; Clears the cursor's line from the left margin to the right.
+;; Out: COLCRS = LMARGN, ADRESS = the line's address at the margin, Y = $FF
+;; Uses: A, X, OLDADR, DMASK, SHFAMT, TOADR
+;; See: <SCREEN_LOCATE>
+SCREEN_CLEAR_LINE = $F736
+
+SCREEN_CLEAR_LINE_LOOP = $F745
+
+;; Scrolls the screen up a line, with carry saying whether the new bottom line starts a logical line.
+;;
+;; Every byte from SAVMSC up to RAMTOP takes the byte a line after it; the last line's are cleared.
+;; In: carry = set when the bottom line starts a logical line
+;; Out: LOGCOL = the cursor's column in its logical line, HOLD1 = the row its logical line starts on
+;; Uses: A, X, Y, ADRESS, BITMSK, COUNTR, VSFLAG
+;; Entry: SCREEN_SCROLL_FROM = moves the lines up from ADRESS only, without LOGMAP
+SCREEN_SCROLL = $F74B
+
+SCREEN_SCROLL_WAIT = $F753
+
+SCREEN_SCROLL_WAIT_LAST = $F75D
+
+SCREEN_SCROLL_WAIT_FRAME = $F764
+
+SCREEN_SCROLL_WAIT_LINE = $F776
+
+SCREEN_SCROLL_NOW = $F77B
+
+;; Moves the rows from ADRESS to the end of the screen up a row, and blanks the last.
+;;
+;; The rows below ADRESS's move up in blocks of 240 bytes, with Y going up to 0, so the first block is as much as brings
+;; the rest to a whole number of blocks below RAMTOP.
+;; In: ADRESS = the row to lose
+;; Out: LOGCOL = the cursor's column in its logical line, HOLD1 = the row its logical line starts on
+;; Uses: A, X, Y, ADRESS, COUNTR, BITMSK
+SCREEN_SCROLL_FROM = $F77E
+
+SCREEN_SCROLL_COUNT = $F782
+
+SCREEN_SCROLL_REMAINDER = $F78D
+
+SCREEN_SCROLL_ALIGN = $F79B
+
+SCREEN_SCROLL_BLOCK = $F7A9
+
+SCREEN_SCROLL_COPY = $F7B6
+
+SCREEN_SCROLL_BLANK = $F7D0
+
+SCREEN_SCROLL_STORE = $F7DD
+
+;; Works out LOGCOL, the cursor's column in its logical line, from the rows above it back to the row the logical
+;; line starts on.
+;; Out: LOGCOL = 40 for each row above the cursor's in the logical line, plus COLCRS; HOLD1 = the logical line's first
+;;   row
+;; Uses: A, X, BITMSK
+;; Keeps: Y
+SCREEN_FIND_LOGCOL = $F7E2
+
+SCREEN_FIND_LOGCOL_LOOP = $F7EA
+
+SCREEN_FIND_LOGCOL_ADD = $F7FD
+
+;; Measures the logical line the editor returns after RETURN, from BUFSTR to its end without trailing blanks.
+;;
+;; It moves a copy of the cursor from BUFSTR until it enters the next logical line or reaches the bottom of the
+;; screen, then back over blanks. The cursor itself is kept.
+;; In: BUFSTR = the row and column the line starts on
+;; Out: BUFCNT = the number of characters to return, plus 1
+;; Uses: A, X, Y, INSDAT, HOLD1, HOLD3, BITMSK, TMPROW, TMPCOL, ADRESS, OLDADR, DMASK, SHFAMT, TOADR, CHAR
+;; Keeps: ROWCRS, COLCRS, LOGCOL
+SCREEN_MEASURE_LINE = $F805
+
+SCREEN_MEASURE_LINE_LOOP = $F817
+
+SCREEN_MEASURE_LINE_BOTTOM = $F81F
+
+SCREEN_MEASURE_LINE_STEP = $F82E
+
+SCREEN_MEASURE_LINE_TRIM = $F83E
+
+SCREEN_MEASURE_LINE_NEXT = $F856
+
+SCREEN_MEASURE_LINE_DONE = $F85A
+
+;; Makes the start of the cursor's logical line the start of the editor's input, in BUFSTR, after the cursor moves up
+;; or down.
+;; Out: BUFSTR = the logical line's first row, BUFSTR+1 = LMARGN, LOGCOL = the cursor's column in its logical line
+;; Uses: A, X, HOLD1, BITMSK
+;; Keeps: Y
+SCREEN_SET_BUFSTR = $F860
+
+SCREEN_DROP_BLANK_LINE_DONE = $F86B
+
+;; Deletes the last line of the logical line before the cursor's when it has become blank, after a character was
+;; deleted.
+;;
+;; When the cursor is at the start of a logical line, it moves up to the line before, then joins
+;; <SCREEN_DROP_BLANK_LINE>.
+;; Uses: A, X, Y, ROWCRS, ADRESS, OLDADR, DMASK, SHFAMT, TOADR, HOLD1, BITMSK, COUNTR
+;; See: <SCREEN_DROP_BLANK_LINE>
+SCREEN_DROP_LAST_LINE = $F86C
+
+SCREEN_DROP_LAST_LINE_1 = $F874
+
+;; Deletes the cursor's line when it is blank, unless it is the first line of its logical line.
+;;
+;; It checks RMARGN - LMARGN + 1 bytes from the cursor, which is at the left margin when the editor calls it. The
+;; deletion is the editor's delete line, from <DELETE_ROWS>, which shortens the logical line.
+;; Uses: A, X, Y, ADRESS, OLDADR, DMASK, SHFAMT, TOADR, HOLD1, BITMSK, COUNTR
+SCREEN_DROP_BLANK_LINE = $F877
+
+SCREEN_DROP_BLANK_LINE_LOOP = $F886
+
+;; Looks ATACHR up in the screen editor's control codes.
+;; In: ATACHR = the character
+;; Out: zero = set when it is a control code, X = its entry's offset in CONTROL_CODES
+;; Uses: A
+;; Keeps: Y
+;; See: <CONTROL_CODES>
+SCREEN_FIND_CONTROL_CODE = $F890
+
+SCREEN_FIND_CONTROL_CODE_LOOP = $F892
+
+SCREEN_FIND_CONTROL_CODE_DONE = $F89F
+
+;; Saves the cursor's row and column in TMPROW and TMPCOL.
+;; Out: X = $FF
+;; Uses: A
+;; Keeps: Y
+;; See: <SCREEN_RESTORE_CURSOR>
+SCREEN_SAVE_CURSOR = $F8A0
+
+SCREEN_SAVE_CURSOR_LOOP = $F8A2
+
+;; Puts back the cursor's row and column from TMPROW and TMPCOL.
+;; Out: X = $FF
+;; Uses: A
+;; Keeps: Y
+;; See: <SCREEN_SAVE_CURSOR>
+SCREEN_RESTORE_CURSOR = $F8AB
+
+SCREEN_RESTORE_CURSOR_LOOP = $F8AD
+
+SCREEN_SWAP_RETURN = $F8B6
+
+;; Swaps the split screen's text window's cursor and screen variables (TXTROW to TXTOLD) with the main ones
+;; (ROWCRS to OLDADR), and turns SWPFLG over; on a full screen it does nothing.
+;;
+;; The editor works on the text window by swapping its variables in, and swaps them out again before it returns.
+;; Out: Y = DSTAT as it was, A = ATACHR, DSTAT = SUCCES
+;; Uses: X, SWPFLG
+;; See: <DISPLAY_RETURN>
+SCREEN_SWAP_WINDOW = $F8B6
+
+SCREEN_SWAP_WINDOW_LOOP = $F8BF
+
+SCREEN_SWAP_WINDOW_DONE = $F8D4
+
+;; Clicks the speaker in CONSOL, for a key and, 33 times over, the bell.
+;;
+;; X counts down by 2 a line pair, and is written to CONSOL, whose bit 3, the speaker, turns over every 8.
+;; Out: X = $FE
+;; Keeps: A, Y
+SCREEN_CLICK = $F8D7
+
+SCREEN_CLICK_LOOP = $F8DA
+
+SCREEN_CLICK_WAIT = $F8E0
+
+;; Moves the cursor to the left margin, or to column 0 in a graphics mode; COLCRS+1 is unchanged.
+;; Out: A, COLCRS = the column
+;; Uses: X
+;; Keeps: Y
+SCREEN_LEFT_COLUMN = $F8EB
+
+SCREEN_LEFT_COLUMN_MARGIN = $F8F5
+
+SCREEN_LEFT_COLUMN_SET = $F8F7
+
+;; Points ADRESS at the screen's top left corner, SAVMSC.
+;; Out: A = SAVMSC's high byte, ADRESS = SAVMSC
+;; Keeps: X, Y
+SCREEN_TOP_ADDRESS = $F8FA
+
+;; The display handler's SPECIAL entry: runs DRAWTO (CDRAW) or FILL (CFILL), and refuses any other command.
+;; In: ICCOMZ = the command
+;; Out: Y = the status: NVALID for another command, otherwise as <DRAW_LINE>'s
+;; Uses: A, X
+;; See: <DRAW_LINE>
+SCREEN_SPECIAL = $F903
+
+SCREEN_SPECIAL_FILL = $F912
+
+;; Draws a line in ATACHR's colour from the last point drawn (OLDROW, OLDCOL) to the cursor, optionally filling.
+;;
+;; The longer of the row and column changes is ENDPT, the number of points drawn after the first; the first isn't
+;; drawn again. For each point, DELTAR is added to ROWAC and DELTAC to COLAC, and an accumulator that reaches ENDPT
+;; steps its axis by ROWINC or COLINC and drops by ENDPT. The longer axis so steps every time; the shorter one's
+;; accumulator starts at half of ENDPT, so its steps fall midway.
+;;
+;; When filling, each point is followed by a run to the right in FILDAT's colour, up to the first point that isn't
+;; colour 0, wrapping from the right edge to the left edge of the same row.
+;;
+;; It ends with the cursor at the line's end. The next DRAWTO starts from OLDROW and OLDCOL, the last point drawn,
+;; which after a FILL can be the end of the last run rather than the line's end. A point out of range for the mode
+;; ends it with CRSROR, and BREAK with BRKABT (<SCREEN_CHECK_CURSOR>).
+;; In: X = 1 to fill, 0 not to, ATACHR = the line's colour, FILDAT = the fill's colour
+;; Out: Y = the status, A = ATACHR
+;; Uses: X, FILFLG, NEWROW, NEWCOL, ROWAC, COLAC, ENDPT, DELTAR, DELTAC, ROWINC, COLINC, COUNTR, OLDROW, OLDCOL,
+;;   HOLD4, TMPROW, TMPCOL
+DRAW_LINE = $F913
+
+DRAW_LINE_COLUMNS = $F945
+
+DRAW_LINE_START = $F96D
+
+DRAW_LINE_CLEAR = $F973
+
+DRAW_LINE_LONGER = $F994
+
+DRAW_LINE_LOOP = $F9A1
+
+DRAW_LINE_ROW = $F9AA
+
+DRAW_LINE_ROW_TEST = $F9B5
+
+DRAW_LINE_ROW_STEP = $F9C3
+
+DRAW_LINE_COLUMN = $F9D0
+
+DRAW_LINE_COLUMN_STEP = $F9E9
+
+DRAW_LINE_RIGHT = $F9FE
+
+DRAW_LINE_COLUMN_DONE = $FA04
+
+DRAW_LINE_PLOT = $FA09
+
+DRAW_LINE_FILL = $FA1D
+
+DRAW_LINE_FILL_DONE = $FA3A
+
+DRAW_LINE_COUNT = $FA43
+
+DRAW_LINE_DONE = $FA55
+
+;; The screen memory each display mode takes, in 40-byte units, which the screen's open reserves below RAMTOP.
+;;
+;; GRAPHICS 0 takes its 24 lines. Each other mode takes its rows of pixels or characters and 160 bytes more for a split
+;; screen's text window, whether or not it is split; GRAPHICS 8-11 and 15 also reserve 16 bytes more, so that the 4K
+;; boundary the screen crosses falls between two lines.
+;; See: <MODE_LINE_SHIFTS>, <MODE_ROWS>
+MODE_MEMORY_SIZES = $FA58
+
+;; The number of mode lines in each display mode's display list after the first one, which loads the screen's
+;; address, for a full screen and then (from offset MODE_COUNT) for a split screen.
+;;
+;; GRAPHICS 8-11 and 15 load the address again at the 4K boundary, after 93 more lines; their counts are the lines after
+;; that. A split screen's four text lines follow these.
+;; See: <MODE_ANTIC_CODES>
+MODE_LINE_COUNTS = $FA68
+
+;; ANTIC's mode for each display mode, the instruction its display list repeats.
+;;
+;; GRAPHICS 9-11 are ANTIC's mode $F, with GTIA's modes selected in PRIOR (GPRIOR).
+MODE_ANTIC_CODES = $FA88
+
+;; Nonzero for the display modes whose display list ends at the top of a fresh page, below the screen's, so that
+;; the longer list doesn't cross a 1K boundary, which ANTIC can't follow.
+MODE_LIST_PAGES = $FA98
+
+;; How many times to double 5 for each display mode's bytes per line: 3 for 40, 2 for 20 and 1 for 10.
+;; See: <SCREEN_LOCATE>
+MODE_LINE_SHIFTS = $FAA8
+
+;; The number of columns in each display mode, the low byte for GRAPHICS 8's 320.
+;; See: <SCREEN_CHECK_CURSOR>, <SCREEN_ADVANCE>
+MODE_COLUMNS = $FAB8
+
+;; The number of rows in each display mode, for a full screen.
+;; See: <SCREEN_CHECK_CURSOR>, <SCREEN_NEW_LINE>
+MODE_ROWS = $FAC8
+
+;; How far to shift a column right for its byte in the line in each display mode: 0 for one character or pixel a
+;; byte, 1 for two pixels, 2 for four and 3 for eight.
+;;
+;; GRAPHICS 15's is the first byte of <PIXEL_MASKS>, which that table doesn't use.
+;; See: <SCREEN_LOCATE>, <PIXEL_MASKS>
+MODE_PIXEL_SHIFTS = $FAD8
+
+;; The masks of a pixel in its byte, indexed by 2 to the power of the mode's pixel shift, plus the pixel's place in
+;; the byte from the left.
+;;
+;; Its first entry is GRAPHICS 15's pixel shift; then one pixel a byte, two, four and eight. The eight one-bit masks are
+;; also <BIT_MASKS>.
+;; See: <SCREEN_LOCATE>, <MODE_PIXEL_SHIFTS>, <PIXEL_COLUMN_MASKS>
+PIXEL_MASKS = $FAE7
+
+;; The masks of each bit of a byte, from bit 7 down to bit 0: the last eight <PIXEL_MASKS>, for eight pixels a
+;; byte, and the masks of TABMAP's and LOGMAP's bits.
+;; See: <SCREEN_MAP_POSITION>
+BIT_MASKS = $FAEF
+
+;; The mask of the column's bits that say a pixel's place in its byte, by the mode's pixel shift.
+;; See: <SCREEN_LOCATE>, <MODE_PIXEL_SHIFTS>
+PIXEL_COLUMN_MASKS = $FAF7
+
+;; The colours the screen's open puts in COLOR0-COLOR4: orange, light green, dark blue, red and black.
+DEFAULT_COLOURS = $FAFB
+
+;; The control codes the screen editor obeys, unless ESC came before or DSPFLG is set, each a `CONTROL_CODE`.
+;;
+;; <SCREEN_FIND_CONTROL_CODE> searches it; the editor jumps to the routine with the character in ATACHR.
+;; See: <SCREEN_FIND_CONTROL_CODE>
+CONTROL_CODES = $FB00
+
+;; The cursor moves the function keys make with SHIFT, each a `CONTROL_CODE`, which the editor obeys when SUPERF is set.
+;;
+;; <SCREEN_FIND_CONTROL_CODE> finds the character in <CONTROL_CODES>, and the editor then looks here for its routine, so
+;; these are in the same order as the four cursor moves there.
+SUPER_CONTROL_CODES = $FB30
+
+;; What to OR into an ATASCII character, with its bits 5 and 6 cleared, for its internal code, indexed by those two
+;; bits: $00-$1F become $40-$5F, $20-$3F become $00-$1F, $40-$5F become $20-$3F, and $60-$7F stay.
+;; See: <INTERNAL_TO_ATASCII>
+ATASCII_TO_INTERNAL = $FB3C
+
+;; What to OR into an internal code, with its bits 5 and 6 cleared, for its ATASCII character, indexed by those two
+;; bits: the reverse of <ATASCII_TO_INTERNAL>.
+;; See: <SCREEN_TO_ATASCII>
+INTERNAL_TO_ATASCII = $FB40
+
+;; The keyboard's definition: the ATASCII character for each key code, 64 alone, then 64 with SHIFT, then 64 with
+;; CTRL. The keyboard handler takes CTRL+SHIFT combinations as none.
+;;
+;; The key code's bits 0-5 are the key, bit 6 SHIFT and bit 7 CTRL. The keys, eight codes to a row, with (none)
+;; for the codes no key gives:
+;;
+;; > $00: L J ; F1 F2 K + *
+;; > $08: O (none) P U RETURN I - =
+;; > $10: V HELP C F3 F4 B X Z
+;; > $18: 4 (none) 3 6 ESC 5 2 1
+;; > $20: , SPACE . N (none) M / ATARI
+;; > $28: R (none) E Y TAB T W Q
+;; > $30: 9 (none) 0 7 BACK-S 8 < >
+;; > $38: F H D (none) CAPS/LOWR G S A
+;;
+;; The codes $80-$85 are the keyboard handler's own, <KEYDEF_NONE> to <KEYDEF_END_OF_FILE>, and so are $89-$8D,
+;; <KEYDEF_CLICK> and <KEYDEF_F1> to F4, and in the 1200XL's revision 10 $88, `KEYDEF_GONZO`. HELP and most of the
+;; function keys with CTRL never get here either. CTRL+1 never gets here: the keyboard interrupt toggles SSFLAG for it.
+;; In revision 10 a held CTRL+F4 does get here, as it repeats, and types nothing.
+KEYBOARD_DEFINITIONS = $FB44
+
+;; The function keys' definitions: the character for F1 to F4 alone and then with SHIFT.
+;;
+;; They are the four cursor characters, and the <KEYDEF_SUPER> values, which move the cursor to an edge of the screen.
+;; See: <FKDEF>
+FUNCTION_KEY_DEFINITIONS = $FC04
+
+;; The keyboard interrupt's handler: puts the new key's code in CH for <KEYBOARD_GET>, or does what the key is for.
+;;
+;; This is the 1200XL's revision 10. It does with each key what the later one below does, but for CTRL+F4, which chooses
+;; between the ROM's two character sets: a program's own set is not kept, where revision 11 swaps CHBAS and CHSALT.
+;; Uses: CH, CH1, KEYDEL, KEYDIS, HELPFG, ATRACT, SSFLAG, SRTIMR, SDMCTL, DMASAV, CHBAS, PORTB
+;; Keeps: A, X, Y
+;; See: <VKEYBD>, <IRQ_ENTRY>
+KEYBOARD_IRQ = $FC0C
+
+KEYBOARD_IRQ_NEW = $FC19
+
+KEYBOARD_IRQ_LIGHT_1_ON = $FC31
+
+KEYBOARD_IRQ_LIGHT_1 = $FC36
+
+KEYBOARD_IRQ_ENABLED = $FC3B
+
+KEYBOARD_IRQ_HELP = $FC51
+
+KEYBOARD_IRQ_STORE = $FC5F
+
+KEYBOARD_IRQ_TAKEN = $FC65
+
+KEYBOARD_IRQ_HELD = $FC6E
+
+KEYBOARD_IRQ_DONE = $FC7F
+
+KEYBOARD_IRQ_FUNCTION = $FC81
+
+KEYBOARD_IRQ_STANDARD = $FCA1
+
+KEYBOARD_IRQ_CHARACTERS = $FCAB
+
+KEYBOARD_IRQ_SCREEN_OFF = $FCB0
+
+;; The display list interrupt of a finely scrolling screen, at the last line but one: gives the text of the last line
+;; the background's colour, so the row that comes up behind it stays hidden until it has moved into place.
+;; Uses: COLPF1
+;; See: <SCREEN_PUT_LAST_LINE>, <EDITOR_OPEN>
+FINE_SCROLL_DLI = $FCBF
+
+;; <SCREEN_CLICK>'s address in rev. B
+SCREEN_CLICK_REV_B = $FCD8
+
+;; What the machine does with nothing to run, where PUPDIV and DOSVEC lead: the logo.
+;; See: <PUPDIV>, <SHOW_LOGO>
+POWER_UP_DISPLAY = $FCE1
+
+;; Shows the logo until HELP is pressed, then starts the self-test. RESET leaves either by a cold start.
+;;
+;; The screen is off while DRAWTO draws the letters, a short stroke for each run of dots in each row, in revision 11
+;; with only the keyboard's interrupt on. Revision 10 has no trademark's sign, leaves RAMTOP and the interrupts as they
+;; are, and draws in mode 7.
+;; See: <PUPDIV>, <LOGO_RUNS>, <LOGO_RAINBOW>, <SELF_TEST_START>
+SHOW_LOGO = $FCE1
+
+SHOW_LOGO_ROW = $FD27
+
+SHOW_LOGO_RUN = $FD29
+
+SHOW_LOGO_COLUMNS = $FD39
+
+SHOW_LOGO_DRAW = $FD55
+
+SHOW_LOGO_WAIT = $FD82
+
+;; The logo's screen, for CIO, which looks at nothing after the colon.
+LOGO_SCREEN_NAME = $FDA0
+
+;; The logo's 26 rows of dots, a byte for each run of dots from left to right: the column it starts in, with LOGO_SHORT
+;; for 3 dots, where the others have 5. Neighbours overlap to make longer runs. Each row ends with the I.
+;; See: <SHOW_LOGO>
+LOGO_RUNS = $FDA2
+
+;; The logo's VVBLKD: gives each scan line the next colour, by writing COLPF0, whose shadow is COLOR0. It starts a step
+;; further back every other frame, so that the rainbow moves down the screen. In revision 11 IRQs wait until it has
+;; done.
+;; See: <SHOW_LOGO>, <XITVBV>
+LOGO_RAINBOW = $FE92
+
+LOGO_RAINBOW_LINE = $FE9B
+
+LOGO_RAINBOW_COLOUR = $FEA4
+
+;; The PUT BYTE of an IOCB whose handler isn't loaded, for programs that call it through ICPTL and ICPTH: loads and
+;; opens the handler, then goes on to the handler's own PUT BYTE.
+;; In: A = the byte, X = the IOCB's offset
+;; Out: Y = the status
+;; Uses: X, ICIDNO, ICHIDZ..ICAX2Z
+;; Errors: Y = BADIOC for a bad offset, Y = NONDEV when HNDLOD doesn't allow it or it doesn't load, or its OPEN's
+;;   status
+;; See: <LOAD_OPEN_HANDLER>
+CIO_PUT_LOAD_HANDLER = $FEAD
+
+CIO_PUT_LOAD_HANDLER_FAILED = $FEBF
+
+CIO_PUT_LOAD_HANDLER_BAD_IOCB = $FEC4
+
+CIO_PUT_LOAD_HANDLER_LOAD = $FEC8
+
+CIO_PUT_LOAD_HANDLER_COPY = $FECD
+
+;; The offsets of the texts in <SELF_TEST_TEXT>, by number. The lengths and places are in <SELF_TEST_TEXT_LENGTHS> and
+;; <SELF_TEST_TEXT_POSITIONS>.
+SELF_TEST_TEXT_OFFSETS = $FEEC
+
+SELF_TEST_MEMORY_TEXT = $FEF6
+
+;; The self-test's texts. The names of the space bar, SHIFT, CTRL and, except in revision 3, BACK S are drawn in inverse
+;; video, and again in normal video from the short texts after the keyboard's while the key is held.
+;; See: <SELF_TEST_TEXT_OFFSETS>
+SELF_TEST_TEXT = $FEF6
+
+SELF_TEST_RAM_TEXT = $FF09
+
+SELF_TEST_KEYBOARD_TEXT = $FF0C
+
+SELF_TEST_KEYS_TEXT = $FF1F
+
+SELF_TEST_SPACE_BAR_TEXT = $FFC7
+
+SELF_TEST_SHIFT_TEXT = $FFDA
+
+SELF_TEST_BACK_SPACE_TEXT = $FFDE
+
+SELF_TEST_CONTROL_TEXT = $FFE1
+
+SELF_TEST_VOICE_TEXT = $FFE4
+
+SELF_TEST_TEXT_END = $FFEB
+
+;; The second half's identity: the date (day, month and year, in BCD), an option byte, the part number (two letters
+;; and six BCD digits) and the revision, the build's VERSION.
+;; See: <ROM_1_IDENTITY>
+ROM_2_IDENTITY = $FFEE
+
+;; The checksum of the ROM's second half, which <CHECKSUM_ROM_2> compares: the 16-bit sum of the bytes of $E000-$FFF7
+;; and $FFFA-$FFFF.
+ROM_2_CHECKSUM = $FFF8
+
+;; The 6502's vectors: NMI, reset and IRQ.
+;; See: <NMI_HANDLER>, <RESET>, <IRQ_ENTRY>
+CPU_VECTORS = $FFFA
+

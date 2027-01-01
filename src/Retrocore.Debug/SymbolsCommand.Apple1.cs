@@ -20,7 +20,7 @@ internal static partial class SymbolsCommand
             HasLineComments = true,
             Keep = Apple1SdkModules.BasicNames,
             // The Monitor's vectors alone name its two handlers.
-            Historical = [.. IndexedLocations(basic), "NMI_HANDLER", "IRQ_HANDLER"]
+            Historical = IndexedLocations(["NMI_HANDLER", "IRQ_HANDLER"], basic)
         };
 
         writer.Write(

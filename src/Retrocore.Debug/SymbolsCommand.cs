@@ -23,6 +23,8 @@ internal static partial class SymbolsCommand
         ("apple2", WriteApple2),
         ("apple1", WriteApple1),
         ("osi", WriteOsi),
+        ("bbc", WriteBbc),
+        ("atari", WriteAtari),
         ("spectrum", WriteSpectrum),
         ("zx81", WriteZx81),
         ("jupiterace", WriteJupiterAce),

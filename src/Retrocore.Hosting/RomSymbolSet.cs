@@ -38,6 +38,8 @@ internal sealed record RomSymbolSet(
         SdkModules.Apple2Symbols,
         Apple1SdkModules.Symbols,
         Osi400SdkModules.Symbols,
+        BbcSdkModules.Symbols,
+        AtariSdkModules.Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
         JupiterAceSdkModules.Symbols,

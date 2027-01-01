@@ -236,35 +236,54 @@ internal sealed partial class BbcDebugTarget
     /// <remarks>
     ///  <para>
     ///   The MOS debugs against <c>Mos.asm</c>, BASIC II against <c>BbcBasic.asm</c> and DNFS 1.20 against
-    ///   <c>Dnfs.asm</c>, each when the ROM fitted is the one its source builds. A paged ROM's module belongs to its
-    ///   socket.
+    ///   <c>Dnfs.asm</c>, each when the ROM fitted is the one the SDK's source builds, or the user's own. With no
+    ///   source, its symbol file gives the names. A paged ROM's module belongs to its socket.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = BbcSdkModules.SdkDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sdk, "Mos.asm"))) { return; }
-        if (BbcSdkModules.IsMos(_machine.Bus.MosRom))
+        byte[] mos = [.. _machine.Bus.MosRom];
+        if ((BbcSdkModules.IsMos(mos) || IsUsers(BbcSdkModules.MosSource, mos, BbcSdkModules.MosOrigin))
+            && Add(BbcSdkModules.MosSource, mos, BbcSdkModules.MosOrigin, BbcMemoryArea.Mos) is { } input)
         {
-            Assembler.AssemblyResult mos = BbcSdkModules.AssembleMos(sdk);
-            debug.Add(new SourceMapModule(mos, BbcMemoryArea.Mos));
-            _mosInput = new(this, mos);
+            _mosInput = new(this, input);
         }
 
         for (int socket = 0; socket < BbcRoms.Sockets; socket++)
         {
-            ReadOnlySpan<byte> rom = _machine.Bus.SocketRom(socket);
+            byte[] rom = [.. _machine.Bus.SocketRom(socket)];
             BbcMemoryArea area = BbcMemoryArea.PagedRom0 + socket;
-            if (BbcSdkModules.IsBasic(rom))
+            if (BbcSdkModules.IsBasic(rom) || IsUsers(BbcSdkModules.BasicSource, rom, BbcSdkModules.PagedOrigin))
             {
-                Assembler.AssemblyResult basic = BbcSdkModules.AssembleBasic(sdk);
-                debug.Add(new SourceMapModule(basic, area));
-                SetBasic(basic, socket);
+                if (Add(BbcSdkModules.BasicSource, rom, BbcSdkModules.PagedOrigin, area) is { } basic)
+                {
+                    SetBasic(basic, socket);
+                }
             }
-            else if (BbcSdkModules.IsDnfs(rom))
+            else if (BbcSdkModules.IsDnfs(rom) || IsUsers(BbcSdkModules.DnfsSource, rom, BbcSdkModules.PagedOrigin))
             {
-                debug.Add(new SourceMapModule(BbcSdkModules.AssembleDnfs(sdk), area));
+                Add(BbcSdkModules.DnfsSource, rom, BbcSdkModules.PagedOrigin, area);
             }
+        }
+
+        // Whether a ROM is what a source of the user's own builds.
+        bool IsUsers(string source, byte[] rom, int origin) => SdkFamily.UsersVersion(
+            Path.Join(sdk, source),
+            [0],
+            (path, _) => BbcSdkModules.AssembleRom(path, origin),
+            rom,
+            origin) is not null;
+
+        // Adds the lines and names of a ROM, and gets the assembly that is exactly that ROM's, if there is one.
+        Assembler.AssemblyResult? Add(string source, byte[] rom, int origin, BbcMemoryArea area)
+        {
+            Assembler.AssemblyResult? shown = SdkRomPart.Find(debug, BbcSdkModules.Symbols, sdk, source, Assemble, area, rom, origin, Cpu);
+            if (shown is null) { return null; }
+            debug.Add(new SourceMapModule(shown, area));
+            return SdkFamily.Installed(shown, BbcSdkModules.Symbols, Path.Join(sdk, source), Assemble, rom, origin, Cpu);
+
+            Assembler.AssemblyResult Assemble(string path) => BbcSdkModules.AssembleRom(path, origin);
         }
     }
 

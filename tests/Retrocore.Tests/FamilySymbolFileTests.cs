@@ -13,7 +13,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The symbol files of the Apple-1's and the OSI Model 400's ROMs stand in for the sources: the names, the documentation,
+///  The symbol files of the Apple-1's, the OSI Model 400's, the BBC Micro's and the 8-bit Atari's ROMs stand in for the sources: the names, the documentation,
 ///  and a listing made from the ROM that is installed.
 /// </summary>
 [TestClass]
@@ -23,7 +23,9 @@ public sealed class FamilySymbolFileTests
     private static readonly Dictionary<string, string[]> s_kept = new()
     {
         ["Apple1"] = ["CharacterGenerator.asm"],
-        ["Osi"] = ["Monitor65V.asm", "Hardware.asm"]
+        ["Osi"] = ["Monitor65V.asm", "Hardware.asm"],
+        ["Acorn"] = ["MosEquates.asm", "MosEntries.asm", "Saa5050.asm"],
+        ["Atari"] = ["OsEquates.asm", "OsEntries.asm", "FloatingPointEntries.asm"]
     };
 
     private static readonly Dictionary<string, string> s_withoutSources = [];
@@ -72,6 +74,8 @@ public sealed class FamilySymbolFileTests
     [TestMethod]
     [DataRow("apple1", "Apple1")]
     [DataRow("osi", "Osi")]
+    [DataRow("bbc", "Acorn")]
+    [DataRow("atari", "Atari")]
     public void SymbolFilesFollowTheSources(string command, string family)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, family, "Symbols");
@@ -105,6 +109,8 @@ public sealed class FamilySymbolFileTests
     [TestMethod]
     [DataRow("Apple1")]
     [DataRow("Osi")]
+    [DataRow("Acorn")]
+    [DataRow("Atari")]
     public void DocumentationIsCleanWithoutTheSources(string family)
     {
         SourceAnalysis[] sdk = [.. SourceIncludes.Roots(s_withoutSources[family])
@@ -203,6 +209,73 @@ public sealed class FamilySymbolFileTests
     }
 
     /// <summary>
+    ///  Without sources, a BBC Micro's MOS, BASIC and DNFS have their names and a listing each, and what the debugger knows of
+    ///  the MOS's keyboard wait and of BASIC is the same.
+    /// </summary>
+    [TestMethod]
+    public void ABbcMicroWithoutSourcesHasNamesAndListings()
+    {
+        JsonObject args = new() { ["model"] = "bbcb", ["roms"] = "sdk" };
+        using BbcDebugTarget target = BbcDebugTarget.Launch(args), usual = BbcDebugTarget.Launch(args);
+        DebugInfo debug = new(), sources = new();
+        target.AddSdkModules(debug, s_withoutSources["Acorn"]);
+        usual.AddSdkModules(sources, directory: null);
+        target.BasicRom.Should().NotBeNull().And.BeEquivalentTo(usual.BasicRom);
+        string[] names = [.. BbcSdkModules.BasicNames, .. BbcSdkModules.InputNames, "OSWRCH", "OSBYTE"];
+        names.Should().OnlyContain(name => debug.Resolve(name) == sources.Resolve(name));
+        debug.Modules.OfType<SourceMapModule>().Should().HaveCount(3);
+
+        // BASIC starts, at its prompt and with its ROM in.
+        target.Machine.Run(4_000_000);
+        for (int step = 0; step < 100_000 && target.WaitingForInput() is null; step++) { target.Machine.StepCycle(); }
+        target.WaitingForInput().Should().NotBeNull();
+        CheckListing(debug, target, "Mos.Bbc.asm", 0xC000, 0x4000, [.. target.Machine.Bus.MosRom]);
+        CheckListing(debug, target, "BbcBasic.Bbc.asm", 0x8000, 0x4000);
+    }
+
+    /// <summary>
+    ///  Without sources, an Atari's OS, BASIC, floating point package and drive have their names and a listing each, and what
+    ///  the debugger knows of BASIC is the same.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="version">The version of its OS, or null for the usual one.</param>
+    /// <param name="os">The OS's symbol file.</param>
+    /// <param name="basic">BASIC's.</param>
+    /// <param name="modules">How many parts have names.</param>
+    [TestMethod]
+    [DataRow("atari800", "b", "Os.AtariB.asm", "AtariBasic.AtariB.asm", 4)]
+    [DataRow("atari800", "a", "Os.AtariA.asm", "AtariBasic.AtariB.asm", 4)]
+    [DataRow("atari600xl", null, "OsXl.AtariXl1.asm", "AtariBasic.AtariB.asm", 3)]
+    [DataRow("atari800xl", null, "OsXl.AtariXl2.asm", "AtariBasic.AtariB.asm", 3)]
+    [DataRow("atari65xe", "3", "OsXl.AtariXl3.asm", "AtariBasic.AtariB.asm", 3)]
+    public void AnAtariWithoutSourcesHasNamesAndListings(string model, string? version, string os, string basic, int modules)
+    {
+        JsonObject args = new() { ["model"] = model, ["roms"] = "sdk", ["basicCartridge"] = "b", ["diskDrives"] = 1 };
+        if (version is not null) { args["os"] = version; }
+        using AtariDebugTarget target = AtariDebugTarget.Launch(args), usual = AtariDebugTarget.Launch(args);
+        DebugInfo debug = new(), sources = new();
+        target.AddSdkModules(debug, s_withoutSources["Atari"]);
+        usual.AddSdkModules(sources, directory: null);
+        string[] names = [.. AtariSdkModules.BasicNames, "CIOV", "SIOV", "AFP", "RTCLOK"];
+        names.Should().OnlyContain(name => debug.Resolve(name) == sources.Resolve(name));
+        target.Basic.Should().NotBeNull();
+        target.BasicRom.Should().NotBeNull().And.BeEquivalentTo(usual.BasicRom);
+        debug.Modules.OfType<SourceMapModule>().Should().HaveCount(modules);
+        string listing = CheckListing(debug, target, os, 0xE000, 0x2000);
+        if (target.Machine.Bus.Roms.Image.Length == Machines.Atari.AtariRoms.XlSize)
+        {
+            // BASIC isn't mapped until the OS runs.
+            AtariMachineTests.RunToReady(target.Machine);
+            debug.Resolve("SELF_TEST_MENU").Should().Be(sources.Resolve("SELF_TEST_MENU")).And.NotBe(0);
+
+            // A zero-page address in two bytes, hardware by its name, and code that runs elsewhere.
+            listing.Should().Contain("    stx a:APPMHI ").And.Contain("    lda PORTB ").And.Contain(".logicalorg $5000");
+        }
+
+        CheckListing(debug, target, basic, 0xA000, 0x2000);
+    }
+
+    /// <summary>
     ///  A source the user puts in the data folder's <c>Sdk</c>, at the SDK's path, is used in place of the SDK's source and
     ///  in place of the symbol file.
     /// </summary>
@@ -290,8 +363,65 @@ public sealed class FamilySymbolFileTests
         }
     }
 
+    /// <summary>
+    ///  A ROM that Retrocore doesn't know has the lines and names of a source of the user's own that builds it, and only then.
+    /// </summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void AUsersOwnRomHasItsSource()
+    {
+        string acorn = Path.Join(SdkFiles.UserFolder, "Roms", "Acorn"), atari = Path.Join(SdkFiles.UserFolder, "Roms", "Atari");
+        try
+        {
+            string mos = Own(acorn, "Acorn", "Mos.asm", "Mos/Vdu.asm", "CR, \"BBC", "CR, \"ABC");
+            byte[] characters = BbcSdkModules.AssembleCharacters(BbcSdkModules.RomDirectory).Sections[0].Bytes.ToArray();
+            byte[] image = BbcSdkModules.AssembleRom(mos, BbcSdkModules.MosOrigin).Sections[0].Bytes.ToArray();
+            BbcSdkModules.IsMos(image).Should().BeFalse();
+            BbcDebugTarget bbc = new(new(new(image, characters)));
+            Check(bbc, mos, 0xFFEE);
+            bbc.SupportsGuestInput.Should().BeTrue();
+
+            string os = Own(atari, "Atari", "Os.asm", "Os/Editor.asm", "lda #$FF", "lda #$FE");
+            image = [.. new byte[0x800], .. AtariSdkModules.Assemble(os, 0xE000, 0x2000, AtariSdkModules.OsRevisionA).Sections[0].Bytes.Span];
+            AtariSdkModules.OsVersionOf(image.AsSpan(0x800)).Should().BeNull();
+            AtariDebugTarget target = new(new(new(image)));
+            Check(target, os, 0xE456);
+
+            // Another image is not that source's.
+            image[0x1000] ^= 1;
+            DebugInfo debug = new();
+            new AtariDebugTarget(new(new(image))).AddSdkModules(debug, directory: null);
+            debug.Position(target, 0xE456).Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(SdkFiles.UserFolder, recursive: true);
+        }
+
+        static void Check(IDebugTarget target, string path, uint address)
+        {
+            DebugInfo debug = new();
+            target.Program.AddSdkModules(debug, directory: null);
+            debug.Notices.Should().ContainSingle().Which.Should().Contain(path).And.Contain("It builds exactly this ROM.");
+            debug.Position((IDebugMemory)target, address).Should().NotBeNull();
+        }
+
+        // Copies a source and a changed file that it includes.
+        static string Own(string folder, string family, string name, string part, string text, string other)
+        {
+            string sdk = Path.Join(SdkModules.RomDirectory, family);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Join(folder, part)) ?? "");
+            File.Copy(Path.Join(sdk, name), Path.Join(folder, name));
+            string source = File.ReadAllText(Path.Join(sdk, part));
+            int at = source.IndexOf(text, StringComparison.Ordinal);
+            at.Should().BePositive();
+            File.WriteAllText(Path.Join(folder, part), $"{source[..at]}{other}{source[(at + text.Length)..]}");
+            return Path.Join(folder, name);
+        }
+    }
+
     // The ROM's first statement is in the listing, which assembles to the ROM's bytes.
-    private static void CheckListing(DebugInfo debug, object target, string name, int origin, int size)
+    private static string CheckListing(DebugInfo debug, object target, string name, int origin, int size, byte[]? rom = null)
     {
         IDebugMemory memory = (IDebugMemory)target;
         string path = Enumerable.Range(origin, size)
@@ -307,7 +437,8 @@ public sealed class FamilySymbolFileTests
 
         AssemblyResult result = SdkModules.AssembleAnyCpu(new AssemblySource(File.ReadAllText(path), path), options);
         result.Diagnostics.Should().BeEmpty();
-        byte[] rom = [.. Enumerable.Range(origin, size).Select(address => memory.Peek((uint)address))];
+        rom ??= [.. Enumerable.Range(origin, size).Select(address => memory.Peek((uint)address))];
         InputFirmware.Bytes(result, origin, size).SequenceEqual(rom).Should().BeTrue(name);
+        return File.ReadAllText(path);
     }
 }

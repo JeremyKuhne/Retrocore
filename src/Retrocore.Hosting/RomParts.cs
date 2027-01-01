@@ -108,17 +108,20 @@ internal sealed class RomParts(
         int same = 0, different = 0;
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
+            // Where the statement is in the ROM, which is not where code that is copied runs.
+            int place = result.Sections[entry.Section].Origin + entry.Offset;
+
             // Space the source only reserves or leaves out is no part of the ROM, such as AppleSoft's 100 bytes over the Monitor.
             if (entry.Size == 0
                 || entry.Operation is ".RES" or ".ORG"
-                || entry.Address < origin
-                || entry.Address + entry.Size > origin + rom.Length)
+                || place < origin
+                || place + entry.Size > origin + rom.Length)
             {
                 continue;
             }
 
             ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
-            bool agrees = rom.Slice(entry.Address - origin, entry.Size).SequenceEqual(bytes);
+            bool agrees = rom.Slice(place - origin, entry.Size).SequenceEqual(bytes);
             same += agrees ? entry.Size : 0;
             different += agrees ? 0 : entry.Size;
         }

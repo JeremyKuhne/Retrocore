@@ -189,6 +189,19 @@ for the build in the cache's. The 810's or 1050's firmware is the drive's: MAME'
 folder of that name beside the dumps or in the folder they are looked for in, whatever `roms` says, else its source. A
 firmware chip that cannot be read, or is not the 810's 2 KB or the 1050's 4 KB, refuses the launch from a folder the launch names and is passed over from the cache's.
 
+### ROMs with symbols and no source
+
+Each OS, Atari BASIC, the floating point package and the 810's and 1050's firmware have symbol files in
+[`Symbols`](../src/Retrocore.Machines.Atari/Roms/Symbols), which the debugger and the editor use when the source isn't
+there. [The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how they work and where a source of your own
+goes: here it is the table's file name, such as `OsXl.asm`, in `Sdk\Roms\Atari` in Retrocore's data folder. The ROMs then
+come from dumps in `romDirectory`. `OsEquates.asm` stays, as the OS's, BASIC's and the floating
+point package's symbol files include it. The XL's self-test is listed at `$5000`, where it runs. With a ROM that isn't one
+of the table's, a source of your own is used only if it builds exactly that ROM, and the console says nothing when it
+doesn't.
+
+`Retrocore.Debug --symbols atari <folder>` makes the files again after a change to a source.
+
 ## Debugging
 
 Launch with `"machine": "atari800"`. The options:

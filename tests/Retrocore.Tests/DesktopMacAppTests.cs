@@ -47,4 +47,16 @@ public sealed class DesktopMacAppTests
         MacApp.WaitForDisplay(() => pauses == 3, () => said++, () => pauses++);
         (said, pauses).Should().Be((1, 3));
     }
+
+    /// <summary>
+    ///  A machine file that macOS keeps from the app says where that is changed, and no other failure does.
+    /// </summary>
+    [TestMethod]
+    public void ARefusedFileSaysWhereToAllowIt()
+    {
+        UnauthorizedAccessException refused = new("Access is denied.");
+        MacApp.WithPrivacyHint(refused).Should().StartWith("Access is denied. ").And.Contain("Files & Folders");
+        MacApp.WithPrivacyHint(new ArgumentException("It cannot be launched.", refused)).Should().Contain("Files & Folders");
+        MacApp.WithPrivacyHint(new IOException("It is not there.")).Should().Be("It is not there.");
+    }
 }

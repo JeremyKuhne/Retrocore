@@ -63,6 +63,17 @@ internal static partial class MacApp
         while (!hasDisplay());
     }
 
+    /// <summary>
+    ///  Gets what to say of a file that could not be opened. macOS asks once whether the app may open files in a folder
+    ///  such as Documents, and a file there is refused from then on when the answer was no.
+    /// </summary>
+    /// <param name="exception">Why it could not be.</param>
+    /// <returns>Its message, and where that answer can be changed when access was refused.</returns>
+    internal static string WithPrivacyHint(Exception exception) =>
+        exception is UnauthorizedAccessException || exception.InnerException is UnauthorizedAccessException
+            ? $"{exception.Message} If macOS keeps Retrocore out of that folder, allow it in System Settings, Privacy & Security, Files & Folders, and open the machine again."
+            : exception.Message;
+
     [LibraryImport(CoreVideo, EntryPoint = "CVDisplayLinkCreateWithActiveCGDisplays")]
     private static partial int CreateDisplayLink(out nint link);
 

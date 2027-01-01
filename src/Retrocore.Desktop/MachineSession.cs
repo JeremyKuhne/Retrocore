@@ -145,7 +145,7 @@ internal sealed partial class MachineSession : DisposableBase
             catch (Exception exception) when (index < candidates.Count - 1
                 && exception is ArgumentException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                _outputNotes.Add(exception.Message);
+                _outputNotes.Add(OperatingSystem.IsMacOS() ? MacApp.WithPrivacyHint(exception) : exception.Message);
             }
         }
 

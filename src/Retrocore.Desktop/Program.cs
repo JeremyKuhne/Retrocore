@@ -234,10 +234,16 @@ internal static class Program
         if (romReport is not null) { return RomReport.Run(romReport); }
 
         // This is before the settings and the machine are read, so nothing is held, or grows old, while it waits. A run
-        // that ends by itself, such as a smoke run, doesn't wait, as it may be on a Mac that never has a display: with none
-        // awake, Avalonia ends it as it starts.
-        if (OperatingSystem.IsMacOS() && !trial && libraryTour is null && !startupReport)
+        // that ends by itself, such as a smoke run, says so and ends, as it may be on a Mac that never has a display: with
+        // none awake, Avalonia would abort it as it starts.
+        if (OperatingSystem.IsMacOS())
         {
+            if ((trial || libraryTour is not null || startupReport) && !MacApp.HasDisplay())
+            {
+                Console.Error.WriteLine("No display is awake, and this run needs one.");
+                return 1;
+            }
+
             MacApp.WaitForDisplay(
                 MacApp.HasDisplay,
                 () => Console.Error.WriteLine("No display is awake. Retrocore Desktop opens once one is."),

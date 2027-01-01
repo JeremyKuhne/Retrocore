@@ -388,7 +388,14 @@ there. A key pressed with Command never reaches the machine, whose control key i
 Option keys are the Apple keys. The menu bar has what the window's buttons do, in **File**, **Edit**, **Machine**,
 **View** and **Window**. `AppKeys` has the shortcuts, and `MacMenu` the menu bar.
 
-Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`).
+Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`). A run that ends
+by itself, such as a tour, says that none is awake and ends with exit code 1.
+
+The first time that the app opens a file in Documents, on the Desktop, in Downloads or on a removable or network
+drive, macOS asks whether it may. When the machine shown last is there, the window waits for the answer. After **Don't
+Allow** the app opens on a new machine and says why; System Settings, Privacy & Security, **Files & Folders** changes
+the answer. macOS keeps it for that build of the app, as it isn't signed by a developer Apple knows, so it can ask
+again after an update.
 
 ## Keys, joysticks and the mouse
 

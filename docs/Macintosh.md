@@ -238,6 +238,17 @@ Apple's driver for SCSI hard disks, version 7.3.5, is a source as well,
 [`ScsiDriver.asm`](../src/Retrocore.Machines.Macintosh/Roms/ScsiDriver.asm) ([its log](conversions/MacScsiDriver.md)).
 It is on the disk, not in the ROM, and gives the system a drive for each of the disk's partitions with a file system.
 
+### ROMs with symbols and no source
+
+Without its source a ROM has its names and documentation from a symbol file in
+[`Roms/Symbols`](../src/Retrocore.Machines.Macintosh/Roms/Symbols), and the debugger stops in a listing that it writes
+from the installed ROM. There is one for the 128K's and 512K's ROM, two for the Plus's three revisions, and one each for
+the SE's, the SE FDHD's and the Classic's. The Classic's leaves out its startup disk. Your own source goes in
+`Sdk\Roms\Macintosh` in Retrocore's data folder, as `PlusRom.asm`, `Rom64K.asm` or `SeRom.asm`, and comes before the
+SDK's. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) says how these files and the listing work.
+
+`Retrocore.Debug --symbols macintosh <folder>` makes the files again after a change to a source.
+
 ## What is not modeled
 
 - The two serial ports send to a file or [a terminal](../extension/README.md) and take what the host sends, and their

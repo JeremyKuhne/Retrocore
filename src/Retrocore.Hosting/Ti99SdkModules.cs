@@ -16,6 +16,36 @@ namespace Retrocore.Hosting;
 /// </summary>
 internal static class Ti99SdkModules
 {
+    private const string FolderOfSymbols = "Symbols";
+
+    /// <summary>
+    ///  Gets the symbol files of the consoles', the cards' and the cartridge's ROMs: by console, with the cards' for the
+    ///  99/4A, and by version for CorComp's.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        FolderOfSymbols,
+        ["Ti994A", "Ti994QI", "Ti994", "CorComp1989", "CorComp1986"],
+        static directory =>
+        [
+            .. from source in (string[])
+               [
+                   ConsoleSource, MonitorSource, BasicSource, DiskSource, CorCompSource, MyarcSource, HfdcSource, Rs232Source,
+                   ExtendedBasicRomSource, ExtendedBasicSource, PcodeInterpreterSource
+               ]
+               select Path.Join(SourceDirectory(directory), source)
+        ],
+        new() { ["ti99-4a"] = "Ti994A", ["ti99-4qi"] = "Ti994QI", ["ti99-4"] = "Ti994" })
+    {
+        // The cards are in the 99/4A's files, and the newest CorComp comes before the other.
+        Nearness = static (other, _) => other switch
+        {
+            "Ti994A" => 1,
+            "CorComp1989" => 2,
+            "CorComp1986" => 3,
+            _ => 4
+        }
+    };
+
     /// <summary>
     ///  Gets how many bytes a GROM has, of the 8K it takes in the GROMs' address space.
     /// </summary>
@@ -84,6 +114,16 @@ internal static class Ti99SdkModules
     // The cartridge's ROM is 12K: the 4K at >6000 that both of its 8K banks have, then each bank's own 4K at >7000.
     private const int ExtendedBasicPart = 0x1000;
     private const int ExtendedBasicGroms = 4;
+
+    /// <summary>
+    ///  Gets the size of a bank of the ROM of Myarc's DDCC-1.
+    /// </summary>
+    internal const int MyarcBank = 0x1000;
+
+    /// <summary>
+    ///  Gets the size of a bank of the ROM of Myarc's HFDC.
+    /// </summary>
+    internal const int HfdcBank = 0x1000;
     private const ushort CartridgeStart = 0x6000;
 
     /// <summary>
@@ -103,6 +143,26 @@ internal static class Ti99SdkModules
     private const int PcodeRamSize = 0xFF8;
 
     /// <summary>
+    ///  Gets the parts of the interpreter that are at the same addresses: the ROM with the first half of the other one, and
+    ///  that one's second half. What is copied to the memory expansion is in neither.
+    /// </summary>
+    internal static (string Name, int First, int Size, int Origin)[] PcodeBanks { get; } =
+    [
+        ("Ti99PcodeInterpreter.Bank1", 0, 2 * Ti99PcodeCard.RomSize, Ti99PeripheralCard.DsrStart),
+        ("Ti99PcodeInterpreter.Bank2", 2 * Ti99PcodeCard.RomSize, Ti99PcodeCard.RomSize, Ti99PeripheralCard.DsrStart + Ti99PcodeCard.RomSize)
+    ];
+
+    /// <summary>
+    ///  Gets the parts of the Extended BASIC cartridge's ROM that are at the same addresses: the first bank, and the half
+    ///  that is the second one's own.
+    /// </summary>
+    internal static (string Name, int First, int Size, int Origin)[] ExtendedBasicRomBanks { get; } =
+    [
+        ("Ti99ExtendedBasicRom.Bank1", 0, 2 * ExtendedBasicPart, CartridgeStart),
+        ("Ti99ExtendedBasicRom.Bank2", 2 * ExtendedBasicPart, ExtendedBasicPart, CartridgeStart + ExtendedBasicPart)
+    ];
+
+    /// <summary>
     ///  Gets the year of the newest of the versions of CorComp's ROM that its source has, a launch's.
     /// </summary>
     internal const int CorCompVersion = 1989;
@@ -110,7 +170,7 @@ internal static class Ti99SdkModules
     /// <summary>
     ///  Gets the years of the versions of CorComp's ROM that its source has, the newest first.
     /// </summary>
-    private static ReadOnlySpan<int> CorCompVersions => [CorCompVersion, 1986];
+    internal static ReadOnlySpan<int> CorCompVersions => [CorCompVersion, 1986];
 
     /// <summary>
     ///  Gets the RS232 card's DSR ROM's source file name.
@@ -131,7 +191,10 @@ internal static class Ti99SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, ConsoleSource)) ? directory : Path.Join(directory, "Ti99");
+        return SdkFiles.Exists(Path.Join(directory, ConsoleSource))
+            || SdkFiles.Exists(Path.Join(directory, FolderOfSymbols, "Ti99Console.Ti994A.asm"))
+                ? directory
+                : Path.Join(directory, "Ti99");
     }
 
     /// <summary>
@@ -142,7 +205,7 @@ internal static class Ti99SdkModules
     /// <returns>The 8K assembly, each word's even byte first, byte-identical to the console's ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleConsole(string path, Ti99Model model = Ti99Model.Ti994A) =>
-        Assemble(path, 0, Ti99Bus.RomSize, symbols: Symbols(model));
+        Assemble(path, 0, Ti99Bus.RomSize, symbols: Defines(model));
 
     /// <summary>
     ///  Assembles the first of the console's three GROMs, the monitor's.
@@ -152,7 +215,7 @@ internal static class Ti99SdkModules
     /// <returns>The 6K assembly, in GPL, byte-identical to the GROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMonitor(string path, Ti99Model model = Ti99Model.Ti994A) =>
-        Assemble(path, 0, GromSize, GplIsa.Name, Symbols(model));
+        Assemble(path, 0, GromSize, GplIsa.Name, Defines(model));
 
     /// <summary>
     ///  Assembles the second and third of the console's three GROMs, TI BASIC's.
@@ -165,7 +228,7 @@ internal static class Ti99SdkModules
     /// </returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBasic(string path, Ti99Model model = Ti99Model.Ti994A) =>
-        Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name, Symbols(model));
+        Assemble(path, BasicStart, BasicSecondStart - BasicStart + GromSize, GplIsa.Name, Defines(model));
 
     /// <summary>
     ///  Builds the console's ROM and its three GROMs.
@@ -397,26 +460,24 @@ internal static class Ti99SdkModules
         AssembleRs232(Path.Join(SourceDirectory(directory), Rs232Source)).Sections[0].Bytes.ToArray();
 
     /// <summary>
-    ///  Adds the console ROM's source when the SDK's build of it is the ROM the console has.
+    ///  Adds the console ROM's source or its symbol file's listing for the ROM the console has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="rom">The console's ROM.</param>
     /// <param name="model">The console.</param>
-    /// <returns>The ROM's assembly, or null when its source isn't there or isn't that ROM's.</returns>
+    /// <returns>The ROM's assembly, or its symbol file's; null when neither is for that ROM.</returns>
     internal static AssemblyResult? AddConsole(
         DebugInfo debug,
         string? directory,
         ReadOnlySpan<byte> rom,
-        Ti99Model model = Ti99Model.Ti994A) => Add(
+        Ti99Model model = Ti99Model.Ti994A) => Part(directory, ConsoleSource, rom, 0).Add(
             debug,
-            Path.Join(SourceDirectory(directory), ConsoleSource),
-            path => AssembleConsole(path, model),
             Ti99MemoryArea.Rom,
-            rom);
+            path => AssembleConsole(path, model));
 
     /// <summary>
-    ///  Adds the source of the first of the console's GROMs, the monitor's, when the SDK's build of it is the GROM the
+    ///  Adds the source of the first of the console's GROMs, the monitor's, or its symbol file's listing for the GROM the
     ///  console has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
@@ -429,22 +490,49 @@ internal static class Ti99SdkModules
         ReadOnlySpan<byte> grom,
         Ti99Model model = Ti99Model.Ti994A)
     {
-        string source = Path.Join(SourceDirectory(directory), MonitorSource);
         ReadOnlySpan<Ti99Model> models = model == Ti99Model.Ti994
             ? [Ti99Model.Ti994]
             : [Ti99Model.Ti994A, Ti99Model.Ti994QI];
 
-        foreach (Ti99Model candidate in models)
+        Func<string, AssemblyResult>[] versions = new Func<string, AssemblyResult>[models.Length];
+        for (int index = 0; index < models.Length; index++)
         {
-            if (Add(debug, source, path => AssembleMonitor(path, candidate), Ti99GromArea.Grom, grom) is not null)
-            {
-                return;
-            }
+            Ti99Model candidate = models[index];
+            versions[index] = path => AssembleMonitor(path, candidate);
         }
+
+        Part(directory, MonitorSource, grom, 0, GplIsa.Name).Add(debug, Ti99GromArea.Grom, versions);
     }
 
     /// <summary>
-    ///  Adds the disk controller's source when the SDK's build of it is the ROM the card has.
+    ///  Adds the source of the second and third of the console's GROMs, TI BASIC's, or its symbol file's listing for the GROMs
+    ///  the console has.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
+    /// <param name="first">The console's GROM 1.</param>
+    /// <param name="second">The console's GROM 2.</param>
+    /// <param name="model">The console.</param>
+    /// <returns>The GROMs' assembly, or null when nothing here is for them.</returns>
+    internal static AssemblyResult? AddBasic(
+        DebugInfo debug,
+        string? directory,
+        ReadOnlySpan<byte> first,
+        ReadOnlySpan<byte> second,
+        Ti99Model model)
+    {
+        if (first.Length < GromSize || second.Length < GromSize) { return null; }
+        byte[] image = new byte[BasicSecondStart - BasicStart + GromSize];
+        first[..GromSize].CopyTo(image);
+        second[..GromSize].CopyTo(image.AsSpan(BasicSecondStart - BasicStart));
+        return Part(directory, BasicSource, image, BasicStart, GplIsa.Name).Add(
+            debug,
+            Ti99GromArea.Grom,
+            path => AssembleBasic(path, model));
+    }
+
+    /// <summary>
+    ///  Adds the disk controller's source or its symbol file's listing for the ROM the card has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
@@ -457,47 +545,52 @@ internal static class Ti99SdkModules
     /// </remarks>
     internal static void AddDisk(DebugInfo debug, string? directory, Ti99DiskCard card)
     {
-        string folder = SourceDirectory(directory);
         ReadOnlySpan<byte> rom = card.RomImage.Span;
         switch (card)
         {
             case Ti99CorCompController:
-                foreach (int version in CorCompVersions)
+                Func<string, AssemblyResult>[] versions = new Func<string, AssemblyResult>[CorCompVersions.Length];
+                for (int index = 0; index < versions.Length; index++)
                 {
-                    if (Add(CorCompSource, path => AssembleCorComp(path, version), rom)) { return; }
+                    int version = CorCompVersions[index];
+                    versions[index] = path => AssembleCorComp(path, version);
                 }
 
+                Add(CorCompSource, Ti99PeripheralCard.DsrSpace, rom, versions);
                 break;
             case Ti99MyarcController:
-                Add(MyarcSource, AssembleMyarc, rom);
+                Add(MyarcSource, MyarcBank, rom, AssembleMyarc);
                 break;
             case Ti99HfdcController:
-                Add(HfdcSource, AssembleHfdc, rom);
+                Add(HfdcSource, HfdcBank, rom, AssembleHfdc);
                 break;
             default:
-                Add(DiskSource, AssembleDisk, rom);
+                Add(DiskSource, rom.Length, rom, AssembleDisk);
                 break;
         }
 
-        bool Add(string source, Func<string, AssemblyResult> assemble, ReadOnlySpan<byte> rom) => Ti99SdkModules.Add(
-            debug,
-            Path.Join(folder, source),
-            assemble,
-            Ti99MemoryArea.DiskDsr,
-            rom) is not null;
+        void Add(string source, int bankSize, ReadOnlySpan<byte> rom, params ReadOnlySpan<Func<string, AssemblyResult>> versions)
+        {
+            RomPart part = Part(directory, source, rom, Ti99PeripheralCard.DsrStart) with
+            {
+                Banks = bankSize < rom.Length ? BanksOf(source, rom.Length, bankSize) : null
+            };
+
+            part.Add(debug, Ti99MemoryArea.DiskDsr, versions);
+        }
     }
 
     /// <summary>
-    ///  Adds the RS232 card's source when the SDK's build of it is the ROM the card has.
+    ///  Adds the RS232 card's source or its symbol file's listing for the ROM the card has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="rom">The card's DSR ROM.</param>
     internal static void AddRs232(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom) =>
-        Add(debug, Path.Join(SourceDirectory(directory), Rs232Source), AssembleRs232, Ti99MemoryArea.Rs232Dsr, rom);
+        Part(directory, Rs232Source, rom, Ti99PeripheralCard.DsrStart).Add(debug, Ti99MemoryArea.Rs232Dsr, AssembleRs232);
 
     /// <summary>
-    ///  Adds the source of the P-Code card's interpreter when the SDK's build of it is the ROMs the card has.
+    ///  Adds the source of the P-Code card's interpreter or its symbol file's listing for the ROMs the card has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
@@ -511,34 +604,35 @@ internal static class Ti99SdkModules
     /// </remarks>
     internal static void AddPcodeCard(DebugInfo debug, string? directory, Ti99PcodeCard card)
     {
-        string source = Path.Join(SourceDirectory(directory), PcodeInterpreterSource);
-        if (!SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = AssemblePcodeInterpreter(source);
-        ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
-        if (!card.DsrRom.Span.SequenceEqual(image[..Ti99PcodeCard.RomSize])
-            || !card.PagedRom.Span.SequenceEqual(image[Ti99PcodeCard.RomSize..PcodeRomSize]))
+        byte[] rom = [.. card.DsrRom.Span, .. card.PagedRom.Span];
+        RomPart part = Part(directory, PcodeInterpreterSource, rom, Ti99PeripheralCard.DsrStart) with
         {
-            return;
-        }
+            Banks = PcodeBanks,
+            IsBuildOf = result => result.Sections[0].Bytes.Span.StartsWith(rom),
+            AddSource = result =>
+            {
+                debug.Add(new SourceMapModule(
+                    result,
+                    Ti99MemoryArea.PcodeDsr,
+                    range: (Ti99PeripheralCard.DsrStart, CartridgeStart - 1)));
 
-        debug.Add(new SourceMapModule(
-            result,
-            Ti99MemoryArea.PcodeDsr,
-            range: (Ti99PeripheralCard.DsrStart, CartridgeStart - 1)));
+                debug.Add(new SourceMapModule(
+                    result,
+                    Ti99MemoryArea.LowExpansion,
+                    range: (0x2000, Ti99PeripheralCard.DsrStart - 1)));
+            }
+        };
 
-        debug.Add(new SourceMapModule(
-            result,
-            Ti99MemoryArea.LowExpansion,
-            range: (0x2000, Ti99PeripheralCard.DsrStart - 1)));
+        part.Add(debug, Ti99MemoryArea.PcodeDsr, AssemblePcodeInterpreter);
     }
 
     /// <summary>
-    ///  Adds the source of the TI Extended BASIC cartridge's ROM when the SDK's build of it is the ROM the cartridge has.
+    ///  Adds the source of the TI Extended BASIC cartridge's ROM or its symbol file's listing for the ROM the cartridge has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="cartridge">The cartridge.</param>
-    /// <returns>The ROM's assembly, or null when its source isn't there or isn't that ROM's.</returns>
+    /// <returns>The ROM's assembly, or its symbol file's; null when neither is for that ROM.</returns>
     /// <remarks>
     ///  <para>
     ///   Both banks are at <c>&gt;6000</c>, and the source shown at an address is that of the bank with the bytes the
@@ -547,42 +641,45 @@ internal static class Ti99SdkModules
     /// </remarks>
     internal static AssemblyResult? AddExtendedBasicRom(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
     {
-        string source = Path.Join(SourceDirectory(directory), ExtendedBasicRomSource);
-        if (!MayBeExtendedBasic(cartridge) || !SdkFiles.Exists(source)) { return null; }
-        AssemblyResult result = AssembleExtendedBasicRom(source);
-        (byte[] first, byte[] second) = ExtendedBasicBanks(result);
-        if (!cartridge.Rom.Span.SequenceEqual(first) || !cartridge.Rom2.Span.SequenceEqual(second)) { return null; }
-        debug.Add(new SourceMapModule(result, Ti99MemoryArea.Cartridge));
-        return result;
+        if (!MayBeExtendedBasic(cartridge)
+            || !cartridge.Rom.Span[..ExtendedBasicPart].SequenceEqual(cartridge.Rom2.Span[..ExtendedBasicPart]))
+        {
+            return null;
+        }
+
+        byte[] rom = [.. cartridge.Rom.Span, .. cartridge.Rom2.Span[ExtendedBasicPart..]];
+        RomPart part = Part(directory, ExtendedBasicRomSource, rom, CartridgeStart) with
+        {
+            Banks = ExtendedBasicRomBanks
+        };
+
+        return part.Add(debug, Ti99MemoryArea.Cartridge, AssembleExtendedBasicRom);
     }
 
     /// <summary>
-    ///  Adds the source of the TI Extended BASIC cartridge's GROMs when the SDK's build of them are those the cartridge
+    ///  Adds the source of the TI Extended BASIC cartridge's GROMs or its symbol file's listing for those the cartridge
     ///  has.
     /// </summary>
     /// <param name="debug">The debug information.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <param name="cartridge">The cartridge.</param>
-    /// <returns>The GROMs' assembly, or null when their source isn't there or isn't those GROMs'.</returns>
+    /// <returns>The GROMs' assembly, or its symbol file's; null when neither is for that ROM.</returns>
     internal static AssemblyResult? AddExtendedBasic(DebugInfo debug, string? directory, Ti99Cartridge cartridge)
     {
-        string source = Path.Join(SourceDirectory(directory), ExtendedBasicSource);
-        if (!MayBeExtendedBasic(cartridge) || !SdkFiles.Exists(source)) { return null; }
-        AssemblyResult result = AssembleExtendedBasic(source);
-        ReadOnlySpan<byte> image = result.Sections[0].Bytes.Span;
+        if (!MayBeExtendedBasic(cartridge)) { return null; }
+        byte[] image = new byte[((ExtendedBasicGroms - 1) * Tmc0430.Space) + GromSize];
         for (int grom = 0; grom < ExtendedBasicGroms; grom++)
         {
             // An emulated GROM holds its whole space, whose last 2K the source says nothing about.
             ReadOnlySpan<byte> held = cartridge.Groms[grom].Contents;
-            if (held.Length < GromSize
-                || !held[..GromSize].SequenceEqual(image.Slice(grom * Tmc0430.Space, GromSize)))
-            {
-                return null;
-            }
+            if (held.Length < GromSize) { return null; }
+            held[..GromSize].CopyTo(image.AsSpan(grom * Tmc0430.Space));
         }
 
-        debug.Add(new SourceMapModule(result, Ti99GromArea.Grom));
-        return result;
+        return Part(directory, ExtendedBasicSource, image, CartridgeStart, GplIsa.Name).Add(
+            debug,
+            Ti99GromArea.Grom,
+            AssembleExtendedBasic);
     }
 
     // Whether a cartridge has Extended BASIC's chips, so that others aren't compared with its sources.
@@ -591,21 +688,37 @@ internal static class Ti99SdkModules
             && cartridge.Rom2.Length == Ti99Cartridge.RomSpace
             && cartridge.Groms.Count == ExtendedBasicGroms;
 
-    private static AssemblyResult? Add(
-        DebugInfo debug,
-        string source,
-        Func<string, AssemblyResult> assemble,
-        Enum area,
-        ReadOnlySpan<byte> rom)
-    {
-        if (!SdkFiles.Exists(source)) { return null; }
-        AssemblyResult result = assemble(source);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return null; }
-        debug.Add(new SourceMapModule(result, area));
-        return result;
-    }
+    /// <summary>
+    ///  Gets the banks of a card's ROM whose banks all have the card's first address.
+    /// </summary>
+    /// <param name="source">The ROM's source.</param>
+    /// <param name="size">The ROM's size.</param>
+    /// <param name="bankSize">A bank's size.</param>
+    /// <returns>The banks, as <see cref="RomPart.Banks"/> has them.</returns>
+    internal static (string Name, int First, int Size, int Origin)[] BanksOf(string source, int size, int bankSize) =>
+    [
+        .. from bank in Enumerable.Range(0, size / bankSize)
+           select ($"{Path.GetFileNameWithoutExtension(source)}.Bank{bank + 1}", bank * bankSize, bankSize, (int)Ti99PeripheralCard.DsrStart)
+    ];
 
-    private static Dictionary<string, long> Symbols(Ti99Model model) => model switch
+    private static RomPart Part(
+        string? directory,
+        string source,
+        ReadOnlySpan<byte> rom,
+        int origin,
+        string processor = Tms9900Isa.Name) => new(
+            Symbols,
+            SourceDirectory(directory),
+            source,
+            Path.GetFileNameWithoutExtension(source),
+            rom.ToArray(),
+            origin,
+            processor)
+        {
+            Needed = Ti99DebugTarget.RomNames
+        };
+
+    private static Dictionary<string, long> Defines(Ti99Model model) => model switch
     {
         Ti99Model.Ti994 => new() { ["TI99_4"] = 1 },
         Ti99Model.Ti994QI => new() { ["QI"] = 1 },
@@ -622,7 +735,7 @@ internal static class Ti99SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(usersFirst: SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols ?? new Dictionary<string, long>()
         };
 

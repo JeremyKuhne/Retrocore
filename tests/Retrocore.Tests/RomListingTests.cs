@@ -28,9 +28,14 @@ public sealed partial class RomListingTests
     [DataRow("ColorBasic", "M6809", 1900)]
     [DataRow("AltairDbl", "I8080", 20)]
     [DataRow("CpcFirmware", "Z80", 900)]
-    [DataRow("MacintoshPlus", "M68000", 1600)]
-    [DataRow("PcBios", "I8086", 15)]
-    [DataRow("Ti99", "TMS9900", 600)]
+    [DataRow("MacintoshPlus", "M68000", 5300)]
+    [DataRow("LisaBoot", "M68000", 1200)]
+    [DataRow("PcBios", "I8086", 600)]
+    [DataRow("PcAtBios", "I80286", 2430)]
+    [DataRow("Ti99", "TMS9900", 650)]
+    [DataRow("Ti99Basic", "GPL", 1100)]
+    [DataRow("Ti99Monitor", "GPL", 440)]
+    [DataRow("CassetteBasic", "I8086", 4600)]
     public void AListingHasItsSourcesInstructions(string rom, string processor, int names)
     {
         AssemblyResult source = Source(rom);
@@ -40,8 +45,13 @@ public sealed partial class RomListingTests
         try
         {
             Directory.CreateDirectory(Path.Join(directory, "Symbols"));
-            SymbolFileWriter writer = new(Path.Join(directory, "Symbols"), directory);
-            writer.Write(rom, source, origin, size, $"{rom}.Test.asm");
+            SymbolFileWriter writer = new(Path.Join(directory, "Symbols"), directory)
+            {
+                HasGaps = rom == "PcAtBios",
+                Keep = ["ROM_BASE"]
+            };
+
+            writer.Write(rom, source, origin, size, $"{rom}.Test.asm", banked: rom.StartsWith("Ti99", StringComparison.Ordinal));
 
             // The file says its CPU, so the editor reads its documents' registers and flags as that one's.
             File.ReadAllLines(Path.Join(directory, "Symbols", $"{rom}.Test.asm")).Should().ContainSingle(line => line == $".cpu {processor}");
@@ -80,7 +90,8 @@ public sealed partial class RomListingTests
             both.Length.Should().BeGreaterThan(written.Count * 99 / 100);
             both.Count(pair => pair.To.Length != 0 && pair.From == pair.To).Should().BeGreaterThan(names);
 
-            // A name that an address or a number only happens to have is rare. The Ace's source calls its restarts by number.
+            // A name that an address or a number only happens to have is rare. The Ace's source calls its restarts by number,
+            // and the AT's jumps to the next instruction by its distance.
             both.Count(pair => pair.To.Length != 0 && pair.From.Length == 0 && !pair.To.StartsWith("Restart", StringComparison.Ordinal)).Should().BeLessThan(both.Length / 100);
         }
         finally
@@ -94,8 +105,25 @@ public sealed partial class RomListingTests
             .ToDictionary(entries => entries.Key, entries => entries.First());
 
         // The first name in an operand that isn't a register's, without its scopes.
-        static string NameIn(string operand) =>
-            Name().Matches(operand).Select(match => match.Groups[1].Value).FirstOrDefault(name => name.Length > 2 && name is not ("BYTE" or "WORD" or "byte" or "word" or "CCR" or "ccr")) ?? "";
+        static string NameIn(string operand) => operand.StartsWith('*')
+            ? "Here"
+            : Name().Matches(operand).Select(match => match.Groups[1].Value).FirstOrDefault(name => name.Length > 2 && name is not ("BYTE" or "WORD" or "byte" or "word" or "CCR" or "ccr")) ?? "";
+    }
+
+    /// <summary>
+    ///  The variant that the editor takes for a project machine has a symbol file.
+    /// </summary>
+    [TestMethod]
+    public void AProjectMachinesVariantHasASymbolFile()
+    {
+        HashSet<string> files =
+        [
+            .. from file in Directory.EnumerateFiles(SdkModules.RomDirectory, "*.asm", SearchOption.AllDirectories)
+               where Path.GetFileName(Path.GetDirectoryName(file)) == "Symbols"
+               select RomSymbolSet.VariantOf(file)
+        ];
+
+        files.Should().Contain(RomSymbolSet.All.SelectMany(set => set.Machines.Values));
     }
 
     [GeneratedRegex(@"(?<![$#\w])(?:::)?(?:[A-Za-z_]\w*::)*([A-Za-z_]\w*)")]
@@ -111,6 +139,11 @@ public sealed partial class RomListingTests
             "AltairDbl" => AltairSdkModules.Assemble(Path.Join(roms, "Altair", "Dbl.asm"), 0xFF00, 0x100),
             "CpcFirmware" => CpcSdkModules.AssembleFirmware(Path.Join(roms, "Cpc", "Firmware", "Firmware.asm"), CpcModel.Cpc6128),
             "MacintoshPlus" => MacDebugTarget.AssemblePlusRom(Path.Join(roms, "Macintosh", "PlusRom.asm")),
+            "LisaBoot" => LisaDebugTarget.AssembleBootRom(Path.Join(roms, "Lisa", "BootRom.asm")),
+            "PcAtBios" => PcSdkModules.AssembleAtBios(Path.Join(roms, "Pc")),
+            "Ti99Basic" => Ti99SdkModules.AssembleBasic(Path.Join(roms, "Ti99", "Ti99Basic.asm")),
+            "Ti99Monitor" => Ti99SdkModules.AssembleMonitor(Path.Join(roms, "Ti99", "Ti99Monitor.asm")),
+            "CassetteBasic" => PcSdkModules.AssembleBasic(Path.Join(roms, "Pc")),
             "PcBios" => PcSdkModules.AssembleBios(Path.Join(roms, "Pc")),
             "Ti99" => Ti99SdkModules.AssembleConsole(Path.Join(roms, "Ti99", "Ti99Console.asm")),
             _ => throw new ArgumentOutOfRangeException(nameof(rom))

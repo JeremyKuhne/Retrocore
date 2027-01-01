@@ -24,6 +24,12 @@ The BIOS is in two chips:
 | January 10, 1984, used when that one isn't there | 6 MHz | `ibm5170` | `6181028.u27`, `6181029.u47` |
 | November 15, 1985 | 8 MHz | `ibm5170a` | `62x0820.u27`, `62x0821.u47` |
 
+### ROMs with symbols and no source
+
+Without its source, each version of IBM's BIOS and the one for a clone of any speed has its names from a symbol file,
+`AtBios.At1.asm` to `AtBios.At3.asm` and `AtBios.AtClone.asm`, and a listing. Cassette BASIC, in the same ROM, has its
+own. [The PC's guide](IbmPc.md#roms-with-symbols-and-no-source) tells more.
+
 ## Launching
 
 `"machine": "ibmpc"` with `"model": "5170"` starts it, as Start Machine and the Desktop's machine list do.

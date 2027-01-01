@@ -182,19 +182,22 @@ internal sealed partial class LisaDebugTarget
     ///  <para>
     ///   The SDK's source of the boot ROM, <c>BootRom.asm</c> in the <c>Lisa</c> folder (or in
     ///   <paramref name="directory"/> itself, when that is the source's folder), maps the running boot ROM when it
-    ///   assembles to the same bytes: revision H. Another revision, or a source that no longer assembles, gets none.
+    ///   assembles to the same bytes: revision H. Without such a source, its symbol file does, and another revision
+    ///   gets none.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string source = Path.Join(SourceFolder(directory), "BootRom.asm");
-        if (!SdkFiles.Exists(source)) { return; }
+        RomPart rom = new(
+            Symbols,
+            SourceFolder(directory),
+            "BootRom.asm",
+            "BootRom",
+            _machine.Bus.BootRom.ToArray(),
+            BootRomOrigin,
+            M68000Isa.Name);
 
-        AssemblyResult result = AssembleBootRom(source);
-        if (result.Success && result.Sections[0].Bytes.Span.SequenceEqual(_machine.Bus.BootRom))
-        {
-            debug.Add(new SourceMapModule(result, LisaMemoryArea.Rom));
-        }
+        rom.Add(debug, LisaMemoryArea.Rom, AssembleBootRom);
     }
 
     /// <summary>
@@ -207,8 +210,19 @@ internal sealed partial class LisaDebugTarget
     internal static string SourceFolder(string? directory)
     {
         string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "BootRom.Kernel.asm")) ? root : Path.Join(root, "Lisa");
+        return SdkFiles.Exists(Path.Join(root, "BootRom.Kernel.asm")) || SdkFiles.Exists(Path.Join(root, Symbols.Folder, "BootRom.LisaH.asm"))
+            ? root
+            : Path.Join(root, "Lisa");
     }
+
+    /// <summary>
+    ///  Gets the symbol files of the boot ROM, which is revision H.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["LisaH"],
+        static directory => [Path.Join(SourceFolder(directory), "BootRom.asm")],
+        new() { ["lisa"] = "LisaH" });
 
     /// <summary>
     ///  Assembles the boot ROM's source where the ROM runs, at <c>$FE0000</c>.
@@ -231,7 +245,7 @@ internal sealed partial class LisaDebugTarget
             new AssemblySource(SdkFiles.ReadAllText(full), full),
             new AssemblyOptions(M68000Isa.Name, origin, size)
             {
-                SourceResolver = new SdkSourceResolver()
+                SourceResolver = new SdkSourceResolver(usersFirst: SdkFiles.IsUsers(full))
             },
             symbols: true);
     }

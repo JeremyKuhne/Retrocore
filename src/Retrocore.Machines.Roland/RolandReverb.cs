@@ -5,7 +5,7 @@
 namespace Retrocore.Machines.Roland;
 
 /// <summary>
-///  The MT-32's digital reverb: three rooms and a delay that repeats from side to side.
+///  The MT-32's and the CM-32L's digital reverb: three rooms and a delay that repeats from side to side.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -22,25 +22,73 @@ namespace Retrocore.Machines.Roland;
 /// </remarks>
 public sealed partial class RolandReverb
 {
-    private const float Pole = 0.375f;
     private const float DelayPole = 0.40625f;
     private const int MemoryLength = 1 << 15;
 
-    private static readonly Room[] s_rooms =
+    // How much of a comb's sound comes around again at each time setting, in 32nds.
+    private static readonly byte[] s_returns = [5, 9, 12, 15, 16, 17, 18, 19];
+    private static readonly byte[] s_shortReturns = [5, 9, 12, 14, 15, 16, 18, 19];
+    private static readonly byte[] s_plateReturns = [6, 11, 15, 17, 20, 23, 24, 26];
+
+    // The levels are in 4,096ths.
+    private static readonly float[] s_mt32Levels = [24, 48, 72, 96, 120, 168, 240, 336];
+
+    private static readonly Room[] s_mt32Rooms =
     [
-        new([994, 729, 78], [new(2040, 2616, 1595, 1), new(2752, 1263, 2648, 1), new(3629, 2390, 577, 2 / 3f)], 576, 0.34375f),
-        new([1324, 809, 176], [new(2619, 3580, 2262, 1), new(3545, 2722, 4494, 1), new(4519, 5480, 3236, 2 / 3f)], 961, 0.28125f),
-        new([969, 644, 157], [new(2259, 2376, 1253, 1), new(2839, 835, 2245, 1), new(3539, 1886, 118, 2 / 3f)], 117, 0),
+        new(
+            [994, 729, 78],
+            [new(2040, 2616, 1595, 1, s_shortReturns), new(2752, 1263, 2648, 1, s_returns), new(3629, 2390, 577, 2 / 3f, s_returns)],
+            576,
+            0.34375f,
+            0.375f,
+            s_mt32Levels),
+        new(
+            [1324, 809, 176],
+            [new(2619, 3580, 2262, 1, s_shortReturns), new(3545, 2722, 4494, 1, s_returns), new(4519, 5480, 3236, 2 / 3f, s_returns)],
+            961,
+            0.28125f,
+            0.375f,
+            s_mt32Levels),
+        new(
+            [969, 644, 157],
+            [new(2259, 2376, 1253, 1, s_shortReturns), new(2839, 835, 2245, 1, s_returns), new(3539, 1886, 118, 2 / 3f, s_returns)],
+            117,
+            0,
+            0.375f,
+            s_mt32Levels)
     ];
 
-    // How much of a comb's sound comes around again, by the time setting: the shortest comb's, and the others'.
-    private static ReadOnlySpan<float> ShortestReturn => [0.25f, 0.45f, 0.6f, 0.7f, 0.75f, 0.8f, 0.9f, 0.95f];
+    private static readonly Room[] s_cm32LRooms =
+    [
+        new(
+            [994, 729, 78],
+            [new(2349, 3055, 1880, 1, s_returns), new(2839, 847, 2276, 1, s_returns), new(3632, 2666, 851, 2 / 3f, s_returns)],
+            706,
+            0.234375f,
+            0.375f,
+            [22.5f, 67.5f, 112.5f, 157.5f, 222.75f, 297, 371.25f, 438.75f]),
+        new(
+            [1324, 809, 176],
+            [new(2619, 3580, 2262, 1, s_shortReturns), new(3545, 2722, 4494, 1, s_returns), new(4519, 5480, 3236, 2 / 3f, s_returns)],
+            961,
+            0.1875f,
+            0.375f,
+            [22.5f, 67.5f, 123.75f, 173.25f, 222.75f, 297, 371.25f, 472.5f]),
+        new(
+            [969, 644, 157],
+            [
+                new(2259, 2376, 1253, 1, s_plateReturns),
+                new(2839, 835, 2245, 1, s_plateReturns),
+                new(3539, 1886, 118, 2 / 3f, s_plateReturns)
+            ],
+            117,
+            0,
+            0.125f,
+            [30, 90, 165, 231, 297, 396, 540, 630])
+    ];
 
-    private static ReadOnlySpan<float> OtherReturn => [0.25f, 0.45f, 0.6f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f];
-
-    private static ReadOnlySpan<byte> RoomLevels => [3, 6, 9, 12, 15, 21, 30, 42];
-
-    private static ReadOnlySpan<byte> DelayLevels => [1, 3, 10, 16, 24, 32, 42, 62];
+    private static readonly float[] s_mt32DelayLevels = [4, 12, 40, 64, 96, 128, 168, 248];
+    private static readonly float[] s_cm32LDelayLevels = [24, 60, 100, 160, 240, 320, 420, 620];
 
     private static ReadOnlySpan<short> DelayTimes => [801, 1249, 1921, 2977, 4513, 6945, 10561, 16001];
 
@@ -48,10 +96,22 @@ public sealed partial class RolandReverb
     private readonly Line[] _combs = [new(), new(), new()];
     private readonly Line _input = new();
     private readonly float[] _combLast = new float[3];
+    private readonly RolandModel _model;
+    private readonly Room[] _rooms;
     private float _inputLast;
     private int _mode = -1;
     private int _time;
     private int _level;
+
+    /// <summary>
+    ///  Creates the reverb.
+    /// </summary>
+    /// <param name="model">The module, as each has rooms of its own.</param>
+    public RolandReverb(RolandModel model)
+    {
+        _model = model;
+        _rooms = model == RolandModel.Cm32L ? s_cm32LRooms : s_mt32Rooms;
+    }
 
     /// <summary>
     ///  Gets the left level of the last sample.
@@ -103,7 +163,7 @@ public sealed partial class RolandReverb
         }
         else if (_mode >= 0)
         {
-            Fill(input, s_rooms[_mode]);
+            Fill(input, _rooms[_mode]);
         }
     }
 
@@ -115,7 +175,9 @@ public sealed partial class RolandReverb
         _combLast[0] = input - back + (DelayPole * _combLast[0]);
         line.Write(_combLast[0]);
 
-        float level = DelayLevels[_level] / (_time == 0 ? 2048f : 1024f);
+        // The MT-32's shortest delay is half as loud as its others.
+        bool isCm32L = _model == RolandModel.Cm32L;
+        float level = (isCm32L ? s_cm32LDelayLevels : s_mt32DelayLevels)[_level] / (_time == 0 && !isCm32L ? 8192f : 4096f);
         Left = -level * line.Read(((delay + 3) / 2) + 1);
         Right = -level * line.Read(delay + 2);
     }
@@ -142,15 +204,15 @@ public sealed partial class RolandReverb
         {
             Line line = _combs[i];
             Comb comb = room.Combs[i];
-            float gain = (i == 0 ? ShortestReturn : OtherReturn)[_time] * (1 - Pole);
-            _combLast[i] = sound - (gain * line.Read(comb.Delay)) + (Pole * _combLast[i]);
+            float back = line.Read(comb.Delay) * (comb.Returns[_time] / 32f);
+            _combLast[i] = sound - back + (room.CombPole * _combLast[i]);
             line.Write(_combLast[i]);
 
             left += comb.Level * line.Read(comb.Left - room.Start + 1);
             right += comb.Level * line.Read(comb.Right - room.Start + 1);
         }
 
-        float level = RoomLevels[_level] / -512f;
+        float level = room.Levels[_level] / -4096f;
         Left = left * level;
         Right = right * level;
     }

@@ -9,7 +9,7 @@ namespace Retrocore.Machines.Roland;
 /// <summary>
 ///  What the processor's bus reaches.
 /// </summary>
-internal struct Mt32Board : IIntel8098Bus
+internal struct RolandBoard : IIntel8098Bus
 {
     private const int BankRegister = 0x0100;
     private const int OutputRegister = 0x0200;
@@ -18,9 +18,11 @@ internal struct Mt32Board : IIntel8098Bus
     private const int ReverbTimeRegister = 0x0400;
     private const int ReverbModeRegister = 0x0800;
 
+    // The MT-32 has the sound chip's registers at the even addresses, and the CM-32L at every one.
+    private readonly bool _hasByteRegisters;
     private readonly byte[] _firmware;
     private readonly byte[] _memory = new byte[0x8000];
-    private readonly char[] _display = new char[Mt32.DisplayLength];
+    private readonly char[] _display = new char[RolandModule.DisplayLength];
     private int _bank;
     private readonly Queue<byte> _text = new();
     private byte _output;
@@ -30,12 +32,15 @@ internal struct Mt32Board : IIntel8098Bus
     /// <summary>
     ///  Creates the board.
     /// </summary>
+    /// <param name="model">The model.</param>
     /// <param name="firmware">The firmware's ROM.</param>
     /// <param name="chip">The sound chip.</param>
-    public Mt32Board(byte[] firmware, La32 chip)
+    public RolandBoard(RolandModel model, byte[] firmware, La32 chip)
     {
+        _hasByteRegisters = model == RolandModel.Cm32L;
         _firmware = firmware;
         Chip = chip;
+        Reverb = new(model);
     }
 
     /// <summary>
@@ -46,7 +51,7 @@ internal struct Mt32Board : IIntel8098Bus
     /// <summary>
     ///  Gets the reverb.
     /// </summary>
-    public RolandReverb Reverb { get; } = new();
+    public RolandReverb Reverb { get; }
 
     /// <summary>
     ///  The processor's time.
@@ -121,7 +126,7 @@ internal struct Mt32Board : IIntel8098Bus
     ///  Reads port 0's pins: the sound chip's timing line at P0.4, which is high for half of each sample.
     /// </summary>
     /// <returns>The pins' levels.</returns>
-    public readonly byte ReadPort0() => (byte)(States - SampleStart < Mt32.StatesPerSample / 2 ? 0xFF : 0xEF);
+    public readonly byte ReadPort0() => (byte)(States - SampleStart < RolandModule.StatesPerSample / 2 ? 0xFF : 0xEF);
 
     /// <summary>
     ///  Converts an analog input: the volume knob, which is all the way up.
@@ -157,7 +162,15 @@ internal struct Mt32Board : IIntel8098Bus
     {
         if (address >= 0x0C00)
         {
-            if ((address & 1) == 0) { Chip.Write((address >> 1) & 0x1FF, value); }
+            if (_hasByteRegisters)
+            {
+                Chip.Write(address & 0x1FF, value);
+            }
+            else if ((address & 1) == 0)
+            {
+                Chip.Write((address >> 1) & 0x1FF, value);
+            }
+
             return;
         }
 
@@ -169,7 +182,7 @@ internal struct Mt32Board : IIntel8098Bus
 
             case OutputRegister:
                 _output = value;
-                if ((value & 2) != 0) { Reverb.Clear(); }
+                if (((value << ReverbShift) & 2) != 0) { Reverb.Clear(); }
                 SelectReverb();
                 break;
 
@@ -182,7 +195,7 @@ internal struct Mt32Board : IIntel8098Bus
                 // ten, and C0h its right ten. The other commands shape the characters or show a cursor.
                 if ((value & 0x80) != 0)
                 {
-                    int place = (value & 0x3F) + ((value & 0x40) != 0 ? Mt32.DisplayLength / 2 : 0);
+                    int place = (value & 0x3F) + ((value & 0x40) != 0 ? RolandModule.DisplayLength / 2 : 0);
                     while (_text.TryDequeue(out byte character))
                     {
                         if (place < _display.Length) { _display[place++] = (char)character; }
@@ -203,11 +216,17 @@ internal struct Mt32Board : IIntel8098Bus
         }
     }
 
+    // The CM-32L has the same reverb fields, each a bit lower than in the MT-32.
+    private readonly int ReverbShift => _hasByteRegisters ? 1 : 0;
+
     private readonly void SelectReverb()
     {
-        int mode = ((_output & 4) >> 1) | ((_reverbMode & 8) >> 3);
-        int time = (_reverbTime >> 1) & 7;
-        int level = (_reverbMode & 6) | ((_reverbTime >> 4) & 1);
+        int up = ReverbShift;
+        int modeBits = _reverbMode << up;
+        int timeBits = _reverbTime << up;
+        int mode = (((_output << up) & 4) >> 1) | ((modeBits & 8) >> 3);
+        int time = (timeBits >> 1) & 7;
+        int level = (modeBits & 6) | ((timeBits >> 4) & 1);
         Reverb.Select(mode, time, level);
     }
 }

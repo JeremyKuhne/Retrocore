@@ -13,5 +13,7 @@ public sealed partial class RolandReverb
     /// <param name="Combs">The combs, the shortest first.</param>
     /// <param name="Start">The samples between the all-pass filters and the combs.</param>
     /// <param name="InputPole">What the input's low-pass filter keeps of its last sample.</param>
-    private sealed record Room(int[] AllPasses, Comb[] Combs, int Start, float InputPole);
+    /// <param name="CombPole">What a comb's low-pass filter keeps of its last sample.</param>
+    /// <param name="Levels">How loud the room is at each level setting, in 4,096ths.</param>
+    private sealed record Room(int[] AllPasses, Comb[] Combs, int Start, float InputPole, float CombPole, float[] Levels);
 }

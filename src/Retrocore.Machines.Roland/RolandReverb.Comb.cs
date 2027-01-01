@@ -13,5 +13,6 @@ public sealed partial class RolandReverb
     /// <param name="Left">The samples after which a sound that left the all-pass filters is heard on the left.</param>
     /// <param name="Right">The samples after which it is heard on the right.</param>
     /// <param name="Level">How loud it is beside the others.</param>
-    private readonly record struct Comb(int Delay, int Left, int Right, float Level);
+    /// <param name="Returns">How much of it comes around again at each time setting, in 32nds.</param>
+    private readonly record struct Comb(int Delay, int Left, int Right, float Level, byte[] Returns);
 }

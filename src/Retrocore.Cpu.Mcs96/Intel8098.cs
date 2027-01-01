@@ -182,7 +182,9 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
         if (address < 0x100) { return ReadRegisterWord(address); }
         _states += 6;
         _dataStates += 4;
-        address &= 0xFFFE;
+
+        // Intel doesn't define a word at an odd address. On this eight-bit bus it is two reads of a byte, and the MT-32's
+        // firmware reads its reverb level this way, so the low byte has to be the one addressed.
         int low = _bus.Read(address);
         return (ushort)(low | (_bus.Read((ushort)(address + 1)) << 8));
     }
@@ -210,7 +212,6 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
 
         _states += 6;
         _dataStates += 4;
-        address &= 0xFFFE;
         _bus.Write(address, (byte)value);
         _bus.Write((ushort)(address + 1), (byte)(value >> 8));
     }

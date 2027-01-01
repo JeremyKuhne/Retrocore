@@ -7,7 +7,7 @@ using Retrocore.Cpu.Mcs96;
 namespace Retrocore.Machines.Roland;
 
 /// <summary>
-///  The Roland MT-32, a sound module that plays what comes in at its MIDI IN: an <see cref="Intel8098{TBus}"/> runs
+///  A Roland MT-32 or CM-32L, a sound module that plays what comes in at its MIDI IN: an <see cref="Intel8098{TBus}"/> runs
 ///  Roland's own firmware, which plays on the <see cref="La32"/> and the <see cref="RolandReverb"/>.
 /// </summary>
 /// <remarks>
@@ -19,7 +19,7 @@ namespace Retrocore.Machines.Roland;
 ///   The processor runs at 12 MHz, so a sample takes 125 of its states.
 ///  </para>
 /// </remarks>
-public sealed class Mt32
+public sealed class RolandModule
 {
     /// <summary>
     ///  The samples made in a second.
@@ -30,11 +30,6 @@ public sealed class Mt32
     ///  The length of the firmware's ROM.
     /// </summary>
     public const int FirmwareLength = 0x10000;
-
-    /// <summary>
-    ///  The length of the sound ROMs together.
-    /// </summary>
-    public const int SoundLength = 0x80000;
 
     /// <summary>
     ///  The characters on the display.
@@ -49,30 +44,38 @@ public sealed class Mt32
     // How loud the reverb is beside the sound that goes into it.
     private const float ReverbGain = 0.68f;
 
-    private readonly Intel8098<Mt32Board> _processor;
+    private readonly Intel8098<RolandBoard> _processor;
     private readonly Queue<byte> _arriving = new();
     private long _due;
 
     /// <summary>
     ///  Creates the module and turns it on.
     /// </summary>
+    /// <param name="model">The model.</param>
     /// <param name="firmware">The firmware's ROM.</param>
     /// <param name="sounds">The sound ROM.</param>
-    public Mt32(ReadOnlySpan<byte> firmware, ReadOnlySpan<byte> sounds)
+    public RolandModule(RolandModel model, ReadOnlySpan<byte> firmware, ReadOnlySpan<byte> sounds)
     {
         if (firmware.Length != FirmwareLength)
         {
-            throw new ArgumentException("The MT-32's firmware is a ROM of 64 KB.", nameof(firmware));
+            throw new ArgumentException("The module's firmware is a ROM of 64 KB.", nameof(firmware));
         }
 
-        if (sounds.Length != SoundLength)
+        if (sounds.Length != SoundLength(model))
         {
-            throw new ArgumentException("The MT-32's sound ROM has 512 KB.", nameof(sounds));
+            throw new ArgumentException($"The module's sound ROM has {SoundLength(model) / 1024} KB.", nameof(sounds));
         }
 
-        _processor = new(new Mt32Board(firmware.ToArray(), new La32(sounds)));
+        Model = model;
+
+        _processor = new(new RolandBoard(model, firmware.ToArray(), new La32(sounds)));
         Reset();
     }
+
+    /// <summary>
+    ///  Gets the model.
+    /// </summary>
+    public RolandModel Model { get; }
 
     /// <summary>
     ///  Gets the sound chip.
@@ -97,7 +100,14 @@ public sealed class Mt32
     /// <summary>
     ///  Gets the processor.
     /// </summary>
-    internal Intel8098<Mt32Board> Processor => _processor;
+    internal Intel8098<RolandBoard> Processor => _processor;
+
+    /// <summary>
+    ///  Gets the length of a model's sound ROM.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The bytes.</returns>
+    public static int SoundLength(RolandModel model) => model == RolandModel.Cm32L ? 0x100000 : 0x80000;
 
     /// <summary>
     ///  Turns the module off and on.
@@ -122,7 +132,7 @@ public sealed class Mt32
     /// </summary>
     public void Sample()
     {
-        ref Mt32Board board = ref _processor.Bus;
+        ref RolandBoard board = ref _processor.Bus;
         _due += StatesPerSample;
         board.SampleStart = _processor.States;
         while ((long)_processor.States < _due)

@@ -3991,8 +3991,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
-    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) {
-        return solDiskControllerFor(configuration) ?? northStarController;
+    if (isSol20DiskController(choice, configuration)) {
+        return solDiskControllerFor(configuration) ?? choice.default;
     }
     if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;

@@ -622,6 +622,9 @@ test("a Sol-20 launch leaves zipped disk density to the host and refuses MDS-A f
         writeFileSync(zipped, Buffer.alloc(64));
 
         assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [zipped] })?.options, {});
+        const diskChoice = sol20.choices.find(choice => choice.option === "diskController")!;
+        assert.equal(withSetting({ machine: "sol", disks: [zipped] }, diskChoice, "northStar").diskController, "northStar");
+        assert.equal(withSetting({ machine: "sol", disks: [zipped] }, diskChoice, "northStarDoubleDensity").diskController, "northStarDoubleDensity");
         assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [dd] })?.options, { diskController: "northStarDoubleDensity" });
 
         const ddSetup: Setup = { machineId: "sol20", kind: "disk", path: dd, options: {} };

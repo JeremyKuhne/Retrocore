@@ -143,6 +143,118 @@ public sealed class RomPublicationTests
         selector.Select("apple2-iie-enhanced").Missing().Should().Contain("mine-1.0").And.Contain("patch for 342-0303-A");
     }
 
+    /// <summary>
+    ///  A source that changes after the ROM was built isn't published with the old hash.
+    /// </summary>
+    [TestMethod]
+    public void AChangeWhileTheFormIsOpenIsRefused()
+    {
+        RomPublication publication = Prepare();
+        File.AppendAllText(publication.Files.Single(), "\n; More.\n");
+        Action save = () => publication.Save(RomPublishKind.Source, "My title", "1.0", description: null, withSource: true, Zip);
+        save.Should().Throw<InvalidDataException>().WithMessage("Commands.asm has changed*");
+        File.Exists(Zip).Should().BeFalse();
+    }
+
+    /// <summary>
+    ///  A description that is cleared is gone from the folder too.
+    /// </summary>
+    [TestMethod]
+    public void AClearedDescriptionIsGone()
+    {
+        Prepare().Save(RomPublishKind.Built, "My title", "1.09", "Says mine.", withSource: false, Zip);
+        RomPublication publication = Prepare();
+        publication.Target.Description.Should().Be("Says mine.");
+        publication.NextVersion.Should().Be("1.10");
+        publication.Save(RomPublishKind.Built, "My title", "1.01", description: null, withSource: false, Zip);
+        publication = Prepare();
+        publication.Target.Description.Should().BeNull();
+        publication.NextVersion.Should().Be("1.02");
+    }
+
+    /// <summary>
+    ///  A file from someone else can't read or write outside its own folder, or stop the library from opening.
+    /// </summary>
+    /// <param name="name">The name of a file in it.</param>
+    /// <param name="source">What its ROM is built from.</param>
+    /// <param name="size">The size its <c>retrocore.json</c> says.</param>
+    [TestMethod]
+    [DataRow("../outside.asm", "a.asm", 8192)]
+    [DataRow("a\0b.asm", "a.asm", 8192)]
+    [DataRow("", "a.asm", 8192)]
+    [DataRow("a.asm", "a.asm", int.MaxValue)]
+    [DataRow("a.asm", "{outside}", 8192)]
+    [DataRow("a.asm", "../../secret.asm", 8192)]
+    public void AHarmfulFileDoesNothing(string name, string source, int size)
+    {
+        const string Text = "    .org $E000\n    .byte 1\n";
+        string secret = Path.Join(_folder, "secret.asm");
+        File.WriteAllText(secret, Text);
+        byte[] bytes = new byte[8192];
+        bytes.AsSpan().Fill(0xFF);
+        bytes[0] = 1;
+        JsonObject rom = new()
+        {
+            ["id"] = "harmful",
+            ["title"] = "Harmful",
+            ["size"] = bytes.Length,
+            ["sha256"] = RomKey.Of(bytes).Sha256,
+            ["fits"] = new JsonArray("apple2-iie/ef"),
+            ["names"] = new JsonArray(),
+        };
+
+        JsonObject target = new()
+        {
+            ["kind"] = "rom",
+            ["fits"] = new JsonArray("apple2-iie/ef"),
+            ["size"] = size,
+            ["sha256"] = RomKey.Of(bytes).Sha256,
+            ["sources"] = new JsonArray(source.Replace("{outside}", secret, StringComparison.Ordinal)),
+        };
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Zip) ?? _folder);
+        using (ZipArchive zip = ZipFile.Open(Zip, ZipArchiveMode.Create))
+        {
+            JsonObject targets = new() { ["firmware"] = target };
+            Add(zip, RomSetFile.FileName, new JsonObject { ["roms"] = new JsonArray(rom) }.ToJsonString());
+            Add(zip, RomProject.FileName, new JsonObject { ["targets"] = targets }.ToJsonString());
+            if (name.Length != 0) { Add(zip, name, Text); }
+            else
+            {
+                // Too many files, though there is nothing in most of them.
+                Add(zip, "a.asm", Text);
+                for (int i = 0; i < 1000; i++) { Add(zip, $"{i}.asm", ""); }
+            }
+        }
+
+        RomPlace[] places = [new(Zip)];
+        RomCatalog catalog = RomCatalog.With(path: null, places);
+        catalog.TryGetRom("harmful", out RomEntry? found).Should().BeTrue();
+        RomSurvey survey = RomSurvey.Look(catalog, places);
+        survey.FoundIn(found ?? throw new AssertFailedException("It isn't in the library.")).Should().BeEmpty();
+        File.Exists(Path.Join(RomPackage.Folder, "outside.asm")).Should().BeFalse();
+
+        static void Add(ZipArchive zip, string name, string text)
+        {
+            using StreamWriter writer = new(zip.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    }
+
+    /// <summary>
+    ///  The same source is used when it is in the file, so the ones above fail for what is wrong with them.
+    /// </summary>
+    [TestMethod]
+    public void AFilesOwnSourceIsBuilt()
+    {
+        string folder = Path.Join(RomPackage.Folder, "any");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Join(folder, "a.asm"), "    .org $E000\n    .byte 1\n");
+        new RomSourceResolver(folder, RomPackage.IsUnpacked(folder)).TryResolve("", Path.Join(folder, "a.asm"), out _).Should().BeTrue();
+        new RomSourceResolver(folder, isConfined: true).TryResolve("", Path.Join(Mine, RomProject.FileName), out _).Should().BeFalse();
+        new RomSourceResolver(folder, isConfined: false).TryResolve("", Path.Join(Mine, RomProject.FileName), out _).Should().BeTrue();
+    }
+
     private RomPublication Prepare()
     {
         RomTarget target = RomProject.In(Mine)?.Targets[0] ?? throw new AssertFailedException("It builds no ROM.");

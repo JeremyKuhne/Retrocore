@@ -166,6 +166,9 @@ internal sealed partial class RomLibraryWindow
         SetLinks(catalog, choice => choice.IsLive && choice.Id == target.Id);
     }
 
+    // Whether a ROM is being built for the form.
+    private bool _isPreparing;
+
     /// <summary>
     ///  Gets whether the form to publish a ROM shows, for the tour.
     /// </summary>
@@ -178,11 +181,13 @@ internal sealed partial class RomLibraryWindow
     /// <returns>A task that ends when it is published or cancelled.</returns>
     internal async Task Publish(RomTarget target)
     {
-        if (_survey is not { } survey || _overlay.Children.Count != 0) { return; }
+        if (_survey is not { } survey || _isPreparing || IsPublishing) { return; }
+        _isPreparing = true;
         try
         {
             // Its sources as they are now, which is some work.
             RomPublication publication = await Task.Run(() => RomPublication.Prepare(target, survey));
+            _isPreparing = false;
             if (await PublishRomForm.Show(_overlay, publication, AskFile) is not { } file) { return; }
             Notification.Show(
                 _notifications,
@@ -193,6 +198,10 @@ internal sealed partial class RomLibraryWindow
         catch (Exception exception) when (MachineSession.IsRefusal(exception))
         {
             Notify(exception.Message);
+        }
+        finally
+        {
+            _isPreparing = false;
         }
 
         Refresh();

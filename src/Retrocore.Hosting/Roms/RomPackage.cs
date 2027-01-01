@@ -29,6 +29,14 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
     internal static string Folder { get; set; } = Path.Join(RetrocorePlaces.Current.LocalData, "Published ROMs");
 
     /// <summary>
+    ///  Gets whether a folder is one that a package was unpacked in, so that someone else may have written what is in it.
+    /// </summary>
+    /// <param name="folder">The folder's full path.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsUnpacked(string folder) =>
+        folder.StartsWith(Path.GetFullPath(Folder) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    /// <summary>
     ///  Gets the catalog of ROMs that a place has, in a package or as a file in a folder.
     /// </summary>
     /// <param name="place">The place's path.</param>
@@ -83,7 +91,7 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
                 hash = Convert.ToHexString(SHA256.HashData(file))[..HashDigits];
             }
 
-            string folder = Path.Join(Folder, $"{Path.GetFileNameWithoutExtension(path)} {hash}");
+            string folder = Path.Join(Path.GetFullPath(Folder), $"{Path.GetFileNameWithoutExtension(path)} {hash}");
             if (Directory.Exists(folder)) { return folder; }
 
             // Under another name until it is whole, as two machines can start at once.
@@ -105,7 +113,7 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
 
             return folder;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        catch (Exception exception) when (exception is NotSupportedException || LaunchRoms.IsUnreadable(exception))
         {
             return null;
         }
@@ -120,7 +128,7 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
             using StreamReader reader = new(catalog.Open());
             return new(reader.ReadToEnd(), zip.GetEntry(RomProject.FileName) is not null);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        catch (Exception exception) when (exception is NotSupportedException || LaunchRoms.IsUnreadable(exception))
         {
             return null;
         }
@@ -130,13 +138,15 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
     {
         string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         using ZipArchive zip = ZipFile.OpenRead(path);
-        if (zip.Entries.Count > MostFiles || zip.Entries.Sum(entry => entry.Length) > MostBytes)
-        {
-            throw new InvalidDataException($"{path} is too large for a published ROM.");
-        }
-
+        long left = MostBytes;
         foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.Length != 0))
         {
+            if (zip.Entries.Count > MostFiles || entry.Length < 0 || entry.Length > left)
+            {
+                throw new InvalidDataException($"{path} is too large for a published ROM.");
+            }
+
+            left -= entry.Length;
             string to = Path.GetFullPath(entry.FullName, root);
             if (!to.StartsWith(root, StringComparison.Ordinal))
             {

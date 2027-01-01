@@ -38,7 +38,10 @@ internal sealed record RomTarget(
     IReadOnlyList<RomSource> Sources,
     IReadOnlyDictionary<string, long> Defines)
 {
-    private const int AddressSpace = 0x10000;
+    /// <summary>
+    ///  The most bytes a ROM can have: the processor's address space.
+    /// </summary>
+    internal const int AddressSpace = 0x10000;
 
     /// <summary>
     ///  Gets what a machine's configuration calls it, such as <c>my-iie-fixes/firmware</c>.
@@ -67,7 +70,7 @@ internal sealed record RomTarget(
         byte[] chip = new byte[Size];
         chip.AsSpan().Fill(0xFF);
         bool isFilled = false;
-        RomSourceResolver resolver = new(Folder);
+        RomSourceResolver resolver = new(Folder, isConfined: RomPackage.IsUnpacked(Folder));
         List<AssemblyResult> built = [];
         foreach (RomSource source in Sources)
         {

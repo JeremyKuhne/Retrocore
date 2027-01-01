@@ -129,7 +129,7 @@ internal static class LaunchRoms
     ///  Gets the ROMs and sets a launch chooses from.
     /// </summary>
     /// <param name="args">The launch.</param>
-    /// <returns>Retrocore's own catalog, with the person's sets.</returns>
+    /// <returns>The catalog, with the person's sets and the ROMs published in the places.</returns>
     internal static RomCatalog Catalog(JsonObject args) => RomCatalog.With(args.String(SetsKey), Places(args));
 
     /// <summary>

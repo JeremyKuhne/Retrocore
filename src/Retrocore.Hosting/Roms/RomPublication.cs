@@ -18,11 +18,15 @@ internal sealed class RomPublication
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
     private readonly RomBuild _built;
 
-    private RomPublication(RomTarget target, RomBuild built, RomPatch? patch)
+    // The folder's files as they were built, so that what is shared is what the hash is of.
+    private readonly Dictionary<string, byte[]> _files;
+
+    private RomPublication(RomTarget target, RomBuild built, byte[] project, RomPatch? patch)
     {
         Target = target;
         _built = built;
         Patch = patch;
+        _files = new(built.Files) { [ProjectFile] = project };
     }
 
     /// <summary>
@@ -43,7 +47,9 @@ internal sealed class RomPublication
     /// <summary>
     ///  Gets the files of the folder that it is built from.
     /// </summary>
-    internal IReadOnlyList<string> Files => _built.Files;
+    internal IEnumerable<string> Files => _built.Files.Keys;
+
+    private string ProjectFile => Path.Join(Target.Folder, RomProject.FileName);
 
     /// <summary>
     ///  Gets why its sources can't be shared, or null when they can.
@@ -60,7 +66,7 @@ internal sealed class RomPublication
             if (Target.Version is not { } last) { return "1.0"; }
             int digits = last.Length - last.AsSpan().TrimEnd("0123456789").Length;
             return digits is > 0 and < 9
-                ? $"{last[..^digits]}{int.Parse(last.AsSpan(last.Length - digits), CultureInfo.InvariantCulture) + 1}"
+                ? $"{last[..^digits]}{(int.Parse(last.AsSpan(last.Length - digits), CultureInfo.InvariantCulture) + 1).ToString($"D{digits}", CultureInfo.InvariantCulture)}"
                 : $"{last}.1";
         }
     }
@@ -74,6 +80,13 @@ internal sealed class RomPublication
     /// <exception cref="InvalidDataException">It can't be built, or is the same as an original.</exception>
     internal static RomPublication Prepare(RomTarget target, RomSurvey survey)
     {
+        // The folder's file may have changed since the places were looked through.
+        string file = Path.Join(target.Folder, RomProject.FileName);
+        byte[] text = File.ReadAllBytes(file);
+        RomProject? project = RomProject.In(target.Folder);
+        target = project?.Targets.FirstOrDefault(each => each.Name == target.Name)
+            ?? throw new InvalidDataException(project?.Problem ?? $"{target.Folder} doesn't build {target.Name} any more.");
+
         RomBuild built = target.Build();
         if (RomCatalog.BuiltIn.Identify(RomKey.Of(built.Bytes), out _) is { } same)
         {
@@ -94,7 +107,7 @@ internal sealed class RomPublication
             }
         }
 
-        return new(target, built, closest);
+        return new(target, built, text, closest);
     }
 
     /// <summary>
@@ -115,10 +128,10 @@ internal sealed class RomPublication
     /// <returns>The reason, or null when it can.</returns>
     internal static string? VersionProblem(string version) => version.Length == 0
         ? "Enter a version."
-        : version.All(IsPlain) && char.IsAsciiLetterOrDigit(version[^1]) ? null : "A version has only letters, digits, points and hyphens, such as 1.0.";
+        : version.All(IsPlain) && char.IsAsciiLetterOrDigit(version[^1]) ? null : "A version has only letters, digits, points, hyphens and underscores, such as 1.0.";
 
     /// <summary>
-    ///  Writes the published file, and the version and hash in the folder's <c>retrocore.json</c>.
+    ///  Writes the published file, and the title, description, version and hash in the folder's <c>retrocore.json</c>.
     /// </summary>
     /// <param name="kind">What it is published as.</param>
     /// <param name="title">What the ROM is called.</param>
@@ -130,6 +143,11 @@ internal sealed class RomPublication
     /// <exception cref="IOException">A file can't be read or written.</exception>
     internal void Save(RomPublishKind kind, string title, string version, string? description, bool withSource, string path)
     {
+        if (_files.FirstOrDefault(file => !File.Exists(file.Key) || !File.ReadAllBytes(file.Key).SequenceEqual(file.Value)).Key is { } changed)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(changed)} has changed since this was opened. Cancel, and publish it again.");
+        }
+
         string id = IdOf(version);
         RomKey key = RomKey.Of(_built.Bytes);
         JsonObject rom = new()
@@ -153,16 +171,14 @@ internal sealed class RomPublication
         if (hasSource && SourceProblem is { } problem) { throw new InvalidDataException(problem); }
 
         // The folder's own file, with what was entered.
-        string file = Path.Join(Target.Folder, RomProject.FileName);
-        string project = File.ReadAllText(file);
+        string project = File.ReadAllText(ProjectFile);
         string[] at = ["targets", Target.Name];
         project = JsonText.Set(project, at, "title", title, after: "kind");
-        if (description is not null)
-        {
-            project = JsonText.Set(project, at, "description", description, after: "title");
-        }
 
-        project = JsonText.Set(project, at, "version", version, after: description is null ? "title" : "description");
+        // One that was cleared stays as an empty text, which is the same as none.
+        bool isDescribed = description is not null || Target.Description is not null;
+        if (isDescribed) { project = JsonText.Set(project, at, "description", description ?? "", after: "title"); }
+        project = JsonText.Set(project, at, "version", version, after: isDescribed ? "description" : "title");
         project = JsonText.Set(project, at, "sha256", key.Sha256, after: "version");
 
         using MemoryStream written = new();
@@ -177,14 +193,14 @@ internal sealed class RomPublication
                 foreach (string each in Files)
                 {
                     string name = Path.GetRelativePath(Target.Folder, each).Replace(Path.DirectorySeparatorChar, '/');
-                    Add(zip, name, File.ReadAllBytes(each));
+                    Add(zip, name, _files[each]);
                 }
             }
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".");
         AtomicFile.WriteAllBytes(path, written.ToArray());
-        AtomicFile.WriteAllText(file, project);
+        AtomicFile.WriteAllText(ProjectFile, project);
     }
 
     private static bool IsPlain(char letter) => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '-' or '_';

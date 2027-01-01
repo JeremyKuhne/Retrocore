@@ -12,15 +12,18 @@ namespace Retrocore.Hosting.Roms;
 ///  file of Retrocore's SDK takes its place, and Retrocore's SDK has the rest.
 /// </summary>
 /// <param name="folder">The SDK folder's full path.</param>
-internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver, IAssemblyBinaryResolver
+/// <param name="isConfined">
+///  Whether a file in neither is refused without looking for it, as for sources that someone else published.
+/// </param>
+internal sealed class RomSourceResolver(string folder, bool isConfined) : IAssemblySourceResolver, IAssemblyBinaryResolver
 {
     private readonly OverlayBaseResolver _files = new(OverlayBaseResolver.SdkFallback);
-    private readonly SortedSet<string> _read = [with(StringComparer.Ordinal)];
+    private readonly SortedDictionary<string, byte[]> _read = [with(StringComparer.Ordinal)];
 
     /// <summary>
-    ///  Gets the files of the folder that were read.
+    ///  Gets the files of the folder that were read, and what was in each.
     /// </summary>
-    internal IReadOnlyList<string> Files => [.. _read];
+    internal IReadOnlyDictionary<string, byte[]> Files => _read;
 
     /// <summary>
     ///  Gets the first file read that is neither in the folder nor in Retrocore's SDK, or null for none.
@@ -99,7 +102,7 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
     private void Note(string fromPath, string request)
     {
         string path = Path.GetFullPath(AssemblySourcePaths.Resolve(fromPath, request));
-        if (Below(folder, path) is not null) { _read.Add(path); }
+        if (Below(folder, path) is not null) { _read.TryAdd(path, File.ReadAllBytes(path)); }
         else if (Below(SdkModules.SdkDirectory, path) is null) { Outside ??= path; }
     }
 
@@ -111,6 +114,10 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
         {
             yield return Path.GetFullPath(name, folder);
             yield return Path.GetFullPath(name, SdkModules.SdkDirectory);
+        }
+        else if (isConfined)
+        {
+            yield break;
         }
 
         yield return request;

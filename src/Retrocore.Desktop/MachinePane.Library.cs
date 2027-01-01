@@ -494,6 +494,18 @@ internal sealed partial class MachinePane
             return false;
         }
 
+        // The library has one ROM of each id, the first place's.
+        RomCatalog now = RomCatalog.With(_session.RomSetsPath, _session.RomPlaces);
+        foreach (RomEntry rom in published)
+        {
+            if (now.TryGetRom(rom.Id, out RomEntry? had) && had.From != file && had.Key != rom.Key)
+            {
+                string other = had.From is { } place ? $"and so is another one from {place}. Take that one out first" : "which the library already has";
+                notify($"{name} wasn't added: its ROM is {rom.Id}, {other}.", "warning");
+                return false;
+            }
+        }
+
         _session.AddRomPlace(file);
         notify(
             published.Length == 0

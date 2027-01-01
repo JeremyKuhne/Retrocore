@@ -29,6 +29,7 @@ namespace Retrocore.Hosting.Roms;
 internal sealed class RomCatalog
 {
     private const string BuiltInSuffix = ".roms.retrocore";
+    private const int LargestRom = 16 * 1024 * 1024;
 
     private static readonly JsonDocumentOptions s_strict = new() { AllowDuplicateProperties = false };
     private static readonly Lazy<RomCatalog> s_builtIn = new(LoadBuiltIn);
@@ -200,8 +201,8 @@ internal sealed class RomCatalog
     /// <param name="path">Their <see cref="RomSetFile"/>, or null for none.</param>
     /// <param name="places">The places, or null for none.</param>
     /// <returns>
-    ///  The catalog: Retrocore's own alone when the file isn't there or can't be read. A set based on one that isn't there
-    ///  is left out.
+    ///  The catalog. A file that isn't there or can't be read adds nothing to it, and a set based on one that isn't there
+    ///  is left out. Of two ROMs with one id, the first place's is in it.
     /// </returns>
     internal static RomCatalog With(string? path, IEnumerable<RomPlace>? places = null)
     {
@@ -364,7 +365,9 @@ internal sealed class RomCatalog
             ? value
             : throw new InvalidDataException($"{name}: an entry has no {key}.");
 
-        int Size(JsonObject entry) => entry.Int("size") is > 0 and int size ? size : throw new InvalidDataException($"{name}: an entry has no size.");
+        int Size(JsonObject entry) => entry.Int("size") is > 0 and <= LargestRom and int size
+            ? size
+            : throw new InvalidDataException($"{name}: an entry has no size, or one over {LargestRom:N0} bytes.");
 
         int Address(string text) => int.TryParse(text.AsSpan().TrimStart('$'), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int address) && address >= 0
             ? address

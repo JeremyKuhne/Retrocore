@@ -1595,7 +1595,7 @@ internal sealed partial class MachineSession : DisposableBase
         LookForRoms();
     }
 
-    // Whether the person's sets, or their defaults, have changed since the machine was built.
+    // Whether the person's sets, their defaults or the published ROMs have changed since the machine was built.
     private bool AreRomSetsChanged => Host.RomCatalog is { } catalog && catalog != RomCatalog.With(RomSetsPath, RomPlaces);
 
     /// <summary>

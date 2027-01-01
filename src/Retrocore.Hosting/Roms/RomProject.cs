@@ -110,7 +110,11 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         RomSource[] sources = [.. (node.Array("sources") ?? []).Select(Source)];
         if (sources.Length == 0) { throw Wrong("it has no 'sources'"); }
         int size = node.Int("size") ?? socket.Size;
-        if (size <= 0) { throw Wrong("'size' must be more than 0"); }
+        if (size is <= 0 or > RomTarget.AddressSpace)
+        {
+            throw Wrong($"'size' must be from 1 to {RomTarget.AddressSpace}");
+        }
+
         Dictionary<string, long> defines = [];
         foreach (JsonObject given in new[] { json.Object("defines"), node.Object("defines") }.OfType<JsonObject>())
         {
@@ -135,7 +139,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             project,
             name,
             node.String("title") ?? name,
-            node.String("description"),
+            node.String("description") is { Length: > 0 } description ? description : null,
             fits,
             ProjectCpu.Named(cpu) ?? throw Wrong($"there is no CPU '{cpu}'"),
             Address(node.String("address")) ?? socket.Address,

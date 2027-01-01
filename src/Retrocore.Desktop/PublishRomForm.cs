@@ -48,11 +48,18 @@ internal sealed class PublishRomForm
         _description.PlaceholderText = "What you changed, for the people who use it";
         _file = Box("");
 
-        int files = publication.Files.Count;
+        int files = publication.Files.Count();
         string bytes = publication.Changed == 1 ? "byte" : $"{publication.Changed:N0} bytes";
+        string source = files switch
+        {
+            0 => "Include the retrocore.json, for debugging",
+            1 => "Include the source file you changed, for debugging",
+            _ => $"Include the {files} source files you changed, for debugging",
+        };
+
         _withSource = new()
         {
-            Content = Line(files == 1 ? "Include the source file you changed, for debugging" : $"Include the {files} source files you changed, for debugging", 13, Palette.Text),
+            Content = Line(source, 13, Palette.Text),
             IsChecked = publication.SourceProblem is null,
             IsEnabled = publication.SourceProblem is null,
             MinHeight = 0,

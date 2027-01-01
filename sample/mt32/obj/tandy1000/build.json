@@ -1,0 +1,21 @@
+{
+  "target": "tandy1000",
+  "machine": "tandy1000",
+  "environment": "bare",
+  "cpu": "8088",
+  "sources": [
+    "/home/user/Retrocore/sample/mt32/src/main.s"
+  ],
+  "defines": {
+    "RC_CPU_8088": 1,
+    "RC_ENV_BARE": 1,
+    "RC_MACHINE_TANDY1000": 1,
+    "RC_MODEL_TANDY1000": 1,
+    "RC_RAM_KB": 640,
+    "RC_SCREEN_COLUMNS": 80,
+    "RC_SCREEN_ROWS": 25,
+    "RC_SDK": 1
+  },
+  "file": null,
+  "image": null
+}

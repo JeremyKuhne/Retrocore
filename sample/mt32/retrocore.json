@@ -1,0 +1,16 @@
+// A tune for Roland's MT-32, on the 8088 machines that take a MIDI card: the start of Beethoven's Ode to Joy with a
+// trumpet, strings, a bass and drums. Each target has an MPU-401. Give its launch midiOut mt32, or midiCard lapci for
+// the card with a module of its own, and Roland's ROMs to hear it: see docs/Mt32.md. `retrocore test` plays the
+// transcript in tests/, which needs no module.
+{
+  "sdk": "1",
+  "name": "tune",
+  "cpu": "8088",
+  "sources": ["src/*.s"],
+  "entry": "Main",
+  "targets": {
+    "pc": { "machine": "ibmpc", "environment": "bare", "options": { "midiCard": "mpu401" } },
+    "tandy1000": { "machine": "tandy1000", "environment": "bare", "options": { "midiCard": "mpu401" } },
+    "tandy1000sx": { "machine": "tandy1000sx", "environment": "bare", "options": { "midiCard": "mpu401" } }
+  }
+}

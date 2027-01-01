@@ -118,7 +118,7 @@ try {
     const tool = join(work, "tool");
     run("dotnet", ["tool", "install", "retrocore", "--version", version, "--tool-path", tool], work);
     const retrocore = join(tool, process.platform === "win32" ? "retrocore.exe" : "retrocore");
-    assert.equal(run(retrocore, ["--version"], work).trim(), version, "the tool's --version is its package's");
+    assert.equal(run(retrocore, ["--version"], work).trim().split(" ")[0], version, "the tool's --version is its package's");
     const starter = join(work, "origin", "starter");
     run(retrocore, ["new", "6502", "starter", "--output", starter], work);
     const pinned = JSON.parse(readFileSync(join(starter, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;

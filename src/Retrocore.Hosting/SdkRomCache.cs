@@ -25,7 +25,7 @@ namespace Retrocore.Hosting;
 internal sealed class SdkRomCache(string folder, string program)
 {
     /// <summary>
-    ///  The folder's name, beside the program.
+    ///  The folder's name, beside the program or in local data.
     /// </summary>
     internal const string FolderName = "RomCache";
 
@@ -45,7 +45,14 @@ internal sealed class SdkRomCache(string folder, string program)
     ///  Gets the cache in the folder the program runs from.
     /// </summary>
     /// <returns>The cache.</returns>
-    internal static SdkRomCache BesideProgram() => new(Path.Join(AppContext.BaseDirectory, FolderName), Stamp(AppContext.BaseDirectory));
+    internal static SdkRomCache BesideProgram() => In(AppContext.BaseDirectory);
+
+    /// <summary>
+    ///  Gets the cache in another folder, for a program whose own can't be written.
+    /// </summary>
+    /// <param name="parent">The folder that has the cache's.</param>
+    /// <returns>The cache.</returns>
+    internal static SdkRomCache In(string parent) => new(Path.Join(parent, FolderName), Stamp(AppContext.BaseDirectory));
 
     /// <summary>
     ///  Describes the program in a folder and its SDK archive, by their files' names, lengths and times, which differ

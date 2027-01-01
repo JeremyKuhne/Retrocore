@@ -86,9 +86,12 @@ internal sealed class RomScanner(IReadOnlySet<int> sizes)
             isWhole = false;
         }
 
+        // Only the reading is parallel: the native compiler takes tens of gigabytes over a parallel SelectMany and OrderBy.
         foreach (RomFile file in candidates
             .AsParallel()
-            .SelectMany(Read)
+            .Select(Read)
+            .ToArray()
+            .SelectMany(files => files)
             .OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
             .ThenBy(file => file.Entry, StringComparer.OrdinalIgnoreCase))
         {

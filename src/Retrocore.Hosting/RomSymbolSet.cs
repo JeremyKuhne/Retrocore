@@ -41,9 +41,17 @@ internal sealed record RomSymbolSet(
         PcSdkModules.Symbols,
         Tandy1000SdkModules.Symbols,
         Ti99SdkModules.Symbols,
+        Apple1SdkModules.Symbols,
+        Osi400SdkModules.Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
-        JupiterAceSdkModules.Symbols
+        JupiterAceSdkModules.Symbols,
+        Trs80SdkModules.Symbols,
+        Trs80Model100SdkModules.Symbols,
+        KayproSdkModules.Symbols,
+        SolSdkModules.Symbols,
+        AltairSdkModules.CardSymbols,
+        ImsaiSdkModules.Symbols
     ];
 
     /// <summary>

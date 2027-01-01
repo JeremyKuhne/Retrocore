@@ -209,59 +209,58 @@ internal sealed partial class Trs80Model3DebugTarget
     /// <remarks>
     ///  <para>
     ///   The source is the build of <c>Model3.asm</c>, <c>Model4PBoot.asm</c> or, for Level I, <c>Level1.asm</c>
-    ///   with <c>MODEL = 3</c>, whose bytes are the running ROM's,
-    ///   so a dump of another revision gets none. The Model III's and Model 4's BASIC is Level II's, at Level II's
-    ///   addresses, so the BASIC debugger reads it as it reads the Model I's.
+    ///   with <c>MODEL = 3</c>, whose bytes are the running ROM's, so a dump of another revision gets none. A source of
+    ///   the user's is used for any. The Model III's and Model 4's BASIC is Level II's, at Level II's addresses, so the
+    ///   BASIC debugger reads it as it reads the Model I's.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string roms = Trs80DebugTarget.SdkDirectory(directory);
-        if (_machine.Configuration.Rom == Trs80Rom.Level1)
+        string folder = Trs80SdkModules.SourceDirectory(directory);
+        bool isLevel1 = _machine.Configuration.Rom == Trs80Rom.Level1;
+        bool isBoot = !isLevel1 && _machine.Configuration.Variant == Trs80Model3Variant.Model4P;
+        string source = isLevel1 ? "Level1.asm" : isBoot ? "Model4PBoot.asm" : "Model3.asm";
+        (int Model, char RomC)[] versions = isLevel1 || isBoot
+            ? [(3, 'C')]
+            : _machine.Configuration.Variant == Trs80Model3Variant.Model4 ? [(4, 'C'), (3, 'C')] : [(3, 'C'), (3, 'B')];
+
+        (AssemblyResult? lines, AssemblyResult? names) = SdkRomPart.FindWithNames(
+            debug,
+            Trs80SdkModules.Symbols,
+            folder,
+            source,
+            versions,
+            Assemble,
+            Trs80Model3MemoryArea.Rom,
+            SystemRomImage);
+
+        if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80Model3MemoryArea.Rom)); }
+        if (names is null || isBoot) { return; }
+        if (isLevel1)
         {
-            string level1 = Path.Join(roms, "Level1.asm");
-            if (SdkFiles.Exists(level1)
-                && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel1(level1, 3)]) is { } built)
-            {
-                debug.Add(new SourceMapModule(built, Trs80Model3MemoryArea.Rom));
-                _level1 = Trs80Level1Basic.From(
-                    built.Symbols,
-                    this,
-                    () => _machine.Processor.Registers,
-                    registers => _machine.Processor.Registers = registers,
-                    Stepper.Calls.Reset);
-            }
+            _level1 = Trs80Level1Basic.From(
+                names.Symbols,
+                this,
+                () => _machine.Processor.Registers,
+                registers => _machine.Processor.Registers = registers,
+                Stepper.Calls.Reset);
 
             return;
         }
 
-        if (_machine.Configuration.Variant == Trs80Model3Variant.Model4P)
+        _basicRom = BasicRom.From(
+            names.Symbols,
+            "READY",
+            run: "ST_RUN",
+            resume: "ST_CONT",
+            [("CONSTP", "CONSTP"), ("PRGEND", "PRGEND")]);
+
+        AssemblyResult Assemble(string path, (int Model, char RomC) version)
         {
-            string boot = Path.Join(roms, "Model4PBoot.asm");
-            if (SdkFiles.Exists(boot)
-                && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleModel4PBoot(boot)]) is { } result)
-            {
-                debug.Add(new SourceMapModule(result, Trs80Model3MemoryArea.Rom));
-            }
-
-            return;
-        }
-
-        string source = Path.Join(roms, "Model3.asm");
-        if (!SdkFiles.Exists(source)) { return; }
-        Func<AssemblyResult>[] builds = _machine.Configuration.Variant == Trs80Model3Variant.Model4
-            ? [() => Trs80SdkModules.AssembleModel3(source, 4), () => Trs80SdkModules.AssembleModel3(source, 3)]
-            : [() => Trs80SdkModules.AssembleModel3(source, 3), () => Trs80SdkModules.AssembleModel3(source, 3, 'B')];
-
-        if (Trs80SdkModules.Matching(SystemRomImage, builds) is { } basic)
-        {
-            debug.Add(new SourceMapModule(basic, Trs80Model3MemoryArea.Rom));
-            _basicRom = BasicRom.From(
-                basic.Symbols,
-                "READY",
-                run: "ST_RUN",
-                resume: "ST_CONT",
-                [("CONSTP", "CONSTP"), ("PRGEND", "PRGEND")]);
+            if (isLevel1) { return Trs80SdkModules.AssembleLevel1(path, version.Model); }
+            return isBoot
+                ? Trs80SdkModules.AssembleModel4PBoot(path)
+                : Trs80SdkModules.AssembleModel3(path, version.Model, version.RomC);
         }
     }
 

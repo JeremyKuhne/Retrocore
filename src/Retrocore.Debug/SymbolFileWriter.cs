@@ -71,6 +71,11 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     internal (int From, int To)[] OtherGaps { get; init; } = [];
 
     /// <summary>
+    ///  Gets whether a name's document can be a comment on its own line, as where a group of equates has one each.
+    /// </summary>
+    internal bool HasLineComments { get; init; }
+
+    /// <summary>
     ///  Gets the names to keep that the sources' documents don't link to, such as those a debug target looks up.
     /// </summary>
     internal string[] Keep { get; init; } = [];
@@ -229,10 +234,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
             if (isValue && !isLinked) { continue; }
+
+            // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
             int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            bool isOutside = !symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size);
             if ((symbol.Value < 0 && !isValue)
                 || symbol.Value > 0xFFFF_FFFF
-                || (!symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size)))
+                || (isOutside && !IsSpace(Lines(location.Path), location.Line)))
             {
                 continue;
             }
@@ -557,7 +565,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     private static string Tail(string name) => string.Join("::", name.Split("::")[^Math.Min(2, name.Split("::").Length)..]);
 
     // The documentation of a file's scopes, by the scopes' names.
-    private static void ScopeComments(string[] lines, string path, AssemblyResult result, Dictionary<string, List<string>> comments)
+    private void ScopeComments(string[] lines, string path, AssemblyResult result, Dictionary<string, List<string>> comments)
     {
         List<string> open = [];
         for (int line = 0; line < lines.Length; line++)
@@ -709,9 +717,15 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     private static string[] Parts(string scope) => scope.Length == 0 ? [] : scope.Split("::");
 
     // The documentation above a definition, less the lines this build leaves out.
-    private static List<string> Comment(string[] lines, AssemblyLocation location, AssemblyResult result)
+    private List<string> Comment(string[] lines, AssemblyLocation location, AssemblyResult result)
     {
         List<string> found = [];
+
+        // One of a group can have its comment on its own line; what is above it is then not its own.
+        if (HasLineComments && LineComment().Match(lines[location.Line]) is { Success: true } own)
+        {
+            return [own.Value];
+        }
 
         string name = Defined(lines[location.Line]);
 
@@ -759,6 +773,21 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
 
+    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does.
+    private static bool IsSpace(string[] lines, int line)
+    {
+        while (line < lines.Length - 1 && LabelAlone().IsMatch(lines[line])) { line++; }
+        return Reserved().IsMatch(lines[line]);
+    }
+
+    // A line that has only a label, and maybe a comment.
+    [GeneratedRegex(@"^\s*\w+:\s*(;.*)?$")]
+    private static partial Regex LabelAlone();
+
+    // A line that names space.
+    [GeneratedRegex(@"^\s*\w+:?\s+\.res\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Reserved();
+
     // A line that gives a variable of the assembler's a value.
     [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]
     private static partial Regex Variable();
@@ -790,6 +819,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
     [GeneratedRegex(@"^[A-Za-z_]\w*")]
     private static partial Regex LineName();
+
+    // A comment that documents what its line defines; no definition here has a string with semicolons.
+    [GeneratedRegex(";;(?!;).*")]
+    private static partial Regex LineComment();
 
     [GeneratedRegex(@"^\.(if\w*|else\w*|endif)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Conditional();

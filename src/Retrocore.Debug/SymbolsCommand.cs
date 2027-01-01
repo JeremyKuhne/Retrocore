@@ -26,9 +26,17 @@ internal static partial class SymbolsCommand
         ("pc", WritePc),
         ("tandy1000", WriteTandy1000),
         ("ti99", WriteTi99),
+        ("apple1", WriteApple1),
+        ("osi", WriteOsi),
         ("spectrum", WriteSpectrum),
         ("zx81", WriteZx81),
-        ("jupiterace", WriteJupiterAce)
+        ("jupiterace", WriteJupiterAce),
+        ("trs80", WriteTrs80),
+        ("model100", WriteModel100),
+        ("kaypro", WriteKaypro),
+        ("s100", WriteS100Cards),
+        ("sol", WriteSol),
+        ("imsai", WriteImsai)
     ];
 
     /// <summary>

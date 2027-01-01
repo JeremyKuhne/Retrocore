@@ -144,6 +144,17 @@ and `TSTC 'c', label` writes the inline character test.
 
 The sources are maintained by hand, and assemble byte for byte to the ROMs.
 
+### ROMs with symbols and no source
+
+Each ROM of the Model I, III, 4, 4P and II also has a **symbol file**, in
+[`Roms/Symbols`](../src/Retrocore.Machines.Trs80/Roms/Symbols), with its names, documentation and addresses but none of
+its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed ROM, and
+stops, steps and sets breakpoints in it. BASIC debugging works as it does with the source. A source of your own, in
+`Sdk\Roms\Trs80` in Retrocore's data folder with the SDK's name (`Level2.asm`, `Model3.asm`), is used in place of
+either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols trs80 <folder>` makes the files again after a change to a source.
+
 ## Debugging
 
 Level II and Level I are in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts either with a

@@ -198,7 +198,8 @@ device that sense switches A11-A8 name, skipping its leader and checksum loader.
 All are documented sources that assemble byte-identically to the PROMs. So is
 [`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm), the PROM on North Star's controller, whose
 names are the SDK's ([conversion log](conversions/NorthStarBoot.md)). It reads the first sector of the disk's DOS and
-runs it, and has the routine by which the DOS and CP/M read and write sectors.
+runs it, and has the routine by which the DOS and CP/M read and write sectors. Where its source isn't there, the
+debugger uses [its symbol file](Sol.md#roms-with-symbols-and-no-source).
 
 **Interrupts.** The serial boards' interrupt requests drive the 8080's INT line: on the 88-2SIO, a full receiver with
 control bit 7 set, or an empty transmitter with bits 5-6 at `01`; on the 88-SIO, 88-ACR and 88-C700, as their control

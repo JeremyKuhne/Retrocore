@@ -98,6 +98,18 @@ transcribed from Figures 8-5 and 8-6 are used.
 | `bootload` | `bootload.bin` | 2 KB SOLOS variant with `TERM` replaced by the Helios II bootstrap |
 | `dpmon` | `dpmon.bin` | 2 KB Micro Complex monitor (1981) |
 
+### ROMs with symbols and no source
+
+SOLOS also has a [**symbol file**](../src/Retrocore.Machines.Sol/Roms/Symbols/Solos.SolosRom.asm), and the North Star
+controllers' PROMs [have theirs](../src/Retrocore.Machines.S100/Roms/Symbols), each with its names, documentation and
+addresses but none of its instructions. Where the source isn't there, the debugger makes a listing from the file and the
+installed ROM, and stops, steps and sets breakpoints in it. A source of your own, `Sol\Solos.asm`,
+`S100\NorthStarBoot.asm` or `S100\NorthStarDoubleDensityBoot.asm` in `Sdk\Roms` in Retrocore's data folder, is used in
+place of either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols sol <folder>` makes SOLOS's file again after a change to its source, and `--symbols s100` the
+controllers'.
+
 ## Launch configuration
 
 Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:

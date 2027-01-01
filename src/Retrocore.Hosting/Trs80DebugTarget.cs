@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
@@ -231,36 +232,43 @@ internal sealed partial class Trs80DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string roms = SdkDirectory(directory);
-        if (_machine.Configuration.Rom == Trs80Rom.Level1)
-        {
-            // The source and the BASIC thread are the SDK build's, so a dump of another Level I gets neither.
-            string level1 = Path.Join(roms, "Level1.asm");
-            if (SdkFiles.Exists(level1)
-                && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel1(level1)]) is { } result)
-            {
-                debug.Add(new SourceMapModule(result, Trs80MemoryArea.Rom));
-                _level1 = Trs80Level1Basic.From(result.Symbols, this, () => _machine.Processor.Registers, SetRegisters, Stepper.Calls.Reset);
-            }
+        // The BASIC thread's routines are the ROM's own, so a dump of another ROM gets neither names nor the thread.
+        string folder = Trs80SdkModules.SourceDirectory(directory);
+        bool isLevel1 = _machine.Configuration.Rom == Trs80Rom.Level1;
+        (AssemblyResult? lines, AssemblyResult? names) = isLevel1
+            ? SdkRomPart.FindWithNames(
+                debug,
+                Trs80SdkModules.Symbols,
+                folder,
+                "Level1.asm",
+                (int[])[1],
+                Trs80SdkModules.AssembleLevel1,
+                Trs80MemoryArea.Rom,
+                SystemRomImage)
+            : SdkRomPart.FindWithNames(
+                debug,
+                Trs80SdkModules.Symbols,
+                folder,
+                "Level2.asm",
+                _revision == 12 ? (int[])[12, 13] : [13, 12],
+                Trs80SdkModules.AssembleLevel2,
+                Trs80MemoryArea.Rom,
+                SystemRomImage);
 
+        if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80MemoryArea.Rom)); }
+        if (names is null) { return; }
+        if (isLevel1)
+        {
+            _level1 = Trs80Level1Basic.From(names.Symbols, this, () => _machine.Processor.Registers, SetRegisters, Stepper.Calls.Reset);
             return;
         }
 
-        // The power-up message picks the revision to build, and the build must be the ROM's bytes, so a dump that only
-        // shares a revision's message gets neither the source nor the BASIC thread.
-        string level2 = Path.Join(roms, "Level2.asm");
-        if (_revision is { } revision
-            && SdkFiles.Exists(level2)
-            && Trs80SdkModules.Matching(SystemRomImage, [() => Trs80SdkModules.AssembleLevel2(level2, revision)]) is { } built)
-        {
-            debug.Add(new SourceMapModule(built, Trs80MemoryArea.Rom));
-            _basicRom = BasicRom.From(
-                built.Symbols,
-                "READY",
-                run: "ST_RUN",
-                resume: "ST_CONT",
-                [("CONSTP", "CONSTP"), ("PRGEND", "PRGEND")]);
-        }
+        _basicRom = BasicRom.From(
+            names.Symbols,
+            "READY",
+            run: "ST_RUN",
+            resume: "ST_CONT",
+            [("CONSTP", "CONSTP"), ("PRGEND", "PRGEND")]);
     }
 
     /// <summary>
@@ -375,17 +383,6 @@ internal sealed partial class Trs80DebugTarget
     }
 
     private void SetRegisters(Z80Registers registers) => _machine.Processor.Registers = registers;
-
-    /// <summary>
-    ///  Gets the directory of the Model I ROM sources: a directory that holds them, or its <c>Trs80</c> folder.
-    /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
-    /// <returns>The directory.</returns>
-    internal static string SdkDirectory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "Level2.asm")) ? root : Path.Join(root, "Trs80");
-    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents()

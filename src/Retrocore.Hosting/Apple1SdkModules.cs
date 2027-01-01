@@ -23,6 +23,34 @@ internal static class Apple1SdkModules
     internal const int CassetteOrigin = 0xC100;
 
     /// <summary>
+    ///  Gets the symbol files of the Monitor, the cassette interface's PROM and Apple-1 BASIC.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["Apple1"],
+        static directory =>
+        [
+            Path.Join(SdkDirectory(directory), "WozMonitor.asm"),
+            Path.Join(SdkDirectory(directory), "Aci.asm"),
+            BasicPath(SdkDirectory(directory))
+        ],
+        new() { ["apple1"] = "Apple1" });
+
+    /// <summary>
+    ///  Gets the names BASIC debugging looks up in Apple-1 BASIC.
+    /// </summary>
+    internal static string[] BasicNames { get; } =
+        ["RUNLOOP", "WAITTOKEN", "CMDPROMPT", "ERRMESS", "RUN", "STOPPED_AT", "END", "TRYLINE_END"];
+
+    /// <summary>
+    ///  Gets the directory of the Apple-1 ROM sources: a directory's <c>Apple1</c> folder, or the directory itself when it
+    ///  has none.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
+    /// <returns>The directory.</returns>
+    internal static string SdkDirectory(string? directory) => SdkFamily.Directory(directory, "Apple1");
+
+    /// <summary>
     ///  Gets the SDK's Apple-1 ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Apple1");
@@ -79,7 +107,11 @@ internal static class Apple1SdkModules
     private static AssemblyResult Assemble(string path, int origin, int size)
     {
         string full = Path.GetFullPath(path);
-        AssemblyOptions options = new("Mos6502", origin, size) { SourceResolver = new SdkSourceResolver() };
+        AssemblyOptions options = new("Mos6502", origin, size)
+        {
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full))
+        };
+
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);
         return result.Success
             ? result

@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Desktop;
+using Retrocore.Hosting;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -172,6 +173,79 @@ public sealed class DesktopBasicTests
         host.StoreBasic("99999 END\n", out problems).Should().BeNull();
         problems.Should().NotBeEmpty();
         Program(host).Text.Should().Contain("THERE", "a program with an error changes nothing");
+    }
+
+    /// <summary>
+    ///  A Spectrum keeps a program that is stored as its prompt starts, when the ROM has still to empty the line to edit,
+    ///  at each of the instructions there.
+    /// </summary>
+    [TestMethod]
+    public void ASpectrumKeepsAProgramStoredAsItsPromptStarts()
+    {
+        for (int later = 0; later < 12; later++)
+        {
+            (IDebugTarget target, IBasicRuntime basic) = Spectrum();
+            RunTo(target, () => target.Processor.ProgramCounter == 0x16B0);
+            for (int count = 0; count < later; count++) { RunTo(target, () => true); }
+            uint place = target.Processor.ProgramCounter;
+            string version = Store(target, basic);
+            RunFor(target, 0.1);
+            new BasicProgramStore(target, basic, _ => true).Version().Should().Be(version, $"it was at ${place:X4}");
+        }
+    }
+
+    /// <summary>
+    ///  A Spectrum that is busy with a typed command refuses a program, and takes it once the command has ended.
+    /// </summary>
+    [TestMethod]
+    public void ASpectrumBusyWithACommandRefusesAProgram()
+    {
+        (IDebugTarget target, IBasicRuntime basic) = Spectrum();
+        RunFor(target, 2.5);
+
+        // M is PAUSE at the start of a line, and PAUSE 0 waits for a key.
+        foreach (char key in "m0\n")
+        {
+            target.Input.Key(key);
+            RunFor(target, 0.3);
+        }
+
+        ((Action)(() => Store(target, basic))).Should().Throw<InvalidOperationException>().WithMessage("BASIC is busy*");
+        target.Input.Key(' ');
+        RunFor(target, 0.5);
+        Store(target, basic).Should().NotBe("none");
+    }
+
+    private static (IDebugTarget Target, IBasicRuntime Basic) Spectrum()
+    {
+        IDebugTarget target = OffMachine.Build(new JsonObject { ["machine"] = "spectrum" });
+        return (target, target.Runtimes.OfType<IBasicRuntime>().First());
+    }
+
+    private static string Store(IDebugTarget target, IBasicRuntime basic)
+    {
+        BasicProgram program = BasicProgram.Parse(Loop, basic.Dialect).Program ?? throw new AssertFailedException(Loop);
+        BasicProgramStore store = new(target, basic, _ => true);
+        store.Store(program);
+        return store.Version();
+    }
+
+    private static void RunFor(IDebugTarget target, double seconds)
+    {
+        ulong end = target.MachineTicks + (ulong)(target.MachineHertz * seconds);
+        RunTo(target, () => target.MachineTicks >= end);
+    }
+
+    // Runs to the end of an instruction where something is so, for at most ten seconds.
+    private static void RunTo(IDebugTarget target, Func<bool> passes)
+    {
+        ulong end = target.MachineTicks + (ulong)(target.MachineHertz * 10);
+        do
+        {
+            target.Processor.StepCycle();
+            if (target.MachineTicks > end) { throw new AssertFailedException("The machine didn't come there."); }
+        }
+        while (!target.Processor.IsInstructionBoundary || !passes());
     }
 
     private static BasicNow Program(MachineHost host) =>

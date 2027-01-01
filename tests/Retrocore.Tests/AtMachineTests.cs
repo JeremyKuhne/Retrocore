@@ -907,9 +907,8 @@ public class AtMachineTests
     public void AClonesBiosStartsADisk(int hertz)
     {
         AtOptions options = CloneOptions(hertz) with { RamKilobytes = 512, ExtendedKilobytes = 512 };
-        CheckStartsADisk(new(
-            PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga),
-            options));
+        CheckStartsADisk(new(CloneRoms(isOwn: false), options));
+        CheckStartsADisk(new(CloneRoms(isOwn: true), options), counts: false);
 
         AtMachine refused = new(SdkRoms(3, PcAdapter.Cga), options);
         refused.Run((ulong)hertz * 5);
@@ -922,14 +921,15 @@ public class AtMachineTests
     ///  of loops end before the drive is done, and the clock ends its timed wait, and not a count of loops.
     /// </summary>
     /// <param name="hertz">The processor's clock.</param>
+    /// <param name="isOwn">Whether the BIOS is Retrocore's own.</param>
     [TestMethod]
-    [DataRow(12_000_000)]
-    [DataRow(25_000_000)]
-    public void AClonesBiosWaitsLongEnough(int hertz)
+    [DataRow(12_000_000, false)]
+    [DataRow(25_000_000, false)]
+    [DataRow(12_000_000, true)]
+    [DataRow(25_000_000, true)]
+    public void AClonesBiosWaitsLongEnough(int hertz, bool isOwn)
     {
-        AtMachine machine = new(
-            PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga),
-            CloneOptions(hertz));
+        AtMachine machine = new(CloneRoms(isOwn), CloneOptions(hertz));
 
         // The boot sector reads the first sector of cylinders 0 and 39 in turn with INT 13h, eight times, and keeps each
         // error at 610h. Then it waits 100,000 microseconds with INT 15h, function 86h, and writes 618h before and after.
@@ -962,11 +962,14 @@ public class AtMachineTests
     ///  A clone's BIOS sets the time of day by the clock chip wherever in the chip's second it starts, though it may have
     ///  to wait a whole one for the update.
     /// </summary>
+    /// <param name="isOwn">Whether the BIOS is Retrocore's own.</param>
     [TestMethod]
-    public void AClonesBiosSetsTheTimeOfDay()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AClonesBiosSetsTheTimeOfDay(bool isOwn)
     {
         const int Hertz = 25_000_000;
-        AtRoms roms = PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga);
+        AtRoms roms = CloneRoms(isOwn);
         byte[] image = new byte[360 * 1024];
         Convert.FromHexString("31C08ED8C60609065AEBFE").CopyTo(image, 0);
         image[510] = 0x55;
@@ -988,7 +991,187 @@ public class AtMachineTests
         }
     }
 
-    private static void CheckStartsADisk(AtMachine machine)
+    /// <summary>
+    ///  The services of Retrocore's own BIOS give what IBM's do, in the registers that IBM's <i>BIOS Interface Technical
+    ///  Reference</i> says have a result.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosAnswersAsIbms()
+    {
+        // The interrupt, AX, BX, CX and DX, and what to compare: registers, AH (a) or AL (l) alone, carry (F) and zero (Z).
+        (int[] Call, string Results)[] calls =
+        [
+            ([0x10, 0x0F00, 0, 0, 0], "AB"),
+            ([0x10, 0x0200, 0, 0, 0x0510], ""),
+            ([0x10, 0x0E41, 7, 0, 0], ""),
+            ([0x10, 0x0300, 0, 0, 0], "CD"),
+            ([0x10, 0x0200, 0, 0, 0x0510], ""),
+            ([0x10, 0x0800, 0, 0, 0], "A"),
+            ([0x10, 0x0601, 0x1E00, 0, 0x184F], ""),
+            ([0x10, 0x0200, 0, 0, 0x184F], ""),
+            ([0x10, 0x0800, 0, 0, 0], "A"),
+            ([0x10, 0x0100, 0, 0x0407, 0], ""),
+            ([0x10, 0x0300, 0, 0, 0], "CD"),
+            ([0x11, 0, 0, 0, 0], "A"),
+            ([0x12, 0, 0, 0, 0], "A"),
+            ([0x13, 0, 0, 0, 0], "aF"),
+            ([0x13, 0x0203, 0x2000, 0x0102, 0x0100], "AF"),
+            ([0x13, 0x0201, 0x2000, 0x0063, 0], "aF"),
+            ([0x13, 0x0100, 0, 0, 0], "a"),
+            ([0x13, 0x0900, 0, 0, 0], "aF"),
+            ([0x13, 0x0800, 0, 0, 0], "BCDF"),
+            ([0x13, 0x0800, 0, 0, 1], "BCDF"),
+            ([0x13, 0x1500, 0, 0, 0], "aF"),
+            ([0x13, 0x0800, 0, 0, 0x80], "aF"),
+            ([0x13, 0x0201, 0x2000, 1, 0x80], "F"),
+            ([0x15, 0x8800, 0, 0, 0], "A"),
+            ([0x15, 0x8600, 0, 0, 5000], "F"),
+            ([0x15, 0xC000, 0, 0, 0], "aF"),
+            ([0x15, 0x2000, 0, 0, 0], "aF"),
+            ([0x16, 0x0100, 0, 0, 0], "Z"),
+            ([0x16, 0x0500, 0, 0x8500, 0], "l"),
+            ([0x16, 0x0500, 0, 0x1E61, 0], "l"),
+            ([0x16, 0x1100, 0, 0, 0], "AZ"),
+            ([0x16, 0x0100, 0, 0, 0], "AZ"),
+            ([0x16, 0x0000, 0, 0, 0], "A"),
+            ([0x16, 0x0100, 0, 0, 0], "Z"),
+            ([0x16, 0x0200, 0, 0, 0], "l"),
+            ([0x17, 0x0200, 0, 0, 0], "a"),
+            ([0x1A, 0x0200, 0, 0, 0], "F"),
+            ([0x1A, 0x0400, 0, 0, 0], "CDF")
+        ];
+
+        // The boot sector says that it runs, and waits for the program, which then makes each call from the list after it.
+        string source = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.asm");
+        File.WriteAllText(source, """
+            CALLS = $9000
+            RESULTS = $A000
+            Next = $0600
+            Result = $0602
+
+            Start:
+                mov  word [Next],CALLS
+                mov  word [Result],RESULTS
+            Each:
+                mov  si,[Next]
+                lodsw
+                or   ax,ax
+                jz   Done
+                mov  [Call+1],al
+                lodsw
+                push ax
+                lodsw
+                mov  bx,ax
+                lodsw
+                mov  cx,ax
+                lodsw
+                mov  dx,ax
+                mov  [Next],si
+                pop  ax
+            Call:
+                int  0
+                push ds
+                push es
+                push 0
+                pop  ds
+                push 0
+                pop  es
+                pushf
+                mov  di,[Result]
+                stosw
+                mov  ax,bx
+                stosw
+                mov  ax,cx
+                stosw
+                mov  ax,dx
+                stosw
+                pop  ax
+                stosw
+                mov  [Result],di
+                pop  es
+                pop  ds
+                jmps Each
+            Done:
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """);
+
+        byte[] program;
+        try
+        {
+            program = PcSdkModules.Assemble(source, 0x8000, 0x1000, symbols: [], "I80286").Sections[0].Bytes.ToArray();
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+
+        int[][] ours = Answers(isOwn: true);
+        int[][] ibms = Answers(isOwn: false);
+        for (int index = 0; index < calls.Length; index++)
+        {
+            (int[] call, string results) = calls[index];
+            string name = $"{index}: INT {call[0]:X2}h with {string.Join(' ', call[1..].Select(value => value.ToString("X4")))}";
+            foreach (char result in results)
+            {
+                Of(result, ours[index]).Should().Be(Of(result, ibms[index]), $"{result} of {name} is IBM's");
+            }
+        }
+
+        static int Of(char result, int[] answer) => result switch
+        {
+            'a' => answer[0] >> 8,
+            'l' => answer[0] & 0xFF,
+            'F' => answer[4] & 0x01,
+            'Z' => answer[4] & 0x40,
+            _ => answer[result - 'A']
+        };
+
+        int[][] Answers(bool isOwn)
+        {
+            AtMachine machine = new(CloneRoms(isOwn), CloneOptions(16_000_000) with { ExtendedKilobytes = 512 });
+            byte[] image = new byte[360 * 1024];
+            Convert.FromHexString("31C08ED88EC0C60609065A803E0A060074F9EA00800000").CopyTo(image, 0);
+            image[510] = 0x55;
+            image[511] = 0xAA;
+            Insert(machine, image);
+            Poke(machine, 0x609, 0, 0);
+            Wait(0x5A);
+            Poke(machine, 0x8000, program);
+            Poke(machine, 0x9000, [.. calls.SelectMany(each => each.Call).Append(0).SelectMany(value => BitConverter.GetBytes((ushort)value))]);
+            Poke(machine, 0x60A, 1);
+            Wait(0xA5);
+            return
+            [
+                .. Enumerable.Range(0, calls.Length).Select(call => Enumerable.Range(0, 5)
+                    .Select(word => (uint)(0xA000 + (call * 10) + (word * 2)))
+                    .Select(address => machine.Bus.Peek(address) | (machine.Bus.Peek(address + 1) << 8))
+                    .ToArray())
+            ];
+
+            void Wait(byte value)
+            {
+                for (int step = 0; step < 600 && machine.Bus.Peek(0x609) != value; step++)
+                {
+                    machine.Run((ulong)machine.ClockHertz / 10);
+                }
+
+                machine.Bus.Peek(0x609).Should().Be(value, string.Join('\n', Screen(machine)));
+            }
+        }
+    }
+
+    // A clone's ROMs: Retrocore's own BIOS, or IBM's for any speed.
+    private static AtRoms CloneRoms(bool isOwn)
+    {
+        string inputs = Path.Join(AppContext.BaseDirectory, "Inputs", "Pc");
+        return isOwn
+            ? PcSdkModules.BuildRetroClone(inputs, PcAdapter.Cga)
+            : PcSdkModules.BuildAtClone(inputs, PcAdapter.Cga);
+    }
+
+    private static void CheckStartsADisk(AtMachine machine, bool counts = true)
     {
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
         // where there is less, so the machine has 512K. The boot sector writes the memory above the first megabyte, from
@@ -1013,7 +1196,7 @@ public class AtMachineTests
 
         machine.Bus.Peek(0x609).Should().Be(0x5A, string.Join('\n', Screen(machine)));
         (machine.Bus.Peek(0x600) | (machine.Bus.Peek(0x601) << 8)).Should().Be(512);
-        hasCounted.Should().BeTrue("the memory's test shows how far it is");
+        hasCounted.Should().Be(counts, "the memory's test shows how far it is, and Retrocore's BIOS has none");
     }
 
     /// <summary>

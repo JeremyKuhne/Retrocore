@@ -3646,9 +3646,21 @@
                 "default": 6,
                 "description": "PC AT: the clock of its 80286, 6 (when left out) or 8, which its BIOS goes with. 286 clone (model clone286): 12, 16 (when left out), 20 or 25; its cards stay at 8 MHz."
               },
+              "bios": {
+                "type": "string",
+                "enum": [
+                  "retrocore",
+                  "ibm"
+                ],
+                "enumDescriptions": [
+                  "Retrocore's own, which tests nothing and starts a disk in a second or two, when left out.",
+                  "IBM's of November 15, 1985, with its tests, changed to take any speed."
+                ],
+                "description": "286 clone (model clone286): the BIOS of its board, which the SDK builds. biosImage names another."
+              },
               "biosImage": {
                 "type": "string",
-                "description": "286 clone: a 64 KB file with another BIOS for the board, in place of the SDK's build of IBM's of November 15, 1985 for any speed. No clone's has been tried yet."
+                "description": "286 clone: a 64 KB file with another BIOS for the board, in place of bios. No clone's has been tried yet."
               },
               "extendedKilobytes": {
                 "type": "number",
@@ -4914,7 +4926,7 @@
                   "The Amstrad CPC 464: 64 KB, Locomotive BASIC 1.0 and a cassette recorder, on MAME's cpc464 set or the SDK's build of it.",
                   "The IBM PC of 1981, on MAME's ibm5150 set, or the SDK's build of the BIOS.",
                   "The IBM PC AT of 1984, with an 80286 at 6 or 8 MHz (processorMegahertz), on MAME's ibm5170 or ibm5170a set, or the SDK's build of the same ROMs.",
-                  "A clone of the PC AT, with an 80286 at 12, 16, 20 or 25 MHz (processorMegahertz) and its cards at 8 MHz, on the SDK's build of the AT's BIOS for any speed, or on another (biosImage). It takes the PC AT's options.",
+                  "A clone of the PC AT, with an 80286 at 12, 16, 20 or 25 MHz (processorMegahertz) and its cards at 8 MHz, on Retrocore's own BIOS, IBM's for any speed (bios) or another (biosImage). It takes the PC AT's options.",
                   "The Tandy 1000 of 1984, on MAME's t1000 set.",
                   "The Tandy 1000 SX of 1986, with an 8088 at 7.16 or 4.77 MHz, on MAME's t1000sx set.",
                   "The Processor Technology Sol-20: five S-100 slots, 48 KB RAM by default, and the 85-key keyboard with arithmetic keypad.",

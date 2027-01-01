@@ -116,9 +116,14 @@ public sealed class AtDebugTargetTests
             target.ThreadName.Should().Be("286 clone 80286");
             target.Hardware().Take(2).Select(row => (row.Name, row.Value)).Should().Equal(
                 ("286 clone", "80286 at 16 MHz"),
-                ("ROM", "BIOS 11/15/85, for any speed"));
+                ("ROM", "BIOS Retrocore's own"));
 
             ((string?)target.DisplayState(running: false)["model"]).Should().Be("286 clone");
+        }
+
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["bios"] = "ibm" }))
+        {
+            target.Hardware()[1].Value.Should().Be("BIOS 11/15/85, for any speed");
         }
 
         foreach (int megahertz in new[] { 12, 20, 25 })
@@ -140,6 +145,9 @@ public sealed class AtDebugTargetTests
         File.WriteAllBytes(file, new byte[0x8000]);
         Refused("biosImage", file, "biosImage is a BIOS of 65536 bytes, not 32768.");
         Refused("biosImage", file + "x", "biosImage cannot be read*");
+        Refused("bios", "award", "A 286 clone's bios is retrocore or ibm, not \"award\".");
+        Action both = () => Launch(new() { ["model"] = "clone286", ["bios"] = "ibm", ["biosImage"] = file });
+        both.Should().Throw<ArgumentException>().WithMessage("bios and biosImage both name the BIOS.*");
         Refused("processorMegahertz", 8, "A 286 clone's processorMegahertz is 12, 16, 20 or 25, not 8.");
         Refused("roms", "dumps", "A 286 clone has no dumps*");
         Refused("roms", "mine", "roms must be auto, sdk or dumps.");
@@ -683,10 +691,10 @@ public sealed class AtDebugTargetTests
     }
 
     /// <summary>
-    ///  Before a program loads, IBM's BIOSes get past their tests, but for the memory's, to a screen and interrupts that
+    ///  Before a program loads, IBM's BIOSes and Retrocore's own get past their tests, but for the memory's, to a screen and interrupts that
     ///  work.
     /// </summary>
-    /// <param name="megahertz">The processor's clock.</param>
+    /// <param name="megahertz">The processor's clock, of an AT or from 12 MHz a clone.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="extended">The memory above the first megabyte.</param>
     [TestMethod]
@@ -700,6 +708,10 @@ public sealed class AtDebugTargetTests
     [DataRow(8, "ega", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "mda", AtOptions.MostExtendedKilobytes)]
     [DataRow(8, "vga", AtOptions.MostExtendedKilobytes)]
+    [DataRow(12, "cga", AtOptions.MostExtendedKilobytes)]
+    [DataRow(12, "ega", AtOptions.MostExtendedKilobytes)]
+    [DataRow(12, "mda", AtOptions.MostExtendedKilobytes)]
+    [DataRow(12, "vga", AtOptions.MostExtendedKilobytes)]
     public void TheBiosIsReadyForAProgram(int megahertz, string adapter, int extended)
     {
         // The dumps, or without them the SDK's build.
@@ -708,6 +720,7 @@ public sealed class AtDebugTargetTests
             new()
             {
                 ["romDirectory"] = folder,
+                ["model"] = megahertz < 12 ? "5170" : "clone286",
                 ["processorMegahertz"] = megahertz,
                 ["displayAdapter"] = adapter,
                 ["extendedKilobytes"] = extended

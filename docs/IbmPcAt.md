@@ -56,7 +56,8 @@ but its processor's speed and what this section says. Its options are the AT's, 
 | Option | What it does |
 | --- | --- |
 | `processorMegahertz` | 12, 16 (the default), 20 or 25 |
-| `biosImage` | A 64 KB file with another BIOS for the board, in place of the one below |
+| `bios` | `retrocore` (the default), Retrocore's own, or `ibm`, IBM's changed to take any speed |
+| `biosImage` | A 64 KB file with another BIOS for the board, in place of `bios` |
 | `roms` | `auto` or `sdk`, which are the same, as there are no dumps |
 
 **The timing** is that of Chips and Technologies' NEAT chipset (CS8221), from its data book of October 1987. The board's
@@ -70,10 +71,21 @@ three wait states of the ROM, as if the BIOS had been copied to shadow RAM; the 
 expanded memory; and the chips' registers at ports `22h` and `23h`, so a BIOS or program that sets those changes
 nothing. The NEAT was made for up to 20 MHz. At 25 MHz the clone has the same rules.
 
-**The BIOS** is always the SDK's build of the ROMs, whatever dumps there are: IBM's of November 15, 1985, assembled with
-`ANY_SPEED` 1. IBM's stops with a long beep and a short one on a machine faster than 8 MHz, and this leaves that check
+**The BIOS** is always built from the SDK, whatever dumps there are, and the debugger shows its source. It is one of two:
+
+**Retrocore's own** ([`RetroBios.asm`](../src/Retrocore.Machines.Pc/Roms/RetroBios/RetroBios.asm)) is written for this
+board, from IBM's descriptions of the interface and not from its listings. It drives the chips as IBM's does, but tests
+nothing, so it looks for a disk after 0.6 seconds of the machine's time with a CGA, and 2 with an EGA or a VGA, where
+IBM's takes 20 to 32. All its waits are timed by the board's refresh or its clock chip, so they last as long at any speed.
+It has the services of IBM's, down to the enhanced keyboard's codes, with these differences:
+
+- No Cassette BASIC. Without a disk to start, it says so and waits for a key.
+- `POST`'s beeps, error numbers and memory count are gone. Ctrl+Alt+Del restarts as fast as the power does.
+- Registers that IBM's documents give no value after a call can differ.
+
+**IBM's**, `"bios": "ibm"`, is that of November 15, 1985, assembled with `ANY_SPEED` 1. IBM's stops with a long beep and a short one on a machine faster than 8 MHz, and this leaves that check
 out. IBM's also counts loops to wait for a drive, the keyboard or the clock, which end too early at 25 MHz, so this
-counts more. The debugger shows its source.
+counts more.
 
 `biosImage` is for a BIOS that you have from a clone of the time. None has been tried yet. One that is made for a chipset
 may need registers that aren't here.

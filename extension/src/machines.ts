@@ -1534,6 +1534,16 @@ const cloneClock: MachineChoice = {
     default: 16
 };
 
+const cloneBios: MachineChoice = {
+    option: "bios",
+    label: "BIOS",
+    values: [
+        { label: "Retrocore's", detail: "Our own, which starts in a second or two", value: "retrocore" },
+        { label: "IBM's", detail: "The AT's of November 15, 1985, with its tests, changed to take any speed", value: "ibm" }
+    ],
+    default: "retrocore"
+};
+
 const atRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -3652,7 +3662,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.

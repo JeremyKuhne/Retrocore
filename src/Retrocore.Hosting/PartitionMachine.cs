@@ -30,7 +30,12 @@ internal enum PartitionMachine
     IbmPcAt,
 
     /// <summary>
-    ///  An IBM PC XT or a Tandy 1000, with the WD1002S-WX2 fixed disk adapter's table of drives.
+    ///  An IBM PC XT, with its fixed disk adapter's table of drives.
     /// </summary>
-    IbmPcXt
+    IbmPcXt,
+
+    /// <summary>
+    ///  A Tandy 1000, whose fixed disk adapter has another table.
+    /// </summary>
+    Tandy1000
 }

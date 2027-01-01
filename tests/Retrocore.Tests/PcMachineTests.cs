@@ -194,7 +194,8 @@ public class PcMachineTests
     [DataRow(640, 4, PcDisplay.Color80, 0xED, 18)]
     public void SwitchesDescribeTheMachine(int ram, int drives, PcDisplay display, int first, int second)
     {
-        PcMachine machine = new(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives, Display = display });
+        PcDriveKind[] kinds = new PcDriveKind[drives];
+        PcMachine machine = new(EmptyRoms, new() { RamKilobytes = ram, Drives = kinds, Display = display });
         Write(machine, 0x63, 0x99);
         Write(machine, 0x61, 0x84);
         Read(machine, 0x60).Should().Be((byte)first);
@@ -214,10 +215,10 @@ public class PcMachineTests
     [DataRow(80, 2)]
     [DataRow(672, 2)]
     [DataRow(64, 5)]
-    [DataRow(64, -1)]
     public void ImpossibleMachinesAreRefused(int ram, int drives)
     {
-        Action create = () => _ = new PcMachine(EmptyRoms, new() { RamKilobytes = ram, DriveCount = drives });
+        PcDriveKind[] kinds = new PcDriveKind[drives];
+        Action create = () => _ = new PcMachine(EmptyRoms, new() { RamKilobytes = ram, Drives = kinds });
         create.Should().Throw<ArgumentOutOfRangeException>();
     }
 
@@ -541,7 +542,7 @@ public class PcMachineTests
         PcOptions options = new()
         {
             RamKilobytes = 64,
-            DriveCount = 0,
+            Drives = [],
             Adapter = PcAdapter.Ega,
             EgaMonitor = monitor,
             EgaKilobytes = kilobytes
@@ -567,7 +568,7 @@ public class PcMachineTests
         PcOptions options = new()
         {
             RamKilobytes = 64,
-            DriveCount = 0,
+            Drives = [],
             Adapter = adapter,
             HasPrinterAdapter = adapter != PcAdapter.Mda
         };
@@ -595,7 +596,7 @@ public class PcMachineTests
     {
         PcMachine machine = Start(
             DiskRoms(),
-            new PcOptions() { RamKilobytes = 64, DriveCount = 0, HasGameAdapter = true });
+            new PcOptions() { RamKilobytes = 64, Drives = [], HasGameAdapter = true });
 
         if (machine.Game is not { } game) { throw new AssertFailedException("There is no adapter."); }
         RunUntil(machine, "The IBM Personal Computer Basic");
@@ -714,23 +715,23 @@ public class PcMachineTests
     [TestMethod]
     public void BasicUsesTheCassette()
     {
-        PcMachine machine = Start(SdkRoms(), new PcOptions() { RamKilobytes = 64, DriveCount = 0 });
-        machine.Devices.Should().Contain(machine.CassetteDrive);
+        PcMachine machine = Start(SdkRoms(), new PcOptions() { RamKilobytes = 64, Drives = [] });
+        machine.Devices.Should().Contain(Deck(machine));
         RunUntil(machine, "Ok");
         LevelTape tape = new();
         PcCassette recorder = machine.Bus.Cassette;
-        machine.CassetteDrive.Record(tape, "tape");
+        Deck(machine).Record(tape, "tape");
         Type(machine, "10 PRINT \"FROM THE TAPE\"\r");
         tape.Frames.Should().Be(0, "the motor is off");
         Type(machine, "SAVE\"PROG\"\r");
         machine.Run(PcTiming.ClockHertz);
-        machine.CassetteDrive.Activity.Should().Be(DeviceActivity.Writing);
+        Deck(machine).Activity.Should().Be(DeviceActivity.Writing);
         RunMotor(machine);
 
         // A leader of 256 bytes of 1 bits, two seconds each, before the header and before the program.
         ((double)tape.Frames / tape.SampleRate).Should().BeInRange(5, 15);
         Type(machine, "NEW\r");
-        machine.CassetteDrive.Play(LevelTape.FromWave(tape.ToWave()), "copy");
+        Deck(machine).Play(LevelTape.FromWave(tape.ToWave()), "copy");
         Type(machine, "CLS:LOAD\"PROG\"\r");
         RunUntil(machine, "PROG    .B Found.");
         RunMotor(machine);
@@ -740,6 +741,14 @@ public class PcMachineTests
         RunUntil(machine, "FROM THE TAPE");
         recorder.Position.Should().Be(position);
     }
+
+    /// <summary>
+    ///  Gets the cassette recorder of a machine that has one.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The recorder.</returns>
+    internal static PcCassetteDrive Deck(PcMachine machine) =>
+        machine.CassetteDrive ?? throw new AssertFailedException("The machine has no cassette port.");
 
     // Runs until the motor has been off for a while, as it stops between a file's header and its blocks.
     private static void RunMotor(PcMachine machine)
@@ -755,8 +764,13 @@ public class PcMachineTests
         Assert.Fail($"The motor still runs:\n{string.Join('\n', Screen(machine))}");
     }
 
-    // Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
-    private static void Insert(PcMachine machine, int drive, string file)
+    /// <summary>
+    ///  Puts a raw image in a drive: 8 or 9 sectors on each of 40 tracks, on one side or two.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="drive">The drive.</param>
+    /// <param name="file">The image, in <c>RETROCORE_IBMPC_MEDIA</c>.</param>
+    internal static void Insert(PcMachine machine, int drive, string file)
     {
         string? folder = Environment.GetEnvironmentVariable("RETROCORE_IBMPC_MEDIA");
         if (string.IsNullOrEmpty(folder)) { Assert.Inconclusive("RETROCORE_IBMPC_MEDIA isn't set."); }
@@ -811,7 +825,12 @@ public class PcMachineTests
         return machine;
     }
 
-    private static void Type(PcMachine machine, string text)
+    /// <summary>
+    ///  Types a text, as fast as the machine takes it.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="text">The text.</param>
+    internal static void Type(PcMachine machine, string text)
     {
         IKeyboard keyboard = machine;
         foreach (char character in text)
@@ -821,7 +840,12 @@ public class PcMachineTests
         }
     }
 
-    private static void RunUntil(PcMachine machine, string start)
+    /// <summary>
+    ///  Runs until a line of the screen starts with a text, for half a minute of the machine's at most.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <param name="start">The text.</param>
+    internal static void RunUntil(PcMachine machine, string start)
     {
         for (int step = 0; step < 300; step++)
         {
@@ -832,7 +856,12 @@ public class PcMachineTests
         Assert.Fail($"No line starts with \"{start}\":\n{string.Join('\n', Screen(machine))}");
     }
 
-    private static string[] Screen(PcMachine machine) =>
+    /// <summary>
+    ///  Reads the 80 columns of text on the screen.
+    /// </summary>
+    /// <param name="machine">The machine.</param>
+    /// <returns>The lines.</returns>
+    internal static string[] Screen(PcMachine machine) =>
     [
         .. Enumerable.Range(0, 25).Select(row => new string(
             [.. Enumerable.Range(0, 80).Select(column =>

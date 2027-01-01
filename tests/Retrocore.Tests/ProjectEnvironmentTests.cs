@@ -1894,10 +1894,11 @@ public sealed class ProjectEnvironmentTests
     /// <param name="machine">The catalog machine.</param>
     /// <param name="title">What the note calls the DOS's disk.</param>
     [TestMethod]
-    [DataRow("ibmpc", "PC DOS 2.10's first disk, for an IBM PC or PCjr msdos target's disk,")]
+    [DataRow("ibmpc", "PC DOS 2.10's first disk, for an IBM PC, PC XT or PCjr msdos target's disk,")]
+    [DataRow("ibmpcxt", "PC DOS 2.10's first disk, for an IBM PC, PC XT or PCjr msdos target's disk,")]
     [DataRow("ibmpcat", "PC DOS 3.30's first disk, for a PC AT or 286 clone msdos target's disk,")]
     [DataRow("clone286", "PC DOS 3.30's first disk, for a PC AT or 286 clone msdos target's disk,")]
-    [DataRow("pcjr", "PC DOS 2.10's first disk, for an IBM PC or PCjr msdos target's disk,")]
+    [DataRow("pcjr", "PC DOS 2.10's first disk, for an IBM PC, PC XT or PCjr msdos target's disk,")]
     [DataRow("tandy1000", "MS-DOS 3.20's first disk for the Tandy 1000, version 03.20.00, for a Tandy 1000")]
     public void MsdosWritesItsProgramAndDisk(string machine, string title)
     {

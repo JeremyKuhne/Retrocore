@@ -100,18 +100,23 @@ TIMER2_SQUARE = %10110110
 
 ; The ports of the board's 8255.
 
-;; The keyboard's scan code, or the first block of switches when bit 7 of <BoardControl> is 1.
+;; The keyboard's scan code, or on a PC the first block of switches when bit 7 of <BoardControl> is 1.
 ;; Also: PORT_A (PCTR83)
 KeyboardData = $60
 
+.if VERSION >= 4
+;; What the startup tests now, or the fault that stopped it: the same port, which the XT's board can also write to.
+StartupCode = $60
+.endif
+
 ;; Bit 0, counter 2 counts; 1, it drives the speaker; 2, which switches <BoardStatus> shows; 3, the cassette's motor
 ;; is off; 4 and 5, no parity checks of the board's memory and of the expansion bus; 6, the keyboard's clock may run;
-;; 7, clear the keyboard.
+;; 7, clear the keyboard. On the XT, bit 3 is which switches <BoardStatus> shows, and bit 2 has no use.
 ;; Also: PORT_B (PCTR83)
 BoardControl = $61
 
 ;; Bits 0 to 3, switches; 4, the cassette's input; 5, counter 2's output; 6, a parity error on the expansion bus; 7,
-;; one on the board.
+;; one on the board. On the XT bit 4 is the speaker's line.
 ;; Also: PORT_C (PCTR83)
 BoardStatus = $62
 
@@ -207,6 +212,9 @@ LEFT_SHIFT_KEY = 42
 ;; The right Shift.
 ;; Also: RIGHT_KEY (PCTR83)
 RIGHT_SHIFT_KEY = 54
+
+;; F1, which the XT's startup waits for after a fault.
+F1_KEY = 59
 
 ;; Alt.
 ALT_KEY = 56

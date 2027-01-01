@@ -16,7 +16,12 @@ public enum PcDriveTable
     At,
 
     /// <summary>
-    ///  The Western Digital WD1002S-WX2 adapter's, of the IBM PC XT and the Tandy 1000.
+    ///  The Western Digital WD1002S-WX2's, the Tandy 1000's fixed disk adapter.
+    /// </summary>
+    Tandy1000,
+
+    /// <summary>
+    ///  That of IBM's Fixed Disk Adapter of 1982, the PC XT's.
     /// </summary>
     Xt
 }

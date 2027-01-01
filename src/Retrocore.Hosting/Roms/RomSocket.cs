@@ -14,4 +14,16 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="IsLogic">Whether its chip is wired as logic rather than read by a processor.</param>
 /// <param name="IsOptional">Whether the hardware works with it empty.</param>
 /// <param name="Description">What its chip is for, or null.</param>
-internal sealed record RomSocket(string Id, string Name, int Size, int Address, bool IsLogic, bool IsOptional, string? Description);
+/// <param name="Every">
+///  How far apart the addresses of two of its bytes in a row are: 1, or 2 for a chip with every other byte, and -1 for one
+///  whose bytes are backwards.
+/// </param>
+internal sealed record RomSocket(
+    string Id,
+    string Name,
+    int Size,
+    int Address,
+    bool IsLogic,
+    bool IsOptional,
+    string? Description,
+    int Every = 1);

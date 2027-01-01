@@ -98,6 +98,7 @@ internal sealed class KeysPanel : StatusPanel
         return new Grid
         {
             ColumnDefinitions = [new(150, GridUnitType.Pixel), new(1, GridUnitType.Star)],
+            ColumnSpacing = 10,
             Margin = new Thickness(0, 3),
             Children = { keys, does },
         };

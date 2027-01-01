@@ -18,4 +18,14 @@ namespace Retrocore.Hosting.Roms;
 ///  What the number it is told apart by is called: <c>slot</c> for a card, <c>device</c> for a drive on a bus. Null for a
 ///  machine, which has none.
 /// </param>
-internal sealed record RomHardware(string Id, string Name, string Board, string DefaultSet, IReadOnlyList<RomSocket> Sockets, string? Place = null);
+/// <param name="Model">
+///  What tells it from others with the same board, such as <c>8 MHz</c>, or null for its default set's name.
+/// </param>
+internal sealed record RomHardware(
+    string Id,
+    string Name,
+    string Board,
+    string DefaultSet,
+    IReadOnlyList<RomSocket> Sockets,
+    string? Place = null,
+    string? Model = null);

@@ -12,7 +12,7 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The SDK's sources for the IBM PC, the PC AT, the PCjr and the hard disk card assemble to their ROMs, and the debugger
+///  The SDK's sources for the IBM PC, the PC XT, the PC AT, the PCjr and three hard disk cards assemble to their ROMs, and the debugger
 ///  shows a BIOS's and Cassette BASIC's where the machine runs them.
 /// </summary>
 /// <remarks>
@@ -35,11 +35,35 @@ public sealed class PcRomSourceTests
     [DataRow(1, "A259306C47B43E14EF6378D7BDEFF67331A2519D363BC36B3F354BC91A6874C8")]
     [DataRow(2, "0932D30F91DF12761E05BB0229508B4255329990E76264FDC8F1CDC3BF07C0E4")]
     [DataRow(3, "3700C345F3DCB76039986429ADE9FF0CFFBC2F0CAE535B987B95A5DE8AA0094F")]
+    [DataRow(4, "85575936CFF6BF92F74EF175B3C4DFAEF6305B3385296476E96B3B5256EE234A")]
+    [DataRow(5, "2798F8A9A7DCAB651EDE40373D35269AD573B75ACF811115C263E034EF80A1F2")]
     public void TheBiosMatchesItsRom(int version, string hash)
     {
         AssemblySection section = PcSdkModules.AssembleBios(Inputs, version).Sections[0];
         section.Origin.Should().Be(0xF_E000);
         Check(section, PcRoms.BiosSize, hash);
+    }
+
+    /// <summary>
+    ///  Each version of the PC XT's BIOS of 1986 assembles to its ROMs' 64K, but for Cassette BASIC's 32K, and the bytes' sum is 0 with
+    ///  that in its place.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <param name="hash">The SHA-256 of the ROMs' first 24K and last 8K.</param>
+    [TestMethod]
+    [DataRow(1, "3601C44D8AEFFE594F161B115AC5B8599A91DA0599AB43402AE30C35257C44C7")]
+    [DataRow(2, "EB8701AC937694051F6A369705BA1272CE5755CE63ED77321F3CA08060FF6BF7")]
+    public void TheXtsBiosOf1986MatchesItsRoms(int version, string hash)
+    {
+        AssemblySection section = PcSdkModules.AssembleXtBios1986(Inputs, version).Sections[0];
+        section.Origin.Should().Be(0xF_0000);
+        section.Bytes.Length.Should().Be(PcRoms.XtBiosSize);
+        byte[] system = section.Bytes.ToArray();
+        Convert.ToHexString(SHA256.HashData(WithoutBasic(system))).Should().Be(hash);
+        PcSdkModules.AssembleBasic(Inputs).Sections[0].Bytes.CopyTo(system.AsMemory(0x6000));
+        byte sum = 0;
+        foreach (byte value in system) { sum += value; }
+        sum.Should().Be(0);
     }
 
     /// <summary>
@@ -154,6 +178,64 @@ public sealed class PcRomSourceTests
         AssemblySection section = PcSdkModules.AssembleHardDisk(Inputs).Sections[0];
         section.Origin.Should().Be(0xC_8000);
         Check(section, XtFixedDiskAdapter.RomSize, "C4396566D944C6C5FF8DB8A4ADE6949BAF292C935AED939133B232106AE91A21");
+    }
+
+    /// <summary>
+    ///  The PC XT's fixed disk adapter's BIOS assembles to its ROM's 8K, and the build of the system board's two ROMs is
+    ///  byte for byte theirs, 64K.
+    /// </summary>
+    [TestMethod]
+    public void ThePcXtsSourcesMatchItsRoms()
+    {
+        AssemblySection section = PcSdkModules.AssembleFixedDisk(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_8000);
+        Check(section, XtFixedDiskAdapter.RomSize, "63119BA238F27A602EF893F447FAE96E138D3E59803A298EE678B7B4FBDFE2DB");
+        PcRoms built = PcSdkModules.BuildXt(Inputs, hasFixedDisks: true);
+        built.Bios.Length.Should().Be(PcRoms.XtBiosSize);
+        Hash(built.Bios.Span).Should().Be("4BE76C7388B7FC86354A9BD920C4F0AB44D2CC1CE3AAAC30A20498BC4BEC9A97");
+        built.FixedDisk.ToArray().Should().Equal(section.Bytes.ToArray());
+
+        // The XT of 1986 has Cassette BASIC in the middle of its BIOS, and the adapter's 4K twice.
+        section = PcSdkModules.AssembleFixedDisk1985(Inputs).Sections[0];
+        section.Origin.Should().Be(0xC_8000);
+        Check(section, XtFixedDiskAdapter.RomSize / 2, "1C8836FD04E833B353A9214527576A63282891CE0C10745DC5EE91D322FDFB27");
+        built = PcSdkModules.BuildXt(Inputs, hasFixedDisks: true, is1986: true);
+        Hash(built.Bios.Span).Should().Be("8C46D7F9043A44E1DCC8D38F53B6E485FD497BBED1DADE9C917073831F41B74E");
+        built.FixedDisk.ToArray().Should().Equal([.. section.Bytes.ToArray(), .. section.Bytes.ToArray()]);
+    }
+
+    /// <summary>
+    ///  The debugger shows the lines of the sources of a PC XT's BIOS, Cassette BASIC and fixed disk adapter.
+    /// </summary>
+    /// <param name="year">The year of its BIOS.</param>
+    /// <param name="files">The files of a place in each.</param>
+    [TestMethod]
+    [DataRow(1982, new[] { "StartupXt.asm", "Initialize.asm", "Install.asm" })]
+    [DataRow(1986, new[] { "Startup.asm", "Initialize.asm", "Install.asm" })]
+    public void TheDebuggerShowsThePcXtsSources(int year, string[] files)
+    {
+        using PcDebugTarget target = PcDebugTarget.Launch(new()
+        {
+            ["model"] = "5160",
+            ["biosYear"] = year,
+            ["roms"] = "sdk",
+            ["sdkRoms"] = Inputs,
+            ["hardDiskCard"] = true,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(3);
+        uint[] places = [0xF_E05B, 0xF_DE92, 0xC_8003];
+        places.Select(File).Should().Equal(files);
+
+        string? File(uint address) => debug.Modules
+            .Select(module => module.Position(target, address))
+            .Where(static position => position is not null)
+            .Select(static position => Path.GetFileName(position?.Chain[0].Path))
+            .SingleOrDefault();
     }
 
     /// <summary>

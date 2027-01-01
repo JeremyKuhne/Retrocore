@@ -16,7 +16,7 @@
     push si
     push cx
     push bx
-.if VERSION = 3
+.if VERSION >= 3
     call SetDataSegment
     mov si, dx
     mov bl, [si+PrinterTimeouts]
@@ -56,7 +56,7 @@
     out dx, al                          ; the data's port
     inc dx
     NextRound:
-.if VERSION = 3
+.if VERSION >= 3
     sub cx, cx
     Wait:
 .endif
@@ -64,7 +64,7 @@
     mov ah, al
     test al, $80                        ; not busy?
     jnz Strobe
-.if VERSION = 3
+.if VERSION >= 3
     loop Wait
 .else
     loop NextRound
@@ -98,7 +98,7 @@
     jmps Return
     Reset:
     push ax
-.if VERSION = 3
+.if VERSION >= 3
     inc dx
     inc dx
 .else
@@ -117,9 +117,12 @@
 
 .if VERSION = 3
 
-;; Where <TestMemory16K> returns to in <ClearMemory>, before there is memory for a stack.
-;; Also: C2 (PCTR83)
+;; Where the test of the first 16K of memory returns to, before there is memory for a stack. IBM's listing calls it C2,
+;; as the XT's calls its own, which is in `StartupXt.asm`.
 ClearReturn:
     .word ClearMemory-ROM_BASE
+.endif
+
+.if VERSION >= 3
     .res $FF045-*, $FF
 .endif

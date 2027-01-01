@@ -74,6 +74,8 @@ public sealed class DesktopBlankDiskTests
     [DataRow("fsa1wx", null, null, "msx msx-360")]
     [DataRow("fsa1st", null, null, "msx msx-360")]
     [DataRow("ibmpc", null, null, "msdos msdos-160 msdos-180 msdos-320")]
+    [DataRow("ibmpcxt", null, null, "msdos msdos-160 msdos-180 msdos-320")]
+    [DataRow("ibmpcxt", "floppyDrives \"360,720\"", null, "msdos msdos-160 msdos-180 msdos-320 msdos-720")]
     [DataRow("ibmpcat", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
     [DataRow("clone286", null, null, "msdos msdos-1200 msdos-160 msdos-180 msdos-320")]
     [DataRow("pcjr", null, null, "msdos msdos-160 msdos-180 msdos-320")]
@@ -100,7 +102,7 @@ public sealed class DesktopBlankDiskTests
                 {
                     // The drives of a pair are alike.
                     if (!tried.Add($"{drive.Info.Description} {disk.Kind.Id} {format}")) { continue; }
-                    string path = Path.Join(s_root, $"{id} {card} {disk.Kind.Id} {tried.Count}.{format}");
+                    string path = Path.Join(s_root, $"{id} {drive.Id} {(setting is null ? "" : "set")} {card} {disk.Kind.Id} {tried.Count}.{format}");
                     int? kilobytes = disk.AsksSize ? disk.Kind.Kilobytes?.Most : disk.Kilobytes;
                     NewImageFile.Write(path, disk.Kind, disk.VolumeName(path), kilobytes, system: null, overwrite: false);
                     session.Device(drive.Id, "insert", new JsonObject { ["path"] = path });
@@ -176,13 +178,13 @@ public sealed class DesktopBlankDiskTests
             MachineCatalog.ById(id) ?? throw new InvalidOperationException($"No {id}."));
 
         configuration["roms"] = "sdk";
-        if (id is "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcat" or "pcjr" or "tandy1000" or "tandy1000sx")
+        if (id is "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" or "ibmpc" or "ibmpcxt" or "ibmpcat" or "pcjr" or "tandy1000" or "tandy1000sx")
         {
             // The SDK can't build their ROMs, so stand-ins are their dumps.
             string folder = id switch
             {
                 "msx" or "cx5m" or "nms8250" or "fsa1wx" or "fsa1st" => MsxDebugTargetTests.RomFolder(),
-                "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
+                "ibmpc" or "ibmpcxt" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),
                 _ => Tandy1000DebugTargetTests.RomFolder()
             };

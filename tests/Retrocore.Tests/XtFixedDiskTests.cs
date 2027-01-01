@@ -22,6 +22,26 @@ public class XtFixedDiskTests
     private const byte Completed = 0x0F;
 
     /// <summary>
+    ///  Makes a BIOS as <see cref="Rom"/> does, with the drives' table of one of IBM's.
+    /// </summary>
+    /// <param name="cylinders">The drives' cylinders.</param>
+    /// <param name="heads">The drives' heads.</param>
+    /// <returns>The BIOS.</returns>
+    internal static byte[] IbmRom(int[] cylinders, int[] heads)
+    {
+        byte[] rom = Rom();
+        for (int entry = 0; entry < cylinders.Length; entry++)
+        {
+            int place = 0x38 + (entry * 16);
+            rom[place] = (byte)cylinders[entry];
+            rom[place + 1] = (byte)(cylinders[entry] >> 8);
+            rom[place + 2] = (byte)heads[entry];
+        }
+
+        return rom;
+    }
+
+    /// <summary>
     ///  Makes a BIOS that has only what the adapter looks at: the mark of an option ROM and the drives' table.
     /// </summary>
     /// <returns>The BIOS.</returns>
@@ -82,6 +102,10 @@ public class XtFixedDiskTests
             adapter.Status.Should().Be(Selected);
             adapter.WritePort(0, index < command.Length ? command[index] : (byte)0);
         }
+
+        // It takes up the command after a moment, in which it is busy.
+        adapter.Status.Should().Be(0x08);
+        adapter.Advance(Hertz / 10_000);
     }
 
     private static void Complete(XtFixedDiskAdapter adapter, byte completion, byte[] command, byte[]? data = null)
@@ -186,6 +210,32 @@ public class XtFixedDiskTests
         drive.IsConnected.Should().BeFalse();
         adapter.ReadPort(2).Should().Be(0xB7);
         new XtFixedDiskAdapter(Rom(), Hertz).ReadPort(2).Should().Be(0xFF, "bit 6 is IRQ 5's");
+    }
+
+    /// <summary>
+    ///  IBM's two BIOSes have other tables, and read drive 0's switches in bits 2 and 3, the other way around from
+    ///  Western Digital's.
+    /// </summary>
+    /// <param name="year">The BIOS's year.</param>
+    /// <param name="blank">The first blank, the XT's own drive.</param>
+    /// <param name="heads">The heads of the drives in the table.</param>
+    /// <param name="cylinders">Their cylinders.</param>
+    /// <param name="switches">The port with that blank in drive 0 and none in drive 1.</param>
+    [TestMethod]
+    [DataRow(1982, "10MB", new[] { 306, 375, 306, 306 }, new[] { 2, 8, 6, 4 }, 0xFF)]
+    [DataRow(1985, "20MB", new[] { 306, 612, 615, 306 }, new[] { 4, 4, 4, 8 }, 0xFB)]
+    public void IbmsBiosesHaveTheirDrives(int year, string blank, int[] cylinders, int[] heads, int switches)
+    {
+        XtFixedDiskAdapter adapter = new(IbmRom(cylinders, heads), Hertz);
+        XtFixedDisk drive = adapter.Drives[0];
+        drive.Info.Blanks[0].Id.Should().Be(blank, $"the BIOS is of {year}");
+        drive.Mount(drive.CreateBlank(blank, size: null), "disk.img", "img");
+        drive.Heads.Should().Be(4);
+        adapter.ReadPort(2).Should().Be((byte)switches);
+
+        // The second drive's are the lower two.
+        adapter.Drives[1].Mount(new MemoryBlockDevice(new byte[cylinders[0] * heads[0] * 17 * 512], isReadOnly: false), "two", "img");
+        adapter.ReadPort(2).Should().Be((byte)(switches & 0xFC));
     }
 
     /// <summary>
@@ -410,10 +460,11 @@ public class XtFixedDiskTests
         adapter.ReadPort(0).Should().Be(0);
         adapter.Interrupt.Should().BeFalse();
 
+        // A reset stops a command, and the adapter isn't busy during its self-test.
         Send(adapter, 0x08, 0x00, 0x00, 0x00, 0x01);
         adapter.WritePort(1, 0);
-        adapter.Status.Should().Be(0x08);
-        Await(adapter);
+        adapter.Status.Should().Be(0);
+        adapter.Advance(Hertz / 100);
         adapter.Status.Should().Be(0);
         Send(adapter, 0x00);
         Await(adapter);

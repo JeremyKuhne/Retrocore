@@ -574,6 +574,34 @@ internal static class MachineCatalog
         new("VGA", "vga", "PS/2 Display Adapter in a slot: 256 colors at 320x200 and 16 at 640x480"),
     ], "tandy");
 
+    private static readonly MachineChoice s_xtBios = new("biosYear", "BIOS",
+    [
+        new("1982", 1982, "IBM's of November 8, 1982, with the keyboard of 83 keys"),
+        new("1986", 1986, "IBM's of May 9, 1986, with the keyboard of 101 keys and 720K diskettes"),
+    ], 1982);
+
+    private static readonly MachineChoice s_xtRam = new("ramKilobytes", "Memory",
+    [
+        new("640 KB", 640, "The most it takes"),
+        new("256 KB", 256, "The most that the system board holds"),
+        new("128 KB", 128, "As it shipped"),
+        new("512 KB", 512),
+    ], 640);
+
+    private static readonly MachineChoice s_xtDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("Two", "auto", "360K each"),
+        new("One", "360", "360K, as it shipped"),
+        new("5.25-inch and 3.5-inch", "360,720", "A is a 360K drive and B a 720K one, which the BIOS of 1986 knows"),
+        new("Four", "360,360,360,360", "360K each, two of them outside the machine"),
+    ], "auto");
+
+    private static readonly MachineChoice s_xtHardDisk = new("hardDiskCard", "Hard disk card",
+    [
+        new("None", Value: false),
+        new("IBM Fixed Disk Adapter", Value: true, "Two hard disks of 5 to 26 MB, or with the BIOS of 1986 10 and 20 MB. Without a first one it starts with error 1701, and F1 goes on"),
+    ], Default: false);
+
     private static readonly MachineChoice s_pcDrives = new("floppyDrives", "Diskette drives",
     [
         new("Two", "auto", "360K each"),
@@ -1600,6 +1628,10 @@ internal static class MachineCatalog
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
                 [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+        new("ibmpcxt", "IBM PC XT",
+            "8088 at 4.77 MHz, 640 KB, hard disks, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
+            Options(("machine", "ibmpc"), ("model", "5160")),
+            [s_xtBios, s_xtRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_xtDrives, s_xtHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
@@ -1773,6 +1805,7 @@ internal static class MachineCatalog
         ["cpc664"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
+        ["ibmpcxt"] = new(s_pcDisks, [], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
         ["clone286"] = new(s_pcDisks, [], [], []),
         ["pcjr"] = new(s_pcDisks, ["wav"], ["rom", "bin"], []),
@@ -1963,11 +1996,11 @@ internal static class MachineCatalog
             choices.Add(new(StartKind.Disk, name, detail, formats));
         }
 
-        // Their hard disk ports, the PC AT's adapter and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
-        // docs/IbmPcAt.md and docs/Tandy1000.md). An .img is a floppy's more often, and goes in the hard disk's row.
-        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcat" or "clone286")
+        // Their hard disk ports, the PC XT's and AT's adapters and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
+        // docs/IbmPc.md, docs/IbmPcAt.md and docs/Tandy1000.md). An .img is a floppy's more often, and goes in the hard disk's row.
+        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcxt" or "ibmpcat" or "clone286")
         {
-            string from = machine.Id is "ibmpcat" or "clone286" || kind == "tandy1000"
+            string from = machine.Id is "ibmpcxt" or "ibmpcat" or "clone286" || kind == "tandy1000"
                 ? "Boots it as fixed disk 0, drive C"
                 : "Boots it from its hard disk port";
 
@@ -2436,7 +2469,7 @@ internal static class MachineCatalog
             if (given.Count == 0) { changed.Remove(images); }
         }
 
-        // A Tandy 1000's hard disk card takes its disks with it, and the ZX Interface 1 its cartridges.
+        // A Tandy 1000's or a PC XT's hard disk card takes its disks with it, and the ZX Interface 1 its cartridges.
         if (choice.Option == "hardDiskCard" && value is false) { changed.Remove("hardDisks"); }
         if (choice.Option == "interface1" && value is false) { changed.Remove("microdrives"); }
 

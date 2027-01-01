@@ -28,7 +28,7 @@ internal static class MediaPartitionCommands
 {
     private const string Usage = """
         Usage: retrocore media partitions <image> [--json]
-               retrocore media partition create <image> apple|atari|pc|pc-xt [--overwrite]
+               retrocore media partition create <image> apple|atari|pc|pc-xt|tandy1000 [--overwrite]
                retrocore media partition add <image> <size> [kind] [name] [--at <block>] [--unformatted]
                retrocore media partition rm <image> <number>
                retrocore media partition format <image> <number> [kind] [name]
@@ -99,7 +99,7 @@ internal static class MediaPartitionCommands
             case ["partitions", string image]:
                 List(image, json, output);
                 return 0;
-            case ["partition", "create", string image, ("apple" or "atari" or "pc" or "pc-xt") and string scheme]:
+            case ["partition", "create", string image, ("apple" or "atari" or "pc" or "pc-xt" or "tandy1000") and string scheme]:
                 PartitionScheme made = scheme switch
                 {
                     "apple" => PartitionScheme.Apple,
@@ -107,7 +107,14 @@ internal static class MediaPartitionCommands
                     _ => PartitionScheme.Pc
                 };
 
-                Create(image, made, scheme == "pc-xt" ? PcDriveTable.Xt : PcDriveTable.At, overwrite, output, error);
+                PcDriveTable drives = scheme switch
+                {
+                    "pc-xt" => PcDriveTable.Xt,
+                    "tandy1000" => PcDriveTable.Tandy1000,
+                    _ => PcDriveTable.At
+                };
+
+                Create(image, made, drives, overwrite, output, error);
                 return 0;
             case ["partition", "add", string image, string size]:
                 return Edit(image, disk => disk.Add(PartitionSize.Read(size), start: at, formatted: !unformatted), output, error);

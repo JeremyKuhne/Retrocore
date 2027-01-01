@@ -291,7 +291,7 @@ internal sealed partial class RomLibraryWindow : Window
 
         RomHardware[] models = Models(catalog);
         if (models.Length == 0) { return; }
-        _heading.Text = models[0].Name;
+        _heading.Text = BoardName(catalog, models);
         RomLine[] sets = [.. SetsOf(catalog).Select(set => SetLine(catalog, set))];
         RomLine[] roms = [.. RomLines(catalog, models[0])];
         if (sets.Concat(roms).All(line => line.Id != _selected)) { _selected = sets.FirstOrDefault()?.Id; }
@@ -309,6 +309,11 @@ internal sealed partial class RomLibraryWindow : Window
             .All(word => $"{line.Name} {line.Use} {line.State} {Words(catalog, line.Id)}".Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 
+    // The models' name, or theirs in turn when they have different ones.
+    private static string BoardName(RomCatalog catalog, RomHardware[] models) => models.All(each => each.Name == models[0].Name)
+        ? models[0].Name
+        : string.Join(", ", models.Select(each => ModelName(catalog, each)));
+
     private void PaintHardware(RomCatalog catalog)
     {
         List<TreeNode> hardware = [];
@@ -321,7 +326,7 @@ internal sealed partial class RomLibraryWindow : Window
             hardware.Add(new()
             {
                 Id = board.Key,
-                Label = first.Name,
+                Label = BoardName(catalog, [.. board]),
                 Detail = Count(sets, roms),
 
                 // A card or drive, or a machine.
@@ -351,15 +356,24 @@ internal sealed partial class RomLibraryWindow : Window
     private IEnumerable<RomTarget> LiveFor(RomHardware hardware, RomSocket socket) =>
         _survey?.Live.Where(target => target.Fits.Contains($"{hardware.Board}/{socket.Id}")) ?? [];
 
-    // What a set is for. A model is called what the set it came with is.
+    // What a set is for: the models that it is made for, by the names ModelName gives.
     private static string For(RomCatalog catalog, RomSet set)
     {
         IEnumerable<RomHardware> made = catalog.Hardware.Where(hardware => set.Hardware.Contains(hardware.Id));
         return string.Join(", ", made.Select(hardware => ModelName(catalog, hardware)));
     }
 
-    private static string ModelName(RomCatalog catalog, RomHardware hardware) =>
-        catalog.Hardware.Count(other => other.Board == hardware.Board) > 1 && catalog.TryGetSet(hardware.DefaultSet, out RomSet? set)
+    // The same in a sentence, where "6 MHz" needs the machine's name too.
+    private static string Named(RomCatalog catalog, RomSet set)
+    {
+        RomHardware[] made = [.. catalog.Hardware.Where(hardware => set.Hardware.Contains(hardware.Id))];
+        string models = For(catalog, set);
+        return made.Length == 1 && made[0].Model is not null ? $"{made[0].Name} ({models})" : models;
+    }
+
+    private static string ModelName(RomCatalog catalog, RomHardware hardware) => hardware.Model is { } model
+        ? model
+        : catalog.Hardware.Count(other => other.Board == hardware.Board) > 1 && catalog.TryGetSet(hardware.DefaultSet, out RomSet? set)
             ? set.Name
             : hardware.Name;
 

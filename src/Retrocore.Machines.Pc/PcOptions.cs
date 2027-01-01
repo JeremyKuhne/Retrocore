@@ -5,19 +5,30 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  What an IBM PC has.
+///  What an IBM PC or PC XT has.
 /// </summary>
 public sealed record PcOptions
 {
     /// <summary>
-    ///  Gets the RAM in kilobytes: 16, 32, 48, or 64 to 640 in steps of 32.
+    ///  Gets the computer.
+    /// </summary>
+    public PcModel Model { get; init; }
+
+    /// <summary>
+    ///  Gets the RAM in kilobytes: 16, 32, 48, or 64 to 640 in steps of 32 in an IBM PC, and 128, 192, or 256 to 640 in
+    ///  steps of 32 in a PC XT.
     /// </summary>
     public int RamKilobytes { get; init; } = 640;
 
     /// <summary>
-    ///  Gets the diskette drives, 0 to 4, double-sided with 40 tracks.
+    ///  Gets the diskette drives, up to 4. A PC XT's switches have no setting for none.
     /// </summary>
-    public int DriveCount { get; init; } = 2;
+    public IReadOnlyList<PcDriveKind> Drives { get; init; } = [PcDriveKind.Inch525, PcDriveKind.Inch525];
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public PcKeyboardModel Keyboard { get; init; }
 
     /// <summary>
     ///  Gets the display adapter.

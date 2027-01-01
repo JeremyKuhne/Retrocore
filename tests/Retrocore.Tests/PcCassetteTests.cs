@@ -34,7 +34,7 @@ public sealed class PcCassetteTests
         tape.Append(441, high: true);
         tape.Append(441, high: false);
         tape.Append(4410, high: true);
-        PcCassetteDrive drive = machine.CassetteDrive;
+        PcCassetteDrive drive = PcMachineTests.Deck(machine);
         drive.Play(tape, "tape");
         drive.Activity.Should().Be(DeviceActivity.Idle);
         Clock(machine, PcTiming.ClockHertz / 100);
@@ -67,12 +67,12 @@ public sealed class PcCassetteTests
     {
         PcMachine machine = Ready();
         LevelTape tape = new();
-        machine.CassetteDrive.Record(tape, "tape");
+        PcMachineTests.Deck(machine).Record(tape, "tape");
         Write(machine, 0x43, 0xB6);
         Write(machine, 0x42, 1193 & 0xFF);
         Write(machine, 0x42, 1193 >> 8);
         Write(machine, PortB, MotorOn | 1);
-        machine.CassetteDrive.Activity.Should().Be(DeviceActivity.Writing);
+        PcMachineTests.Deck(machine).Activity.Should().Be(DeviceActivity.Writing);
         Clock(machine, PcTiming.ClockHertz / 10);
         Write(machine, PortB, MotorOff | 1);
         Clock(machine, PcTiming.ClockHertz / 10);
@@ -96,7 +96,7 @@ public sealed class PcCassetteTests
         // Counter 2 in mode 0 is low from its mode to the end of its count.
         foreach (bool hasTape in (ReadOnlySpan<bool>)[false, true])
         {
-            if (hasTape) { machine.CassetteDrive.Play(tape, "tape"); }
+            if (hasTape) { PcMachineTests.Deck(machine).Play(tape, "tape"); }
             Write(machine, PortB, MotorOff | 1);
             Write(machine, 0x43, 0xB0);
             Data(machine).Should().BeTrue();
@@ -106,7 +106,7 @@ public sealed class PcCassetteTests
             Data(machine).Should().BeFalse();
         }
 
-        machine.CassetteDrive.Eject();
+        PcMachineTests.Deck(machine).Eject();
         Write(machine, 0x43, 0xB0);
         Write(machine, PortB, MotorOn);
         Data(machine).Should().BeFalse();
@@ -118,7 +118,7 @@ public sealed class PcCassetteTests
     [TestMethod]
     public void OnlyTapesMount()
     {
-        IMediumSlot slot = Ready().CassetteDrive;
+        IMediumSlot slot = PcMachineTests.Deck(Ready());
         int generation = slot.MountGeneration;
         LevelTape tape = new();
         slot.Mount(tape, "back", "WAV");

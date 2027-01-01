@@ -1,5 +1,5 @@
 ; retrocore: style=strict
-;; The Ad Lib Music Synthesizer Card, for the IBM PC, the PC AT and the Tandy 1000
+;; The Ad Lib Music Synthesizer Card, for the IBM PC, the PC XT, the PC AT and the Tandy 1000
 ;;
 ;; A program that plays the card includes it as `<machines/ibmpc/adlib.inc>`. The card has Yamaha's YM3812, which makes
 ;; nine voices of two operators each, or six voices and five drums. A program writes the number of a register to

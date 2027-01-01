@@ -107,7 +107,8 @@ public sealed class PrinterJobTests
 
         Send(printer, "Last\r\n");
         Record(printer, "c.pdf");
-        Read("c.pdf").Should().BeEmpty();
+        PdfPages.Read(Read("c.pdf")).Should().HaveCount(1, "the file has the page that is still in the printer");
+        Send(printer, "More\r\n");
         Eject(printer);
         PdfPages.Read(Read("c.pdf")).Should().HaveCount(1);
         Encoding.Latin1.GetString(Read("c.pdf")).Should().Contain("1 0 0 1 18 749 Tm <4C617374> Tj", "it is on the first line");
@@ -260,6 +261,8 @@ public sealed class PrinterJobTests
         Word("a.docx").Should().Equal("Half");
         Send(printer, "Next\r\n");
         Record(printer, "c.docx");
+        printer.Device.Media?.Warning.Should().BeNull();
+        Word("c.docx").Should().Equal("Next");
         own = Read("c.docx");
         File.WriteAllText(Path.Join(_folder, "c.docx"), "changed");
         Send(printer, "\f");

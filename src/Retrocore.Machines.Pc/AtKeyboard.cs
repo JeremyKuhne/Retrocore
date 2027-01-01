@@ -116,16 +116,17 @@ public sealed class AtKeyboard
     /// </summary>
     /// <param name="key">The key.</param>
     /// <returns>Whether it is down.</returns>
-    public bool IsDown(PcKey key) => _down[(int)key & 0x7F];
+    public bool IsDown(PcKey key) => (int)key < _down.Length && _down[(int)key];
 
     /// <summary>
-    ///  Presses or lets go of a key.
+    ///  Presses or lets go of a key. One that the keyboard doesn't have does nothing.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="down">Whether it is down.</param>
     public void SetKey(PcKey key, bool down)
     {
-        int index = (int)key & 0x7F;
+        int index = (int)key;
+        if (index >= s_codes.Length) { return; }
         byte code = s_codes[index];
         if (code == 0 || _down[index] == down) { return; }
         _down[index] = down;

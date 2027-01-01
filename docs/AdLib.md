@@ -1,7 +1,7 @@
 # The Ad Lib card
 
 Ad Lib's Music Synthesizer Card of 1987 gives a PC nine voices of FM sound, or six voices and five drums. Most DOS
-games of the late 1980s and early 1990s with music for a sound card can use it. The IBM PC, the PC AT and its clone, the Tandy 1000
+games of the late 1980s and early 1990s with music for a sound card can use it. The IBM PC, the PC XT, the PC AT and its clone, the Tandy 1000
 and the 1000 SX take it. The PCjr has no slot for it.
 
 ## Launching

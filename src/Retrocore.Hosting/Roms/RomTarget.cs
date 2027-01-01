@@ -23,6 +23,13 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Version">The version it was last published as, or null before the first.</param>
 /// <param name="Sources">Its sources.</param>
 /// <param name="Defines">The symbols its sources are given.</param>
+/// <param name="Every">
+///  How far apart the addresses of two of its bytes in a row are (<see cref="RomSocket.Every"/>).
+/// </param>
+/// <param name="Checksum">
+///  The address of the byte that makes the sum of the ROM's bytes 0, or null for none. For one of two chips with every
+///  other byte, the sum is both's.
+/// </param>
 internal sealed record RomTarget(
     string Folder,
     string Project,
@@ -36,10 +43,12 @@ internal sealed record RomTarget(
     string? Sha256,
     string? Version,
     IReadOnlyList<RomSource> Sources,
-    IReadOnlyDictionary<string, long> Defines)
+    IReadOnlyDictionary<string, long> Defines,
+    int Every = 1,
+    int? Checksum = null)
 {
     /// <summary>
-    ///  The most bytes a ROM can have: the processor's address space.
+    ///  The most bytes a ROM can have, and a source too: an 8-bit processor's address space, or a segment of an 8086's.
     /// </summary>
     internal const int AddressSpace = 0x10000;
 
@@ -59,6 +68,20 @@ internal sealed record RomTarget(
     internal RomKey? Key => Sha256 is { } hash ? new(Size, hash) : null;
 
     /// <summary>
+    ///  Gets the addresses that a chip is built from: its own, with those of the chip beside it when each has every other one.
+    /// </summary>
+    /// <param name="address">The address of the chip's first byte.</param>
+    /// <param name="size">The chip's size.</param>
+    /// <param name="every">How far apart the addresses of its bytes are, as <see cref="RomSocket.Every"/> says.</param>
+    /// <returns>The first address, and how many there are.</returns>
+    internal static (int Start, int Length) Image(int address, int size, int every)
+    {
+        int step = Math.Abs(every);
+        int first = every < 0 ? address - ((size - 1) * step) : address;
+        return (first / step * step, size * step);
+    }
+
+    /// <summary>
     ///  Builds the ROM from its sources as they are now.
     /// </summary>
     /// <returns>The chip's bytes, <c>$FF</c> where no source has any.</returns>
@@ -67,8 +90,9 @@ internal sealed record RomTarget(
     /// <exception cref="UnauthorizedAccessException">A source cannot be read.</exception>
     internal RomBuild Build()
     {
-        byte[] chip = new byte[Size];
-        chip.AsSpan().Fill(0xFF);
+        (int start, int length) = Image(Address, Size, Every);
+        byte[] image = new byte[length];
+        image.AsSpan().Fill(0xFF);
         bool isFilled = false;
         RomSourceResolver resolver = new(Folder, isConfined: RomPackage.IsUnpacked(Folder));
         List<AssemblyResult> built = [];
@@ -79,18 +103,31 @@ internal sealed record RomTarget(
             foreach (AssemblySection section in result.Sections)
             {
                 // A source can reach past the chip, as AppleSoft does, which is in two.
-                int start = Math.Max(section.Origin, Address);
-                int end = Math.Min(section.Origin + section.Bytes.Length, Address + Size);
-                if (start >= end) { continue; }
-                section.Bytes.Span[(start - section.Origin)..(end - section.Origin)].CopyTo(chip.AsSpan(start - Address));
+                int first = Math.Max(section.Origin, start);
+                int end = Math.Min(section.Origin + section.Bytes.Length, start + image.Length);
+                if (first >= end) { continue; }
+                section.Bytes.Span[(first - section.Origin)..(end - section.Origin)].CopyTo(image.AsSpan(first - start));
                 isFilled = true;
             }
         }
 
-        return isFilled
-            ? new(chip, built, resolver.Files, resolver.Outside)
-            : throw new InvalidDataException(
-                $"Nothing in {DisplayName}'s sources is at ${Address:X4}-${Address + Size - 1:X4}; give a source an .org or an 'address'.");
+        if (!isFilled)
+        {
+            throw new InvalidDataException(
+                $"Nothing in {DisplayName}'s sources is at ${start:X4}-${start + image.Length - 1:X4}; give a source an .org or an 'address'.");
+        }
+
+        if (Checksum is { } checksum)
+        {
+            image[checksum - start] = 0;
+            int sum = 0;
+            foreach (byte value in image) { sum += value; }
+            image[checksum - start] = (byte)-sum;
+        }
+
+        byte[] chip = new byte[Size];
+        for (int index = 0; index < chip.Length; index++) { chip[index] = image[Address + (index * Every) - start]; }
+        return new(chip, built, resolver.Files, resolver.Outside);
     }
 
     /// <summary>
@@ -102,12 +139,16 @@ internal sealed record RomTarget(
     internal AssemblyOptions Options(RomSource source, IAssemblySourceResolver resolver)
     {
         int origin = source.Address ?? 0;
-        return new(Cpu.AssemblerName, origin, AddressSpace - origin)
+        Dictionary<string, long> defines = Defines.Concat(source.Defines ?? new Dictionary<string, long>())
+            .GroupBy(define => define.Key)
+            .ToDictionary(same => same.Key, same => same.Last().Value);
+
+        return new(Cpu.AssemblerName, origin, source.Size ?? (AddressSpace - (origin % AddressSpace)))
         {
             Dialect = source.Dialect ?? AssemblyDialect.Native,
             SourceResolver = resolver,
             SdkPaths = [SdkModules.SdkDirectory],
-            PredefinedSymbols = Defines
+            PredefinedSymbols = defines
         };
     }
 

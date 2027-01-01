@@ -76,6 +76,10 @@
 
 .cpu I8086
 
+;; There is no such function.
+;; Also: BAD_CMD (PCJR83)
+ERROR_COMMAND = 1
+
 ;; In <FnFunction>: Fn and Echo, which prints each line too.
 ;; Also: ECHO (PCJR83)
 FN_ECHO = 1

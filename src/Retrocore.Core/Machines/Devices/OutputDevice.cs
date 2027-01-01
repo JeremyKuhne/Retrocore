@@ -222,7 +222,7 @@ public sealed class OutputDevice : IOutputDevice
     }
 
     /// <summary>
-    ///  Writes the end of the file for now, in case it is closed: the next <see cref="Write"/> replaces it.
+    ///  Writes the end of the file for now, as the sheet may be printed on again: the next <see cref="Write"/> replaces it.
     /// </summary>
     /// <param name="bytes">What comes last, or all of a file that is written again as a whole.</param>
     internal void WriteLast(ReadOnlySpan<byte> bytes)
@@ -357,7 +357,7 @@ public sealed class OutputDevice : IOutputDevice
     }
 
     /// <summary>
-    ///  Writes everything that a file that is about to be closed should have: what is held, and what a printer still has.
+    ///  Writes everything that the file should have by now: what is held, and the sheet that a printer still has.
     /// </summary>
     internal void Finish()
     {

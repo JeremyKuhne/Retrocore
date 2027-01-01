@@ -64,6 +64,7 @@ internal static partial class ExpansionCatalog
         new("cpc", "diskInterface", "Expansion port", "Disk drives", "disks"),
         new("cpc", "printer", PrinterPort, Name: null, "printer"),
         new("ibmpc", "printer", ParallelPort, Name: null, "printer"),
+        new("ibmpc", "hardDiskCard", "Expansion slots", Name: null, "hardDisk0", "hardDisk1"),
         new("ibmpc", "soundCard", "Expansion slots", Name: null, "soundCard"),
         new("ibmpc", "midiCard", "Expansion slots", Name: null, "midiCard"),
         new("pcjr", "printer", ParallelPort, Name: null, "printer"),

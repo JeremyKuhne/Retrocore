@@ -331,7 +331,7 @@ internal sealed class RomCatalog
                         ? shared.Sockets
                         : throw new InvalidDataException($"{name}: {id} has no sockets, and there is no {board}.");
 
-                _hardware.TryAdd(id, new(id, Required(entry, "name"), board, Required(entry, "defaultSet"), sockets, entry.String("place")));
+                _hardware.TryAdd(id, new(id, Required(entry, "name"), board, Required(entry, "defaultSet"), sockets, entry.String("place"), entry.String("model")));
             }
 
             foreach ((string id, JsonNode? set) in read["defaults"]?.AsObject() ?? []) { _defaults[id] = Text(set); }
@@ -382,7 +382,8 @@ internal sealed class RomCatalog
             entry.String("address") is { } address ? Address(address) : 0,
             entry.String("kind") == "logic",
             entry.Bool("optional") ?? false,
-            entry.String("description"));
+            entry.String("description"),
+            entry.Int("every") ?? 1);
 
         RomEntry Rom(JsonObject entry)
         {
@@ -398,7 +399,7 @@ internal sealed class RomCatalog
                 [
                     .. (entry["readings"]?.AsArray() ?? [])
                         .Select(Object)
-                        .Select(reading => new RomReading(Key(reading, size), Required(reading, "order")))
+                        .Select(reading => new RomReading(Key(reading, reading["size"] is null ? size : Size(reading)), Required(reading, "order")))
                         .Where(reading => RomOrders.Knows(reading.Order)),
                 ])
             {
@@ -412,7 +413,11 @@ internal sealed class RomCatalog
         if (!_roms.TryAdd(rom.Id, rom)) { return; }
         Sizes.Add(rom.Key.Size);
         _keys.TryAdd(rom.Key, (rom, null));
-        foreach (RomReading reading in rom.Readings) { _keys.TryAdd(reading.Key, (rom, reading.Order)); }
+        foreach (RomReading reading in rom.Readings)
+        {
+            Sizes.Add(reading.Key.Size);
+            _keys.TryAdd(reading.Key, (rom, reading.Order));
+        }
     }
 
     // A ROM's id, or { "sdk": "my-iie-fixes/firmware" } for a live one.

@@ -26,7 +26,7 @@ Commodore's and Sinclair's.
 
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
-the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrums, the Amstrad CPC, the IBM PC, PC AT, 286 clone and PCjr and the Tandy 1000s. The ImageWriters are
+the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrums, the Amstrad CPC, the IBM PC, PC XT, PC AT, 286 clone and PCjr and the Tandy 1000s. The ImageWriters are
 for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's and Sinclair's. Both
 also go on an Apple II's or IIgs's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
 Commodore's, and the ZX81 only Sinclair's ZX Printer.
@@ -50,9 +50,10 @@ On Commodore's serial bus there is then nothing at the printer's address, and BA
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
 
-The file has every page so far each time a sheet comes out. Everything that was printed since the paper was last taken
-out goes into it, also what came before it was named, so a page can be had in another form after it has been printed:
-**Record** again, with another name.
+As soon as it is saved, the file has everything printed so far, also a page that isn't full yet. It is kept up to date
+as each later sheet comes out. Everything that was printed since the paper was last taken out goes into it, also what
+came before it was named, so a page can be had in another form after it has been printed: **Record** again, with another
+name.
 
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed
@@ -347,7 +348,7 @@ lines are twice as far apart.
 | ZX Spectrum +2A and +3 | The printer port | the computer's |
 | ZX Spectrum 16K, 48K, 128 and +2 | The ZX Interface 1's serial port, at `serialBaud`, which `printer` fits | the computer's |
 | Amstrad CPC | The printer port, of seven bits | the computer's |
-| IBM PC, PC AT and 286 clone | The parallel port, `LPT1:`: the monochrome adapter's, or a Printer Adapter's with another | the computer's |
+| IBM PC, PC XT, PC AT and 286 clone | The parallel port, `LPT1:`: the monochrome adapter's, or a Printer Adapter's with another | the computer's |
 | IBM PCjr | The Parallel Printer Attachment, `LPT1:` | the computer's |
 | Tandy 1000 and 1000 SX | The parallel port | the computer's |
 | VIC-20, 64 and 128 | The serial bus, as device 4, or 5 with `printerUnit` | the printer's |
@@ -387,7 +388,7 @@ What prints from each:
 - **ZX81, Timex Sinclairs and the earlier ZX Spectrums, on a ZX Printer.** `LPRINT`, `LLIST` and `COPY` in
   BASIC. A 128 or +2 does it in 48 BASIC, as its 128 BASIC prints on the serial port.
 - **Amstrad CPC.** `PRINT #8` and `LIST #8` in BASIC. The port has no eighth bit, so codes from 128 up can't be sent.
-- **IBM PC, PC AT and 286 clone.** `COPY FILE.TXT LPT1:` in PC DOS, Ctrl+Print Screen at its prompt, Shift+Print Screen for the
+- **IBM PC, PC XT, PC AT and 286 clone.** `COPY FILE.TXT LPT1:` in PC DOS, Ctrl+Print Screen at its prompt, Shift+Print Screen for the
   text on the screen, and `LPRINT` and `LLIST` in BASIC.
 - **IBM PCjr.** The same, with Fn+E and Fn+P for the last two of DOS's keys.
 - **Tandy 1000.** `COPY FILE.TXT LPT1:` in MS-DOS, and `LPRINT` and `LLIST` in GW-BASIC.

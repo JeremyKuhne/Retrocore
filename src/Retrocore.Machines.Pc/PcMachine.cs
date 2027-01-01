@@ -10,7 +10,8 @@ namespace Retrocore.Machines.Pc;
 
 /// <summary>
 ///  An IBM Personal Computer (5150, 1981): a 4.77 MHz 8088 with up to 640K of RAM, Cassette BASIC in ROM, a
-///  color/graphics, an enhanced graphics, a monochrome or a VGA adapter and up to four diskette drives.
+///  color/graphics, an enhanced graphics, a monochrome or a VGA adapter and up to four diskette drives, or the IBM
+///  Personal Computer XT (5160, 1983), which adds a fixed disk.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -91,12 +92,27 @@ public sealed class PcMachine
             Midi = new(PcTiming.Clock);
         }
 
-        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib, Midi));
+        bool isXt = options.Model == PcModel.Ibm5160;
+        if (isXt != (roms.Bios.Length == PcRoms.XtBiosSize))
+        {
+            throw new ArgumentException(
+                isXt ? "A PC XT takes its two ROMs, 64K." : "An IBM PC takes an 8K BIOS, not a PC XT's ROMs.",
+                nameof(roms));
+        }
+
+        Model = options.Model;
+        XtFixedDiskAdapter? disks = roms.FixedDisk.IsEmpty ? null : new(roms.FixedDisk, PcTiming.ClockHertz);
+        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib, Midi, disks));
         Bus.Speaker.Card = AdLib;
-        CassetteDrive = new(Bus.Cassette);
+        CassetteDrive = isXt ? null : new(Bus.Cassette);
 
         Processor = new(I8086Model.I8088, Bus);
     }
+
+    /// <summary>
+    ///  Gets the computer.
+    /// </summary>
+    public PcModel Model { get; }
 
     /// <summary>
     ///  Gets the system board.
@@ -160,17 +176,18 @@ public sealed class PcMachine
     public Mpu401Card? Midi { get; }
 
     /// <summary>
-    ///  Gets the cassette recorder as a device.
+    ///  Gets the cassette recorder as a device, or null in a PC XT, which has no port for one.
     /// </summary>
-    public PcCassetteDrive CassetteDrive { get; }
+    public PcCassetteDrive? CassetteDrive { get; }
 
     /// <summary>
-    ///  Gets the diskette drives, the cassette recorder, and the printer and serial ports.
+    ///  Gets the diskette drives, the places for fixed disks, the cassette recorder, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
     [
         .. Bus.Diskettes.Slots,
-        CassetteDrive,
+        .. Bus.FixedDisks?.Drives ?? [],
+        .. CassetteDrive is { } cassette ? (IDevice[])[cassette] : [],
         .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
         .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : [],
         .. Midi is { } midi ? (IDevice[])[midi.Device] : []
@@ -288,13 +305,13 @@ public sealed class PcMachine
     private bool Hold(int key, bool down)
     {
         int code = key - FirstMatrixKey;
-        if (code is < (int)PcKey.Escape or > (int)PcKey.KeypadPeriod) { return false; }
+        if (code is < 0 or > byte.MaxValue || !Bus.Keyboard.Has((PcKey)code)) { return false; }
         Bus.Keyboard.SetKey((PcKey)code, down);
         return true;
     }
 
     /// <inheritdoc/>
-    string IMachine.Id => "ibmpc";
+    string IMachine.Id => Model == PcModel.Ibm5160 ? "ibmpcxt" : "ibmpc";
 
     /// <inheritdoc/>
     ICpuDebugView IMachine.Cpu => Processor;

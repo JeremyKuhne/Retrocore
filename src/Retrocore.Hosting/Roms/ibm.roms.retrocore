@@ -1,0 +1,100 @@
+{
+  "hardware": {
+    "ibm-at": {
+      "name": "IBM PC AT",
+      "model": "6 MHz",
+      "defaultSet": "ibm-at-850610",
+      "sockets": {
+        "even": { "name": "U27, even", "size": 32768, "address": "$F0000", "every": 2, "description": "The even addresses of $F0000-$FFFFF: half of the BIOS and of Cassette BASIC." },
+        "odd": { "name": "U47, odd", "size": 32768, "address": "$F0001", "every": 2, "description": "The odd addresses of $F0000-$FFFFF: the other half." }
+      }
+    },
+    "ibm-at-8": {
+      "name": "IBM PC AT",
+      "model": "8 MHz",
+      "board": "ibm-at",
+      "defaultSet": "ibm-at-851115"
+    },
+    "ibm-cga": {
+      "name": "Color/Graphics Adapter",
+      "model": "CGA",
+      "place": "slot",
+      "defaultSet": "ibm-cga",
+      "sockets": {
+        "characters": { "name": "U33", "size": 8192, "description": "The shapes of the characters on the screen." }
+      }
+    },
+    "ibm-mda": {
+      "name": "Monochrome Display Adapter",
+      "model": "MDA",
+      "board": "ibm-cga",
+      "place": "slot",
+      "defaultSet": "ibm-cga"
+    },
+    "ibm-ega": {
+      "name": "Enhanced Graphics Adapter",
+      "place": "slot",
+      "defaultSet": "ibm-ega",
+      "sockets": {
+        "bios": { "name": "U44", "size": 16384, "address": "$C3FFF", "every": -1, "description": "$C0000-$C3FFF: the adapter's BIOS and its characters." }
+      }
+    },
+    "ibm-vga": {
+      "name": "VGA",
+      "place": "slot",
+      "defaultSet": "ibm-vga",
+      "sockets": {
+        "bios": { "name": "BIOS", "size": 32768, "address": "$C0000", "description": "$C0000-$C5FFF: the adapter's BIOS and its characters." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "6181028", "title": "PC AT BIOS 01/10/84, even addresses", "size": 32768, "sha256": "A7D0F995C25A29F2556FCE563939CBD101F9225F71103DEBE441E3B6458CF933", "fits": ["ibm-at/even"], "names": ["6181028.u27"], "sdk": "ibm-at/even-1", "readings": [{"size": 65536, "sha256": "74E7B36B4EC0ADC5AC3277A887579996C1D2AA755B9892EF3AFE7485C10CE04F", "order": "even" }]},
+    { "id": "6181029", "title": "PC AT BIOS 01/10/84, odd addresses", "size": 32768, "sha256": "FADB3A5C949B0096B2F753C76BAC2EDF73040066C1959EEEE8F7D092C836B6C5", "fits": ["ibm-at/odd"], "names": ["6181029.u47"], "sdk": "ibm-at/odd-1", "readings": [{"size": 65536, "sha256": "74E7B36B4EC0ADC5AC3277A887579996C1D2AA755B9892EF3AFE7485C10CE04F", "order": "odd" }]},
+    { "id": "6480090", "title": "PC AT BIOS 06/10/85, even addresses", "size": 32768, "sha256": "C8654ED7A922644DB2B2CCE54C540FCFA7CBBAE8C514D7EB3DBFBB8187471BFD", "fits": ["ibm-at/even"], "names": ["6480090.u27"], "sdk": "ibm-at/even-2", "readings": [{"size": 65536, "sha256": "6FB653B58E678CB69B0F943A105C6C803B18A6DB23D13C0ABCCEC5B66C6EE652", "order": "even" }]},
+    { "id": "6480091", "title": "PC AT BIOS 06/10/85, odd addresses", "size": 32768, "sha256": "470AB30F9EB7D56C24F5CE10C7D307C539B9F923EA97DD536D2D5BA7E36D471B", "fits": ["ibm-at/odd"], "names": ["6480091.u47"], "sdk": "ibm-at/odd-2", "readings": [{"size": 65536, "sha256": "6FB653B58E678CB69B0F943A105C6C803B18A6DB23D13C0ABCCEC5B66C6EE652", "order": "odd" }]},
+    { "id": "62X0820", "title": "PC AT BIOS 11/15/85, even addresses", "size": 32768, "sha256": "096CE496A06002EB68A5BC5DB128A38DD7F27A4EDA16AD7342C8076F1FC40683", "fits": ["ibm-at/even"], "names": ["62x0820.u27"], "sdk": "ibm-at/even-3", "readings": [{"size": 65536, "sha256": "70B44796F0B259730F34DFA2301445BEA9BFAB0C0F7451DC6F64CF3B32FE9387", "order": "even" }]},
+    { "id": "62X0821", "title": "PC AT BIOS 11/15/85, odd addresses", "size": 32768, "sha256": "4E4692031297E74053E37C8632DC73706DE97D847D8F0E12995B4F009E5C71FE", "fits": ["ibm-at/odd"], "names": ["62x0821.u47"], "sdk": "ibm-at/odd-3", "readings": [{"size": 65536, "sha256": "70B44796F0B259730F34DFA2301445BEA9BFAB0C0F7451DC6F64CF3B32FE9387", "order": "odd" }]},
+    { "id": "5788005", "title": "CGA and MDA character ROM", "description": "Both adapters have this one, and each uses its own part of it.", "size": 8192, "sha256": "37527F661580E5A09710051CEC67422ABFADF31C61B841537A91E7F27BE19304", "fits": ["ibm-cga/characters"], "names": ["5788005.u33"], "sdk": "ibm-cga/characters" },
+    { "id": "6277356", "title": "EGA BIOS", "description": "The chip has the bytes backwards, as the adapter inverts the address.", "size": 16384, "sha256": "B26FEA4DA9A3BA4AF8EDA55A32CFC5A67D62E24BE5960C1BBAC857E8EF0FB5B2", "fits": ["ibm-ega/bios"], "names": ["6277356.u44"], "sdk": "ibm-ega/bios", "readings": [{"sha256": "BF1583DD387D6E078AB3F5039BCB3F7020A66A63D5F0E57039883C5081DBBF9C", "order": "reversed" }]},
+    { "id": "ibm-vga", "title": "VGA BIOS", "description": "24K, and zeros after it.", "size": 32768, "sha256": "733D204B1622B397A7BE45A18B48E035609A950C413B09F905E9C39427ACC918", "fits": ["ibm-vga/bios"], "names": ["ibm-vga.bin"], "sdk": "ibm-vga/bios" }
+  ],
+  "sets": {
+    "ibm-at-850610": {
+      "name": "BIOS 06/10/85",
+      "description": "For 6 MHz. Knows more hard disks than the first, and 720K diskettes.",
+      "hardware": ["ibm-at"],
+      "roms": { "even": "6480090", "odd": "6480091" }
+    },
+    "ibm-at-840110": {
+      "name": "BIOS 01/10/84",
+      "description": "The first ATs', for 6 MHz.",
+      "hardware": ["ibm-at"],
+      "roms": { "even": "6181028", "odd": "6181029" }
+    },
+    "ibm-at-851115": {
+      "name": "BIOS 11/15/85",
+      "description": "The last, for 8 MHz. Knows 1.44 MB diskettes and the keyboard with 101 keys.",
+      "hardware": ["ibm-at-8"],
+      "roms": { "even": "62X0820", "odd": "62X0821" }
+    },
+    "ibm-cga": {
+      "name": "IBM 5788005",
+      "description": "IBM's characters.",
+      "hardware": ["ibm-cga", "ibm-mda"],
+      "roms": { "characters": "5788005" }
+    },
+    "ibm-ega": {
+      "name": "IBM 6277356",
+      "description": "IBM's BIOS.",
+      "hardware": ["ibm-ega"],
+      "roms": { "bios": "6277356" }
+    },
+    "ibm-vga": {
+      "name": "IBM VGA BIOS",
+      "description": "IBM's BIOS.",
+      "hardware": ["ibm-vga"],
+      "roms": { "bios": "ibm-vga" }
+    }
+  }
+}

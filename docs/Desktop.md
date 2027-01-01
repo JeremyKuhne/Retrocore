@@ -53,9 +53,9 @@ closing or dragging it never moves or resizes the machine's picture.
   a row inserts it. Open from media library lists the titles that the drive takes, to insert one. A drive's row in the
   Machine view opens to the same.
 - **The machine's printers** are below its drives, when one with paper is connected: a click opens the window with its
-  paper, and a right-click has what the printer's row in the pane has, with **Printer Fonts**, which opens a page of
-  every printer's characters in the browser, from TrueType fonts that it writes to local data's `Printer Fonts` folder.
-  The icon is faint while the machine is off. Two show at most.
+  paper, and a right-click has what the printer's row in the pane has for its paper and its file, with **Printer
+  Fonts**, which opens a page of every printer's characters in the browser, from TrueType fonts that it writes to local
+  data's `Printer Fonts` folder. The icon is faint while the machine is off. Two show at most.
 - **The Machine Library** has **New Machine** (the machine picker, for a new quick start) and **Open Machine File** as
   icons in its header, above these sections:
   - **Recent**: the machines opened last, the last first: the quick starts, which are not saved yet, and ten others;
@@ -265,7 +265,7 @@ folder moves only while it is off. An image that is not where the file says is n
 Saving one there that a drive holds says that the drive still has it as it was, with **Read It Again**.
 
 **ROM files.** The **ROM Library** window, which **Settings → ROMs** opens, lists the places ROMs come from, in the order
-they are looked in. An Apple IIe, a Commodore 64 and their disk drives get each ROM from [the library](Roms.md). Another machine uses the
+they are looked in. An Apple IIe, a Commodore 64 and their disk drives, and an IBM PC AT get each ROM from [the library](Roms.md). Another machine uses the
 first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
 sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folder it uses, then in the others in order,
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the

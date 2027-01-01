@@ -65,9 +65,26 @@ public sealed class Mpu401Card : IPcCard
     public OutputDevice Device { get; }
 
     /// <summary>
-    ///  Gets or sets the sound module that plays what MIDI OUT sends, or null for none.
+    ///  Gets the sound modules that play what the unit sends: an LAPC-I's own, and one on MIDI OUT.
     /// </summary>
-    public MidiModule? Module { get; set; }
+    public IReadOnlyList<MidiModule> Modules { get; private set; } = [];
+
+    /// <summary>
+    ///  Connects a sound module. The machine's sound has it from when a sink is attached next.
+    /// </summary>
+    /// <param name="module">The module.</param>
+    public void Connect(MidiModule module) => Modules = [.. Modules, module];
+
+    /// <summary>
+    ///  Puts the sound of the modules into what a sink gets.
+    /// </summary>
+    /// <param name="sink">The sink, or null for none.</param>
+    /// <returns>The sink for the computer's sound, or null for none.</returns>
+    public IAudioSink? Join(IAudioSink? sink)
+    {
+        foreach (MidiModule module in Modules) { sink = module.Join(sink); }
+        return sink;
+    }
 
     /// <summary>
     ///  Gets or sets what to do after a reset, which ends what the unit was sending in the middle.
@@ -123,7 +140,7 @@ public sealed class Mpu401Card : IPcCard
 
     private void Record(byte value)
     {
-        Module?.Receive(value);
+        foreach (MidiModule module in Modules) { module.Receive(value); }
         if (Device.Media is not null || Device.Watched) { Device.Send(value); }
     }
 
@@ -140,7 +157,7 @@ public sealed class Mpu401Card : IPcCard
     public void Reset()
     {
         Unit.Reset();
-        Module?.Reset();
+        foreach (MidiModule module in Modules) { module.Reset(); }
         WasReset?.Invoke();
     }
 }

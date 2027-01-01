@@ -3539,11 +3539,13 @@
                 "type": "string",
                 "enum": [
                   "none",
-                  "mpu401"
+                  "mpu401",
+                  "lapci"
                 ],
                 "enumDescriptions": [
                   "No card.",
-                  "Roland's MIDI interface: an MPU-401 at ports 330h and 331h on IRQ 2."
+                  "Roland's MIDI interface: an MPU-401 at ports 330h and 331h on IRQ 2.",
+                  "Roland's LAPC-I: the MPU-401 and a CM-32L sound module on one card. It needs Roland's ROMs, in RETROCORE_ROLAND_ROMS or the cache's roland-roms folder."
                 ],
                 "default": "none",
                 "description": "IBM PC, PC AT and Tandy 1000: the MIDI card in a slot."
@@ -3551,7 +3553,7 @@
               "midiOut": {
                 "type": "string",
                 "default": "none",
-                "description": "Where the MIDI card's MIDI OUT plays, beside the file that its device names: none, auto for a MIDI device of this computer (one named MT-32, or the first), or a part of a device's name. Windows only."
+                "description": "Where the MIDI card's MIDI OUT plays, beside the file that its device names: none, mt32 or cm32l for Roland's sound module, which needs its ROMs, or on Windows auto for a MIDI device of this computer (one named MT-32, or the first) or a part of a device's name."
               },
               "cgaVersion": {
                 "type": "string",

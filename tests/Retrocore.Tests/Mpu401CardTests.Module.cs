@@ -21,7 +21,7 @@ public partial class Mpu401CardTests
     [DataRow(Pc, "mpu401", "mt32")]
     [DataRow(At, "lapci", "none")]
     [DataRow(Tandy, "mpu401", "cm32l")]
-    [DataRow(TandySx, "lapci", "none")]
+    [DataRow(TandySx, "lapci", "mt32")]
     public void NoteIsHeard(string name, string midiCard, string midiOut)
     {
         NeedRoms();
@@ -39,7 +39,8 @@ public partial class Mpu401CardTests
         Run(machine, 3);
         PcLaunch.MidiCardRow(card).Value.Should()
             .Contain(midiCard == "lapci" ? "LAPC-I" : "MPU-401")
-            .And.Contain(midiOut == "mt32" ? "MT-32: 1 2 3 4 5 R" : "CM-32L");
+            .And.Contain(midiOut == "mt32" ? "MT-32: 1 2 3 4 5 R" : "CM-32L")
+            .And.Contain(midiCard == "lapci" ? "CM-32L" : "");
 
         WritePort(machine, 0x331, 0x3F);
         Run(machine, 0.001);
@@ -84,19 +85,6 @@ public partial class Mpu401CardTests
 
             return loudest;
         }
-    }
-
-    /// <summary>
-    ///  An LAPC-I takes no other module.
-    /// </summary>
-    [TestMethod]
-    public void RefusesTwoModules()
-    {
-        Mpu401Card card = new(ClockRate.FromHertz(1_000_000));
-        (IMachine machine, _) = Create(Pc, hasCard: false);
-        JsonObject args = new() { ["midiCard"] = "lapci", ["midiOut"] = "mt32" };
-        Action connect = () => PcLaunch.ConnectMidi(args, card, (IMachineClock)machine);
-        connect.Should().Throw<ArgumentException>().WithMessage("*its own sound module*mt32*");
     }
 
     private static void NeedRoms()

@@ -327,13 +327,13 @@ public sealed class AtMachine
     bool IMachineLifecycle.AtResetEntry => IMachineLifecycle.AtEntry(Processor, ResetEntry);
 
     /// <inheritdoc/>
-    int IAudioSource.Channels => Midi?.Module is null ? 1 : 2;
+    int IAudioSource.Channels => Midi is { Modules.Count: > 0 } ? 2 : 1;
 
     /// <inheritdoc/>
     int IAudioSource.SampleRate => Bus.Speaker.SampleRate;
 
     /// <inheritdoc/>
-    void IAudioSource.Attach(IAudioSink? sink) => Bus.Speaker.Sink = Midi?.Module is { } module ? module.Join(sink) : sink;
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Speaker.Sink = Midi is { } midi ? midi.Join(sink) : sink;
 
     /// <inheritdoc/>
     void IAudioSource.Flush() => Bus.Speaker.Flush();

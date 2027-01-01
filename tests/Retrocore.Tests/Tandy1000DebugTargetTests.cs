@@ -330,7 +330,7 @@ public sealed class Tandy1000DebugTargetTests
 
         Refused(new() { ["serialPort"] = "modem" }, "serialPort must be file or mouse, not modem.");
         Refused(new() { ["soundCard"] = "sb" }, "soundCard must be none or adlib, not sb.");
-        Refused(new() { ["midiCard"] = "mt32" }, "midiCard must be none or mpu401, not mt32.");
+        Refused(new() { ["midiCard"] = "mt32" }, "midiCard must be none, mpu401 or lapci, not mt32.");
         Refused(
             new() { ["hardDiskCard"] = true },
             "*wdbios.rom, the hard disk card's BIOS*");

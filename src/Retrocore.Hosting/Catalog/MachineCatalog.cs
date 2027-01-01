@@ -598,11 +598,14 @@ internal static class MachineCatalog
     [
         new("None", "none"),
         new("Roland MPU-401", "mpu401", "Roland's MIDI interface, for a sound module such as the MT-32"),
+        new("Roland LAPC-I", "lapci", "The MPU-401 and a CM-32L sound module on one card. It needs Roland's ROMs"),
     ], "none");
 
     private static readonly MachineChoice s_pcMidiOut = new("midiOut", "MIDI out",
     [
         new("File only", "none", "What the MIDI card sends goes to the file that its device names"),
+        new("Roland MT-32", "mt32", "A sound module of 1987. It needs Roland's ROMs"),
+        new("Roland CM-32L", "cm32l", "The MT-32's successor of 1989, with more sounds. It needs Roland's ROMs"),
         new("MIDI device", "auto", "Plays on a MIDI device of this computer: one named MT-32, or the first. Windows only"),
     ], "none");
 

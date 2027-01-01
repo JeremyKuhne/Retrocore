@@ -133,33 +133,16 @@ internal static class PcLaunch
     /// <param name="card">The machine's MIDI card, or null for none.</param>
     /// <param name="clock">The machine's clock.</param>
     /// <returns>The host's device, or null for none.</returns>
-    /// <exception cref="ArgumentException">A module's ROMs are missing, or there are to be two modules.</exception>
+    /// <exception cref="ArgumentException">A module's ROMs are missing.</exception>
     internal static MidiOutput? ConnectMidi(JsonObject args, Mpu401Card? card, IMachineClock clock)
     {
         if (card is null) { return null; }
+        if (args.String("midiCard") == LapcI) { Connect(RolandModel.Cm32L, isOnCard: true); }
         string? connected = args.String("midiOut");
-        bool isLapcI = args.String("midiCard") == LapcI;
-        RolandModel? module = connected switch
+        if (connected is "mt32" or "cm32l")
         {
-            "mt32" => RolandModel.Mt32,
-            "cm32l" => RolandModel.Cm32L,
-            _ => null
-        };
-
-        if (isLapcI)
-        {
-            if (module is not null)
-            {
-                throw new ArgumentException($"An LAPC-I has its own sound module, so midiOut can't be {connected} too.");
-            }
-
-            module = RolandModel.Cm32L;
-        }
-
-        if (module is { } model)
-        {
-            card.Module = new(RolandRoms.Load(args, model), clock, isOnCard: isLapcI);
-            if (!isLapcI) { return null; }
+            Connect(connected == "mt32" ? RolandModel.Mt32 : RolandModel.Cm32L, isOnCard: false);
+            return null;
         }
 
         MidiOutput? output = MidiOutput.Create(connected, () => clock.Ticks / clock.TicksPerSecond.Hertz);
@@ -171,6 +154,8 @@ internal static class PcLaunch
         }
 
         return output;
+
+        void Connect(RolandModel model, bool isOnCard) => card.Connect(new(RolandRoms.Load(args, model), clock, isOnCard));
     }
 
     /// <summary>
@@ -181,23 +166,19 @@ internal static class PcLaunch
     /// <returns>The row.</returns>
     internal static HardwareRow MidiCardRow(Mpu401Card card, MidiOutput? output = null)
     {
-        MidiModule? module = card.Module;
-        string name = module is { IsOnCard: true } ? "LAPC-I" : "MPU-401";
+        string name = card.Modules.Any(module => module.IsOnCard) ? "LAPC-I" : "MPU-401";
         string mode = card.Unit.IsUart ? "UART" : "intelligent";
 
         // The CM-32L has no display for what its firmware says.
-        string shows = module?.Module.Model switch
-        {
-            RolandModel.Mt32 => $"; MT-32: {module.Module.Display.Trim()}",
-            RolandModel.Cm32L => "; CM-32L",
-            _ => ""
-        };
+        string modules = string.Concat(card.Modules.Select(module => module.Module.Model == RolandModel.Mt32
+            ? $"; MT-32: {module.Module.Display.Trim()}"
+            : "; CM-32L"));
 
         string plays = output is null ? "" : $"; {output.Description}";
         return new(
             "midiCard",
             "MIDI card",
-            $"Roland {name}, {mode} mode{shows}{plays}",
+            $"Roland {name}, {mode} mode{modules}{plays}",
             "Roland's MIDI interface, an MPU-401 at ports 330h and 331h on IRQ 2; an LAPC-I has a CM-32L sound module on the "
                 + "same card. What it sends to MIDI OUT goes to a file, and with the launch's midiOut option to a module, "
                 + "mt32 or cm32l, or to a MIDI device of this computer. The launch's midiCard option: none, mpu401 or "

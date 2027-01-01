@@ -31,6 +31,8 @@
     <PackageReference Include="SDL3-CS.Windows" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.Linux" Version="3.4.20" />
     <PackageReference Include="SDL3-CS.MacOS" Version="3.4.20" />
+    <!-- Installs the app and its newer versions. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- The machines, their media and the recovery journal, as the debug host has them (docs/Desktop.md). -->
     <ProjectReference Include="..\Retrocore.Hosting\Retrocore.Hosting.csproj" />
   </ItemGroup>

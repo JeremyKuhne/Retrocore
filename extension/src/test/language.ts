@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 export async function testAssemblyLanguage(root: string): Promise<void> {
     const language = "retrocore-asm";
     assert.ok((await vscode.languages.getLanguages()).includes(language));
-    const extension = vscode.extensions.getExtension("retrocore.retrocore");
+    const extension = vscode.extensions.getExtension("KlutzyNinja.retrocore");
     assert.ok(extension, "The development extension must be registered.");
     const firmware = await vscode.workspace.openTextDocument(
         vscode.Uri.file(path.join(root, "src", "Retrocore.Machines.Apple2", "Roms", "BlockController.rom.asm")));

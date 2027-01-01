@@ -1,4 +1,4 @@
-# Retrocore Assembly and Debugger
+# Retrocore
 
 Write assembly and BASIC for classic computers, run it on an emulated machine beside your code, and debug it by its
 source: breakpoints, stepping, variables, memory and the call stack, through the machine's own ROM.

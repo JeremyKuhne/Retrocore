@@ -33,7 +33,7 @@ internal static class ProjectScaffold
     /// <summary>
     ///  The extension's id, which the repository's <c>.vscode/extensions.json</c> recommends.
     /// </summary>
-    internal const string ExtensionId = "retrocore.retrocore";
+    internal const string ExtensionId = "KlutzyNinja.retrocore";
 
     /// <summary>
     ///  The tool's command name.

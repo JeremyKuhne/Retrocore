@@ -76,7 +76,7 @@ async function find(): Promise<string | undefined> {
     }
 }
 
-const request = { version: runtimeVersion, requestingExtensionId: "retrocore.retrocore", mode: "runtime", architecture: process.arch };
+const request = { version: runtimeVersion, requestingExtensionId: "KlutzyNinja.retrocore", mode: "runtime", architecture: process.arch };
 
 function pathIn(result: unknown): string | undefined {
     const dotnet = (result as { dotnetPath?: unknown } | undefined)?.dotnetPath;

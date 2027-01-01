@@ -1,9 +1,9 @@
 {
   "name": "retrocore",
-  "displayName": "Retrocore Assembly and Debugger",
+  "displayName": "Retrocore",
   "description": "Assembly and BASIC with source-level debugging for Apple, Commodore, TRS-80, BBC, Atari, Altair, IMSAI, Kaypro, Lisa, Macintosh, Coleco, TI-99, MSX, ZX Spectrum, ZX81, Jupiter Ace, Amstrad CPC, IBM PC, PCjr and Tandy 1000 machines.",
   "version": "0.1.0",
-  "publisher": "retrocore",
+  "publisher": "KlutzyNinja",
   "license": "MIT",
   "icon": "media/icon.png",
   "galleryBanner": {

@@ -41,7 +41,7 @@ internal sealed class FrontPanelView : Canvas
     private const double BatHalf = 40;
     private const double BatWidth = 52;
 
-    // Where the name above or below a bat starts, from its middle, and the height of each of its lines.
+    // How far a bat's middle is from the nearest edge of the name above or below it, and room for each of its lines.
     private const double BatLabel = 48;
     private const double LabelLine = 20;
 

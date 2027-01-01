@@ -1163,6 +1163,9 @@ internal sealed partial class MachineHost : DisposableBase
         return _panelSwitches;
     }
 
+    private DeviceState StateOf(IDevice device) =>
+        Running ? DeviceState.Of(device) : DeviceState.Of(device).WithPowerOff();
+
     /// <summary>
     ///  Gets each device as the Disks, Tapes and Cartridges section shows it.
     /// </summary>
@@ -1173,7 +1176,7 @@ internal sealed partial class MachineHost : DisposableBase
         RecoveryJournal? checkpointed = _checkpoints?.Journal;
         using (Gate())
         {
-            return [.. _target.Devices.Installed.Select(device => (Running ? DeviceState.Of(device) : DeviceState.Of(device).WithPowerOff()) with
+            return [.. _target.Devices.Installed.Select(device => StateOf(device) with
             {
                 Kept = device is IMediumSlot { Medium: { IsDirty: true } medium } && MediaActions.IsKept(medium),
                 Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),
@@ -1850,7 +1853,7 @@ internal sealed partial class MachineHost : DisposableBase
         {
             return [.. _target.Devices.Installed.SelectMany(device => MediaActions.Ejected(device)
                 .Where(kept => kept.Medium.IsDirty && !(unkept && keeps && MediaActions.Source(kept.Medium) is not null))
-                .Select(kept => (DeviceState.Of(device), kept.Id, kept.Label)))];
+                .Select(kept => (StateOf(device), kept.Id, kept.Label)))];
         }
     }
 
@@ -1921,7 +1924,7 @@ internal sealed partial class MachineHost : DisposableBase
             List<(DeviceState Drive, string Ejected, string Label)> unsavedEjected = [];
             foreach (IDevice device in installed)
             {
-                DeviceState state = DeviceState.Of(device);
+                DeviceState state = StateOf(device);
                 devices.Add(state with
                 {
                     Kept = device is IMediumSlot { Medium: { IsDirty: true } dirty } && MediaActions.IsKept(dirty),

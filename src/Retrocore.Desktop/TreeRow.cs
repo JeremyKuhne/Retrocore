@@ -414,6 +414,7 @@ internal sealed class TreeRow : Border
     private FlatButton ActionButton(TreeAction action)
     {
         FlatButton button = FlatButton.Icon(action.Icon ?? "ellipsis", action.Title);
+        if (action.Hint is { } hint) { button.Tip = hint; }
         button.Blocked = action.Blocked;
         button.Click += (_, _) =>
         {

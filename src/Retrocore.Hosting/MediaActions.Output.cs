@@ -206,10 +206,6 @@ internal static partial class MediaActions
 
                     device.AttachStaged(output, path, OutputFormat(path), contents.Length);
                     file = null;
-
-                    // A page that isn't full has not come out yet, and a file without it can look empty, as if the save
-                    // had failed. What is printed on it later replaces it.
-                    device.Finish();
                     if (backup is not null)
                     {
                         try
@@ -231,6 +227,10 @@ internal static partial class MediaActions
                     // above; do not turn a failed rollback into data loss.
                 }
 
+                // A page that isn't full has not come out yet, and a file without it can look empty, as if the save had
+                // failed. What is printed on it later replaces it. This waits for the lock above to be let go, as a Word
+                // document takes it again.
+                device.Finish();
                 break;
             case "eject":
                 if (device.Detach()) { device.Job?.End(); }

@@ -261,6 +261,8 @@ public sealed class PrinterJobTests
         Word("a.docx").Should().Equal("Half");
         Send(printer, "Next\r\n");
         Record(printer, "c.docx");
+        printer.Device.Media?.Warning.Should().BeNull();
+        Word("c.docx").Should().Equal("Next");
         own = Read("c.docx");
         File.WriteAllText(Path.Join(_folder, "c.docx"), "changed");
         Send(printer, "\f");

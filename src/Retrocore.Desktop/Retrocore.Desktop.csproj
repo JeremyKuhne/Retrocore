@@ -52,6 +52,8 @@
          one profile made a foreach in AssemblyAlsoNames.Collect throw "Collection was modified", so the Apple-1, IIe
          and C128 didn't start. Without conditional escape analysis they do. -->
     <IlcArg Include="--codegenopt:JitObjectStackAllocationConditionalEscape=0" />
+    <!-- Leaves out code of Avalonia's that is never used and that the compiler warns about. -->
+    <IlcArg Include="--substitution:$(MSBuildThisFileDirectory)Unused.Substitutions.xml" />
   </ItemGroup>
   <!-- A publish has the SDK as one archive, which the program reads its ROMs' sources from, in place of the thousands
        of files of the Sdk folder; -p:RetrocoreSdkArchive=false keeps the folder. -->

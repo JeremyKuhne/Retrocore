@@ -109,6 +109,10 @@ public sealed class AtDisketteAdapter
 
     private bool IsGated => (Output & 0x08) != 0;
 
+    private bool IsTurning => Drives.SelectedDrive is >= 0 and int drive
+        && Drives.IsMotorOn(drive)
+        && Drives.Disk(drive) is not null;
+
     // The selected drive's line, which it drives only with its motor on, as that is what selects it. The 360 KB drive
     // has none: its pin 34 is reserved.
     private bool IsDiskChanged => Drives.SelectedDrive is >= 0 and int drive
@@ -159,12 +163,13 @@ public sealed class AtDisketteAdapter
         controller.Advance(clocks);
         if (!IsQuick) { return; }
 
-        // What comes next comes now, until the DMA controller or the program has to answer. A drive without a diskette
-        // never gets there, so there is a limit.
+        // What comes next comes now, until the DMA controller or the program has to answer. Without a diskette that turns
+        // the controller looks for a sector until a reset, so only its seeks are worth the host's work.
         for (int step = 0; step < MostQuickEvents; step++)
         {
             bool isWaiting = controller.IsBusy && !controller.DataRequest && !controller.Interrupt;
             if (!isWaiting || controller.NextEvent == long.MaxValue) { return; }
+            if (controller.Activity != DeviceActivity.Seeking && !IsTurning) { return; }
             controller.Advance(controller.NextEvent - controller.Time);
         }
     }

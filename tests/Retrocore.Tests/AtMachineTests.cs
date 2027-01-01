@@ -1251,6 +1251,35 @@ public class AtMachineTests
     }
 
     /// <summary>
+    ///  With the shortcut, a read from a drive with no diskette fails as it does without, and the controller doesn't look
+    ///  for the sector any faster, which would only cost the host time.
+    /// </summary>
+    [TestMethod]
+    public void TheShortcutLeavesAnEmptyDriveAlone()
+    {
+        AtMachine machine = new(CloneRoms(isOwn: true), CloneOptions(16_000_000));
+        machine.Bus.HasDiskShortcut = true;
+        StartProgram(machine, AssembleProgram("""
+                mov  sp,$7000
+                mov  bx,$2000
+                mov  ax,$0201
+                mov  cx,$0001
+                mov  dx,$0001
+                int  $13
+                mov  [$0700],ah
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """));
+
+        long start = machine.Bus.Diskettes.Drives.Controller.Time;
+        WaitFor(machine, 0xA5);
+        machine.Bus.Peek(0x700).Should().Be(0x80, "nothing answers");
+        long seconds = (machine.Bus.Diskettes.Drives.Controller.Time - start) / PcTiming.ClockHertz;
+        seconds.Should().BeInRange(1, 5);
+    }
+
+    /// <summary>
     ///  Ctrl, Alt and Del turn the locks and their lamps off, and let the screen be printed again when its printing was cut
     ///  short.
     /// </summary>

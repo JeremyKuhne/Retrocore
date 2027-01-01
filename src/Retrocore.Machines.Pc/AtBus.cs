@@ -210,7 +210,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
 
     /// <summary>
     ///  Gets or sets whether port <c>E0h</c> is there, which only Retrocore has: while its bit 0 is set, the disks' turns
-    ///  and the heads' moves take almost no time. Retrocore's own BIOS sets it while it reads or writes, so a program that
+    ///  and the heads' moves take almost no time. Retrocore's own BIOS sets it while <c>INT 13h</c> runs, so a program that
     ///  drives the controllers itself finds the disks as they are.
     /// </summary>
     public bool HasDiskShortcut

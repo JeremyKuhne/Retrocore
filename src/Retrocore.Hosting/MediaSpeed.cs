@@ -15,7 +15,7 @@ internal enum MediaSpeed
     Normal,
 
     /// <summary>
-    ///  Run all guest cycles without host pacing.
+    ///  Run all guest cycles without host pacing. A 286 clone's own BIOS takes fewer for its disk calls then.
     /// </summary>
     Fast,
 

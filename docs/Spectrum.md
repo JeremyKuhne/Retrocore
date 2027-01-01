@@ -214,7 +214,7 @@ cursor: at **K**, where a line starts, a letter is a whole word, so `j` is `LOAD
 at **L** it is the letter. `LOAD ""` is typed `j""`.
 
 Pasted text is typed a key at a time. After each line of a program, the next waits until BASIC has stored that one and shown
-the program, which takes about a second on a 128.
+the program, which takes about a second on a 128, and for 2 seconds at most.
 
 | PC | Spectrum |
 | --- | --- |

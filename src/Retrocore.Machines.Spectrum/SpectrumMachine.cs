@@ -210,7 +210,7 @@ public sealed class SpectrumMachine
     // Whether BASIC may be taking a line that was typed, or showing the program after it, and so doesn't look for a key.
     // Its editors look for one where they test FLAGS' bit for a new key: with BIT 5,(IY+$01) in the 48K's KEY_INPUT, and
     // BIT 5,(HL) in the 128's. It isn't taking a line while it runs a program or a command, nor in another interrupt mode
-    // or with another IY. Other code can look the same, such as the 128's tape tester, which reads the keyboard's port.
+    // or with another IY. Other code can be taken for it, such as the 128's tape tester, which reads the keyboard's port.
     private bool IsBasicBusy
     {
         get

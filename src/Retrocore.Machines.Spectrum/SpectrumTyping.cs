@@ -133,7 +133,7 @@ public sealed class SpectrumTyping(SpectrumKeyboard keyboard, int cyclesPerFrame
 
     /// <summary>
     ///  Runs one T-state: lets go of the key held when its time is up, and presses the next, its shift first, when the
-    ///  last has been let go long enough and BASIC has taken a line before it.
+    ///  last has been let go long enough, and behind ENTER once BASIC is ready or has had its time.
     /// </summary>
     public void Tick()
     {

@@ -201,7 +201,8 @@ internal struct RolandBoard : IIntel8098Bus
                     int place = (value & 0x3F) + ((value & 0x40) != 0 ? RolandModule.DisplayLength / 2 : 0);
                     while (_text.TryDequeue(out byte character))
                     {
-                        if (place < _display.Length) { _display[place++] = (char)character; }
+                        // Below 20h are the shapes that the firmware draws itself, a bar between the parts and the volume.
+                        if (place < _display.Length) { _display[place++] = character < ' ' ? '|' : (char)character; }
                     }
                 }
 

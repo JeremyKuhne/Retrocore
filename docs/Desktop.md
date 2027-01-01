@@ -1,10 +1,10 @@
 # Retrocore Desktop
 
 Retrocore Desktop is the standalone app that runs Retrocore's machines, with the machine views, drives and display
-options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to build and run it. The
-machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library, and both open
-the same [machine files](MachineFiles.md). Its media library is in [Libraries.md](Libraries.md#in-the-media-library) and
-its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
+options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to install, build and
+run it. The machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library,
+and both open the same [machine files](MachineFiles.md). Its media library is in
+[Libraries.md](Libraries.md#in-the-media-library) and its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
 
 ## The window
 
@@ -388,7 +388,14 @@ there. A key pressed with Command never reaches the machine, whose control key i
 Option keys are the Apple keys. The menu bar has what the window's buttons do, in **File**, **Edit**, **Machine**,
 **View** and **Window**. `AppKeys` has the shortcuts, and `MacMenu` the menu bar.
 
-Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`).
+Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`). A run that ends
+by itself, such as a tour, says that none is awake and ends with exit code 1.
+
+The first time that the app opens a file in Documents, on the Desktop, in Downloads or on a removable or network
+drive, macOS asks whether it may. When the machine shown last is there, the window waits for the answer. After **Don't
+Allow** the app opens on a new machine and says why; System Settings, Privacy & Security, **Files & Folders** changes
+the answer. macOS keeps it for that build of the app, as it isn't signed by a developer Apple knows, so it can ask
+again after an update.
 
 ## Keys, joysticks and the mouse
 
@@ -428,10 +435,12 @@ in each release since the copy's; a copy more than ten releases behind downloads
 or a Mac's app the first time.
 
 - **Windows:** `RetrocoreDesktop-win-Setup.exe` installs as soon as it is run, needs no administrator, and puts the app in
-  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
-  media and settings.
+  `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. It isn't signed yet, so Windows may say that it protected the
+  PC: choose **More info**, then **Run anyway**. Windows' Installed apps removes the app, and leaves the machines, media
+  and settings.
 - **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
-  later. It replaces itself when it updates. Deleting it removes the app.
+  later and X11's `libICE` and `libSM`, which a Linux desktop has. It replaces itself when it updates. Deleting it
+  removes the app.
 - **macOS:** `RetrocoreDesktop-osx-Setup.pkg` installs `Retrocore.app` in Applications, for a Mac with Apple silicon and
   macOS 14 or later. It isn't signed by a developer Apple knows, so macOS says that it was not opened, until **Open
   Anyway** is chosen in System Settings, Privacy & Security. Moving the app to the Trash removes it, and leaves the

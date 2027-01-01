@@ -6,9 +6,9 @@
 // tool: `dotnet tool restore`, then `dotnet retrocore build --all --allow-missing-media`, and `retrocore new`'s project
 // plays its transcript on every target with `dotnet retrocore test`. Two repositories are checked, each committed to
 // Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
-// repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as it is
-// published nowhere yet: a nuget.config above the clones maps its package to that folder alone, and every other one,
-// such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
+// repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as
+// this build of it is on no feed: a nuget.config above the clones maps its package to that folder alone, and every other
+// one, such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
 // folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each target must
 // write its files, and the build must leave the clone's working tree clean, its output ignored.
 //

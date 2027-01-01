@@ -1,9 +1,8 @@
 # Builds every target of the Retrocore project, and plays the transcripts in tests/ on them, with the retrocore tool
 # the repository pins in .config/dotnet-tools.json, and keeps what each target built: its program, its debug
-# information and its disk or tape image. The restore needs the tool on a NuGet source; retrocore is on no feed yet,
-# so until it is, the restore fails unless it is given one (--add-source). A target built on a boot disk the SDK does
-# not carry builds its program alone here, and is skipped by the play (--allow-missing-media), as the runner has no
-# such disk.
+# information and its disk or tape image. The restore gets the tool from NuGet.org, which has its released
+# versions. A target built on a boot disk the SDK does not carry builds its program alone here, and is skipped by the
+# play (--allow-missing-media), as the runner has no such disk.
 
 name: Build {{name}}
 

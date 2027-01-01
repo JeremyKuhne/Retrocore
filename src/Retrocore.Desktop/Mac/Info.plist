@@ -27,6 +27,18 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<!-- What macOS's request says, the first time that the app opens a file in one of these. The app opens the machine
+	     shown last before its window, so its window waits for the answer. -->
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Retrocore opens the machines, disks and tapes that you keep in Documents.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Retrocore opens the machines, disks and tapes that you keep on the Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Retrocore opens the machines, disks and tapes that you keep in Downloads.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Retrocore opens the machines, disks and tapes that you keep on this drive.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Retrocore opens the machines, disks and tapes that you keep on this network drive.</string>
 	<!-- A machine file is *.machine.retrocore, but a type goes by what follows the last dot, as on Windows. -->
 	<key>UTExportedTypeDeclarations</key>
 	<array>

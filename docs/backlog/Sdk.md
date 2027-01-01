@@ -2,16 +2,11 @@
 
 What is left of the plan for the [Retrocore SDK](../Sdk.md), which builds one project for several machines.
 
-## Publishing
+## The adventure sample
 
-The `retrocore` tool goes on NuGet.org, or any public feed, only once the whole flow has been tried locally from end to
-end and works well, and together with the VS Code extension. Until then
-[`tools/Publish-LocalFeed.ps1`](../../tools/Publish-LocalFeed.ps1) packs it into a local folder feed. Then:
-
-- **The adventure sample moves to a repository of its own,** with its history. It is ready to: it pins the tool,
-  recommends the extension and has its own workflow, and [its README](../../sample/adventure/README.md) lists what else
-  changes on the move. This repository's tests then build it at a pinned commit.
-- **Generated workflows restore the tool** without a source of the user's own.
+The adventure sample moves to a repository of its own, with its history. It is ready to: it pins the tool, recommends the
+extension and has its own workflow, and [its README](../../sample/adventure/README.md) lists what else changes on the
+move. This repository's tests then build it at a pinned commit.
 
 ## A second major version
 

@@ -10,10 +10,9 @@ with its parameters, and each map's addresses, free memory and zero page. A chan
 that changes a value or a macro's parameters, or takes memory back, is listed here, under the version of the tool that
 carries it, with the reason.
 
-## Unreleased (previews from the local feed)
+## 0.1.0
 
-SDK 1 is not yet published, so nothing here is a promise kept to a released project yet. The baseline was first
-recorded on 2026-12-18 with:
+The first release. The baseline was first recorded on 2026-12-18 with:
 
 - **CPUs:** `cpu.inc` for the 6502 family, the 6809 and the Z80.
 - **Machines:** `machine.inc` for the Apple-1, the Apple II family, the Apple III, the PET, the BBC Micro, the TRS-80

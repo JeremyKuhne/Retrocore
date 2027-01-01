@@ -9,8 +9,7 @@ Retrocore brings modern development tools to classic computers. One .NET codebas
 
 The machines run in VS Code or in a standalone app, Retrocore Desktop.
 
-> **Not published yet.** Retrocore is in active development. It isn't on the VS Code Marketplace, Open VSX or NuGet, so
-> [build and run it from this repository](#getting-started).
+[Install it](#getting-started): the app for Windows, macOS and Linux, the VS Code extension, or the command line.
 
 ## What makes it different
 
@@ -86,17 +85,26 @@ VS Code and Retrocore Desktop run the same machines, with the same expansions, d
 tape stay in memory until you save them, and a recovery journal keeps unsaved ones if the app or session stops
 unexpectedly ([Devices.md](docs/Devices.md)).
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and PowerShell 7 for everything below.
-The commands are written for Windows, where Retrocore Desktop is built and tested first. Run them from the repository
-root.
+| Install | How |
+| --- | --- |
+| **Retrocore Desktop** | Download it for Windows, macOS or Linux from the [latest release](https://github.com/JeremyKuhne/Retrocore/releases/latest). |
+| **VS Code extension** | Search for **Retrocore** in VS Code's Extensions view, or run `code --install-extension KlutzyNinja.retrocore`. |
+| **`retrocore` command** | `dotnet tool install --global KlutzyNinja.Retrocore`, with the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). |
+
+To build any of them from this repository instead, you need the .NET 11 SDK and PowerShell 7, and for the
+extension Node.js with npm too. Those commands are written for Windows; run them from the repository root.
 
 ### Retrocore Desktop
 
-[Retrocore Desktop](src/Retrocore.Desktop) is the quickest way to try a machine:
+[Retrocore Desktop](src/Retrocore.Desktop) is the quickest way to try a machine. Its files in a
+[release](https://github.com/JeremyKuhne/Retrocore/releases/latest) are:
 
-```powershell
-dotnet run --project src\Retrocore.Desktop -c Release
-```
+- **Windows:** `RetrocoreDesktop-win-Setup.exe`, for an x64 computer with AVX2.
+- **macOS:** `RetrocoreDesktop-osx-Setup.pkg`, for a Mac with Apple silicon.
+- **Linux:** `RetrocoreDesktop.AppImage`, for an x64 computer with AVX2. Make it executable, then run it.
+
+They aren't signed yet, so Windows and macOS warn about them. [Desktop.md](docs/Desktop.md#updates) says how to open them
+and how the app updates itself. Once it is open:
 
 - **Start something:** a disk, tape, cartridge or program dropped on the window starts in the machine it is for. With a
   machine already open that takes the file, it asks whether to insert it in one of its drives instead. **New Machine** picks a machine to set up yourself; press Start to run it.
@@ -108,6 +116,12 @@ dotnet run --project src\Retrocore.Desktop -c Release
 
 [Desktop.md](docs/Desktop.md) covers the window, the picture, starting files and the command line.
 
+To run it from this repository:
+
+```powershell
+dotnet run --project src\Retrocore.Desktop -c Release
+```
+
 To publish it as a native executable, see [Development.md](docs/Development.md#frameworks-native-aot-and-pgo) for the
 prerequisites, then run:
 
@@ -117,26 +131,21 @@ dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 
 ### VS Code extension
 
-The extension adds editing, building and debugging to a live display of the machine. To build and install it you also
-need [Node.js](https://nodejs.org) with npm and [VS Code](https://code.visualstudio.com) 1.140 or later with `code` on
-`PATH`:
+The extension adds editing, building and debugging to a live display of the machine. It needs
+[VS Code](https://code.visualstudio.com) 1.140 or later and the .NET 11 runtime, which it offers to install.
 
-```powershell
-.\tools\Install-Extension.ps1
-```
+Pick a machine in **Run and Debug** and press F5, or run **Retrocore: Start Machine…** to start one bare or with a
+source file, BASIC program, binary, disk or tape. Neither needs a `launch.json`. The **Retrocore** icon in the activity
+bar has the machine, its drives, your saved machines, media libraries and disk images.
 
-Reload VS Code, then pick a machine in **Run and Debug** and press F5, or run **Retrocore: Start Machine…** to start one
-bare or with a source file, BASIC program, binary, disk or tape. Neither needs a `launch.json`. The **Retrocore** icon
-in the activity bar has the machine, its drives, your saved machines, media libraries and disk images.
-
-With `-PackageOnly` the script only writes `artifacts\vsix\retrocore-<version>.vsix`. A computer that installs that file
-needs the .NET 11 runtime, but not the SDK or Node.js. The [extension guide](docs/VSCode.md) covers the rest,
-including [running the extension from source](docs/VSCode.md#installing-and-self-hosting).
+The [extension guide](docs/VSCode.md) covers the rest, including
+[building the extension and running it from source](docs/VSCode.md#installing-and-self-hosting).
 
 ### Command line
 
 The `retrocore` command builds, tests and creates projects, assembles and disassembles, converts BASIC programs, and
-works with [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md). In this repository it is
+works with [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md). It is a .NET tool,
+`KlutzyNinja.Retrocore`, which a repository can also pin and run as `dotnet retrocore`. In this repository it is
 [`Retrocore.Debug`](src/Retrocore.Debug), which is also the extension's debugger and language server:
 
 ```powershell
@@ -144,8 +153,8 @@ dotnet build Retrocore.slnx -c Release
 dotnet artifacts\AnyCPU\Release\Retrocore.Debug\net11.0\Retrocore.Debug.dll build --all --allow-missing-media --project sample\adventure
 ```
 
-To use `retrocore` as a .NET tool in other repositories on this computer, publish it to a local NuGet feed. The script
-adds the feed to your NuGet sources, and a repository that pins the tool runs it as `dotnet retrocore`:
+To try your own build of the tool in other repositories on this computer, pack it into a local NuGet feed, which the
+script adds to your NuGet sources:
 
 ```powershell
 .\tools\Publish-LocalFeed.ps1                  # pack the tool into the feed

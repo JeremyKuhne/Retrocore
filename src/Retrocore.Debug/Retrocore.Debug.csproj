@@ -6,8 +6,8 @@
     <OutputType>Exe</OutputType>
     <!-- The host is also the .NET tool retrocore (dotnet pack), a package under its owner's reserved prefix on
          NuGet.org, whose command is `retrocore build` and the rest. Its
-         Sdk/ and Schemas/ folders go in the package as they go beside the host. It is not published anywhere yet, so
-         it installs from the folder dotnet pack wrote, as CI's tool step does. A native (RetrocoreAot) build is not a
+         Sdk/ and Schemas/ folders go in the package as they go beside the host. A build that isn't a release
+         installs from the folder dotnet pack wrote, as CI's tool step does. A native (RetrocoreAot) build is not a
          tool. -->
     <IsPackable>false</IsPackable>
     <IsPackable Condition="'$(RetrocoreAot)' != 'true'">true</IsPackable>

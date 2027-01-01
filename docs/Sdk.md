@@ -54,10 +54,11 @@ On this page:
 `.config/dotnet-tools.json`, so everyone, CI included, builds with the same headers. The extension runs that pinned tool
 once it is restored, and until then its own host, with a warning and a Restore button when their versions differ.
 
-The tool is on no public feed yet. [`tools/Publish-LocalFeed.ps1`](../tools/Publish-LocalFeed.ps1) packs it into a feed
-on your own machine, and each push to main leaves a preview of the tool and the extension among the artifacts of
-[`preview.yml`](../.github/workflows/preview.yml). A project's workflow on GitHub reaches neither, so its restore fails
-until the tool is published.
+The tool is on [NuGet.org](https://www.nuget.org/packages/KlutzyNinja.Retrocore), so a restore needs no other source.
+Builds between releases aren't: [`tools/Publish-LocalFeed.ps1`](../tools/Publish-LocalFeed.ps1) packs one into a feed on
+your own machine, and each push to main leaves a preview of the tool and the extension among the artifacts of
+[`preview.yml`](../.github/workflows/preview.yml). A project's workflow on GitHub reaches neither, so pin a released
+version in what you push.
 
 ## The project
 

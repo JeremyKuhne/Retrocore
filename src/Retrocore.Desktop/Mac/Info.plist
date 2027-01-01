@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What macOS knows of Retrocore.app (docs/Desktop.md). Packing sets the two versions. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Retrocore</string>
+	<key>CFBundleDisplayName</key>
+	<string>Retrocore</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.jeremykuhne.retrocore</string>
+	<key>CFBundleExecutable</key>
+	<string>retrocore-desktop</string>
+	<key>CFBundleIconFile</key>
+	<string>app.icns</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.0.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<!-- A machine file is *.machine.retrocore, but a type goes by what follows the last dot, as on Windows. -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.jeremykuhne.retrocore.machine</string>
+			<key>UTTypeDescription</key>
+			<string>Retrocore machine</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>retrocore</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Retrocore machine</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>io.github.jeremykuhne.retrocore.machine</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

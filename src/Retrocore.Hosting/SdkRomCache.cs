@@ -48,7 +48,7 @@ internal sealed class SdkRomCache(string folder, string program)
     internal static SdkRomCache BesideProgram() => In(AppContext.BaseDirectory);
 
     /// <summary>
-    ///  Gets the cache in another folder, for a program whose own can't be written.
+    ///  Gets the cache in another folder, for a program whose own can't be written, or must stay as it is.
     /// </summary>
     /// <param name="parent">The folder that has the cache's.</param>
     /// <returns>The cache.</returns>

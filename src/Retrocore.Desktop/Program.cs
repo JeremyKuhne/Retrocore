@@ -228,7 +228,8 @@ internal static class Program
             return Benchmark.Run(configuration, benchmark);
         }
 
-        SdkRomCache.Current = AppImage.File is null ? SdkRomCache.BesideProgram() : SdkRomCache.In(RetrocorePlaces.Current.LocalData);
+        bool isSealed = AppImage.File is not null || MacApp.Has(AppContext.BaseDirectory);
+        SdkRomCache.Current = isSealed ? SdkRomCache.In(RetrocorePlaces.Current.LocalData) : SdkRomCache.BesideProgram();
         if (romReport is not null) { return RomReport.Run(romReport); }
 
         // The libraries' tour has a machine file, as only that has a folder for copies of an archive's images; it and the

@@ -348,8 +348,7 @@ internal sealed partial class MainWindow : Window
         AddHandler(DragDrop.DropEvent, (_, e) =>
         {
             if (DroppedFile(e.DataTransfer) is not { } dropped) { return; }
-            Activate();
-            _ = _machinePane.OpenFile(dropped, ask: _session.Running || !(_pane.IsVisible && _view == PaneView.Library));
+            OpenActivated(dropped);
         });
 
         // Typing to the machine takes over from a load command being typed; its joystick's keys do not.
@@ -685,6 +684,17 @@ internal sealed partial class MainWindow : Window
     ///  Gets the drives in the activity bar, for the tour.
     /// </summary>
     internal DriveBar Drives => _driveBar;
+
+    /// <summary>
+    ///  Opens a file given to the window, as one dropped on it or opened from the Finder is. A machine that runs, or is
+    ///  shown, may be meant to take it in a drive, so that is asked.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    internal void OpenActivated(string path)
+    {
+        Activate();
+        _ = _machinePane.OpenFile(path, ask: _session.Running || !(_pane.IsVisible && _view == PaneView.Library));
+    }
 
     /// <summary>
     ///  Gets the one local file or folder dragged.

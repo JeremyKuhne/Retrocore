@@ -81,8 +81,10 @@ internal sealed partial class MachineSession : DisposableBase
     /// <summary>
     ///  Sets up the app's machine, off, from its machine file, with the disks and tapes its recovery journal kept from
     ///  its last run: the file given, else a quick start of the configuration named, else the machine shown last, else
-    ///  a new quick start of the Apple IIe. One that cannot be opened is said, and the next is tried. The machine shown
-    ///  before, when another is shown now, is set aside while its journal keeps anything.
+    ///  a new quick start of the Apple IIe. One that cannot be opened is said, and the next is tried. A machine shown
+    ///  last that another window has is not tried; when no file or configuration is given, the free quick starts are,
+    ///  the last used first. The machine shown before, when another is shown now, is set aside while its journal keeps
+    ///  anything.
     /// </summary>
     /// <param name="settings">The settings, for the media speeds.</param>
     /// <param name="machines">The machines kept on this PC, with the one shown last.</param>
@@ -113,7 +115,17 @@ internal sealed partial class MachineSession : DisposableBase
         List<Func<string>> candidates = [];
         if (open is not null) { candidates.Add(() => OpenedFile(open)); }
         if (named is not null) { candidates.Add(() => NewQuickStart(named)); }
-        if (previous is not null)
+
+        // A machine another window has stays there: the last one used that is free is shown in its place.
+        // It is set aside here, so that what it may keep once that window is closed is still offered.
+        if (previous is not null && ElsewhereId(previous) is not null)
+        {
+            if (open is null && named is null)
+            {
+                candidates.AddRange(FreeQuickStarts(machines).Select(path => (Func<string>)(() => path)));
+            }
+        }
+        else if (previous is not null)
         {
             candidates.Add(() => File.Exists(previous)
                 ? previous
@@ -141,22 +153,105 @@ internal sealed partial class MachineSession : DisposableBase
         Shown(shown, previous);
     }
 
+    // The recent quick starts that no window has, the last used first.
+    private static List<string> FreeQuickStarts(DesktopMachines machines)
+    {
+        try
+        {
+            return [.. (machines.Library.List([])["recent"] as JsonArray ?? [])
+                .OfType<JsonObject>()
+                .Select(entry => entry["path"]?.GetValue<string>())
+                .OfType<string>()
+                .Where(path => IdOf(path) is not null && ElsewhereId(path) is null)];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // As when a data folder's drive goes offline: a new quick start is made instead.
+            return [];
+        }
+    }
+
+    /// <summary>
+    ///  Gets the id of a machine that another window or VS Code has.
+    /// </summary>
+    /// <param name="machineFile">Its machine file, not the one this window shows.</param>
+    /// <returns>Its id, or null when it is free or its file cannot be read.</returns>
+    internal static string? ElsewhereId(string machineFile)
+    {
+        try
+        {
+            return IdOf(machineFile) is { } id && RecoveryJournal.InUse(id) ? id : null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Nothing says that it is open, so opening it says what is wrong.
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets which machine files have a journal that may keep disks or tapes, or is in use.
+    /// </summary>
+    /// <param name="machineFiles">The machine files.</param>
+    /// <returns>Those files.</returns>
+    internal static HashSet<string> Keeping(IEnumerable<string> machineFiles) =>
+        [with(DesktopMachines.PathComparer), .. machineFiles.Where(file => IdOf(file) is { } id && RecoveryJournal.Keeps(id))];
+
+    /// <summary>
+    ///  Gets which machines of a list other windows or VS Code have.
+    /// </summary>
+    /// <param name="list">The list, as <see cref="ListMachines"/> gives it.</param>
+    /// <returns>Their ids, without this window's own machine.</returns>
+    internal HashSet<string> ElsewhereIn(JsonObject list)
+    {
+        IEnumerable<JsonObject> entries = (list["dataFolders"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .SelectMany(folder => folder["machines"] as JsonArray ?? [])
+            .Concat(list["recent"] as JsonArray ?? [])
+            .Concat(list["opened"] as JsonArray ?? [])
+            .Concat(list["launched"] as JsonArray ?? [])
+            .OfType<JsonObject>();
+
+        string? own = Id;
+        HashSet<string> elsewhere = [];
+        foreach (string id in entries.Select(entry => RecoveryJournal.Text(entry, "id")).OfType<string>().Distinct())
+        {
+            try
+            {
+                if (id != own && RecoveryJournal.IsId(id) && RecoveryJournal.InUse(id)) { elsewhere.Add(id); }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Not known to be open.
+            }
+        }
+
+        return elsewhere;
+    }
+
+    /// <summary>
+    ///  Gets the id that another copy of the app calls this window by, or null while it does not have the machine.
+    /// </summary>
+    internal string? ListensAs => Host.HasJournal ? Id : null;
+
     // A failure a machine's setup or move gives, as opposed to a bug.
     private static bool Expected(Exception exception) =>
         exception is ArgumentException or InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException;
 
-    // Writes desktop.json, keeping the machines another instance of the app set aside since this one read it, while their
-    // journals keep anything; says when it cannot be written.
+    // Writes desktop.json, keeping the machines another instance of the app shows or set aside since this one read it, while
+    // their journals keep anything or are in use; says when it cannot be written.
     private void SaveMachines()
     {
         if (_machines is null) { return; }
         DesktopMachines current = DesktopMachines.Load(Places);
-        foreach (string aside in current.SetAside)
+        string[] shownThere = !_machines.IsForLauncher && current.MachineFile is { } there ? [there] : [];
+        foreach (string aside in current.SetAside.Concat(shownThere))
         {
             if (!_machines.SetAside.Contains(aside, DesktopMachines.PathComparer)
                 && !DesktopMachines.PathComparer.Equals(aside, _machines.MachineFile)
                 && File.Exists(aside)
                 && IdOf(aside) is { } id
+                && id != _recoveryId
                 && RecoveryJournal.Keeps(id))
             {
                 _machines.SetAside.Add(aside);
@@ -629,6 +724,11 @@ internal sealed partial class MachineSession : DisposableBase
             if (index >= 0)
             {
                 machines.SetAside[index] = moved;
+            }
+            else if (IdOf(moved) is { } movedId && RecoveryJournal.Keeps(movedId))
+            {
+                // Another window showed it or set it aside since, which the file says by its old path.
+                machines.SetAside.Add(moved);
             }
 
             SaveMachines();

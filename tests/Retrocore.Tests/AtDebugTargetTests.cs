@@ -54,6 +54,7 @@ public sealed class AtDebugTargetTests
             ((string?)state["machine"]).Should().Be("ibmpc", "the clients send it the PC's keys");
             ((string?)state["model"]).Should().Be("IBM PC AT");
             target.Accelerated.Should().BeFalse();
+            target.Machine.Bus.HasDiskShortcut.Should().BeFalse("only a clone has it");
         }
 
         string diskette = Path.Join(_folder, "dos.img");
@@ -119,6 +120,14 @@ public sealed class AtDebugTargetTests
                 ("ROM", "BIOS Retrocore's own"));
 
             ((string?)target.DisplayState(running: false)["model"]).Should().Be("286 clone");
+            target.Machine.Bus.HasDiskShortcut.Should().BeTrue();
+            target.FastDisk = false;
+            target.Machine.Bus.HasDiskShortcut.Should().BeFalse();
+        }
+
+        using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["fastDisk"] = false }))
+        {
+            target.Machine.Bus.HasDiskShortcut.Should().BeFalse();
         }
 
         using (AtDebugTarget target = Launch(new() { ["model"] = "clone286", ["bios"] = "ibm" }))

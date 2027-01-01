@@ -72,6 +72,8 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private readonly Dma8237 _secondDma = new();
     private readonly byte[] _pages = new byte[16];
     private byte _portB;
+    private byte _diskShortcut;
+    private bool _hasDiskShortcut;
     private int _clockAddress;
 
     /// <summary>
@@ -205,6 +207,21 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     ///  Gets the same adapter's fixed disk half.
     /// </summary>
     public AtFixedDiskAdapter FixedDisks { get; }
+
+    /// <summary>
+    ///  Gets or sets whether port <c>E0h</c> is there, which only Retrocore has: while its bit 0 is set, the disks' turns
+    ///  and the heads' moves take almost no time. Retrocore's own BIOS sets it while <c>INT 13h</c> runs, so a program that
+    ///  drives the controllers itself finds the disks as they are.
+    /// </summary>
+    public bool HasDiskShortcut
+    {
+        get => _hasDiskShortcut;
+        set
+        {
+            _hasDiskShortcut = value;
+            WriteDiskShortcut(_diskShortcut);
+        }
+    }
 
     /// <summary>
     ///  Gets whether port <c>70h</c>'s bit 7 lets the NMI through.
@@ -507,7 +524,16 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
                 _dmaAwake = true;
                 _secondDma.Write((port >> 1) & 0x0F, value);
                 break;
+            case 0xE when port == 0xE0:
+                WriteDiskShortcut(value);
+                break;
         }
+    }
+
+    private void WriteDiskShortcut(byte value)
+    {
+        _diskShortcut = value;
+        Diskettes.IsQuick = FixedDisks.IsQuick = _hasDiskShortcut && (value & 1) != 0;
     }
 
     /// <summary>

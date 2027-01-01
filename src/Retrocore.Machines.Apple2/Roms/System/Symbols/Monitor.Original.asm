@@ -194,12 +194,6 @@ RELATIVE = 13
 ;; See: <SlotPointer>, <ExpansionRomSlot>
 LOC1 = $01
 
-.scope Commands continued
-
-CommandCount = $17
-
-.endscope
-
 .scope ClearLineFrom
 
 ;; The page-zero byte the original IIe's firmware takes the column from.
@@ -251,8 +245,6 @@ LastLevel = $2F
 
 .endscope
 
-
-MnemonicBits = $A0C0
 
 ;; The internal firmware's dispatcher, which runs the function whose number is in Y; both IIe models'
 ;; `CallFirmware` jump here.

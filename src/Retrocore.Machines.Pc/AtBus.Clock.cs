@@ -133,6 +133,7 @@ public sealed partial class AtBus
         Keyboard.Reset();
         WritePortB(value: 0);
         IsNmiEnabled = false;
+        WriteDiskShortcut(value: 0);
         Diskettes.Reset();
         FixedDisks.Reset();
         foreach (IPcCard card in Cards) { card.Reset(); }
@@ -320,7 +321,7 @@ public sealed partial class AtBus
             Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
         }
 
-        Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
+        Diskettes.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);
         FixedDisks.Advance(PcTiming.ClocksPerTimerClock);
         SecondInterrupts.SetRequest(6, FixedDisks.Interrupt);

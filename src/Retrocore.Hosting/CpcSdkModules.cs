@@ -65,7 +65,7 @@ internal static class CpcSdkModules
     /// </summary>
     /// <param name="directory">
     ///  The directory with the CPC's <c>Firmware</c>, <c>Basic</c> and <c>Amsdos</c> folders, or with a <c>Cpc</c> folder
-    ///  that has them, or null for the SDK's beside the host.
+    ///  that has those the directory lacks, or null for the SDK's beside the host.
     /// </param>
     /// <returns>The path.</returns>
     internal static string FirmwarePath(string? directory) => SourcePath(directory, s_firmware);

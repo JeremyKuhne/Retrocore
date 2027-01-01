@@ -235,7 +235,7 @@ math/string, graphics, active stereo Mockingboard and active Disk II workloads, 
 ([`tools\PgoWorkloads\C64\Training.asm`](../tools/PgoWorkloads/C64/Training.asm), a cartridge with a disk it loads),
 adds the other machines but the CoCo 3, TI-99/4A, IMSAI, Macintosh, Dragon, Atari ST, MSXes, ZX Spectrums, ZX81s, Jupiter Ace, Amstrad CPCs, IBM PCs, PCjr and Tandy 1000 idling as launched, runs the
 JIT application with instrumented PGO, and validates nonempty edge/block counts before replacing the profile. The 64 and the
-1541 use the ROM dumps when they are present and the SDK's builds otherwise, as their launches do; the 64's disk step
+1541 use [the ROM library](Roms.md)'s ROMs, as their launches do; the 64's disk step
 needs PowerShell 7.6 or later. The adjacent JSON records provenance. `tools\Update-DesktopPgo.ps1` can also train one
 custom disk, or any launch configuration, independently. Recheck normal-speed behavior before accepting a refreshed
 profile; training throughput alone is not the acceptance test, and check that every machine starts and runs as fast as
@@ -284,7 +284,7 @@ Code, and normal terminals.
 | `RETROCORE_BBC_ROMS` | BBC Micro ROM dumps: MAME's `bbcb` set unzipped (default `<cache>\bbc-roms\extract\bbcb` for tests; the debug host looks in `<cache>\bbc-roms\extract` and its `bbcb`, `bbc_acorn8271` and `saa5050` folders); optional for the BBC Micro, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
 | `RETROCORE_PET_ROMS` | MAME's `pet2001`, `pet2001n`, `pet4016`, `pet4032b`, `c4040`, and `c2040` sets unzipped, each in its folder (default `<cache>\pet-roms\extract`, where the debug host also looks); optional for PET machines themselves, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 4040 and 2040 drives use `c4040` and `c2040`. |
 | `RETROCORE_VIC20_ROMS` | MAME's `vic20`, `vic20p`, `c1541`, and `c1540` sets unzipped, each in its folder (default `<cache>\vic20-roms\extract`, where the debug host also looks); optional for the VIC-20 itself, whose ROMs are built from the SDK's sources without them (`roms` chooses), while the 1541 and 1540 drives use `c1541` and `c1540`. |
-| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`, where the debug host also looks); needed by the comparisons with the dumps. The 64's machine tests take the SDK's build without them, as do the 64 and its DAP scripts, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
+| `RETROCORE_C64_ROMS` | MAME's `c64` set unzipped as `c64` (default `<cache>\c64-roms\extract`). The debug host looks there only when a launch's `roms` is `auto`, `sdk` (for the drives) or `dumps` or it has a `driveRomDirectory` without the drive's ROMs, and otherwise uses [the ROM library](Roms.md); needed by the comparisons with the dumps. The 64's machine tests take the SDK's build without them, and its DAP scripts use the ROM library. |
 | `RETROCORE_C128_ROMS` | MAME's `c128` set unzipped as `c128` (default `<cache>\c128-roms\extract`; the plans repository's `RetroCore/assets/c128-roms/extract`), for the 128's machine tests and the `c128` launch, which without it run on the SDK's byte-identical build of the chips; with MAME, `C128OracleTests` also needs MAME's `c128.zip` in the `mame` folder beside it. |
 | `RETROCORE_VICE_T64` | Folder with `autostart-{pet,vic20,c64}-none.t64` and the matching `.prg` files from [VICE's autostart tests](https://github.com/libsidplayfp/VICE-testprogs/tree/e7aa2aab2e5ac4208fcd53acd4bb237902149e4f/testbench/autostart) (default `<media>\vice-t64`). The tests check each file's pinned Git blob ID, then load the tape through the machine's kernal and compare memory with the PRG. |
 | `RETROCORE_ATARI_ROMS` | MAME's `a800` set unzipped (default `<cache>\atari8-roms\extract\a800` for tests; the debug host looks in `<cache>\atari8-roms\extract` and its `a800` or `a800pal` folder), with the drives' firmware in `atari810` and `atari1050` folders beside it (a PAL launch finds `a800pal` beside it, or takes the folder holding `a800` and `a800pal`); an XL or XE takes `a1200xl`, `a600xl`, `a800xl`, `a65xe`, `a130xe` or `a800xe` there; optional for the Atari, whose ROMs are built from the SDK's sources without them (`roms` chooses). |
@@ -423,14 +423,15 @@ match, and the source and its includes are checked by content, so an edit still 
 The dumps come from:
 
 1. `romDirectory`, else the machine's `RETROCORE_*_ROMS` variable, which must hold them;
-2. else the machine's folder in the cache, the one its tests use (such as `c64-roms/extract`), when they load from it;
+2. else the machine's folder in the cache, the one its tests use (such as `vic20-roms/extract`), when they load from it;
 3. else the SDK's build is used, which `dumps` refuses.
 
 Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
 build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
 
-The Apple IIe and its Disk II cards take their ROMs from [the ROM library](Roms.md) instead, unless the launch gives
-`roms` as one of those three or a `romDirectory`. It doesn't look in `RETROCORE_IIE_ROMS` or the cache.
+The Apple IIe and its Disk II cards, and the Commodore 64 and its drives, take their ROMs from [the ROM
+library](Roms.md) instead, unless the launch gives `roms` as one of those three or a `romDirectory`, or for the 64's drives a
+`driveRomDirectory`. The library doesn't look in `RETROCORE_IIE_ROMS`, `RETROCORE_C64_ROMS` or the cache.
 
 ### Media format oracles
 

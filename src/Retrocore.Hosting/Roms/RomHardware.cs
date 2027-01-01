@@ -14,4 +14,8 @@ namespace Retrocore.Hosting.Roms;
 /// </param>
 /// <param name="DefaultSet">The id of the set it has when none is chosen.</param>
 /// <param name="Sockets">Its sockets, in the order they are listed.</param>
-internal sealed record RomHardware(string Id, string Name, string Board, string DefaultSet, IReadOnlyList<RomSocket> Sockets);
+/// <param name="Place">
+///  What the number it is told apart by is called: <c>slot</c> for a card, <c>device</c> for a drive on a bus. Null for a
+///  machine, which has none.
+/// </param>
+internal sealed record RomHardware(string Id, string Name, string Board, string DefaultSet, IReadOnlyList<RomSocket> Sockets, string? Place = null);

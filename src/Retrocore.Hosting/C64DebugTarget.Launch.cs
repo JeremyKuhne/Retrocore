@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C64;
@@ -20,7 +21,8 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   <c>video</c> is <c>ntsc</c> (the 6567R8, the default) or <c>pal</c> (the 6569); <c>vicModel</c>
-    ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs are MAME's dumps or the SDK's build
+    ///   <c>6567r56a</c> is the first NTSC VIC-II, with 64 cycles a line. The ROMs come from the ROM library, unless
+    ///   <c>roms</c> is text or there is a <c>romDirectory</c>. Then they are MAME's dumps or the SDK's build
     ///   of the same chips (from <c>C64/Basic.asm</c>, <c>C64/Kernal.asm</c> and <c>C64/CharacterGenerator.asm</c>,
     ///   beside the host or in <c>sdkRoms</c>), by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then
     ///   <c>romDirectory</c>, <c>RETROCORE_C64_ROMS</c> or the cache's <c>c64-roms/extract</c>, each holding the dumps
@@ -92,15 +94,23 @@ internal sealed partial class C64DebugTarget
         int port = args.Int("joystickPort") ?? 2;
         if (port is not (1 or 2)) { throw new ArgumentException("joystickPort must be 1 or 2."); }
 
-        // MAME's dumps, or the SDK's build of the same chips.
         string? sources = args.FullPath("sdkRoms");
         string sdk = SdkDirectory(sources);
-        (C64Roms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            "RETROCORE_C64_ROMS",
-            "c64-roms/extract",
-            dumps => LoadRoms(DumpFolder(dumps), revision),
-            () => BuildRoms(sdk, revision));
+
+        // The ROM library's, or what the launch names the old way.
+        RomSelector? selector = RomsFor(args, sources, sdk);
+        RomSelection? board = selector?.Select(BoardRoms, usual: args.Int("kernal") is { } kernal ? $"{BoardRoms}-{kernal}" : null);
+        LaunchRoms.Require(args, board);
+        (C64Roms roms, string? directory) = board is not null
+            ? (RomsIn(board), null)
+            : LaunchRoms.Choose(
+                args,
+                "RETROCORE_C64_ROMS",
+                "c64-roms/extract",
+                dumps => LoadRoms(DumpFolder(dumps), revision),
+                () => BuildRoms(sdk, revision));
+
+        if (board is not null && selector is not null) { revision = RevisionOf(board, selector.Catalog, revision); }
 
         (C64Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
         CommodoreRamExpansion? expansion = RamExpansionUnit.Launched(args);
@@ -112,6 +122,9 @@ internal sealed partial class C64DebugTarget
         C64Machine machine = new(roms, model, sid, cia, cartridge, expansion);
         C64DebugTarget target = new(machine)
         {
+            _romSelector = selector,
+            _mayMissRoms = LaunchRoms.MayMiss(args),
+            _boardRoms = board,
             KernalRevision = revision,
             ControllerPort = port,
             SdkRoms = directory is null,
@@ -124,13 +137,11 @@ internal sealed partial class C64DebugTarget
         if (controller == CommodoreController.KoalaPad) { target.ConnectPad(); }
         else if (controller != CommodoreController.Joystick) { target.ConnectMouse(controller); }
 
-        // BASIC's addresses, from the SDK's source of the 64's BASIC when it builds this machine's ROM, or from the ROM's
-        // symbol file; a BASIC with neither gets no thread.
+        // BASIC's addresses, from the source of the 64's BASIC, the SDK's or an SDK folder's, when it builds this
+        // machine's ROM, or from the ROM's symbol file; a BASIC with none of these gets no thread.
         target.SetBasicSymbols(sdk);
 
-        // The drives' DOS source beside the 64's, as the SDK and the repository lay them out.
-        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
-        target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.SdkDosDirectory = DosDirectory(sdk);
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }

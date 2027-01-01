@@ -331,7 +331,7 @@ internal sealed class RomCatalog
                         ? shared.Sockets
                         : throw new InvalidDataException($"{name}: {id} has no sockets, and there is no {board}.");
 
-                _hardware.TryAdd(id, new(id, Required(entry, "name"), board, Required(entry, "defaultSet"), sockets));
+                _hardware.TryAdd(id, new(id, Required(entry, "name"), board, Required(entry, "defaultSet"), sockets, entry.String("place")));
             }
 
             foreach ((string id, JsonNode? set) in read["defaults"]?.AsObject() ?? []) { _defaults[id] = Text(set); }

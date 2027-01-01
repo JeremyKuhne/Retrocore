@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 64 DAP integration, on the ROMs the debug host chooses (MAME's c64 set in RETROCORE_C64_ROMS or the cache's
-// c64-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 2 to READY. with 38911 bytes
-// free on NTSC, shows the VIC-II's picture in colour and the VIC-II's, SID's and CIAs' registers in the Chips scope,
+// Commodore 64 DAP integration, on the ROM library's ROMs, which the SDK builds from its sources: boots BASIC 2 to
+// READY. with 38911 bytes free on NTSC, shows the VIC-II's picture in colour and the VIC-II's, SID's and CIAs' registers in the Chips scope,
 // stops in BASIC's source (the SDK's C64/Basic.asm and the shared modules) in its chip and in its part of the kernal's
 // chip and in the kernal's source (C64/Kernal.asm), stops in BASIC through the basic: bank and BASIC's source only
 // while BASIC is mapped and through the ram: bank only while RAM is, stops where the machine resets, warm starts with
@@ -23,8 +22,7 @@ const root = resolve(import.meta.dirname, "..");
 const sdkRoms = join(root, "src", "Retrocore.Machines.Commodore", "Roms");
 const coldStart = join(sdkRoms, "Basic", "Commodore.KernalStartup.asm");
 const formatFac = join(root, "src", "Retrocore.Basic", "Roms", "Microsoft6502Basic", "MsBasic.OutputCore.asm");
-// The ROMs are the host's choice: MAME's dumps from RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's
-// build of the same chips.
+// The computer's ROMs are the SDK's build, from the ROM library. The drive runs MAME's dumps when they are here.
 const cache = process.env.RETROCORE_CACHE || join(homedir(), "Retrocore");
 const dumpRoot = process.env.RETROCORE_C64_ROMS || join(cache, "c64-roms", "extract");
 
@@ -133,7 +131,7 @@ try {
     ]);
     assert.equal(hardware.serial8.value, "empty", "no drive unless the launch asks for one");
     assert.equal(hardware.video.value, "NTSC, the 6567R8");
-    assert.ok(hardware.rom.value.startsWith("BASIC 2 901226-01 and kernal 901227-03"), hardware.rom.value);
+    assert.ok(hardware.rom.value.startsWith("Kernal revision 3: 901226-01, 901227-03"), hardware.rom.value);
     console.log(`The 64 runs ${hardware.rom.value}.`);
     assert.equal(hardware.memory.value, "64 KB, with BASIC, I/O and the kernal mapped");
 
@@ -343,7 +341,7 @@ try {
         const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
         console.log(dumps
             ? "The 1541 runs MAME's c1541 set."
-            : `No c1541 set in ${driveRoms}: the 1541 runs one beside the 64's, or else the SDK's build of its DOS.`);
+            : `No c1541 set in ${driveRoms}: the 1541 runs the SDK's build of its DOS.`);
         const drives = dumps ? { driveRomDirectory: driveRoms } : {};
         writeFileSync(disk, Buffer.alloc(174848));
         await launch({ ...drives, disks: [disk] });

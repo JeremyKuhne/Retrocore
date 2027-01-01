@@ -324,8 +324,8 @@ internal sealed partial class RomLibraryWindow : Window
                 Label = first.Name,
                 Detail = Count(sets, roms),
 
-                // A card, or a machine.
-                Icon = board.Key == "disk2" ? "circuit-board" : "vm",
+                // A card or drive, or a machine.
+                Icon = first.Place is null ? "vm" : "circuit-board",
                 Command = () => ShowHardware(board.Key),
             });
         }

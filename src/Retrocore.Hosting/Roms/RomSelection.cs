@@ -8,10 +8,10 @@ namespace Retrocore.Hosting.Roms;
 ///  The ROMs of one piece of a machine's hardware: the set it has and what is in each socket.
 /// </summary>
 /// <param name="Key">
-///  What the machine's configuration calls it: the hardware's id, with <c>@</c> and its slot for a card.
+///  What the machine's configuration calls it: the hardware's id, with <c>@</c> and its slot or device number for a card or drive.
 /// </param>
 /// <param name="Hardware">The hardware.</param>
-/// <param name="Slot">The slot it is in, or null for the machine itself.</param>
+/// <param name="Slot">The slot or device number it has, or null for the machine itself.</param>
 /// <param name="Set">Its set.</param>
 /// <param name="IsSetGone">Whether the set is one that is no longer in the library.</param>
 /// <param name="IsDefault">Whether the machine chose no set, so it has the default one.</param>
@@ -32,9 +32,9 @@ internal sealed record RomSelection(
     private readonly Dictionary<string, byte[]> _read = [];
 
     /// <summary>
-    ///  Gets the hardware's name with its slot, such as <c>Disk II, slot 6</c>.
+    ///  Gets the hardware's name with its number, such as <c>Disk II, slot 6</c> or <c>1541, device 8</c>.
     /// </summary>
-    internal string Name => Slot is { } slot ? $"{Hardware.Name}, slot {slot}" : Hardware.Name;
+    internal string Name => Slot is { } slot ? $"{Hardware.Name}, {Hardware.Place ?? "slot"} {slot}" : Hardware.Name;
 
     /// <summary>
     ///  Gets whether the set is one made for other hardware with the same board.

@@ -627,7 +627,8 @@ whose names are the original IIe's; and the same parts of the IIc's four ROMs an
 of those that have one. The [Apple IIgs's](AppleIIgs.md#the-roms-with-symbols-and-no-source) are there too. Versions
 whose names are the same share a file. A firmware card's ROM has its own too, if the card is in when the session starts.
 Each file is a source of equates alone, with every routine and table's address, documentation and historical names, and
-it assembles to nothing. The names of a ROM come from the first of these that is there:
+it assembles to nothing. An Apple IIe's chip that [your SDK folder built](Roms.md#building-a-rom) debugs in that folder's
+source. Otherwise, the names of a ROM come from the first of these that is there:
 
 1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
    `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm`,

@@ -33,12 +33,17 @@ internal static class ProjectScaffold
     /// <summary>
     ///  The extension's id, which the repository's <c>.vscode/extensions.json</c> recommends.
     /// </summary>
-    internal const string ExtensionId = "retrocore.retrocore";
+    internal const string ExtensionId = "KlutzyNinja.retrocore";
 
     /// <summary>
-    ///  The tool's package and command name.
+    ///  The tool's command name.
     /// </summary>
     internal const string ToolName = "retrocore";
+
+    /// <summary>
+    ///  The tool's package, which a manifest names in lowercase, as <c>dotnet tool install</c> writes it.
+    /// </summary>
+    internal const string PackageName = "KlutzyNinja.Retrocore";
 
     private static readonly JsonDocumentOptions s_strictJson = new() { CommentHandling = JsonCommentHandling.Disallow };
 
@@ -420,7 +425,7 @@ internal static class ProjectScaffold
             {
                 ["version"] = 1,
                 ["isRoot"] = true,
-                ["tools"] = new JsonObject { [ToolName] = tool }
+                ["tools"] = new JsonObject { [PackageName.ToLowerInvariant()] = tool }
             };
 
             return new ScaffoldFile(path, Serialize(manifest), $"wrote, pinning {ToolName} {ToolVersion}");
@@ -428,19 +433,20 @@ internal static class ProjectScaffold
 
         if (Parse(File.ReadAllText(path)) is not JsonObject json || json["tools"] is not (null or JsonObject))
         {
-            return new ScaffoldFile(path, Text: null, $"kept; it cannot be read, so pin {ToolName} {ToolVersion} with dotnet tool install {ToolName} --version {ToolVersion}");
+            return new ScaffoldFile(path, Text: null, $"kept; it cannot be read, so pin {ToolName} {ToolVersion} with dotnet tool install {PackageName} --version {ToolVersion}");
         }
 
         JsonObject tools = json["tools"] as JsonObject ?? [];
         json["tools"] = tools;
-        if (tools[ToolName] is { } entry)
+        JsonNode? entry = tools.FirstOrDefault(each => each.Key.Equals(PackageName, StringComparison.OrdinalIgnoreCase)).Value;
+        if (entry is not null)
         {
             return entry is JsonObject pin && pin["version"]?.GetValueKind() == JsonValueKind.String
                 ? new ScaffoldFile(path, Text: null, $"kept, as it already pins {ToolName} {pin["version"]?.GetValue<string>()}")
-                : new ScaffoldFile(path, Text: null, $"kept; its {ToolName} entry gives no version, so pin {ToolName} {ToolVersion} there yourself");
+                : new ScaffoldFile(path, Text: null, $"kept; its {PackageName} entry gives no version, so pin {ToolName} {ToolVersion} there yourself");
         }
 
-        tools[ToolName] = tool;
+        tools[PackageName.ToLowerInvariant()] = tool;
         return new ScaffoldFile(path, Serialize(json), $"added {ToolName} {ToolVersion}");
     }
 

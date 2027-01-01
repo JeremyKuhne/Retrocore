@@ -106,10 +106,10 @@ public sealed class ProjectScaffoldTests
 
         JsonNode tools = ReadJson(Path.Join(project, ".config", "dotnet-tools.json"));
         ((bool?)At(tools, "isRoot")).Should().BeTrue();
-        Text(tools, "tools", "retrocore", "version").Should().Be(ProjectScaffold.ToolVersion);
-        Texts(tools, "tools", "retrocore", "commands").Should().Equal("retrocore");
+        Text(tools, "tools", "klutzyninja.retrocore", "version").Should().Be(ProjectScaffold.ToolVersion);
+        Texts(tools, "tools", "klutzyninja.retrocore", "commands").Should().Equal("retrocore");
 
-        File.ReadAllText(Path.Join(project, ".vscode", "extensions.json")).Should().Contain("\"retrocore.retrocore\"");
+        File.ReadAllText(Path.Join(project, ".vscode", "extensions.json")).Should().Contain("\"KlutzyNinja.retrocore\"");
         File.ReadAllText(Path.Join(project, ".gitignore")).Should().Contain("artifacts/\nobj/\n");
         string workflow = File.ReadAllText(Path.Join(project, ".github", "workflows", "build.yml"));
         workflow.Should().Contain("run: dotnet tool restore\n");
@@ -402,9 +402,9 @@ public sealed class ProjectScaffoldTests
 
         JsonNode tools = ReadJson(Path.Join(_folder, ".config", "dotnet-tools.json"));
         Text(tools, "tools", "dotnet-ef", "version").Should().Be("9.0.0");
-        Text(tools, "tools", "retrocore", "version").Should().Be(ProjectScaffold.ToolVersion);
+        Text(tools, "tools", "klutzyninja.retrocore", "version").Should().Be(ProjectScaffold.ToolVersion);
         IEnumerable<string?> recommendations = Texts(ReadJson(Path.Join(_folder, ".vscode", "extensions.json")), "recommendations");
-        recommendations.Should().Equal("ms-dotnettools.csharp", "retrocore.retrocore");
+        recommendations.Should().Equal("ms-dotnettools.csharp", "KlutzyNinja.retrocore");
         Texts(ReadJson(Path.Join(_folder, "retrocore.json")), "projects").Should().Equal("tools", "games/greeting");
 
         File.ReadAllText(Path.Join(_folder, ".github", "workflows", "build.yml")).Should().Be("name: Theirs\n");
@@ -430,7 +430,7 @@ public sealed class ProjectScaffoldTests
         Directory.CreateDirectory(Path.Join(_folder, "second"));
         (code, output, error) = Run(init: true, "6502", "--name", "second", "--machines", "pet", "--output", Path.Join(_folder, "second"));
         code.Should().Be(0, error);
-        output.Should().Contain("add \"retrocore.retrocore\" to its recommendations yourself");
+        output.Should().Contain("add \"KlutzyNinja.retrocore\" to its recommendations yourself");
         output.Should().Contain("already pins retrocore");
         File.ReadAllText(Path.Join(_folder, ".vscode", "extensions.json")).Should().StartWith("// ours");
     }
@@ -445,7 +445,7 @@ public sealed class ProjectScaffoldTests
     {
         Directory.CreateDirectory(Path.Join(_folder, ".git"));
         Write(".github/workflows/build.yml", "name: Theirs\n");
-        Write(".config/dotnet-tools.json", """{ "version": 1, "isRoot": true, "tools": { "retrocore": {} } }""");
+        Write(".config/dotnet-tools.json", """{ "version": 1, "isRoot": true, "tools": { "KlutzyNinja.Retrocore": {} } }""");
 
         (int code, string output, string error) = Run(init: true, "6502", "--name", "greeting", "--machines", "bbc", "--output", _folder);
         code.Should().Be(0, error);
@@ -453,7 +453,7 @@ public sealed class ProjectScaffoldTests
         string workflow = File.ReadAllText(Path.Join(_folder, ".github", "workflows", "retrocore-greeting.yml"));
         workflow.Should().Contain("run: dotnet retrocore build --all\n");
         File.ReadAllText(Path.Join(_folder, "README.md")).Should().Contain("`.github/workflows/retrocore-greeting.yml`, at the repository's root");
-        output.Should().Contain("its retrocore entry gives no version");
+        output.Should().Contain("its KlutzyNinja.Retrocore entry gives no version");
     }
 
     /// <summary>

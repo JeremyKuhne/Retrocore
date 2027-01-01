@@ -30,21 +30,21 @@ const manifest = (tools: Record<string, string>, isRoot = true): string => JSON.
 
 test("the nearest manifest that lists retrocore pins it, from a folder below its repository's root", () => {
     const root = scratch({
-        ".config/dotnet-tools.json": manifest({ retrocore: "0.1.0-dev" }),
+        ".config/dotnet-tools.json": manifest({ "klutzyninja.retrocore": "0.1.0-dev" }),
         "games/adventure/retrocore.json": "{}"
     });
     assert.deepEqual(findPin(path.join(root, "games", "adventure")),
         { manifest: path.join(root, ".config", "dotnet-tools.json"), folder: root, version: "0.1.0-dev" });
 
-    const top = scratch({ "dotnet-tools.json": manifest({ retrocore: "0.2.0" }) });
+    const top = scratch({ "dotnet-tools.json": manifest({ "klutzyninja.retrocore": "0.2.0" }) });
     assert.equal(findPin(top)?.version, "0.2.0", "a manifest beside the folder is read as dotnet reads it");
-    const capitals = scratch({ ".config/dotnet-tools.json": manifest({ Retrocore: "0.3.0" }) });
+    const capitals = scratch({ ".config/dotnet-tools.json": manifest({ "KlutzyNinja.Retrocore": "0.3.0" }) });
     assert.equal(findPin(capitals)?.version, "0.3.0", "a tool's id is compared without regard to case, as NuGet's are");
 });
 
 test("a root manifest without retrocore stops the search, and one that is not the root does not", () => {
     const root = scratch({
-        ".config/dotnet-tools.json": manifest({ retrocore: "0.1.0-dev" }),
+        ".config/dotnet-tools.json": manifest({ "klutzyninja.retrocore": "0.1.0-dev" }),
         "inner/.config/dotnet-tools.json": manifest({ "dotnet-ef": "9.0.0" }),
         "loose/.config/dotnet-tools.json": manifest({ "dotnet-ef": "9.0.0" }, false)
     });
@@ -55,10 +55,10 @@ test("a root manifest without retrocore stops the search, and one that is not th
 
 test("a restored pin's host is in the NuGet packages folder, under its lowercase version, the newest framework first", () => {
     const packages = scratch({
-        "retrocore/0.1.0-dev/tools/net9.0/any/Retrocore.Debug.dll": "",
-        "retrocore/0.1.0-dev/tools/net11.0/any/Retrocore.Debug.dll": ""
+        "klutzyninja.retrocore/0.1.0-dev/tools/net9.0/any/Retrocore.Debug.dll": "",
+        "klutzyninja.retrocore/0.1.0-dev/tools/net11.0/any/Retrocore.Debug.dll": ""
     });
-    assert.equal(restoredHost("0.1.0-DEV", packages), path.join(packages, "retrocore", "0.1.0-dev", "tools", "net11.0", "any", "Retrocore.Debug.dll"));
+    assert.equal(restoredHost("0.1.0-DEV", packages), path.join(packages, "klutzyninja.retrocore", "0.1.0-dev", "tools", "net11.0", "any", "Retrocore.Debug.dll"));
     assert.equal(restoredHost("0.2.0", packages), undefined);
     assert.equal(packagesFolder({ NUGET_PACKAGES: packages }), packages);
     assert.equal(packagesFolder({}), path.join(os.homedir(), ".nuget", "packages"));

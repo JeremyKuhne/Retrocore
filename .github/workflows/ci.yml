@@ -362,9 +362,9 @@ jobs:
         run: |
           rm -rf artifacts/tool
           version="$(cat VERSION)-dev"
-          unzip -l "artifacts/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
+          unzip -l "artifacts/tool-package/KlutzyNinja.Retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
           printf '<configuration>\n  <packageSources>\n    <clear />\n    <add key="retrocore" value="." />\n  </packageSources>\n</configuration>\n' > artifacts/tool-package/nuget.config
-          dotnet tool install retrocore --version "$version" --tool-path artifacts/tool --configfile artifacts/tool-package/nuget.config
+          dotnet tool install KlutzyNinja.Retrocore --version "$version" --tool-path artifacts/tool --configfile artifacts/tool-package/nuget.config
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-ProjectDap.mjs
           RETROCORE_DAP_HOST="$PWD/artifacts/tool/retrocore" node tools/Test-NewProjectDap.mjs
 

@@ -44,9 +44,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'The tool did not pack.' }
     }
 
-    $package = Get-ChildItem -LiteralPath $Feed -Filter "retrocore.*-$suffix.nupkg" | Select-Object -First 1
-    if (-not $package) { throw "dotnet pack wrote no retrocore.*-$suffix.nupkg in $Feed." }
-    $version = $package.BaseName.Substring('retrocore.'.Length)
+    $package = Get-ChildItem -LiteralPath $Feed -Filter "KlutzyNinja.Retrocore.*-$suffix.nupkg" | Select-Object -First 1
+    if (-not $package) { throw "dotnet pack wrote no KlutzyNinja.Retrocore.*-$suffix.nupkg in $Feed." }
+    $version = $package.BaseName.Substring('KlutzyNinja.Retrocore.'.Length)
 }
 finally { Pop-Location }
 
@@ -75,7 +75,7 @@ foreach ($repository in $Update) {
     Push-Location -LiteralPath $repository
     try {
         # Pins the version in the repository's tool manifest, adding retrocore to it if need be, and restores it.
-        dotnet tool update retrocore --local --version $version
+        dotnet tool update KlutzyNinja.Retrocore --local --version $version
         if ($LASTEXITCODE -ne 0) { throw "dotnet tool update failed in $repository." }
         "Pinned retrocore $version in $repository."
     }
@@ -86,5 +86,5 @@ if ($Extension) {
     & (Join-Path $PSScriptRoot 'Install-Extension.ps1') -VersionSuffix $suffix
 }
 elseif ($Update.Count -eq 0) {
-    "Pin it in a repository with: dotnet tool update retrocore --local --version $version"
+    "Pin it in a repository with: dotnet tool update KlutzyNinja.Retrocore --local --version $version"
 }

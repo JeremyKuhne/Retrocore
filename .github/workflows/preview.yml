@@ -3,10 +3,10 @@
 # release, which it puts in the release and stores.yml sends on. The tool is versioned <VERSION>-preview.<run>, or as
 # the caller says, and the extension packages a host of that same version (the extension's own version stays
 # package.json's), so a repository that pins the preview's tool and the preview's extension agree. To use them, download
-# the run's artifacts: `dotnet tool restore --add-source <the folder holding retrocore.*.nupkg>` in a repository that
-# pins that version, and `code --install-extension retrocore-*.vsix --force` (--force, as every preview has the same
-# extension version). No run stops one that has started, but a newer one takes the place of one still waiting. Both jobs
-# build the host from the run's commit.
+# the run's artifacts: `dotnet tool restore --add-source <the folder holding KlutzyNinja.Retrocore.*.nupkg>` in a
+# repository that pins that version, and `code --install-extension retrocore-*.vsix --force` (--force, as every preview
+# has the same extension version). No run stops one that has started, but a newer one takes the place of one still
+# waiting. Both jobs build the host from the run's commit.
 
 name: Preview
 
@@ -56,11 +56,11 @@ jobs:
         run: |
           version="$VERSION"
           dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:Version="$version" -o "$RUNNER_TEMP/tool-package"
-          test -f "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg"
-          unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
-          unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Sdk/1/templates/6502/template.json
+          test -f "$RUNNER_TEMP/tool-package/KlutzyNinja.Retrocore.$version.nupkg"
+          unzip -l "$RUNNER_TEMP/tool-package/KlutzyNinja.Retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
+          unzip -l "$RUNNER_TEMP/tool-package/KlutzyNinja.Retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Sdk/1/templates/6502/template.json
           printf '<configuration>\n  <packageSources>\n    <clear />\n    <add key="retrocore" value="%s" />\n  </packageSources>\n</configuration>\n' "$RUNNER_TEMP/tool-package" > "$RUNNER_TEMP/nuget.config"
-          dotnet tool install retrocore --version "$version" --tool-path "$RUNNER_TEMP/tool" --configfile "$RUNNER_TEMP/nuget.config"
+          dotnet tool install KlutzyNinja.Retrocore --version "$version" --tool-path "$RUNNER_TEMP/tool" --configfile "$RUNNER_TEMP/nuget.config"
           # With the commit, 0.1.0 (90dfa60).
           test "$("$RUNNER_TEMP/tool/retrocore" --version)" = "$version (${GITHUB_SHA::7})"
           "$RUNNER_TEMP/tool/retrocore" new 6502 starter --output "$RUNNER_TEMP/starter"
@@ -70,7 +70,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: retrocore-tool-${{ env.VERSION }}
-          path: ${{ runner.temp }}/tool-package/retrocore.*.nupkg
+          path: ${{ runner.temp }}/tool-package/KlutzyNinja.Retrocore.*.nupkg
           if-no-files-found: error
           overwrite: true
 

@@ -216,7 +216,7 @@ A release, step by step:
   for that person before it sends anything.
 - **NuGet.org**: under the account's name, **Trusted Publishing**, a policy with the repository's owner, `JeremyKuhne`,
   its name, `Retrocore`, the workflow file `stores.yml` and the environment `stores`.
-- **The Marketplace**: at [Manage](https://marketplace.visualstudio.com/manage), the publisher `retrocore`, which
+- **The Marketplace**: at [Manage](https://marketplace.visualstudio.com/manage), the publisher `KlutzyNinja`, which
   `extension/package.json` names, and under its **Trusted Publishing** a policy with the same four values.
 
 The Windows x64 Desktop AOT publish consumes its checked-in instrumented profile of the IIe, the 64 and the other

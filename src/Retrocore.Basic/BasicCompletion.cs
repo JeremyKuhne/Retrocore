@@ -39,7 +39,7 @@ public sealed partial record BasicCompletion(
         string before = text[..Math.Min(column, text.Length)];
         if (before.Count(character => character == '"') % 2 == 1 || RemarkBefore().IsMatch(before)) { return []; }
         List<BasicCompletion> items = [];
-        if (Jump(dialect).IsMatch(before))
+        if (JumpEnds(before, dialect))
         {
             items =
             [
@@ -116,7 +116,8 @@ public sealed partial record BasicCompletion(
         || (dialect is BbcBasicDialect && BbcBasicDialect.IsNameCharacter(character))
         || (dialect is TiBasicDialect && TiBasicCruncher.IsNameCharacter(character));
 
-    // In a BASIC whose names are words of their own, the DEL in model1 is no jump.
+    // In a BASIC whose names are words of their own, the DEL in model1 is no jump. A digit before it is the line's
+    // number, as in 10GOTO.
     private static bool JumpEnds(string before, BasicDialect dialect)
     {
         Match jump = Jump(dialect).Match(before);

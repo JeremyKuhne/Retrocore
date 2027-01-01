@@ -55,6 +55,7 @@ public sealed class BasicCompletionTests
     public void LinesAndWordsFollowThen()
     {
         IReadOnlyList<BasicCompletion> items = At("10 IF A THEN ", 0, 13);
+        At("10 model1", 0, 9, "bbcbasic").Should().Contain(item => item.Text == "PRINT", "the DEL there is in a name");
         items.Should().Contain(item => item.Text == "10").And.Contain(item => item.Text == "PRINT");
     }
 
@@ -84,6 +85,6 @@ public sealed class BasicCompletionTests
         text[BasicCompletion.WordStart(text, text.Length, named)..].Should().Be(word);
     }
 
-    private static IReadOnlyList<BasicCompletion> At(string text, int line, int column) =>
-        BasicCompletion.At(BasicSource.Analyze(text, BasicDialect.FromName("applesoft")), line, column);
+    private static IReadOnlyList<BasicCompletion> At(string text, int line, int column, string dialect = "applesoft") =>
+        BasicCompletion.At(BasicSource.Analyze(text, BasicDialect.FromName(dialect)), line, column);
 }

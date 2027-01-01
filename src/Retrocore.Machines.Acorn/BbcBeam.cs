@@ -152,7 +152,9 @@ internal struct BbcBeam
     ///  Starts a line: the line before is copied down a pixel row unless the picture is interlaced, and the new line's
     ///  row is cleared to black.
     /// </summary>
-    /// <param name="frame">The target RGBA pixel buffer.</param>
+    /// <param name="frame">
+    ///  The target RGBA pixel buffer. If it has a row more than the frame, that takes what the new line's row had.
+    /// </param>
     public readonly void Clear(Span<uint> frame)
     {
         int previous = RowOf(Line - 1);
@@ -164,7 +166,10 @@ internal struct BbcBeam
 
         int y = PixelRow;
         if (y < 0) { return; }
-        frame.Slice(y * BbcVideo.FrameWidth, BbcVideo.FrameWidth).Fill(BbcVideo.BlackRgba);
+        Span<uint> row = frame.Slice(y * BbcVideo.FrameWidth, BbcVideo.FrameWidth);
+        Span<uint> last = frame[(BbcVideo.FrameHeight * BbcVideo.FrameWidth)..];
+        if (!last.IsEmpty) { row.CopyTo(last); }
+        row.Fill(BbcVideo.BlackRgba);
     }
 
     private static uint Entry(int address, int line, bool display) =>

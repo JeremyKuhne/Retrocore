@@ -76,7 +76,9 @@ public sealed partial class BbcVideo : IVideoSource
 
     private readonly byte[] _ram;
     private readonly int _ramMask;
-    private readonly uint[] _scanned = new uint[FrameWidth * FrameHeight];
+
+    // The frame as the beam leaves it, and a row more: what the row that the beam is on had in the last frame.
+    private readonly uint[] _scanned = new uint[FrameWidth * (FrameHeight + 1)];
     private readonly byte[] _palette = new byte[16];
     private readonly byte[] _colours = new byte[16];
     private readonly Hd6845S _crtc = new();
@@ -208,7 +210,15 @@ public sealed partial class BbcVideo : IVideoSource
         CatchUp();
         if (scanned)
         {
-            MemoryMarshal.AsBytes(_scanned.AsSpan()).CopyTo(pixels);
+            ReadOnlySpan<uint> last = _scanned.AsSpan(FrameWidth * FrameHeight);
+            MemoryMarshal.AsBytes(_scanned.AsSpan(0, FrameWidth * FrameHeight)).CopyTo(pixels);
+
+            // From the beam on, its row still shows the last frame, as the rows below it do.
+            int y = _beam.PixelRow;
+            if (y < 0) { return; }
+            int drawn = _beam.Cycle + (FastClock || !_phase ? 1 : 2);
+            int x = Math.Clamp((drawn - FirstCycle) * 8, 0, FrameWidth);
+            MemoryMarshal.AsBytes(last[x..]).CopyTo(pixels[(((y * FrameWidth) + x) * 4)..]);
             return;
         }
 

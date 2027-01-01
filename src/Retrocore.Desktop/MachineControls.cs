@@ -572,7 +572,7 @@ internal sealed class MachineControls : StackPanel
         IReadOnlyList<string> screens = host.Screens;
         if (screens.Count > 1)
         {
-            ComboBox screen = Options.Choice([.. screens.Select(ScreenName)], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
+            ComboBox screen = Options.Choice([.. screens.Select(name => DebugScreens.DisplayName(host.KeyMapName, name))], Math.Max(0, screens.ToList().IndexOf(host.Screen)));
             string[] tips = [.. screens.Select(name => DebugScreens.Describe(host.KeyMapName, name, screens))];
             screen.ContainerPrepared += (_, e) => ToolTip.SetTip(e.Container, tips[e.Index]);
             screen.SelectionChanged += (_, _) =>
@@ -646,18 +646,6 @@ internal sealed class MachineControls : StackPanel
     }
 
     private static string ScreenTip(string chosen) => $"The monitor that shows the picture.\n\n{chosen}";
-
-    private static string ScreenName(string screen) => screen switch
-    {
-        "color" => "Color",
-        "composite" => "Color composite",
-        "tv" => "Color TV",
-        "rgb" => "Color RGB",
-        "white" => "Black and white",
-        "green" => "Green",
-        "amber" => "Amber",
-        _ => screen,
-    };
 
     private static StackPanel Panel(string title) => new()
     {

@@ -6,7 +6,7 @@ speaker, the Apple Desktop Bus keyboard and mouse, a disk port with two 3.5-inch
 ports and the clock with its battery RAM. It runs Apple's own ROMs, from the SDK's source or from dumps you supply, and
 starts ProDOS 8 and Apple's system disks, up to System 6.0.1's Finder. This guide covers launching and debugging it.
 [Its hardware](AppleIIgsHardware.md) has the documents it was designed from, what they leave open, and what was compared
-with MAME.
+with MAME. [The backlog](backlog/AppleIIgs.md) has what is left.
 
 ## Launching
 
@@ -58,7 +58,7 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
 | `controllerType` | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches. |
 | `bootSeconds` | How long the firmware runs before a program loads, 2 seconds by default. |
-| `screen` | `color` (the default), `white`, `green` or `amber`. |
+| `screen` | The monitor: `color` (the default), which is the RGB monitor and **Color RGB** in the **Screen** menu, or a monochrome `white`, `green` or `amber` one. |
 
 The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
 System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.

@@ -86,6 +86,31 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> Panel { get; } = [White];
 
     /// <summary>
+    ///  Names a monitor for the user, as the menus that choose one show it.
+    /// </summary>
+    /// <param name="machine">The launch's machine option, such as <c>apple2gs</c>.</param>
+    /// <param name="screen">The monitor's name in a launch.</param>
+    /// <returns>The name to show, or <paramref name="screen"/> for a monitor it doesn't know.</returns>
+    /// <remarks>
+    ///  <para>
+    ///   An Apple IIgs's <see cref="Color"/> is its RGB monitor, so it has the name that a IIe's <see cref="Rgb"/> has.
+    ///   The extension's display panel (display.ts) gives the same names, which a test checks.
+    ///  </para>
+    /// </remarks>
+    internal static string DisplayName(string machine, string screen) => screen switch
+    {
+        Color when machine == "apple2gs" => "Color RGB",
+        Color => "Color",
+        Composite => "Color composite",
+        Television => "Color TV",
+        Rgb => "Color RGB",
+        White => "Black and white",
+        Green => "Green",
+        Amber => "Amber",
+        _ => screen
+    };
+
+    /// <summary>
     ///  Says how a machine's picture looks on a monitor, to help choose one.
     /// </summary>
     /// <param name="machine">The launch's machine option, such as <c>apple2</c>.</param>
@@ -104,7 +129,7 @@ internal static class DebugScreens
         return screen switch
         {
             Color when apple2 => "Each hi-res dot in its own color. Sharp, but filled areas look striped.",
-            Color when machine is "ibmpc" or "pcjr" or "tandy1000" => "An RGB monitor: each pixel in its own color, with sharp edges.",
+            Color when machine is "apple2gs" or "ibmpc" or "pcjr" or "tandy1000" => "An RGB monitor: each pixel in its own color, with sharp edges.",
             Color when machine == "coco" && screens.Contains(Composite) => "Sharp, with fine patterns colored a pair of dots at a time.",
             Color => "Each pixel in its own color, with sharp edges.",
             Composite when apple2 => "Filled areas are solid colors, and text stays sharp.",

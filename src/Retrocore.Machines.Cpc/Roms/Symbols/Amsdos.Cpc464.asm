@@ -121,23 +121,29 @@ END_OF_MESSAGE = 255
 
 .scope Area
 
+;; Its `DriveHeader`.
 HEADER = 3
 
 ;; Not 0 if its bits of the blocks and `ENTRY_COUNT` are right for the disk in it.
 IS_KNOWN = 5
 
+;; The stack at the start of the command, for errors.
 STACK = 6
 
+;; A record of a file, or names from a command.
 RECORD = 228
 
+;; Drive A's parameters.
 PARAMETERS_A = 400
 
+;; A sector.
 SECTOR = 688
 
 .endscope
 
 .scope DirectoryEntry
 
+;; The bits from 5 on of the number.
 EXTENT_HIGH = 14
 
 .endscope
@@ -164,10 +170,13 @@ FAILED = 192
 
 .scope FileHeader
 
+;; The bytes in the buffer: to read, or written since it was empty.
 LEFT = 19
 
+;; Where the program starts.
 ENTRY = 26
 
+;; The sum of the bytes before it.
 CHECKSUM = 67
 
 .endscope
@@ -185,6 +194,7 @@ READ_ONLY = 10
 
 .scope Parameters
 
+;; The checksums of the directory's records.
 CHECKSUMS = 25
 
 .endscope

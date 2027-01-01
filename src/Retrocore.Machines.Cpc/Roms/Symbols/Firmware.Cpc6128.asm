@@ -222,8 +222,10 @@ RANDOM_FACTOR = 1812433253
 
 .scope Channel
 
+;; Its bit, which is its tone's in the mixer too.
 BIT = 1
 
+;; Its noise's bit in the mixer.
 NOISE = 2
 
 .endscope

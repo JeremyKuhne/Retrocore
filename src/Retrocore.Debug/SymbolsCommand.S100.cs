@@ -34,7 +34,7 @@ internal static partial class SymbolsCommand
 
     private static void WriteAltair(string folder)
     {
-        SymbolFileWriter writer = new(folder, AltairSdkModules.RomDirectory);
+        SymbolFileWriter writer = new(folder, AltairSdkModules.RomDirectory) { HasLineComments = true };
         foreach (AltairProm prom in AltairProm.All)
         {
             writer.Write(

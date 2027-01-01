@@ -40,8 +40,10 @@ STOP_BYTE = 255
 
 .scope Sector
 
+;; <STOP_BYTE>
 STOP = 131
 
+;; the sum of the data
 CHECKSUM = 132
 
 .endscope

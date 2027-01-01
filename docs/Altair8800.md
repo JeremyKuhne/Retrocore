@@ -597,7 +597,8 @@ North Star's, the [S-100 cards' folder](../src/Retrocore.Machines.S100/Roms/Symb
 and addresses but none of its instructions. Where the source isn't there, the debugger makes a listing from the file
 and the installed PROM, and stops, steps and sets breakpoints in it, also where a loader runs from RAM. A source of
 your own, such as `Sdk\Roms\Altair\Dbl.asm` in Retrocore's data folder, is used in place of either. [The Apple II
-guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here, but that a PROM whose source
+`sdkRoms` lacks takes yours too, as it takes the SDK's.
 
 `Retrocore.Debug --symbols altair <folder>` makes MITS's files again after a change to a source, and `--symbols s100`
 North Star's.

@@ -31,6 +31,8 @@ internal static partial class SymbolsCommand
             // are.
             new SymbolFileWriter(folder, CpcSdkModules.RomDirectory)
             {
+                HasLineComments = true,
+
                 // A routine's document has these values with no link to them.
                 Keep = ["Area::STACK", "Area::HEADER"],
                 Historical = Locations(versions.Select(version => version.Result), (0xABFF, 0xBFFF))

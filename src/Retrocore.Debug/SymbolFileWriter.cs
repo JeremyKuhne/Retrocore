@@ -229,6 +229,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         // locations in RAM the ROM uses.
         List<(string Name, long Value, bool IsValue, List<string> Comment)> kept = [];
         HashSet<string> known = [with(StringComparer.Ordinal)];
+        HashSet<(string Path, int Line)> places = [];
+        Dictionary<(string Path, int Line, long Value), int> copies = [];
         Dictionary<string, string> entries = [with(StringComparer.Ordinal)];
         HashSet<string> paths = [with(StringComparer.Ordinal)];
         List<string> equates = [], included = [];
@@ -291,7 +293,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             if (isValue && !isLinked) { continue; }
 
             // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
-            int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            (string, int, long) definition = (location.Path, location.Line, symbol.Value);
+            int earlier = copies.GetValueOrDefault(definition);
+            copies[definition] = earlier + 1;
+            int? place = symbol.IsConstant ? null : Place(symbol, location, earlier, result, runs, origin, size);
             bool isOutside = !symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size);
             if ((symbol.Value < 0 && !isValue)
                 || symbol.Value > 0xFFFF_FFFF
@@ -301,6 +306,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
 
             List<string> comment = Comment(Lines(location.Path), location, result);
+
+            // A file that two banks include has one place for a historical name: the first.
+            if (!places.Add((location.Path, location.Line))) { RemoveHistoricalNames(comment); }
             int separator = symbol.Name.LastIndexOf("::", StringComparison.Ordinal);
             bool inner = !symbol.IsConstant && separator >= 0 && labels.Contains(symbol.Name[..separator]);
             if (inner && !isLinked && !comment.Any(line => line.Contains("Also:", StringComparison.Ordinal)))
@@ -310,7 +318,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             if (!known.Add(symbol.Name)) { continue; }
 
-            if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
+            if (place == NoPlace) { equates.Add(symbol.Name); }
+            else if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
 
             // A banked CPU's label has its bank, which tells it from an equate.
             kept.Add((symbol.Name, symbol.IsConstant || place is not null ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
@@ -702,11 +711,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return runs;
     }
 
+    // The place of a label at the end of a range that runs elsewhere, whose address there no statement has.
+    private const int NoPlace = -1;
+
     // Where a label of code that runs elsewhere is in the ROM, or null for another label. Several places can run at one
-    // address, or be there in the ROM, and then the statement after the label tells.
+    // address, or be there in the ROM, and then the statement after the label tells. A file that several banks include has it
+    // once for each, and the label as often, so the earlier labels of the same line have the earlier places.
     private static int? Place(
         AssemblySymbol symbol,
         AssemblyLocation location,
+        int earlier,
         AssemblyResult result,
         List<(int From, int To, int Distance)> runs,
         int origin,
@@ -719,18 +733,52 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                select (int)symbol.Value - run.Distance
         ];
 
-        if (places.Length == 0) { return null; }
-        if (places.Length == 1 && (symbol.Value < origin || symbol.Value >= origin + size)) { return places[0]; }
-        AssemblySourceMapEntry? next = result.SourceMap
-            .Where(entry => entry.Size != 0
-                && entry.Address == symbol.Value
+        bool isOutside = symbol.Value < origin || symbol.Value >= origin + size;
+        if (runs.Count == 0 || (places.Length == 0 && isOutside)) { return null; }
+        if (places.Length == 1 && isOutside) { return places[0]; }
+        AssemblySourceMapEntry[] after =
+        [
+            .. result.SourceMap.Where(entry => entry.Size != 0
                 && entry.Location?.Path == location.Path
                 && entry.Location.Line >= location.Line)
-            .MinBy(entry => entry.Location?.Line);
+        ];
 
-        if (next is null) { return null; }
-        int place = result.Sections[next.Section].Origin + next.Offset;
+        // At the end of a range that runs elsewhere, the next statement has another address. The label is after the one before
+        // it or before the next, and if neither is at its address, it is in a bank that runs elsewhere.
+        if (Next(entry => entry.Address == symbol.Value) is not { } place)
+        {
+            int?[] own = [EndBefore(), Next(_ => true)];
+            return !own.Contains((int)symbol.Value) && own.Any(end => runs.Any(run => end + run.Distance == symbol.Value))
+                ? NoPlace
+                : null;
+        }
+
         return place == symbol.Value ? null : place;
+
+        int? EndBefore()
+        {
+            int[]? found = result.SourceMap
+                .Where(entry => entry.Size != 0 && entry.Location?.Path == location.Path && entry.Location.Line < location.Line)
+                .GroupBy(entry => entry.Location?.Line)
+                .MaxBy(line => line.Key)
+                ?.Select(entry => result.Sections[entry.Section].Origin + entry.Offset + entry.Size)
+                .Order()
+                .ToArray();
+
+            return found?[Math.Min(earlier, found.Length - 1)];
+        }
+
+        int? Next(Func<AssemblySourceMapEntry, bool> isFor)
+        {
+            int[]? found = after.Where(isFor)
+                .GroupBy(entry => entry.Location?.Line)
+                .MinBy(line => line.Key)
+                ?.Select(entry => result.Sections[entry.Section].Origin + entry.Offset)
+                .Order()
+                .ToArray();
+
+            return found?[Math.Min(earlier, found.Length - 1)];
+        }
     }
 
     // The ranges that no statement is for, such as other parts of the ROM.
@@ -899,11 +947,22 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     [GeneratedRegex(@"^\s*\.using\s+([\w:]+)")]
     private static partial Regex Using();
 
-    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does.
+    // Removes the Also: section.
+    private static void RemoveHistoricalNames(List<string> comment)
+    {
+        int first = comment.FindIndex(line => line.StartsWith(";; Also:", StringComparison.Ordinal));
+        if (first < 0) { return; }
+        int next = comment.FindIndex(first + 1, line => Section().IsMatch(line));
+        comment.RemoveRange(first, (next < 0 ? comment.Count : next) - first);
+    }
+
+    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does. Space
+    // after code that runs elsewhere can be what fills the rest of the ROM.
     private static bool IsSpace(string[] lines, int line)
     {
         while (line < lines.Length - 1 && LabelAlone().IsMatch(lines[line])) { line++; }
-        return Reserved().IsMatch(lines[line]);
+        return Reserved().IsMatch(lines[line])
+            || (line < lines.Length - 1 && EndOfCopy().IsMatch(lines[line]) && Fill().IsMatch(lines[line + 1]));
     }
 
     // A line that has only a label, and maybe a comment.
@@ -913,6 +972,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A line that names space.
     [GeneratedRegex(@"^\s*\w+:?\s+\.res\b", RegexOptions.IgnoreCase)]
     private static partial Regex Reserved();
+
+    // A line that ends code that runs elsewhere.
+    [GeneratedRegex(@"^\s*\.logicalorg\s*(;.*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex EndOfCopy();
+
+    // A line that only reserves space.
+    [GeneratedRegex(@"^\s*\.res\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Fill();
 
     // A line that gives a variable of the assembler's a value.
     [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]

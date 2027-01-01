@@ -57,6 +57,10 @@ internal sealed record RomSymbolSet(
         SolSdkModules.Symbols,
         AltairSdkModules.CardSymbols,
         ImsaiSdkModules.Symbols,
+        ColecoSdkModules.Symbols,
+        MsxSdkModules.Symbols,
+        AltairSdkModules.Symbols,
+        CpcSdkModules.Symbols,
         StSdkModules.Symbols
     ];
 

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
 using Retrocore.Isa;
 using Retrocore.Machines.Altair;
@@ -499,26 +498,35 @@ internal sealed partial class AltairDebugTarget
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
-    ///  A PROM maps to its source only when the source assembles to its bytes, as MITS's dumps do, so other dumps get no
-    ///  map. DBL's loader runs in RAM at $2C00 once it has copied itself there, so its source maps to RAM as well, for as
-    ///  long as the RAM holds it.
+    ///  A PROM maps to the SDK's source or symbol file only when that is for its bytes, as it is for MITS's dumps, so other
+    ///  dumps get no map but from a source of the user's. DBL's loader runs in RAM at $2C00 once it has copied itself there,
+    ///  so its names map to RAM as well, for as long as the RAM holds it.
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         foreach (AltairProm prom in AltairProm.All)
         {
             ReadOnlyMemory<byte> bytes = prom.Bytes(_machine.Roms);
-            string source = prom.SourceIn(directory);
-            if (bytes.IsEmpty || !SdkFiles.Exists(source)) { continue; }
-            AssemblyResult assembly = prom.Assemble(source);
-            if (!assembly.Sections[0].Bytes.Span.SequenceEqual(bytes.Span)) { continue; }
+            if (bytes.IsEmpty || AltairSdkModules.FindProm(debug, directory, prom, bytes.Span) is not { } assembly)
+            {
+                continue;
+            }
+
             int end = prom.Address + prom.Size - 1;
             debug.Add(new SourceMapModule(assembly, prom.Area, range: (prom.Address, end)));
 
-            // Code assembled for below the PROM runs from RAM.
-            if (assembly.SourceMap.Any(entry => entry.Size > 0 && entry.RunRanges.First.Address < prom.Address))
+            // Code assembled for below the PROM runs from RAM. What is before the PROM in an assembly from $0000 on is not it.
+            int[] copies =
+            [
+                .. assembly.SourceMap
+                    .Where(entry => entry.Size > 0 && assembly.Sections[entry.Section].Origin + entry.Offset >= prom.Address)
+                    .Select(entry => (int)entry.RunRanges.First.Address)
+                    .Where(address => address < prom.Address)
+            ];
+
+            if (copies.Length != 0)
             {
-                debug.Add(new SourceMapModule(assembly, AltairMemoryArea.Ram, range: (0, prom.Address - 1)));
+                debug.Add(new SourceMapModule(assembly, AltairMemoryArea.Ram, range: (copies.Min(), prom.Address - 1)));
             }
         }
 

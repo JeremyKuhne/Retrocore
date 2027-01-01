@@ -560,10 +560,10 @@ start at), and `roms` and `romDirectory` (where the PROMs come from).
 
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a [boot
 PROM](#disks-and-cpm) when one is fitted, [North Star's](#north-stars-disks) among them, and otherwise at `$0000` in
-empty RAM, which executes `NOP`s. MITS's PROMs map
-to source lines, whether built from the sources or MITS's dumps, which the sources assemble to; a PROM the sources do
-not assemble to has no source map. DBL's loader maps to them too once it runs from RAM at `$2C00`, as MDBL's and DBL
-3.3's do at `$4C00`, for as long as the RAM holds it.
+empty RAM, which executes `NOP`s. MITS's PROMs map to source lines, whether built from the sources or MITS's dumps,
+which the sources assemble to; a PROM the sources do not assemble to has no source map, unless a source of [your
+own](#proms-with-symbols-and-no-source) is for it. DBL's loader maps to them too once it runs from RAM at `$2C00`, as
+MDBL's and DBL 3.3's do at `$4C00`, for as long as the RAM holds it.
 
 ```asm
 .cpu I8080
@@ -589,6 +589,19 @@ Greeting: .byte "HELLO, ALTAIR", 13, 10, 0
 The panel shows the terminal. **Ctrl** with a letter types its control character, the arrow keys send ^H, ^J, ^K and
 ^L as the ADM-3A's do, and **Ctrl+F12** or **Ctrl+Break** is RESET; the key bar has **Esc**, **Reset** and **Clear
 Screen**.
+
+### PROMs with symbols and no source
+
+Each boot PROM also has a **symbol file**, in [`Roms/Symbols`](../src/Retrocore.Machines.Altair/Roms/Symbols) or, for
+North Star's, the [S-100 cards' folder](../src/Retrocore.Machines.S100/Roms/Symbols), with its names, documentation
+and addresses but none of its instructions. Where the source isn't there, the debugger makes a listing from the file
+and the installed PROM, and stops, steps and sets breakpoints in it, also where a loader runs from RAM. A source of
+your own, such as `Sdk\Roms\Altair\Dbl.asm` in Retrocore's data folder, is used in place of either. [The Apple II
+guide](Apple2.md#roms-with-symbols-and-no-source) has the rules. They are the same here with one exception: a PROM
+that takes the SDK's source, as `sdkRoms` lacks it, takes yours too.
+
+`Retrocore.Debug --symbols altair <folder>` makes MITS's files again after a change to a source, and `--symbols s100`
+North Star's.
 
 ## How it is checked
 

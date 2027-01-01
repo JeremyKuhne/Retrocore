@@ -42,6 +42,10 @@ internal static partial class SymbolsCommand
         ("s100", WriteS100Cards),
         ("sol", WriteSol),
         ("imsai", WriteImsai),
+        ("coleco", WriteColeco),
+        ("msx", WriteMsx),
+        ("altair", WriteAltair),
+        ("cpc", WriteCpc),
         ("atarist", WriteAtariST)
     ];
 

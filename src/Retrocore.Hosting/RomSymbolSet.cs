@@ -52,7 +52,8 @@ internal sealed record RomSymbolSet(
         KayproSdkModules.Symbols,
         SolSdkModules.Symbols,
         AltairSdkModules.CardSymbols,
-        ImsaiSdkModules.Symbols
+        ImsaiSdkModules.Symbols,
+        StSdkModules.Symbols
     ];
 
     /// <summary>

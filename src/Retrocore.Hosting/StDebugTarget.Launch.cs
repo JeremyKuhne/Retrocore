@@ -25,10 +25,23 @@ internal sealed partial class StDebugTarget
     private const string BootRomChip = "tos099.bin";
 
     private const string FirstTos = "1.00";
-    private const string DefaultTos = "1.04";
-    private const string DefaultSteTos = "1.62";
+
+    /// <summary>
+    ///  Gets the TOS that the ST, the Mega ST and the STacy start with.
+    /// </summary>
+    internal const string DefaultTos = "1.04";
+
+    /// <summary>
+    ///  Gets the TOS that the STE starts with.
+    /// </summary>
+    internal const string DefaultSteTos = "1.62";
+
     private const string TosInChips = "2.05";
-    private const string DefaultMegaSteTos = "2.06";
+
+    /// <summary>
+    ///  Gets the TOS that the Mega STE starts with.
+    /// </summary>
+    internal const string DefaultMegaSteTos = "2.06";
 
     // When a key ends TOS 2's wait for a hard disk: later than it clears 4 MB of memory, which is before
     // it looks at the keyboard.

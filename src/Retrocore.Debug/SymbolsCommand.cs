@@ -285,7 +285,7 @@ internal static partial class SymbolsCommand
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
         }
 
-        // No statement of this ROM's own is at these, though their addresses are in it: the IIc's two banks have the same
+        // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
         // addresses, the IIc Plus's MIG is at some of them, and a table can have a name for its start less an index.
         foreach (string name in equates.Order(StringComparer.Ordinal))
         {

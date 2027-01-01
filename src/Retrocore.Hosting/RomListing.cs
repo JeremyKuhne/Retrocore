@@ -318,7 +318,8 @@ internal static partial class RomListing
         static bool IsJump(DisassembledInstruction instruction) => instruction.ToString().StartsWith('J');
 
         // The name an operand has for an address, or null. Where an equate has one too, a branch still means this ROM's own; a
-        // JMP or JSR to code can be for either bank, so it gets none; and where the ROM has no code, the equate is meant.
+        // JMP or JSR to code can be for either bank, so it gets none; and another operand means the equate, unless the
+        // symbol file has a label in the code there.
         string? NameOf(int address, DisassembledInstruction instruction)
         {
             string? name = names.TryGetValue(address, out string? own) && own.Length != 0 ? own : null;
@@ -384,7 +385,7 @@ internal static partial class RomListing
     }
 
     /// <summary>
-    ///  Gets the names of a symbol file that are equates at its ROM's addresses, where no statement of the ROM's own is: the
+    ///  Gets the names of a symbol file that are equates at its ROM's addresses and name no statement of the ROM's own: the
     ///  other bank's of an Apple IIc's ROM, other memory's, or a table's start less an index.
     /// </summary>
     /// <param name="symbolsText">The symbol file's text.</param>

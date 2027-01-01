@@ -6,7 +6,8 @@
 // each one's launch configuration, the files it runs, and the choices that set it up. Free of the vscode module, so
 // the unit tests load it.
 
-import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { constants as zlibConstants, inflateRawSync } from "node:zlib";
 
 /** A value a choice can take: what it is called, a note, and the launch option's value. */
 export interface ChoiceValue {
@@ -3853,22 +3854,79 @@ function hasHeliosSignature(file: string): boolean | undefined {
     }
 }
 
-/** Whether a Sol-20 launch's first disk is a Helios II image (`HELIOS raw`). */
+/**
+ * Checks whether an existing `.zip` archive holds a single `.raw` entry beginning with `HELIOS raw`.
+ */
+function isZippedHeliosRaw(file: string): boolean {
+    try {
+        const data = readFileSync(file);
+        if (data.length < 30 || data.readUInt32LE(0) !== 0x04034B50) return false;
+        // Locate End of Central Directory (EOCD) record from the tail of the archive.
+        const minOffset = Math.max(0, data.length - 65_557);
+        let eocd = -1;
+        for (let pos = data.length - 22; pos >= minOffset; pos--) {
+            if (data.readUInt32LE(pos) === 0x06054B50) {
+                eocd = pos;
+                break;
+            }
+        }
+        if (eocd < 0) return false;
+        const entryCount = data.readUInt16LE(eocd + 10);
+        let cdOffset = data.readUInt32LE(eocd + 16);
+        let rawEntry: { method: number; compSize: number; localOffset: number } | undefined;
+        for (let i = 0; i < entryCount && cdOffset + 46 <= data.length; i++) {
+            if (data.readUInt32LE(cdOffset) !== 0x02014B50) return false;
+            const method = data.readUInt16LE(cdOffset + 10);
+            const compSize = data.readUInt32LE(cdOffset + 20);
+            const nameLen = data.readUInt16LE(cdOffset + 28);
+            const extraLen = data.readUInt16LE(cdOffset + 30);
+            const commentLen = data.readUInt16LE(cdOffset + 32);
+            const localOffset = data.readUInt32LE(cdOffset + 42);
+            const name = data.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString("utf8");
+            cdOffset += 46 + nameLen + extraLen + commentLen;
+            if (!name.toLowerCase().endsWith(".raw")) continue;
+            if (rawEntry !== undefined) return false;
+            rawEntry = { method, compSize, localOffset };
+        }
+        if (rawEntry === undefined || rawEntry.localOffset + 30 > data.length) return false;
+        if (data.readUInt32LE(rawEntry.localOffset) !== 0x04034B50) return false;
+        const localNameLen = data.readUInt16LE(rawEntry.localOffset + 26);
+        const localExtraLen = data.readUInt16LE(rawEntry.localOffset + 28);
+        const payloadStart = rawEntry.localOffset + 30 + localNameLen + localExtraLen;
+        if (payloadStart + rawEntry.compSize > data.length) return false;
+        const payload = data.subarray(payloadStart, payloadStart + rawEntry.compSize);
+        let prefix: Buffer;
+        if (rawEntry.method === 0) {
+            prefix = payload.subarray(0, 10);
+        } else if (rawEntry.method === 8) {
+            prefix = inflateRawSync(payload.subarray(0, 512), { finishFlush: zlibConstants.Z_SYNC_FLUSH }).subarray(0, 10);
+        } else {
+            return false;
+        }
+        return prefix.length === 10 && prefix.toString("ascii") === "HELIOS raw";
+    } catch {
+        return false;
+    }
+}
+
+/** Whether a Sol-20 launch's first disk is a Helios II image (`HELIOS raw`, directly or inside a `.zip`). */
 export function startsWithHeliosDisk(configuration: Record<string, unknown>): boolean {
     const isSol20 = configuration.machine === "sol"
         && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
     if (!isSol20 || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
-    if (typeof first !== "string" || !plainName(first).toLowerCase().endsWith(".raw")) return false;
-    return hasHeliosSignature(first) === true;
+    if (typeof first !== "string") return false;
+    if (plainName(first).toLowerCase().endsWith(".raw")) return hasHeliosSignature(first) === true;
+    if (first.toLowerCase().endsWith(".zip")) return isZippedHeliosRaw(first);
+    return false;
 }
 
 /**
  * The disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: Helios II when the
- * first disk is a `.raw` image with the `HELIOS raw` signature; MDS-A-D when any disk image is 179,200 bytes
- * (single-sided double density) or more than three drives are listed; undefined when a disk's format or density cannot
- * be read here (such as a `.zip` or `.raw` whose signature cannot be checked); otherwise MDS-A when any disk is
- * present.
+ * first disk is a `.raw` image (or `.zip` containing one `.raw` entry) with the `HELIOS raw` signature; MDS-A-D when
+ * any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; undefined when a
+ * disk's format or density cannot be read here (such as a `.zip` or `.raw` whose signature cannot be checked);
+ * otherwise MDS-A when any disk is present.
  */
 export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | typeof heliosController | undefined {
     if (configuration.machine !== "sol"
@@ -3882,6 +3940,9 @@ export function solDiskControllerFor(configuration: Record<string, unknown>): ty
         const signature = hasHeliosSignature(first);
         if (signature === true) return heliosController;
         return undefined;
+    }
+    if (typeof first === "string" && first.toLowerCase().endsWith(".zip") && isZippedHeliosRaw(first)) {
+        return heliosController;
     }
     if (configuration.disks.length > 3) return northStarDoubleDensityController;
     let hasZip = false;

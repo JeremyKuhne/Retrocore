@@ -46,6 +46,21 @@ public sealed class HeliosDiskCodec : IImageCodec
     // Precomputed uppercase 2-hex-digit + space ASCII bytes for fast, allocation-free raw encoding.
     private static readonly byte[] s_hexBytes = BuildHexTable();
 
+    private readonly bool _reconstructedFromFlux;
+
+    /// <summary>
+    ///  Creates a lossless <see cref="HeliosDiskCodec"/> for newly formatted Helios II diskettes.
+    /// </summary>
+    public HeliosDiskCodec()
+        : this(reconstructedFromFlux: false)
+    {
+    }
+
+    private HeliosDiskCodec(bool reconstructedFromFlux)
+    {
+        _reconstructedFromFlux = reconstructedFromFlux;
+    }
+
     /// <inheritdoc/>
     public string Format => Name;
 
@@ -114,7 +129,7 @@ public sealed class HeliosDiskCodec : IImageCodec
             throw new InvalidDataException("The image does not begin with a 'HELIOS raw' header.");
         }
 
-        return (ParseRaw(raw), new());
+        return (ParseRaw(raw), new(reconstructedFromFlux: true));
     }
 
     /// <inheritdoc/>
@@ -128,7 +143,11 @@ public sealed class HeliosDiskCodec : IImageCodec
                 nameof(snapshot));
         }
 
-        return new(snapshot.Image.ToArray(), []);
+        IReadOnlyList<string> losses = _reconstructedFromFlux
+            ? ["re-encoding as canonical HELIOS raw pulses discards original flux timing and any undecoded regions"]
+            : [];
+
+        return new(snapshot.Image.ToArray(), losses);
     }
 
     /// <summary>
@@ -254,6 +273,8 @@ public sealed class HeliosDiskCodec : IImageCodec
 
         HeliosDisk disk = HeliosDisk.CreateEmpty(label);
         int currentTrack = -1;
+        int expectedPulses = -1;
+        int tracksSeen = 0;
         int[] indexOffsets = new int[HeliosDisk.SectorsPerTrack];
         bool[] hasIndex = new bool[HeliosDisk.SectorsPerTrack];
         List<byte> pulses = [];
@@ -275,10 +296,11 @@ public sealed class HeliosDiskCodec : IImageCodec
             {
                 if (currentTrack >= 0)
                 {
-                    DecodeTrack(disk, currentTrack, pulses, indexOffsets, hasIndex);
+                    ValidateAndDecodeTrack(disk, currentTrack, expectedPulses, pulses, indexOffsets, hasIndex);
                 }
 
-                currentTrack = ParseTrackNumber(line);
+                (currentTrack, expectedPulses) = ParseTrackHeader(line);
+                tracksSeen++;
                 Array.Clear(indexOffsets);
                 Array.Clear(hasIndex);
                 pulses.Clear();
@@ -287,32 +309,83 @@ public sealed class HeliosDiskCodec : IImageCodec
 
             if (line.StartsWith("INDEX ", StringComparison.Ordinal))
             {
+                if (currentTrack < 0)
+                {
+                    throw new InvalidDataException($"INDEX directive before TRACK: '{line}'.");
+                }
+
                 ParseIndexLine(line, indexOffsets, hasIndex);
                 continue;
+            }
+
+            if (currentTrack < 0)
+            {
+                throw new InvalidDataException($"Pulse data before TRACK: '{line}'.");
             }
 
             ParsePulseLine(line, pulses);
         }
 
+        if (tracksSeen == 0)
+        {
+            throw new InvalidDataException("The HELIOS raw image contains no TRACK records.");
+        }
+
         if (currentTrack >= 0)
         {
-            DecodeTrack(disk, currentTrack, pulses, indexOffsets, hasIndex);
+            ValidateAndDecodeTrack(disk, currentTrack, expectedPulses, pulses, indexOffsets, hasIndex);
         }
 
         disk.MarkSaved();
         return disk;
     }
 
-    private static int ParseTrackNumber(ReadOnlySpan<char> line)
+    private static void ValidateAndDecodeTrack(
+        HeliosDisk disk,
+        int track,
+        int expectedPulses,
+        List<byte> pulses,
+        int[] indexOffsets,
+        bool[] hasIndex)
+    {
+        if (pulses.Count != expectedPulses)
+        {
+            throw new InvalidDataException(
+                $"HELIOS raw track {track} declared {expectedPulses} pulses, but found {pulses.Count}.");
+        }
+
+        for (int sector = 0; sector < HeliosDisk.SectorsPerTrack; sector++)
+        {
+            if (!hasIndex[sector])
+            {
+                throw new InvalidDataException(
+                    $"HELIOS raw track {track} is missing INDEX {sector}.");
+            }
+
+            if (indexOffsets[sector] > pulses.Count)
+            {
+                throw new InvalidDataException(
+                    $"HELIOS raw track {track} INDEX {sector} offset {indexOffsets[sector]} exceeds pulse count {pulses.Count}.");
+            }
+        }
+
+        DecodeTrack(disk, track, pulses, indexOffsets, hasIndex);
+    }
+
+    private static (int Track, int ExpectedPulses) ParseTrackHeader(ReadOnlySpan<char> line)
     {
         Span<Range> ranges = stackalloc Range[4];
         int count = line.Split(ranges, ' ', StringSplitOptions.RemoveEmptyEntries);
-        if (count < 2 || !int.TryParse(line[ranges[1]], out int track) || (uint)track >= HeliosDisk.Tracks)
+        if (count < 3
+            || !int.TryParse(line[ranges[1]], out int track)
+            || !int.TryParse(line[ranges[2]], out int expectedPulses)
+            || (uint)track >= HeliosDisk.Tracks
+            || expectedPulses < 0)
         {
             throw new InvalidDataException($"Invalid TRACK directive: '{line}'.");
         }
 
-        return track;
+        return (track, expectedPulses);
     }
 
     private static void ParseIndexLine(ReadOnlySpan<char> line, int[] indexOffsets, bool[] hasIndex)

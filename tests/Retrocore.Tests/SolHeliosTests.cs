@@ -128,6 +128,47 @@ public sealed partial class SolHeliosTests
         writeBlocked.Should().Throw<InvalidOperationException>();
         Action eraseBlocked = () => disk.EraseTrack(0);
         eraseBlocked.Should().Throw<InvalidOperationException>();
+
+        // Malformed or truncated HELIOS raw images are rejected instead of loading as blank disks.
+        Action headerOnly = () => HeliosDisk.Load("HELIOS raw\n"u8.ToArray());
+        headerOnly.Should().Throw<InvalidDataException>();
+
+        Action truncatedTrack = () => HeliosDisk.Load("HELIOS raw\nTRACK 0 0 100\n10 20 30\n"u8.ToArray());
+        truncatedTrack.Should().Throw<InvalidDataException>();
+
+        Action missingIndex = () => HeliosDisk.Load("HELIOS raw\nTRACK 0 0 3\n10 20 30\n"u8.ToArray());
+        missingIndex.Should().Throw<InvalidDataException>();
+    }
+
+    /// <summary>
+    ///  Changing the selected unit cancels any in-flight or pending transfer, latches <c>ABORT</c>, and restores
+    ///  <c>SREADY</c> once the newly selected drive is ready.
+    /// </summary>
+    [TestMethod]
+    public void UnitChangeCancelsPendingTransfer()
+    {
+        SolMachine machine = CreateSol20WithHelios(out HeliosController controller, out _);
+        controller.Drives[1].Insert(HeliosDisk.FormatBlank("UNIT 1"), "unit1.raw");
+
+        // Load head on unit 0 and wait for settle so SREADY is high.
+        controller.WritePort(HeliosController.DriveCommandPort, 0xDF);
+        _ = controller.ReadPort(HeliosController.StatusPort);
+        AdvanceMachine(machine, SolTiming.ClockHertz * 60 / 1000);
+        (controller.PeekPort(HeliosController.StatusPort) & 0x02).Should().Be(0x02);
+
+        // Arm a READ HEADER transfer -> SREADY drops while waiting for the next RSECT.
+        controller.WritePort(HeliosController.LengthLowPort, 13);
+        controller.WritePort(HeliosController.LengthHighPort, 0);
+        controller.WritePort(HeliosController.AddressLowPort, 0x00);
+        controller.WritePort(HeliosController.AddressHighPort, 0x01);
+        controller.WritePort(HeliosController.TransferCommandPort, 0xF7);
+        (controller.PeekPort(HeliosController.StatusPort) & 0x02).Should().Be(0x00);
+
+        // Switch to unit 1 -> cancels the pending transfer, latches ABORT, and restores SREADY.
+        controller.WritePort(HeliosController.DriveCommandPort, 0x7F); // -SEL_DISK1=0 (unit 1)
+        byte status = controller.PeekPort(HeliosController.StatusPort);
+        (status & 0x04).Should().Be(0x04, "changing units while a transfer is pending must latch ABORT");
+        (status & 0x02).Should().Be(0x02, "canceling the pending transfer must restore SREADY");
     }
 
     /// <summary>
@@ -393,15 +434,27 @@ public sealed partial class SolHeliosTests
         disk.WriteData(0, 0, [0x42, 0x43]);
         disk.IsDirty.Should().BeTrue();
 
-        // Save via retro/media writes the updated HELIOS raw image back to disk.
-        JsonObject saved = target.Requests["retro/media"](new JsonObject
+        // Saving a reconstructed HELIOS raw image reports flux-timing losses until acceptLosses is confirmed.
+        JsonObject lossPrompt = target.Requests["retro/media"](new JsonObject
         {
             ["action"] = "save",
             ["device"] = "helios0"
         });
 
+        lossPrompt["outcome"]?.GetValue<string>().Should().Be("losses");
+        lossPrompt["losses"]?.AsArray().Should().NotBeEmpty();
+        disk.IsDirty.Should().BeTrue();
+
+        // Confirming acceptLosses writes the updated HELIOS raw image back to disk.
+        JsonObject saved = target.Requests["retro/media"](new JsonObject
+        {
+            ["action"] = "save",
+            ["device"] = "helios0",
+            ["acceptLosses"] = true
+        });
+
         saved["outcome"]?.GetValue<string>().Should().Be("saved");
-        disk.IsDirty.Should().BeFalse();
+        disk.IsDirty.Should().BeTrue("a lossy save leaves the disk changed against the file written");
         HeliosDisk.Load(File.ReadAllBytes(rawPath)).Slot(0, 0).Data.Should().Equal([0x42, 0x43]);
 
         // Write-protect and eject via retro/media.
@@ -416,7 +469,8 @@ public sealed partial class SolHeliosTests
         target.Requests["retro/media"](new JsonObject
         {
             ["action"] = "eject",
-            ["device"] = "helios0"
+            ["device"] = "helios0",
+            ["discard"] = true
         });
 
         drive.Disk.Should().BeNull();

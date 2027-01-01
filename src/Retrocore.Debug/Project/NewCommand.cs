@@ -168,7 +168,7 @@ internal static class NewCommand
             bool usersMedia = targets.Any(target => TargetEnvironment.Find(target.Environment.Name)?.NeedsUsersMedia == true);
             output.WriteLine($"  dotnet retrocore build --all{(usersMedia ? " --allow-missing-media" : "")}{(relativeProject == "." ? "" : $" --project {relativeProject}")}");
             output.WriteLine("retrocore is on no public feed yet: the restore needs a source holding");
-            output.WriteLine($"retrocore.{ProjectScaffold.ToolVersion}.nupkg. In a clone of Retrocore,");
+            output.WriteLine($"{ProjectScaffold.PackageName}.{ProjectScaffold.ToolVersion}.nupkg. In a clone of Retrocore,");
             output.WriteLine("tools/Publish-LocalFeed.ps1 -Update <this repository> packs the tool into a folder feed,");
             output.WriteLine("adds it as a NuGet source and pins the version it packed here. Or use");
             output.WriteLine("dotnet tool restore --add-source <folder>, from a folder holding that version: a preview");

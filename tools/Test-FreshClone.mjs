@@ -7,7 +7,7 @@
 // plays its transcript on every target with `dotnet retrocore test`. Two repositories are checked, each committed to
 // Git and cloned before it builds: one `retrocore new` makes, and the adventure sample as it would stand in its own
 // repository (the files Git tracks or would, not those it ignores). The tool comes from a local pack, as it is
-// published nowhere yet: a nuget.config above the clones maps retrocore to that folder alone, and every other package,
+// published nowhere yet: a nuget.config above the clones maps its package to that folder alone, and every other one,
 // such as the runtime packs `dotnet run` restores for the sample's C# step, to nuget.org. The run has a NuGet packages
 // folder and a .NET CLI home of its own, so no copy restored before stands in for the one packed here. Each target must
 // write its files, and the build must leave the clone's working tree clean, its output ignored.
@@ -94,9 +94,9 @@ try {
         run("dotnet", ["pack", join(root, "src", "Retrocore.Debug", "Retrocore.Debug.csproj"), "-c", "Release", "--no-build", "-o", feed], root);
     }
 
-    const packages = readdirSync(feed).filter(file => /^retrocore\..+\.nupkg$/.test(file));
+    const packages = readdirSync(feed).filter(file => /^KlutzyNinja\.Retrocore\..+\.nupkg$/.test(file));
     assert.equal(packages.length, 1, `${feed} holds one retrocore package: ${packages.join(", ")}`);
-    const version = packages[0].slice("retrocore.".length, -".nupkg".length);
+    const version = packages[0].slice("KlutzyNinja.Retrocore.".length, -".nupkg".length);
     writeFileSync(join(work, "nuget.config"), `<configuration>
   <packageSources>
     <clear />
@@ -105,7 +105,7 @@ try {
   </packageSources>
   <packageSourceMapping>
     <packageSource key="retrocore">
-      <package pattern="retrocore" />
+      <package pattern="KlutzyNinja.Retrocore" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />
@@ -116,12 +116,12 @@ try {
 
     // retrocore new, run by the packed tool installed on its own, makes the first repository.
     const tool = join(work, "tool");
-    run("dotnet", ["tool", "install", "retrocore", "--version", version, "--tool-path", tool], work);
+    run("dotnet", ["tool", "install", "KlutzyNinja.Retrocore", "--version", version, "--tool-path", tool], work);
     const retrocore = join(tool, process.platform === "win32" ? "retrocore.exe" : "retrocore");
     assert.equal(run(retrocore, ["--version"], work).trim().split(" ")[0], version, "the tool's --version is its package's");
     const starter = join(work, "origin", "starter");
     run(retrocore, ["new", "6502", "starter", "--output", starter], work);
-    const pinned = JSON.parse(readFileSync(join(starter, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
+    const pinned = JSON.parse(readFileSync(join(starter, ".config", "dotnet-tools.json"), "utf8")).tools["klutzyninja.retrocore"].version;
     assert.equal(pinned, version, "retrocore new pins the tool's own version");
     // Its workflow plays its transcript on every target too: the greeting shows on each machine.
     build(cloned(starter, "starter"), "retrocore new's project", (clone, targets) => {
@@ -139,7 +139,7 @@ try {
         cpSync(join(root, file), target);
     }
 
-    const sample = JSON.parse(readFileSync(join(adventure, ".config", "dotnet-tools.json"), "utf8")).tools.retrocore.version;
+    const sample = JSON.parse(readFileSync(join(adventure, ".config", "dotnet-tools.json"), "utf8")).tools["klutzyninja.retrocore"].version;
     assert.equal(sample, version, "the sample pins the version this repository builds");
     // Its step built the packer from the clone alone; the packer's reference engine plays Pirate Adventure's win, one of
     // the transcripts its workflow plays. Its openings play under emulation too, apple2-prodos skipped without ProDOS.

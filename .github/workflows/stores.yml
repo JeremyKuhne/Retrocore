@@ -63,8 +63,8 @@ jobs:
             exit 1
           fi
           version="${tag#v}"
-          gh release download "$tag" --dir packages --pattern "retrocore.$version.nupkg" --pattern "retrocore-$version.vsix"
-          test -f "packages/retrocore.$version.nupkg"
+          gh release download "$tag" --dir packages --pattern "KlutzyNinja.Retrocore.$version.nupkg" --pattern "retrocore-$version.vsix"
+          test -f "packages/KlutzyNinja.Retrocore.$version.nupkg"
           # The Marketplace goes by the version in the extension, not by its file's name.
           found="$(unzip -p "packages/retrocore-$version.vsix" extension/package.json | jq -r .version)"
           if [ "$found" != "$version" ]; then
@@ -126,7 +126,7 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: >
-          dotnet nuget push "packages/retrocore.$VERSION.nupkg"
+          dotnet nuget push "packages/KlutzyNinja.Retrocore.$VERSION.nupkg"
           --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
 
   marketplace:
@@ -161,12 +161,12 @@ jobs:
       # NuGet.org checks a package before anyone can restore it, which takes some minutes.
       - name: Wait for the tool on NuGet.org
         run: |
-          address="https://api.nuget.org/v3-flatcontainer/retrocore/$VERSION/retrocore.$VERSION.nupkg"
+          address="https://api.nuget.org/v3-flatcontainer/klutzyninja.retrocore/$VERSION/klutzyninja.retrocore.$VERSION.nupkg"
           for (( attempt = 0; attempt < 80; attempt++ )); do
             if curl -sfL -o /dev/null "$address"; then exit 0; fi
             sleep 30
           done
-          echo "::error::NuGet.org has no retrocore $VERSION, which the extension's projects pin. Send the tool first."
+          echo "::error::NuGet.org has no KlutzyNinja.Retrocore $VERSION, which the extension's projects pin. Send the tool first."
           exit 1
 
       - name: Install the Marketplace's tool

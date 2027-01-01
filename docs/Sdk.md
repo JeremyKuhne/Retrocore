@@ -32,7 +32,7 @@ On this page:
 
    ```text
    dotnet new tool-manifest
-   dotnet tool install retrocore
+   dotnet tool install KlutzyNinja.Retrocore
    dotnet retrocore new 6502 adventure --machines apple1,apple2,apple3,pet,bbc
    ```
 
@@ -50,9 +50,9 @@ On this page:
 4. **CI.** The workflow restores the tool, builds every target, plays the transcripts and keeps the disk and tape
    images.
 
-`retrocore` is a .NET tool that carries the SDK. A repository pins its version in `.config/dotnet-tools.json`, so
-everyone, CI included, builds with the same headers. The extension runs that pinned tool once it is restored, and until
-then its own host, with a warning and a Restore button when their versions differ.
+`retrocore` is a .NET tool, the package `KlutzyNinja.Retrocore`, that carries the SDK. A repository pins its version in
+`.config/dotnet-tools.json`, so everyone, CI included, builds with the same headers. The extension runs that pinned tool
+once it is restored, and until then its own host, with a warning and a Restore button when their versions differ.
 
 The tool is on no public feed yet. [`tools/Publish-LocalFeed.ps1`](../tools/Publish-LocalFeed.ps1) packs it into a feed
 on your own machine, and each push to main leaves a preview of the tool and the extension among the artifacts of

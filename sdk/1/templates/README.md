@@ -110,7 +110,7 @@ on) and `{{media}}` (the README's paragraph naming those targets, or nothing).
 | `retrocore.json`, `src/...`, `tests/...` | written | written in the folder; an error if any is there |
 | `README.md` | written | written beside the project unless one is there |
 | `.gitignore` | written | written beside the project, or given the lines it lacks |
-| `.config/dotnet-tools.json` | written, pinning the tool's own version | at the repository's root: written, or given `retrocore` unless it has an entry for it already, which is kept as it is |
+| `.config/dotnet-tools.json` | written, pinning the tool's own version | at the repository's root: written, or given `klutzyninja.retrocore` unless it has an entry for it already, which is kept as it is |
 | `.vscode/extensions.json` | written, recommending `retrocore.retrocore` | at the root: written, or given the recommendation |
 | `.github/workflows/build.yml` | written | at the root: `build.yml` for a project at the root when the repository has none, otherwise `retrocore-<name>.yml` at the root and `retrocore-<folder>.yml` below it (the project's folder, `/` as `-`); never replaced |
 | the root's `retrocore.json` | | a root file that lists `projects` is given the new folder |

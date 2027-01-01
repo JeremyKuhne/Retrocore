@@ -4,7 +4,8 @@
     <TargetFrameworks />
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
-    <!-- The host is also the .NET tool retrocore (dotnet pack), whose command is `retrocore build` and the rest. Its
+    <!-- The host is also the .NET tool retrocore (dotnet pack), a package under its owner's reserved prefix on
+         NuGet.org, whose command is `retrocore build` and the rest. Its
          Sdk/ and Schemas/ folders go in the package as they go beside the host. It is not published anywhere yet, so
          it installs from the folder dotnet pack wrote, as CI's tool step does. A native (RetrocoreAot) build is not a
          tool. -->
@@ -12,7 +13,7 @@
     <IsPackable Condition="'$(RetrocoreAot)' != 'true'">true</IsPackable>
     <PackAsTool Condition="'$(RetrocoreAot)' != 'true'">true</PackAsTool>
     <ToolCommandName>retrocore</ToolCommandName>
-    <PackageId>retrocore</PackageId>
+    <PackageId>KlutzyNinja.Retrocore</PackageId>
     <!-- The tool's version, which retrocore new pins, and which its version option prints with the commit after it: the
          number in the VERSION file, which the extension and Desktop have too, and a suffix. A pack can give its own
          suffix (-p:VersionSuffix=local.N) or, as preview.yml does, the whole version (-p:Version=). -->

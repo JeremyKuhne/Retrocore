@@ -2,7 +2,7 @@
   "version": 1,
   "isRoot": true,
   "tools": {
-    "retrocore": {
+    "klutzyninja.retrocore": {
       "version": "0.1.0-dev",
       "commands": [
         "retrocore"

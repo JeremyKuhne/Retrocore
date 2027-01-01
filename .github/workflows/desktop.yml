@@ -393,7 +393,7 @@ jobs:
           - **Linux**, with glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 40): make RetrocoreDesktop.AppImage executable and run it.
           - **macOS** 14 or later: open RetrocoreDesktop-osx-Setup.pkg. When macOS says that it was not opened, choose Open Anyway in System Settings, Privacy & Security, if you trust it.
 
-          retrocore-$VERSION.vsix is the VS Code extension, and retrocore.$VERSION.nupkg the command line, a .NET tool. Both need .NET 11. The other files are what copies update from.
+          retrocore-$VERSION.vsix is the VS Code extension, and KlutzyNinja.Retrocore.$VERSION.nupkg the command line, a .NET tool. Both need .NET 11. The other files are what copies update from.
 
           Settings, Launchers adds it to ES-DE. For LaunchBox 14 or later, close LaunchBox, copy the Windows zip's LaunchBox\\Retrocore folder into LaunchBox's Plugins folder, start LaunchBox, and choose Tools, Set Up Retrocore. [The guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/docs/Desktop.md#games-started-from-a-launcher) has the rest.
 

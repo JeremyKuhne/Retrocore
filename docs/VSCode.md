@@ -393,7 +393,7 @@ name and a folder, and it runs `retrocore new` from the same templates as the co
 line, then offers to open the folder. The project pins the `retrocore` tool at the
 version of the host that made it.
 
-**The repository's pinned tool.** When `.config/dotnet-tools.json` pins `retrocore` (for
+**The repository's pinned tool.** When `.config/dotnet-tools.json` pins `KlutzyNinja.Retrocore` (for
 the first workspace folder whose repository pins it), the extension runs that tool, as
 language server and debugger, once `dotnet tool restore` has restored it into the NuGet
 packages folder (`NUGET_PACKAGES`, or `~/.nuget/packages`) and it runs as the version

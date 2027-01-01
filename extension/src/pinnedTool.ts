@@ -13,8 +13,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-/** The tool's package id and command, as the manifest names it. */
-export const toolName = "retrocore";
+/** The tool's command, which also names it to the user. */
+const toolName = "retrocore";
+
+/** The tool's package id, in lowercase as the packages folder has it. */
+const packageId = "klutzyninja.retrocore";
 
 const hostName = "Retrocore.Debug.dll";
 
@@ -52,7 +55,7 @@ export function findPin(folder: string): ToolPin | undefined {
             if (typeof json !== "object" || json === null) return undefined;
             const record = json as { isRoot?: unknown; tools?: Record<string, { version?: unknown } | undefined> };
             const tools = typeof record.tools === "object" && record.tools !== null ? record.tools : {};
-            const entry = Object.entries(tools).find(([name]) => name.toLowerCase() === toolName)?.[1];
+            const entry = Object.entries(tools).find(([name]) => name.toLowerCase() === packageId)?.[1];
             const version = entry?.version;
             if (typeof version === "string" && version !== "") return { manifest, folder: directory, version };
             if (record.isRoot === true) return undefined;
@@ -70,11 +73,12 @@ export function packagesFolder(environment: NodeJS.ProcessEnv = process.env): st
 }
 
 /**
- * The host a restored pinned tool runs, in the NuGet packages folder: `retrocore/<version>/tools/<framework>/any/`,
- * the newest framework first. Undefined when that version is not restored.
+ * The host a restored pinned tool runs, in the NuGet packages folder:
+ * `klutzyninja.retrocore/<version>/tools/<framework>/any/`, the newest framework first. Undefined when that version is
+ * not restored.
  */
 export function restoredHost(version: string, packages: string = packagesFolder()): string | undefined {
-    const tools = path.join(packages, toolName, version.toLowerCase(), "tools");
+    const tools = path.join(packages, packageId, version.toLowerCase(), "tools");
     if (!fs.existsSync(tools)) return undefined;
     const frameworks = fs.readdirSync(tools).sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
     for (const framework of frameworks) {

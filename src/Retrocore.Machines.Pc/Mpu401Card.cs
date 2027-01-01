@@ -17,7 +17,8 @@ namespace Retrocore.Machines.Pc;
 ///   was found: these are the ones that PC software expects unless told otherwise.
 ///  </para>
 ///  <para>
-///   What MIDI OUT sends goes to <see cref="Device"/>, whose file the host names.
+///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. At other times
+///   it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
 ///  </para>
 /// </remarks>
 public sealed class Mpu401Card : IPcCard
@@ -50,7 +51,7 @@ public sealed class Mpu401Card : IPcCard
                 Operations = MediaOperations.Record | MediaOperations.Eject
             });
 
-        Unit = new(clock) { Transmitted = Device.Send };
+        Unit = new(clock) { Transmitted = Record };
     }
 
     /// <summary>
@@ -62,6 +63,16 @@ public sealed class Mpu401Card : IPcCard
     ///  Gets MIDI OUT's output, which the host sends to a file.
     /// </summary>
     public OutputDevice Device { get; }
+
+    /// <summary>
+    ///  Gets or sets what to do after a reset, which ends what the unit was sending in the middle.
+    /// </summary>
+    public Action? WasReset { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what to do when the computer gives the unit a command, which a program does before it plays.
+    /// </summary>
+    public Action? WasCommanded { get; set; }
 
     /// <inheritdoc/>
     public bool IsReady => true;
@@ -98,7 +109,16 @@ public sealed class Mpu401Card : IPcCard
     public void WritePort(int port, byte value)
     {
         if ((port & 1) == 0) { Unit.WriteData(value); }
-        else { Unit.WriteCommand(value); }
+        else
+        {
+            Unit.WriteCommand(value);
+            WasCommanded?.Invoke();
+        }
+    }
+
+    private void Record(byte value)
+    {
+        if (Device.Media is not null || Device.Watched) { Device.Send(value); }
     }
 
     /// <inheritdoc/>
@@ -111,5 +131,9 @@ public sealed class Mpu401Card : IPcCard
     public void Advance(int ticks) => Unit.Advance(ticks);
 
     /// <inheritdoc/>
-    public void Reset() => Unit.Reset();
+    public void Reset()
+    {
+        Unit.Reset();
+        WasReset?.Invoke();
+    }
 }

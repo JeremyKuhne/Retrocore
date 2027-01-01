@@ -47,6 +47,7 @@ cards' sources are those in the `Pc` folder beside it, or else the SDK's.
 | `sound` | `speaker` (the default) or `off` |
 | `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
 | `midiCard` | `none` (the default) or `mpu401`, [Roland's MIDI interface](Mpu401.md) |
+| `midiOut` | `none` (the default), `auto` or a part of a name: [the computer's MIDI device](Mpu401.md#launching) that the MIDI card plays on |
 | `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber`. With a VGA it has no `composite` or `tv`, and no `color` with its monochrome monitor |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 9 seconds, or 0 with no program. With the hard disk card it is 16, or 38 without a disk 0. A VGA adds 1.6 |

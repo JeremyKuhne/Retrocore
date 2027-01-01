@@ -2174,7 +2174,7 @@ export const machines: readonly Machine[] = [
     {
         id: "apple2-iiplus",
         label: "Apple II Plus",
-        detail: "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
+        detail: "6502, Applesoft and the Autostart Monitor, 48 KB and a language card",
         configuration: { machine: "apple2", model: "iiplus" },
         diskFormats: appleDisks,
         diskOption: "diskImage",

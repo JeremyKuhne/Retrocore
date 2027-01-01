@@ -8,7 +8,7 @@ below are **ideas, not agreed**:
 - **Better starter configurations and snippets**, generated from the machine catalog
   ([machines.ts](../../extension/src/machines.ts)): one per machine, without this repository's paths, so a new
   `launch.json` is useful. Today's `initialConfigurations` point at `${workspaceFolder}\artifacts\...`.
-- **Choosing the machine from the file being debugged**: a Z80 source to the Model I, an AppleSoft or Integer BASIC file
+- **Choosing the machine from the file being debugged**: a Z80 source to the Model I, an Applesoft or Integer BASIC file
   to a matching Apple II, a quick pick when it cannot tell.
 - **A machine setup panel**: a webview form for the whole machine, sharing the catalog and the start flow
   ([startFlow.ts](../../extension/src/startFlow.ts)).

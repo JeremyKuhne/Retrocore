@@ -171,7 +171,7 @@ internal static partial class DosDiskBuilder
     {
         BasicParseResult parsed = BasicProgram.Parse(text, BasicDialect.AppleSoft, path);
         BasicProgram program = parsed.Program
-            ?? throw new InvalidDataException($"{path}: the AppleSoft listing has errors.");
+            ?? throw new InvalidDataException($"{path}: the Applesoft listing has errors.");
 
         return program.ToImage(AppleSoftStart);
     }

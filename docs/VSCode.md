@@ -43,10 +43,10 @@ not fail. Other diagnostics in the header still appear; files it includes are
 checked in their own assembly context. An assembly that includes the header uses
 its own defines.
 
-MACRO-10 sources, including the retained AppleSoft source (`m6502.asm` and
+MACRO-10 sources, including the retained Applesoft source (`m6502.asm` and
 its `applesoft.mac` overlay), can use **MACRO-10 Assembly** (`retrocore-macro10`)
 instead: it is the same assembly language, highlighting and language server,
-with its own red `MAC` file icon. AppleSoft and PET BASIC default to native,
+with its own red `MAC` file icon. Applesoft and PET BASIC default to native,
 documented listings; set `basicSource` to `macro10` in an Apple II or PET launch to
 build and debug with the MACRO-10 source. The BASIC
 languages show a green `BAS` icon. Language icons appear only where your file
@@ -869,16 +869,16 @@ controls (`TITLE`, `SUBTTL`, `PAGE`, `SALL`, `XLIST`, `LIST`, `.XCREF`, `.CREF`,
 
 The optional `Macro10FrontendTests` build `m6502.asm` from the dependency cache
 for KIM-1 and Apple and compare them with the original KIM BASIC 1.1 and
-AppleSoft I binaries from mist64/msbasic. The published source is a later
+Applesoft I binaries from mist64/msbasic. The published source is a later
 revision than either release (its change log adds `GO TO`, the space check in
-reserved words and several fixes, and AppleSoft I has Apple's own statements),
+reserved words and several fixes, and Applesoft I has Apple's own statements),
 so no byte-exact build exists; built with each release's configuration (RAM,
 long errors), the zero-page layout matches and 78% of KIM BASIC and 67% of
-AppleSoft I appear in runs of eight bytes or more, and every remaining difference
+Applesoft I appear in runs of eight bytes or more, and every remaining difference
 examined is a source revision. The OSI and STM configurations of the published
 source use symbols it never defines, as MACRO-10 would also report.
 
-#### Overlays and AppleSoft II
+#### Overlays and Applesoft II
 
 A MACRO-10 file can be an overlay: a list of edits to a pinned base file, so a
 derived program ships only its changes and unchanged lines still debug in the
@@ -904,7 +904,7 @@ Line numbers are the base's, one-based. The base is found through the
 Every dialect sees them, and MACRO-10 `IFDEF` does too, so a source can default a
 switch with `IFNDEF NAME,<NAME==1>` that a build overrides.
 
-The SDK's default AppleSoft II (`src/Retrocore.Machines.Apple2/Roms/AppleSoft`) is a
+The SDK's default Applesoft II (`src/Retrocore.Machines.Apple2/Roms/AppleSoft`) is a
 fully documented, modular listing in Retrocore's native assembly. It assembles
 byte-identically to the IIe ROM at $D000-$F7FF for both models: `ENHNCD` is 1 for the
 Enhanced IIe (the default) and 0 for the original, `APPLE2GS` as 1 too gives the
@@ -1017,18 +1017,18 @@ every machine shares: `roms` is `auto` (the default), `sdk` or `dumps`; `romDire
 or `RETROCORE_IIPLUS_ROMS` or `RETROCORE_II_ROMS`, names a folder of 2716 chips that
 must hold them; without either, the debug host looks in the cache's
 `apple2-roms\APPLE II+` or `apple2-roms\APPLE II` and, under `auto`, uses the SDK's
-build when the model's whole set is not there. The II Plus's are its five AppleSoft chips (341-0011 to 341-0015), the
+build when the model's whole set is not there. The II Plus's are its five Applesoft chips (341-0011 to 341-0015), the
 Autostart Monitor (341-0020) and the 7341-0036 character generator; the II's are its
 three Integer BASIC chips (341-0001 to 341-0003) and its original Monitor (341-0004),
 with the character generator and Autostart Monitor taken from an `APPLE II+` folder
 beside them when they are not there.
 
 - **IIc:** a IIe with a disk drive, serial ports and a mouse in place of slots, with
-  [each of its four ROMs](Apple2.md#the-apple-iic). AppleSoft debugs on its BASIC thread.
+  [each of its four ROMs](Apple2.md#the-apple-iic). Applesoft debugs on its BASIC thread.
 - **IIc Plus:** a IIc with a 3.5-inch drive and a 65C02 that runs at 4 MHz from a cache
   ([guide](Apple2.md#the-apple-iic-plus)).
-- **II Plus:** AppleSoft and the Autostart Monitor. Its AppleSoft is the original IIe's but
-  for its last byte, so AppleSoft debugs on its BASIC thread and the SDK's AppleSoft and
+- **II Plus:** Applesoft and the Autostart Monitor. Its Applesoft is the original IIe's but
+  for its last byte, so Applesoft debugs on its BASIC thread and the SDK's Applesoft and
   Monitor sources apply.
 - **Memory:** `ramKilobytes` gives the II or II Plus 16, 32 or 48 KB (the default) on the board.
 - **II:** Integer BASIC and, as `monitor` says, the `original` Monitor (the default),
@@ -1040,7 +1040,7 @@ beside them when they are not there.
   into it shows the source.
 - **Slot 0** (`slot0`): the II Plus has a `languageCard` (16 KB of RAM at $D000-$FFFF)
   unless it says `empty`; the II has nothing unless it says so. A `firmwareCard` holds
-  the other model's BASIC and Monitor in ROM, AppleSoft on a II and Integer BASIC on a II
+  the other model's BASIC and Monitor in ROM, Applesoft on a II and Integer BASIC on a II
   Plus, from `firmwareCardRoms` or the other model's dumps; $C080 selects it and $C081
   the board's ROM, as DOS 3.3's FP and INT do. Without the other model's dumps, the card
   holds the SDK's build of them. The Machine view's **Add Card** puts either card in.
@@ -1049,7 +1049,7 @@ On a II running Integer BASIC, or a II Plus with its Integer BASIC firmware card
 `basic` launch takes an Integer BASIC file (named `.integer.bas`, or with
 `REM retrocore integer` as its first line): it is tokenized exactly as Integer BASIC's
 ROM would, a line its grammar refuses fails the launch with its message, and the program
-goes into memory and runs on the BASIC thread, as AppleSoft does. The thread follows
+goes into memory and runs on the BASIC thread, as Applesoft does. The thread follows
 whichever BASIC is in memory, so Integer BASIC that DOS 3.3's INT loads into a language
 card debugs the same way.
 
@@ -1082,7 +1082,7 @@ SDK ROM sources shipped with the debugger are assembled at launch, each for the
 launched model. Today they are:
 
 - the Retrocore Block Controller's firmware (slot 7);
-- AppleSoft II;
+- Applesoft II;
 - the Monitor;
 - the internal $C100-$CFFF firmware;
 - the Disk II's 16- and 13-sector boot ROMs, in slot six;
@@ -1099,7 +1099,7 @@ line; step into moves one macro level inward without running anything, step over
 runs the whole invocation, and step out leaves it. The call stack shows a frame
 per macro level, named by its invocation, and a breakpoint on a macro body line
 stops in every expansion. A module can treat single-statement macros as their
-call line, as AppleSoft does, since MACRO-10 sources define instructions as macros.
+call line, as Applesoft does, since MACRO-10 sources define instructions as macros.
 
 While debugging, the gutter shows the CPU cycles of each source line's latest
 run. Consecutive instructions on one line, such as a macro's, add up.
@@ -2112,7 +2112,7 @@ protocol.
 ## BASIC programs
 
 **Retrocore: Open BASIC Program** opens the BASIC program in the running machine as
-text: AppleSoft on the Apple II Plus, IIe, IIc, IIc Plus and IIgs, Integer BASIC on the II, Level II on the
+text: Applesoft on the Apple II Plus, IIe, IIc, IIc Plus and IIgs, Integer BASIC on the II, Level II on the
 Model I, Level I on the Model I and the Model III with `rom` `level1`, Color BASIC on the Color Computer 1, 2 and 3, with
 Extended and Disk Extended Color BASIC's words when their ROMs are fitted and Super Extended Color BASIC's on the CoCo 3,
 the Dragon's BASIC on the Dragons, with DragonDOS's words when a disk controller is fitted,
@@ -2137,10 +2137,10 @@ Command Palette:
 - **Import** and **Export** are in the editor's title bar. They cover text listings
   (`.bas`), tokenized programs as BASIC stores them, and CSAVE tapes (`.cas`) for Level
   II and Level I. A Level I tape that loads memory other than a program from `$4200`, as
-  a machine-code program that starts itself does, is refused. An exported AppleSoft program is named in CiderPress2's form, such as
+  a machine-code program that starts itself does, is refused. An exported Applesoft program is named in CiderPress2's form, such as
   `PROGRAM#fc0801`. Both also take a file on a disk image: **Import** lists the
   programs in the machine's BASIC on any disk image that `retrocore media view` can
-  list them from, and **Export** writes AppleSoft and Integer BASIC programs to DOS
+  list them from, and **Export** writes Applesoft and Integer BASIC programs to DOS
   3.3, DOS 3.2 and ProDOS images, and Business BASIC's to SOS and ProDOS images. The
   image file changes at once, and the one it replaces is kept as its backup; a disk
   that is in a drive keeps what the machine has until you load it again.
@@ -2153,7 +2153,7 @@ character, `{$84}` for any byte, and `{{` for a brace.
 
 ### The BASIC thread
 
-A session running AppleSoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
+A session running Applesoft, Integer BASIC, Level II, Level I, Color BASIC, the Dragon's BASIC, BBC BASIC,
 Atari BASIC, SmartBASIC, Altair 4K, 8K, Extended or Disk BASIC, TI BASIC, TI Extended BASIC, MSX BASIC, Spectrum BASIC, ZX81 BASIC or Locomotive BASIC has a **BASIC** thread beside the CPU's.
 Its call stack is the statement running, then each GOSUB in progress, and each CALL of an Extended BASIC subprogram, at
 the statement that called it; it shows **BASIC: ready** at the prompt.
@@ -2184,7 +2184,7 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
   again, so it counts as handled. An
   error in a DATA item READ takes stops in the READ's line, though Level I reports it with no line.
 - **Variables:** a BASIC frame has **Variables**, **Arrays** (each expanding to its
-  elements), **Functions** (DEF FN, in AppleSoft
+  elements), **Functions** (DEF FN, in Applesoft
   and Business BASIC, and the TI BASICs' DEF), **Loops** (the FOR loops in
   progress) and **Program** (where the program, variables, arrays and strings are).
   Set Value takes a BASIC expression and writes it as BASIC stores it; a string goes
@@ -2255,7 +2255,7 @@ the statement that called it; it shows **BASIC: ready** at the prompt.
 
 `.applesoft.bas`, `.integer.bas`, `.apple1.bas`, `.business.bas`, `.level2.bas`, `.level1.bas`, `.colorbasic.bas`,
 `.dragonbasic.bas`, `.mbasic.bas`, `.model100.bas`, `.cbmbasic.bas`, `.bbcbasic.bas`, `.atari.bas`, `.smartbasic.bas`,
-`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.spectrum.bas`, `.zx81.bas`, `.locomotive.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are AppleSoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
+`.altair4k.bas`, `.altair8k.bas`, `.altairextended.bas`, `.altairdisk.bas`, `.msx.bas`, `.spectrum.bas`, `.zx81.bas`, `.locomotive.bas`, `.tibasic.bas` and `.tiextendedbasic.bas` (or `.tixb.bas`) files are Applesoft, Integer BASIC, Apple-1 BASIC, Business BASIC, Level II BASIC, Level I BASIC, Color BASIC, the Dragon's BASIC, MBASIC (BASIC-80 5.21, the
 Kaypros' CP/M BASIC), Model 100 BASIC, Commodore BASIC, BBC BASIC, Atari BASIC, SmartBASIC (the Coleco Adam's,
 which a launch loads from the Data Pack in `dataPack1`), Altair 4K, 8K and Extended BASIC (from the image in `program`), Altair Disk Extended BASIC (from the first of `disks`), MSX BASIC, Spectrum BASIC, ZX81 BASIC, Locomotive BASIC, TI BASIC and TI Extended BASIC, whose
 files bring the cartridge with them. Business BASIC, MBASIC, SmartBASIC and the TI BASICs take a reserved word only

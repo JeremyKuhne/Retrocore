@@ -116,7 +116,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     ///  Writes one file.
     /// </summary>
     /// <param name="title">
-    ///  What the file's ROM is, as <c>Apple II Plus's AppleSoft II</c>; its first line says so.
+    ///  What the file's ROM is, as <c>Apple II Plus's Applesoft II</c>; its first line says so.
     /// </param>
     /// <param name="result">The ROM's assembly.</param>
     /// <param name="origin">The ROM's first address.</param>
@@ -187,7 +187,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     ///  Gets a file's text after the lines that name its ROMs. ROMs with the same text can share a file.
     /// </summary>
     /// <param name="title">
-    ///  What the file's ROM is, as <c>Apple II Plus's AppleSoft II</c>; its first line says so.
+    ///  What the file's ROM is, as <c>Apple II Plus's Applesoft II</c>; its first line says so.
     /// </param>
     /// <param name="result">The ROM's assembly.</param>
     /// <param name="origin">The ROM's first address.</param>

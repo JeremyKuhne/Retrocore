@@ -1916,7 +1916,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 "model",
                 "Apple II Plus",
                 "6502",
-                "The launch's model: iiplus, with AppleSoft and the Autostart Monitor in ROM and an NMOS 6502."),
+                "The launch's model: iiplus, with Applesoft and the Autostart Monitor in ROM and an NMOS 6502."),
         new(
             "memory",
             "Main memory",
@@ -1967,7 +1967,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
 
         if (_machine.Bus.FirmwareCardInstalled)
         {
-            string basic = _model == Apple2Model.II ? "AppleSoft" : "Integer BASIC";
+            string basic = _model == Apple2Model.II ? "Applesoft" : "Integer BASIC";
             string state = _machine.Bus.FirmwareCardActive ? "on" : "off";
             return new(
                 "slot0",

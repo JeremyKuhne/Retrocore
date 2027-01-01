@@ -452,9 +452,9 @@ the map is the emulator's own decoding, not a second table. `MemoryMap.AllRam` i
 - In RAM, a store keeps its value's known bits for a load to read back. They do not go round a loop: a backward
   branch or jump drops them, as a loop may wait for an interrupt to change the byte. Calls forget memory.
 - In ROM, a byte the source assembles as data, as a `.byte` table, reads as itself, so `lda Table,x` with X known
-  to be 0 to 3 has the bits all four entries share. Code bytes do not: code may run elsewhere, as AppleSoft's
+  to be 0 to 3 has the bits all four entries share. Code bytes do not: code may run elsewhere, as Applesoft's
   character reader is copied to page zero and run there with its `lda $EA60` operand rewritten, and its `$EA60`
-  would otherwise read as AppleSoft's ROM. A store to ROM is not remembered.
+  would otherwise read as Applesoft's ROM. A store to ROM is not remembered.
 - A device, or nothing, gives back nothing known, and a store there is not remembered.
 
 The editor and the build have no map yet. `ContractAnalysisSdkTests.SdkSourcesReport`, which runs the check over the
@@ -463,7 +463,7 @@ larger SDK sources and prints what it finds, captures each module's map from its
 
 | Module | Machine | State |
 |---|---|---|
-| Monitor, AppleSoft, the IIc's and IIc Plus's ROMs | Apple IIe | After reset: RAM, I/O at `$C000-$C0FF`, the system ROM over the language card |
+| Monitor, Applesoft, the IIc's and IIc Plus's ROMs | Apple IIe | After reset: RAM, I/O at `$C000-$C0FF`, the system ROM over the language card |
 | IIe firmware | Apple IIe | With SETINTCXROM, so the internal ROM is at `$C100-$CFFF` |
 | BBC MOS, BASIC, DFS | Model B | After reset: RAM to `&7FFF`, paged ROM and the MOS, I/O at `&FC00-&FEFF` |
 | CoCo 3 BASIC, ROM | CoCo 3 | Running from RAM, as reset leaves BASIC: the MMU on, the SAM all RAM |

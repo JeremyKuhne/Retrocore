@@ -34,7 +34,7 @@
 ; data: $F776-$F776
 ; data: $F7C9-$F7C9
 ; data: $F7D5-$F7D8
-;; The names of the Enhanced Apple IIe's AppleSoft II, $D000-$F7FF
+;; The names of the Enhanced Apple IIe's Applesoft II, $D000-$F7FF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
 ;; ROM comes from a file, or from a full source where there is one.

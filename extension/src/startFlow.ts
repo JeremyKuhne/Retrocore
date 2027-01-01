@@ -188,7 +188,7 @@ export function runChoices(machine: Machine): RunChoice[] {
 
 function dialectName(dialect: string, machine: Machine): string {
     switch (dialect) {
-        case "applesoft": return "AppleSoft";
+        case "applesoft": return "Applesoft";
         case "integer": return "Integer BASIC";
         case "apple1": return "Apple-1 BASIC";
         case "level2": return "Level II BASIC";

@@ -13,7 +13,7 @@ flag values and only SixtyPical checks calling contracts, and none checks stack 
   unstable opcodes on a CPU that has them, an addressing mode larger than needed (64tass's `optimize`, lwasm's
   `operandsizewarning`), and, opted into like `.page`, a branch that crosses a page in timed code.
 - **Unreferenced code and fall-through:** what no entry point reaches, as DOS 3.2's dead `CHKPOSITION`, and a routine
-  that runs into the next, as AppleSoft's `NMARY1` does into BAD SUBSCRIPT, for the conversions to document. Code that
+  that runs into the next, as Applesoft's `NMARY1` does into BAD SUBSCRIPT, for the conversions to document. Code that
   no documented routine reaches is not analyzed at all now, and this would say which it is.
 - **Registers read before anything sets them,** as the 3.5 disk firmware's media check reads `MediaKind` at a leftover Y
   ([Disk35.md](../conversions/Disk35.md)).

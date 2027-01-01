@@ -125,7 +125,7 @@ public sealed class BasicSourceTests
 
         string[] messages = [.. source.Diagnostics.Select(diagnostic => diagnostic.Message)];
         messages.Should().Contain(message => message.StartsWith("BASIC reads SCORE as SC OR E", StringComparison.Ordinal));
-        messages.Should().Contain("AppleSoft has no ELSE; it reads it as the variable EL.");
+        messages.Should().Contain("Applesoft has no ELSE; it reads it as the variable EL.");
         source.Diagnostics.Where(diagnostic => diagnostic.Line == 5).Should().BeEmpty("1E+5 is a number");
 
         BasicSource.Analyze(Level2).Sites.Single(site => site.Kind == BasicSiteKind.Variable && site.Line == 3).Key.Should().Be("A#");

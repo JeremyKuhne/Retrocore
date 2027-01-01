@@ -218,9 +218,9 @@ where the check found that the document gives that name for that thing:
   M6502 is not cited on the nine rows where it does not (BASIC 4's array-creation code and BASIC 1's patch
   routines).
 - **ASTIL:** names and addresses read from the "Applesoft: Internals" index, page-zero map and routine articles, and
-  cited where the address equals the AppleSoft builds' value. A name found only in prose is not cited.
+  cited where the address equals the Applesoft builds' value. A name found only in prose is not cited.
 - **AS82:** only the archive's damaged OCR text could be read. A name is cited only where the listing's symbol tables
-  give the same value as the AppleSoft builds. Apple's authorship and the date rest on the archive's description.
+  give the same value as the Applesoft builds. Apple's authorship and the date rest on the archive's description.
 - **CBM4S79:** a pre-release whose addresses differ from the ROMs, so page-zero names were checked by value and code
   labels by the instructions and data at the label. It gives names for BASIC 4, and, under the lineage rule below,
   for the same definitions in the other PET builds.

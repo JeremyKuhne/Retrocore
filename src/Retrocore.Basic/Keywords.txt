@@ -1,4 +1,4 @@
-# BASIC reserved word help: word | dialects (a = AppleSoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC, z = Spectrum BASIC, y = ZX81 BASIC, l = Locomotive BASIC) | syntax | what it does.
+# BASIC reserved word help: word | dialects (a = Applesoft, 2 = Level II, i = Integer BASIC, b = Business BASIC, c = Color BASIC, d = the Dragon's BASIC, for which "Extended BASIC: " is left out, m = MBASIC, p = Commodore PET BASIC, 7 = Commodore 128 BASIC 7.0, o = BBC BASIC, 1 = Level I BASIC, t = Atari BASIC, 4 = Altair 4K BASIC, 8 = Altair 8K BASIC, e = Altair Extended BASIC, k = Altair Disk Extended BASIC, x = MSX BASIC, z = Spectrum BASIC, y = ZX81 BASIC, l = Locomotive BASIC) | syntax | what it does.
 # Written for Retrocore from the interpreters' behavior; one line per word and dialect group.
 END|a2b8|END|Stops the program and returns to the prompt; CONT continues after it.
 FOR|a2b48|FOR v = start TO end [STEP increment]|Starts a loop: sets v to start, and NEXT adds the increment (1 by default) until v passes end. The body always runs at least once.
@@ -34,7 +34,7 @@ FN|a2b8|FN f(value)|Calls a function DEF FN defined.
 SPC(|ab8|SPC(count)|In PRINT: prints that many spaces.
 THEN|a2b48|IF condition THEN statements / THEN line|Starts what IF runs when its condition holds; a line number alone jumps there.
 AT|a|HLIN x1, x2 AT y / VLIN y1, y2 AT x / DRAW n AT x, y|Gives the row, column or position of a line or shape.
-NOT|a2|NOT x|Logical not: 1 when x is 0, else 0 in AppleSoft; the bitwise complement of an integer in Level II.
+NOT|a2|NOT x|Logical not: 1 when x is 0, else 0 in Applesoft; the bitwise complement of an integer in Level II.
 STEP|a2b48|FOR v = start TO end STEP increment|Gives a FOR loop's increment, which may be negative.
 +|a28|a + b|Adds numbers, or joins strings.
 -|a248|a - b, -a|Subtracts, or negates.
@@ -42,8 +42,8 @@ STEP|a2b48|FOR v = start TO end STEP increment|Gives a FOR loop's increment, whi
 /|a248|a / b|Divides.
 ^|a8|a ^ b|Raises a to the power b.
 [|2|a [ b|Raises a to the power b; the key shows as an up arrow on the Model I.
-AND|a2|a AND b|Logical and in AppleSoft (1 when both are not zero); bitwise and of integers in Level II, where true is -1.
-OR|a2|a OR b|Logical or in AppleSoft; bitwise or of integers in Level II, where true is -1.
+AND|a2|a AND b|Logical and in Applesoft (1 when both are not zero); bitwise and of integers in Level II, where true is -1.
+OR|a2|a OR b|Logical or in Applesoft; bitwise or of integers in Level II, where true is -1.
 >|a248|a > b|Greater than: true when a is greater than b. Also part of >= and <>.
 =|a248|a = b|Assigns in LET; compares elsewhere.
 <|a248|a < b|Less than. Also part of <=, <> and =<.
@@ -51,12 +51,12 @@ SGN|a248|SGN(x)|-1, 0 or 1 as x is negative, zero or positive.
 INT|a248|INT(x)|The greatest whole number not greater than x.
 ABS|a248|ABS(x)|The absolute value of x.
 USR|a|USR(x)|Calls the machine code that the JMP at $0A sends it to, with x in the floating-point accumulator, and returns what is left there.
-FRE|a2|FRE(x)|The free memory in bytes. In AppleSoft it also compacts the strings first; in Level II, FRE of a string gives the free string space.
+FRE|a2|FRE(x)|The free memory in bytes. In Applesoft it also compacts the strings first; in Level II, FRE of a string gives the free string space.
 SCRN(|a|SCRN(x, y)|The color of a low-resolution graphics point.
 PDL|a|PDL(n)|Reads game paddle n, 0-255.
 POS|a28|POS(x)|The cursor's column; x is ignored.
 SQR|a248|SQR(x)|The square root of x.
-RND|a2|RND(x)|A random number. AppleSoft: between 0 and 1; a negative x seeds the sequence, and 0 repeats the last. Level II: RND(0) is between 0 and 1, and RND(n) is a whole number from 1 to n.
+RND|a2|RND(x)|A random number. Applesoft: between 0 and 1; a negative x seeds the sequence, and 0 repeats the last. Level II: RND(0) is between 0 and 1, and RND(n) is a whole number from 1 to n.
 LOG|a28|LOG(x)|The natural logarithm of x.
 EXP|a28|EXP(x)|e raised to the power x.
 COS|a28|COS(x)|The cosine of an angle in radians.

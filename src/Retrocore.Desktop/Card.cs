@@ -89,7 +89,7 @@ internal sealed record Card(
         Grappler("Radio Shack DMP-100", "dmp100", "Text alone, on every other line until Control-I K"),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
-        new("Firmware card", "The other BASIC in ROM: AppleSoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),
+        new("Firmware card", "The other BASIC in ROM: Applesoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),
         new(
             "4040 dual disk drive",
             "Commodore's DOS 2.0 drive on the IEEE-488 bus; insert .d64, .d67 or .g64 disks",

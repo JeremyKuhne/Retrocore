@@ -6,13 +6,13 @@
 The native shared `MsBasic.*.asm` modules are derived from this MIT-licensed source; the original `LICENSE` is kept
 beside it.
 
-The AppleSoft and Commodore PET MACRO-10 overlays refer to this shared base. Apple's native `AppleSoft.asm`
+The Applesoft and Commodore PET MACRO-10 overlays refer to this shared base. Apple's native `AppleSoft.asm`
 includes floating-point and interpreter code from the `MsBasic.*.asm` modules here; Apple-specific I/O,
 graphics and command code remains under `AppleSoft`.
 
 The repository keeps this folder in `src/Retrocore.Basic/Roms`; the SDK ships it as `Sdk/Roms/Microsoft6502Basic`,
 beside `Sdk/Roms/Apple2` and `Sdk/Roms/Commodore`. The debug host and editor resolve both layouts. The overlays name
-the repository path and use the SDK's shared folder when shipped. AppleSoft's native includes use the SDK-relative
+the repository path and use the SDK's shared folder when shipped. Applesoft's native includes use the SDK-relative
 path, `../../Microsoft6502Basic`, so the shipped listing also assembles with a plain file resolver. When using
 `FileAssemblySourceResolver` directly on the repository's native root, add a path two folders below
 `src/Retrocore.Basic/Roms`, such as `Microsoft6502Basic/AppleSoft` (it need not exist), to
@@ -20,12 +20,12 @@ path, `../../Microsoft6502Basic`, so the shipped listing also assembles with a p
 
 `MsBasic.Switches.asm` defines common Microsoft configuration values. `REALIO` defaults to 4 for Apple;
 Commodore selects 3. Native modules require integer arrays, five-byte floating point and long errors.
-`TIME` is only partially wired: `MsBasic.FloatOutput.asm`, used by AppleSoft, passes it to the time-output
+`TIME` is only partially wired: `MsBasic.FloatOutput.asm`, used by Applesoft, passes it to the time-output
 code and table; the PET floating-point composition supplies those choices directly. It does not enable or
 disable clock support throughout the interpreter. `EXTIO` and `DISKO` are legacy configuration metadata in
 the native sources and do not select code. Changing any of these three values is not a way to build a fully
 different I/O configuration; platform modules and the interpreter macro arguments make those choices.
-The shipped AppleSoft root requires `TIME=0`, `EXTIO=0` and `DISKO=0`; each PET BASIC root requires
+The shipped Applesoft root requires `TIME=0`, `EXTIO=0` and `DISKO=0`; each PET BASIC root requires
 `TIME=1`, `EXTIO=1` and `DISKO=1`. The roots assert these values and reject alternate overrides rather
 than silently implying a different configuration. Those assertions do not apply to a custom root:
 it can supply its own values and independently compose the appropriate clock, channel, disk and
@@ -34,7 +34,7 @@ time-output macros.
 The math modules put their routines in two scopes, `Float` and `Functions`, and the statement modules their handlers in
 `Statements`, which `MsBasic.Families.asm` declares;
 each module includes it, and only the first inclusion declares them. `MsBasic.FloatConstants.asm` defines macros for
-the five-byte `ADDITIONAL_PRECISION = 1` constants and polynomial tables shared by AppleSoft and all three PET BASIC
+the five-byte `ADDITIONAL_PRECISION = 1` constants and polynomial tables shared by Applesoft and all three PET BASIC
 versions. A native variant can emit each block where its ROM needs it. `MsBasic.AdditionCore.asm` supplies
 addition, normalization and shifting. `MsBasic.Logarithm.asm` provides the shared `Functions::Log` routine, which
 must immediately precede `Float::MultiplyPacked` because it falls through to that routine.
@@ -53,8 +53,8 @@ The interpreter modules also retain each variant's original bytes:
 | `MsBasic.ArrayMultiplication.asm` | Shared unsigned array multiplication, with no switches. |
 | `MsBasic.Arrays.asm` | Array lookup and allocation, selecting existing-array support, allocation-counter initialization and the early offset bug independently. |
 | `MsBasic.Assignment.asm` | `AssignmentStart` supplies LET and the `INPCOM` entry. `StringAssignment` selects optional platform hooks for a disk-status source and linked-string collection. |
-| `MsBasic.CharacterReader.asm` | The uppercase-letter test and `CharacterReader` template. The latter takes seed byte `$59` for BASIC 1, `$58` for AppleSoft, BASIC 2/4 and the VIC-20; startup copies only the first four seed bytes. |
-| `MsBasic.ExpressionCore.asm` | `ExpressionCore 1` carries a `PushSignedFac` return address across a page, as BASIC 4 does; AppleSoft, BASIC 1/2 and the VIC-20 use `0`. |
+| `MsBasic.CharacterReader.asm` | The uppercase-letter test and `CharacterReader` template. The latter takes seed byte `$59` for BASIC 1, `$58` for Applesoft, BASIC 2/4 and the VIC-20; startup copies only the first four seed bytes. |
+| `MsBasic.ExpressionCore.asm` | `ExpressionCore 1` carries a `PushSignedFac` return address across a page, as BASIC 4 does; Applesoft, BASIC 1/2 and the VIC-20 use `0`. |
 | `MsBasic.OperandEvaluation.asm` | Shared operand and function dispatch, with independent choices for the PI token and Boolean or signed 16-bit logical operators. |
 | `MsBasic.VariableInput.asm` | Shared READ and GET/INPUT variable processing, with independent buffer, channel, character-mask and retry choices. |
 | `MsBasic.VariableLookup.asm` | Variable-name parsing and scalar lookup, with independent choices for reserved names, zero storage, caller checks and linked-array fixups. |
@@ -72,37 +72,37 @@ The interpreter modules also retain each variant's original bytes:
 | `MsBasic.LineNumber.asm` | Shared decimal line-number parsing accepts values below 64000. |
 | `MsBasic.LineSearch.asm` | Shared linked-program search returns the matching line or insertion point. |
 | `MsBasic.MemoryAccess.asm` | `AddressConversion` selects negative-address rejection; `PeekFunction` independently selects address preservation, save order, ROM guarding and padding; `WaitStatement` takes the omitted-mask branch target. |
-| `MsBasic.MemoryManagement.asm` | `MemoryManagement` takes the stack reserve: `$36` for AppleSoft and BASIC 1 at its default of 19 levels, `$3E` for BASIC 2/4 and the VIC-20. BASIC 1 calculates it as `2*STACK_LEVELS+3*ADDITIONAL_PRECISION+13`; the macro asserts the required contiguous page-zero scratch layout. |
-| `MsBasic.Next.asm` | AppleSoft and BASIC 1 count through the FOR frame; BASIC 2/4 and the VIC-20 calculate its offsets. The caller also supplies the platform's next-statement entry. |
-| `MsBasic.OperatorTable.asm` | AppleSoft uses `OperatorEntries 1, 1, OROP1`; PET uses `OperatorEntries 0, 0, ANDOP`. Power/negation and NOT precedences are independent. |
+| `MsBasic.MemoryManagement.asm` | `MemoryManagement` takes the stack reserve: `$36` for Applesoft and BASIC 1 at its default of 19 levels, `$3E` for BASIC 2/4 and the VIC-20. BASIC 1 calculates it as `2*STACK_LEVELS+3*ADDITIONAL_PRECISION+13`; the macro asserts the required contiguous page-zero scratch layout. |
+| `MsBasic.Next.asm` | Applesoft and BASIC 1 count through the FOR frame; BASIC 2/4 and the VIC-20 calculate its offsets. The caller also supplies the platform's next-statement entry. |
+| `MsBasic.OperatorTable.asm` | Applesoft uses `OperatorEntries 1, 1, OROP1`; PET uses `OperatorEntries 0, 0, ANDOP`. Power/negation and NOT precedences are independent. |
 | `MsBasic.ProgramTransfers.asm` | Shared RESTORE, STOP, CONT, RUN, GOSUB, GOTO and RETURN entries. The caller selects direct-mode detection, output suppression, the next-statement target, RETURN's FOR-pointer byte and optional POP handling independently. |
 | `MsBasic.ProgramReset.asm` | Shared NEW, CLEAR, NULL, stack reset and text-pointer setup; independent choices preserve platform side effects and BASIC 1's original or revised stack reset. |
-| `MsBasic.Relational.asm` | Shared numeric and string comparisons; AppleSoft uses `$01` for true, PET uses `$FF`. |
-| `MsBasic.SimpleFunctions.asm` | Shared FRE, POS and integer-to-floating-point entries; `SimpleFunctions 1` retains AppleSoft's extra carry set, PET uses `0`. |
-| `MsBasic.StatementFlow.asm` | Shared DATA/REM scanning and IF/ON dispatch; the scanner independently selects BASIC 1's quote-branch order and AppleSoft's POP unwind entry. |
+| `MsBasic.Relational.asm` | Shared numeric and string comparisons; Applesoft uses `$01` for true, PET uses `$FF`. |
+| `MsBasic.SimpleFunctions.asm` | Shared FRE, POS and integer-to-floating-point entries; `SimpleFunctions 1` retains Applesoft's extra carry set, PET uses `0`. |
+| `MsBasic.StatementFlow.asm` | Shared DATA/REM scanning and IF/ON dispatch; the scanner independently selects BASIC 1's quote-branch order and Applesoft's POP unwind entry. |
 | `MsBasic.StringFunctions.asm` | Shared CHR$, slicing, LEN, ASC, byte conversion and VAL, with independent choices for slice errors, preamble return, LEN/ASC dispatch and VAL's terminator. |
-| `MsBasic.UserFunctions.asm` | `UserFunctions 1` retains BASIC 1's low-byte undefined-function check; AppleSoft, BASIC 2/4 and the VIC-20 use the corrected high-byte check (`0`). |
+| `MsBasic.UserFunctions.asm` | `UserFunctions 1` retains BASIC 1's low-byte undefined-function check; Applesoft, BASIC 2/4 and the VIC-20 use the corrected high-byte check (`0`). |
 
 The memory-access macros use these settings (PEEK's arguments are address preservation, high-byte-first save,
 ROM guard and padding):
 
 | Variant | `AddressConversion` | `PeekFunction` | Omitted WAIT mask |
 | --- | --- | --- | --- |
-| AppleSoft | `0` | `1, 0, 0, 0` | `STORDO` (Microsoft's ZSTORDO) |
+| Applesoft | `0` | `1, 0, 0, 0` | `STORDO` (Microsoft's ZSTORDO) |
 | PET BASIC 1 | `1` | `0, 1, 1, 0` | `STORDO` |
 | PET BASIC 2 | `1` | `1, 1, 0, 1` | `WaitHiddenMessage`, its hidden-message extension (Microsoft's ZSTORD) |
 | PET BASIC 4 | `1` | `1, 1, 0, 0` | `STORDO` |
 | VIC-20 | `1` | `1, 1, 0, 0` | `STORDO` |
 
 `StringFunctions` takes the zero-slice check, indirect preamble return, shared LEN/ASC jump and VAL terminator
-choices in that order. AppleSoft uses `1, 0, 0, 0`; PET BASIC 1 uses `1, 1, 1, 0`, BASIC 2 uses `0, 0, 0, 0`,
+choices in that order. Applesoft uses `1, 0, 0, 0`; PET BASIC 1 uses `1, 1, 1, 0`, BASIC 2 uses `0, 0, 0, 0`,
 and BASIC 4 and the VIC-20 use `0, 0, 0, 1`.
 
-`StringStorage` takes the input-buffer page and whether to clear `FACOV`: AppleSoft uses `2, 0`, PET BASIC 1
+`StringStorage` takes the input-buffer page and whether to clear `FACOV`: Applesoft uses `2, 0`, PET BASIC 1
 uses `0, 0`, and BASIC 2/4 and the VIC-20 use `2, 1`. Follow it with `StringAllocation 1` for BASIC 4's linked
 allocator, or `0` for the other variants.
 
-After the matching collector, `StringConcatenation 0` emits `CAT` through `FRETMS` for AppleSoft and PET
+After the matching collector, `StringConcatenation 0` emits `CAT` through `FRETMS` for Applesoft and PET
 BASIC 1/2; BASIC 4 uses `StringConcatenation 1` and supplies its `FindStringLink` (STRADJ) link helper. Follow either with
 the variant's `StringFunctions` invocation. The linked-release switch is independent of allocator and
 collector selection, but those choices must agree on the representation used by the running interpreter.
@@ -110,7 +110,7 @@ The macro requires the workspace (`MsBasic.Layouts.asm`'s `DESCRIPTOR_SIZE` and 
 error and evaluator entries the other shared modules define.
 
 `PrintItems` takes the TAB handler and independent choices for clearing carry before SPC and comma, and for
-printing a separate trailing space after numbers. AppleSoft uses `PrintTabOrSpace`,
+printing a separate trailing space after numbers. Applesoft uses `PrintTabOrSpace`,
 then `1, 1, 0`; PET BASIC 1 uses `PrintTabOrSpace, 0, 0, 1`, and BASIC 2/4 and the VIC-20 use
 `PrintTabOrSpace, 1, 0, 1`.
 
@@ -118,7 +118,7 @@ The program-reset macros take the independent side effects documented in the sou
 
 | Variant | `ProgramReset` | `ClearStorage` | `ExecutionReset` | `StopAndContinue` |
 | --- | --- | --- | --- | --- |
-| AppleSoft | `1, 1, 0, 1` | `0, 0` | `0, 0, $F8` | `1, 0` |
+| Applesoft | `1, 1, 0, 1` | `0, 0` | `0, 0, $F8` | `1, 0` |
 | PET BASIC 1 original | `0, 0, 0, 0` | `1, 0` | `1, 0, $FC` | `0, 1` |
 | PET BASIC 1 revised | `0, 0, 0, 0` | `1, 0` | `0, 1, $FE` | `0, 1` |
 | PET BASIC 2 | `0, 0, 1, 1` | `1, 0` | `0, 0, $FA` | `1, 1` |
@@ -131,7 +131,7 @@ increment-before-comparison accepts values 0 through 8 and, through byte wraparo
 ### The VIC-20's choices
 
 The [VIC-20's root](../../../Retrocore.Machines.Commodore/Roms/Vic20/Basic.asm) passes these optional parameters,
-which the PET and AppleSoft builds leave out (or give their earlier values), so that their code is unchanged:
+which the PET and Applesoft builds leave out (or give their earlier values), so that their code is unchanged:
 
 | Macro | Parameter | VIC-20 | Effect |
 | --- | --- | --- | --- |
@@ -254,7 +254,7 @@ the workspace, dispatch, assignment and channel I/O macros without emitting byte
 [workspace](../../../Retrocore.Machines.Commodore/Roms/Basic/Commodore.Equates.asm) defines PET and VIC-20 RAM and
 system entry addresses and documents the independent switches for BASIC 1, 2 and 4 and the VIC-20; its default is BASIC
 2. The shared math package also assembles against these equates for every PET revision and the VIC-20. Where a shared
-module's comment names a build (AppleSoft, PET BASIC 1, 2 or 4, or the VIC-20), it describes that build with its root's
+module's comment names a build (Applesoft, PET BASIC 1, 2 or 4, or the VIC-20), it describes that build with its root's
 default switches; the macro's parameters say what each switch changes, and some comments also say "by default". The
 [dispatch tables](../../../Retrocore.Machines.Commodore/Roms/Basic/Commodore.DispatchTables.asm) emit the statement and
 function vectors, the shared operator table, reserved words and messages. Their independent choices select GO, disk
@@ -281,7 +281,7 @@ probes RAM and prints the variant's sign-on before entering BASIC. [Statement
 dispatch](../../../Retrocore.Machines.Commodore/Roms/Basic/Commodore.StatementDispatch.asm) preserves the early
 separator checks, GO handling, BASIC 4 disk-token gap and revised PI-token fix. [Linked string
 collection](../../../Retrocore.Machines.Commodore/Roms/Basic/Commodore.StringGarbageCollection.asm) provides BASIC 4's
-single-pass collector; AppleSoft, BASIC 1/2 and the VIC-20 use the shared classic collector.
+single-pass collector; Applesoft, BASIC 1/2 and the VIC-20 use the shared classic collector.
 
 The [BASIC 1](../../../Retrocore.Machines.Commodore/Roms/Basic/Basic1.asm),
 [BASIC 2](../../../Retrocore.Machines.Commodore/Roms/Basic/Basic2.asm) and

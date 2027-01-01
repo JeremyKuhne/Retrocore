@@ -51,7 +51,7 @@ public sealed class MemoryMapTests
     [DataRow("apple2-iiplus", 48, "BreakVector", "the vectors")]
     [DataRow("apple2-iiplus", 48, "UserIrqVector", "the vectors")]
     [DataRow("apple2-iiplus", 48, "TextPage1", "text and lo-res page 1")]
-    [DataRow("apple2-iiplus", 48, "CharacterOut", "the ROMs: AppleSoft")]
+    [DataRow("apple2-iiplus", 48, "CharacterOut", "the ROMs: Applesoft")]
     [DataRow("apple1", 32, "InputBuffer", "the Woz Monitor's input buffer")]
     [DataRow("apple1", 4, "Keyboard", "the keyboard and display PIA")]
     [DataRow("apple1", 32, "CharacterOut", "the Woz Monitor's ROM")]

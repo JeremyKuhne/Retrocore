@@ -276,5 +276,5 @@ public sealed class DesktopBasicTests
     private static void Until(MachineHost host, Func<BasicNow?, bool> passes, string what) =>
         SpinWait.SpinUntil(() => passes(host.BasicProgramNow()), TimeSpan.FromSeconds(40)).Should().BeTrue(what);
 
-    private static BasicNow Now(string text) => new("applesoft", "AppleSoft", text, $"version of {text}", Runs: false, Problem: null);
+    private static BasicNow Now(string text) => new("applesoft", "Applesoft", text, $"version of {text}", Runs: false, Problem: null);
 }

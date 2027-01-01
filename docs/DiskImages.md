@@ -1409,9 +1409,9 @@ systems:
 
 | System | Text | A `.bas` file |
 | --- | --- | --- |
-| DOS 3.3 and 3.2 | High-bit ASCII | AppleSoft, or Integer BASIC |
-| ProDOS | ASCII | AppleSoft, Integer BASIC or Business BASIC |
-| SOS | ASCII | Business BASIC, AppleSoft or Integer BASIC |
+| DOS 3.3 and 3.2 | High-bit ASCII | Applesoft, or Integer BASIC |
+| ProDOS | ASCII | Applesoft, Integer BASIC or Business BASIC |
+| SOS | ASCII | Business BASIC, Applesoft or Integer BASIC |
 | Apple Pascal and the TI-99/4A's p-System | The Editor's pages, in a `.TEXT` file | Text |
 | RS-DOS | ASCII | Color BASIC |
 | DragonDOS | ASCII, with a carriage return after each line | Dragon BASIC |

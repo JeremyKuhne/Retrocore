@@ -1055,7 +1055,7 @@ internal static class MachineCatalog
         new("apple2-iic-plus", "Apple IIc Plus", "65C02 at 4 MHz, 128 KB, two serial ports, a mouse and a built-in 3.5-inch drive",
             Options(("machine", "apple2"), ("model", "iic-plus")),
             [s_iicAccelerator, s_iicMemoryCard, s_iicUniDisks, s_iicPort, .. s_iigsPrinting, s_iicSound]),
-        new("apple2-iiplus", "Apple II Plus", "6502, AppleSoft and the Autostart Monitor, 48 KB and a language card",
+        new("apple2-iiplus", "Apple II Plus", "6502, Applesoft and the Autostart Monitor, 48 KB and a language card",
             Options(("machine", "apple2"), ("model", "iiplus")), [Slot0("languageCard"), s_ram, s_gamePort, s_sound]),
         new("apple2-ii", "Apple II", "6502, Integer BASIC and the original Monitor, 48 KB",
             Options(("machine", "apple2"), ("model", "ii")),

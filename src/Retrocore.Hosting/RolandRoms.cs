@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   They are looked for in the launch's <c>romDirectory</c>, the user's ROM folders, <c>RETROCORE_ROLAND_ROMS</c> or
 ///   without it the cache's <c>roland-roms</c> folder, or in a folder <c>mt32</c>, <c>cm32l</c> or <c>roland-roms</c> of
-///   one of them. The firmware is the newest that is there. The SDK has no source of them.
+///   one of them. The firmware is the newest in the first of these that has one. The SDK has no source of them.
 ///  </para>
 /// </remarks>
 internal static class RolandRoms

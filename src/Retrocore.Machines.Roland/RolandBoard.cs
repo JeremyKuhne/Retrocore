@@ -74,7 +74,7 @@ internal struct RolandBoard : IIntel8098Bus
     public readonly string Display => new(_display);
 
     /// <summary>
-    ///  Puts everything but the processor as it is when the power comes on.
+    ///  Clears the memory and stops the sound, for the firmware to start again.
     /// </summary>
     public void Reset()
     {

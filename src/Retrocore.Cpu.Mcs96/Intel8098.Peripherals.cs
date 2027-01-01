@@ -15,6 +15,10 @@ public sealed partial class Intel8098<TBus>
     private ulong _overflowAt;
     private ulong _sentAt;
     private ulong _receivedAt;
+
+    // When the stop bits have gone, after which the next byte can start.
+    private ulong _sendFreeAt;
+    private ulong _receiveFreeAt;
     private ulong _convertedAt;
     private ulong _watchdogAt;
     private byte _watchdogKey;
@@ -51,14 +55,14 @@ public sealed partial class Intel8098<TBus>
     public int PulseWidth => (_control1 & 1) != 0 ? _pulseWidth : 0;
 
     /// <summary>
-    ///  Gets whether the serial port can take a byte at its RXD pin.
+    ///  Gets whether the last byte at the RXD pin has gone with its stop bit, so that the next can start.
     /// </summary>
-    public bool CanReceive => _receivedAt == ulong.MaxValue;
+    public bool CanReceive => States >= _receiveFreeAt;
 
     /// <summary>
     ///  Gets the states that the serial port takes over a byte with its start and stop bits.
     /// </summary>
-    public int SerialStates => BitStates * ((_serialControl & 2) != 0 ? 11 : 10);
+    public int SerialStates => BitStates * 10;
 
     private ushort Timer1 => (ushort)((States - _timerStart) >> 3);
 
@@ -87,6 +91,7 @@ public sealed partial class Intel8098<TBus>
     {
         _arriving = value;
         _receivedAt = States + (ulong)(BitStates * 17 / 2);
+        _receiveFreeAt = States + (ulong)SerialStates;
         ScheduleEvents();
     }
 
@@ -96,6 +101,7 @@ public sealed partial class Intel8098<TBus>
         _timerStart = States;
         _overflowAt = States + 0x80000;
         _sentAt = _receivedAt = _convertedAt = _watchdogAt = ulong.MaxValue;
+        _sendFreeAt = _receiveFreeAt = States;
         _watchdogKey = 0;
         _eventCommand = 0;
         _expired = 0;
@@ -152,7 +158,7 @@ public sealed partial class Intel8098<TBus>
             if (_sendNext is { } value)
             {
                 _sendNext = null;
-                StartSending(value, BitStates);
+                StartSending(value);
             }
         }
 
@@ -195,10 +201,12 @@ public sealed partial class Intel8098<TBus>
         ScheduleEvents();
     }
 
-    private void StartSending(byte value, int wait)
+    private void StartSending(byte value)
     {
+        ulong start = Math.Max(States, _sendFreeAt);
         _sending = value;
-        _sentAt = States + (ulong)((BitStates * 9) + wait);
+        _sentAt = start + (ulong)(BitStates * 9);
+        _sendFreeAt = start + (ulong)SerialStates;
         ScheduleEvents();
     }
 
@@ -257,8 +265,9 @@ public sealed partial class Intel8098<TBus>
                 _eventCommand = value;
                 break;
             case 0x07:
-                // The transmitter keeps one more byte until the stop bit of the last has gone.
-                if (_sentAt == ulong.MaxValue) { StartSending(value, 0); }
+                // The transmitter keeps one more byte while the last has data to go, and starts it after
+                // the stop bit.
+                if (_sentAt == ulong.MaxValue) { StartSending(value); }
                 else { _sendNext = value; }
                 break;
             case 0x08:

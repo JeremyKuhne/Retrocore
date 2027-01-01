@@ -142,8 +142,8 @@ public sealed class MidiModule : IAudioSink
                 right += filter[tap] * _right[place];
             }
 
-            mix[index] = interleavedStereo[index] + left;
-            mix[index + 1] = interleavedStereo[index + 1] + right;
+            mix[index] = Math.Clamp(interleavedStereo[index] + left, -1, 1);
+            mix[index + 1] = Math.Clamp(interleavedStereo[index + 1] + right, -1, 1);
             _phase += Down;
             if (_phase >= Up)
             {

@@ -17,8 +17,8 @@ namespace Retrocore.Machines.Pc;
 ///   was found: these are the ones that PC software expects unless told otherwise.
 ///  </para>
 ///  <para>
-///   What MIDI OUT sends goes to <see cref="Device"/> while that has a file or is watched. At other times
-///   it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
+///   What MIDI OUT sends goes to the <see cref="Modules"/>, and to <see cref="Device"/> while that has a file or is
+///   watched. Without either it is lost, as on a cable with nothing at its end: the unit's clocks never stop.
 ///  </para>
 /// </remarks>
 public sealed class Mpu401Card : IPcCard

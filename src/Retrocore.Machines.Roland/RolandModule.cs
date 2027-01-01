@@ -16,7 +16,7 @@ namespace Retrocore.Machines.Roland;
 ///   connections. Which address the gate array gives each of them is from the firmware.
 ///  </para>
 ///  <para>
-///   The processor runs at 12 MHz, so a sample takes 125 of its states.
+///   The processor's crystal is 12 MHz and its states take three periods of it, so a sample takes 125 states.
 ///  </para>
 /// </remarks>
 public sealed class RolandModule
@@ -83,12 +83,12 @@ public sealed class RolandModule
     public La32 Chip => _processor.Bus.Chip;
 
     /// <summary>
-    ///  Gets the left level of the last sample, -1 to 1.
+    ///  Gets the left level of the last sample, which loud music can take a little past -1 to 1.
     /// </summary>
     public float Left { get; private set; }
 
     /// <summary>
-    ///  Gets the right level of the last sample, -1 to 1.
+    ///  Gets the right level of the last sample, like <see cref="Left"/>.
     /// </summary>
     public float Right { get; private set; }
 
@@ -110,7 +110,7 @@ public sealed class RolandModule
     public static int SoundLength(RolandModel model) => model == RolandModel.Cm32L ? 0x100000 : 0x80000;
 
     /// <summary>
-    ///  Turns the module off and on.
+    ///  Starts the module again, with its memory cleared. The processor's registers stay, as when its RESET pin does it.
     /// </summary>
     public void Reset()
     {

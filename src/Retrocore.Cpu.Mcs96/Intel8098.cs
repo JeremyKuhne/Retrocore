@@ -22,8 +22,9 @@ namespace Retrocore.Cpu.Mcs96;
 ///   isn't documented: a byte is taken to need two states in which the bus isn't used for data.
 ///  </para>
 ///  <para>
-///   Where the manuals leave a flag undefined it keeps its value, but for N after a shift, which follows the result.
-///   The high-speed input unit, and what the high-speed output unit does to its pins, aren't here.
+///   Where the manuals leave a flag undefined it keeps its value, but for N after a shift and V after a
+///   signed division, which follow the result.
+///   The serial port always runs as in its mode 1, ten bits to a byte. The high-speed input unit, and what the high-speed output unit does to its pins, aren't here.
 ///  </para>
 /// </remarks>
 /// <typeparam name="TBus">What the processor is connected to.</typeparam>
@@ -42,6 +43,7 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
     private ushort _pc;
     private Mcs96Status _status;
     private bool _holdsInterrupts;
+    private bool _hasJumped;
 
     // The bytes of the program that the bus has fetched ahead, in halves.
     private int _queue;
@@ -93,6 +95,7 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
         _status = Mcs96Status.None;
         _holdsInterrupts = false;
         _queue = 0;
+        _hasJumped = true;
         ResetPeripherals();
     }
 
@@ -105,6 +108,7 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
         _states = 0;
         _dataStates = 0;
         _length = 0;
+        _hasJumped = false;
         bool held = _holdsInterrupts;
         _holdsInterrupts = false;
         if (!held && (_status & Mcs96Status.Interrupts) != 0 && (Pending & Mask) != 0)
@@ -126,11 +130,16 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
     {
         int number = BitOperations.Log2((uint)(Pending & Mask));
         Pending &= (Mcs96Interrupts)~(1 << number);
+        CallVector(number);
+    }
+
+    private void CallVector(int number)
+    {
         _states += 21;
-        Push(_pc);
+        Call();
         Jump(ReadWord((ushort)(0x2000 + (number * 2))));
 
-        // The vector's word and the stack's are in the manual's count, but for what the narrow bus adds.
+        // The manual's count has the vector's word in it, but for the state that the narrow bus adds.
         _states -= 5;
         _holdsInterrupts = true;
     }
@@ -140,11 +149,12 @@ public sealed partial class Intel8098<TBus> where TBus : IIntel8098Bus
     {
         _pc = address;
         _queue = 2;
-        _length = 0;
+        _hasJumped = true;
     }
 
     private void FillQueue()
     {
+        if (_hasJumped) { return; }
         _queue += Math.Max(0, _states - _dataStates) - (_length * 2);
         if (_queue < 0)
         {

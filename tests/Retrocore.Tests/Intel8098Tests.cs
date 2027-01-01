@@ -41,6 +41,8 @@ public class Intel8098Tests
     [DataRow("MUL", 0xFFFEu, "FE 6D 03 00 40", 0xFFFF_FFFAu, Mcs96Status.None)]
     [DataRow("DIVU", 0x0001_0005u, "8D 10 00 40", 0x0005_1000u, Mcs96Status.None)]
     [DataRow("DIV", 0xFFFF_FFF9u, "FE 8D 02 00 40", 0xFFFF_FFFDu, Mcs96Status.None)]
+    [DataRow("DIVB to the least", 0xFF80u, "FE 9D 01 40", 0x0080u, Mcs96Status.None)]
+    [DataRow("DIVB past it", 0xFF7Fu, "FE 9D 01 40", 0x007Fu, Mcs96Status.Overflow | Mcs96Status.OverflowTrap)]
     [DataRow("SHL by 1 changes the sign", 0x4001u, "09 01 40", 0x8002u, Mcs96Status.Negative | Mcs96Status.Overflow | Mcs96Status.OverflowTrap)]
     [DataRow("SHR by 4", 0x0018u, "08 04 40", 1u, Mcs96Status.Carry)]
     [DataRow("SHRA loses a one through the carry", 0x8003u, "0A 02 40", 0xE000u, Mcs96Status.Carry | Mcs96Status.Sticky | Mcs96Status.Negative)]
@@ -160,12 +162,95 @@ public class Intel8098Tests
         ulong start = processor.States;
         processor.Receive(0x3C);
         processor.CanReceive.Should().BeFalse();
-        while (!processor.CanReceive) { processor.Step(); }
+        while (processor.Pending == Mcs96Interrupts.None) { processor.Step(); }
         ((int)(processor.States - start)).Should().BeInRange(1088, 1100, "the byte is there in the middle of its last bit");
-        processor.Pending.Should().Be(Mcs96Interrupts.Serial);
-        while (processor.Bus.Sent.Count == 0) { processor.Step(); }
-        ((int)(processor.States - start)).Should().BeInRange(1140, 1290);
+        processor.CanReceive.Should().BeFalse("the stop bit isn't over");
+        while (!processor.CanReceive) { processor.Step(); }
+        ((int)(processor.States - start)).Should().BeInRange(1280, 1292);
         processor.Bus.Sent.Should().Equal(0xA5);
+    }
+
+    /// <summary>
+    ///  A byte written as soon as the last has gone still waits for its stop bit.
+    /// </summary>
+    [TestMethod]
+    public void SenderWaitsForTheStopBit()
+    {
+        // BAUD_RATE 8005h; SP_CON mode 1; SBUF; wait: LDB 40,SP_STAT; JBC 40.5,wait; the second byte is written when TI shows in SP_STAT.
+        Intel8098<Intel8098Memory> processor = Create("B1 05 0E B1 80 0E B1 01 11 B1 A5 07 B0 11 40 35 40 FA B1 5A 07 27 FE", out _);
+        while (processor.Bus.Sent.Count == 0) { processor.Step(); }
+        ulong first = processor.States;
+        while (processor.Bus.Sent.Count == 1) { processor.Step(); }
+        ((int)(processor.States - first)).Should().BeInRange(1268, 1292);
+        processor.Bus.Sent.Should().Equal(0xA5, 0x5A);
+    }
+
+    /// <summary>
+    ///  Instructions take the manual's times, and what the bus of eight bits adds: a state for a word read and two for one
+    ///  written.
+    /// </summary>
+    /// <param name="code">The instruction, after register 40h is given an address and the queue is filled.</param>
+    /// <param name="address">The address.</param>
+    /// <param name="stack">The stack's.</param>
+    /// <param name="states">The states.</param>
+    [TestMethod]
+    [DataRow("A0 44 50", 0x0060, 0x80, 4)]
+    [DataRow("A2 40 50", 0x0060, 0x80, 6)]
+    [DataRow("A2 40 50", 0x3000, 0x80, 12)]
+    [DataRow("A2 41 50", 0x3000, 0x80, 13)]
+    [DataRow("B2 40 50", 0x3000, 0x80, 11)]
+    [DataRow("C2 40 50", 0x0060, 0x80, 7)]
+    [DataRow("C2 40 50", 0x3000, 0x80, 13)]
+    [DataRow("8C 50 44", 0x0060, 0x80, 25)]
+    [DataRow("8E 40 44", 0x0060, 0x80, 28)]
+    [DataRow("8E 40 44", 0x3000, 0x80, 33)]
+    [DataRow("FE 9E 40 44", 0x0060, 0x80, 24)]
+    [DataRow("FE 9E 40 44", 0x3000, 0x80, 28)]
+    [DataRow("C8 50", 0, 0x80, 8)]
+    [DataRow("C8 50", 0, 0x8000, 14)]
+    [DataRow("C9 34 12", 0, 0x80, 8)]
+    [DataRow("C9 34 12", 0, 0x8000, 14)]
+    [DataRow("CA 40", 0x0060, 0x80, 11)]
+    [DataRow("CA 41", 0x0060, 0x80, 12)]
+    [DataRow("CA 40", 0x3000, 0x80, 16)]
+    [DataRow("CA 40", 0x0060, 0x8000, 17)]
+    [DataRow("CA 40", 0x3000, 0x8000, 22)]
+    [DataRow("CC 50", 0, 0x80, 12)]
+    [DataRow("CC 50", 0, 0x8000, 15)]
+    [DataRow("CE 41", 0x0060, 0x80, 14)]
+    [DataRow("CE 40", 0x3000, 0x80, 20)]
+    [DataRow("CE 41", 0x3000, 0x8000, 23)]
+    [DataRow("F2", 0, 0x80, 8)]
+    [DataRow("F2", 0, 0x8000, 14)]
+    [DataRow("F3", 0, 0x80, 9)]
+    [DataRow("F3", 0, 0x8000, 14)]
+    [DataRow("F0", 0, 0x8000, 17)]
+    [DataRow("EF 00 01", 0, 0x80, 13)]
+    [DataRow("EF 00 01", 0, 0x8000, 18)]
+    [DataRow("F7", 0, 0x80, 22)]
+    [DataRow("F7", 0, 0x8000, 27)]
+    [DataRow("20 10", 0, 0x80, 8)]
+    public void TakesTheManualsTime(string code, int address, int stack, int states)
+    {
+        // LD 40,address; LD SP,stack; LDB 54,31; SHL 52,54, which takes long enough to fill the queue.
+        string start = $"A1 {address & 0xFF:X2} {address >> 8:X2} 40 A1 {stack & 0xFF:X2} {stack >> 8:X2} 18 B1 1F 54 09 54 52";
+        Intel8098<Intel8098Memory> processor = Create($"{start} {code}", out int length);
+        RunTo(processor, length - Convert.FromHexString(code.Replace(" ", "", StringComparison.Ordinal)).Length);
+        processor.Step().Should().Be(states);
+    }
+
+    /// <summary>
+    ///  A jump empties the queue, so the instruction that it goes to waits for its bytes.
+    /// </summary>
+    [TestMethod]
+    public void JumpEmptiesTheQueue()
+    {
+        // LDB 54,31; SHL 52,54; LD 40,1234; SJMP to the next; LD 40,1234.
+        Intel8098<Intel8098Memory> processor = Create("B1 1F 54 09 54 52 A1 34 12 40 20 00 A1 34 12 40", out int length);
+        RunTo(processor, length - 10);
+        processor.Step().Should().Be(5);
+        processor.Step();
+        processor.Step().Should().Be(6);
     }
 
     /// <summary>

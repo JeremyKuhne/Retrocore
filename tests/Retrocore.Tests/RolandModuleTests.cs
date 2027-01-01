@@ -207,7 +207,9 @@ public class RolandModuleTests
         // A byte takes 10.24 samples' time.
         for (int index = 0; index < 11; index++) { module.Sample(); }
         module.Display.Trim().Should().Be("H");
-        for (int index = 0; index < 12; index++) { module.Sample(); }
+        for (int index = 0; index < 7; index++) { module.Sample(); }
+        module.Display.Trim().Should().Be("H");
+        for (int index = 0; index < 5; index++) { module.Sample(); }
         module.Display.Should().StartWith("i");
 
         Action mismatch = () => _ = new RolandModule(RolandModel.Cm32L, EchoFirmware(), new byte[RolandModule.SoundLength(RolandModel.Mt32)]);

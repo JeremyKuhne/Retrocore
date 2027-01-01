@@ -137,29 +137,26 @@ public sealed partial class Intel8098<TBus>
                 break;
             case 0xF0:
                 ushort target = Pop();
-                SetStackTime(states, inside: 12, outside: 16);
+                SetStackTime(states, inside: 12, outside: 17);
                 Jump(target);
                 break;
             case 0xF2:
                 Push(StatusWord);
-                SetStackTime(states, inside: 8, outside: 12);
+                SetStackTime(states, inside: 8, outside: 14);
                 _status = Mcs96Status.None;
                 Mask = Mcs96Interrupts.None;
                 _holdsInterrupts = true;
                 break;
             case 0xF3:
                 ushort word = Pop();
-                SetStackTime(states, inside: 9, outside: 13);
+                SetStackTime(states, inside: 9, outside: 14);
                 _status = (Mcs96Status)(word & 0xFB00);
                 Mask = (Mcs96Interrupts)word;
                 _holdsInterrupts = true;
                 break;
             case 0xF7:
-                _states += 21;
-                Push(_pc);
-                Jump(ReadWord(0x2010));
-                _states -= 5;
-                _holdsInterrupts = true;
+                // TRAP's vector is at 2010h.
+                CallVector(8);
                 break;
             case 0xF8:
                 _states += 4;
@@ -194,11 +191,12 @@ public sealed partial class Intel8098<TBus>
         }
     }
 
-    // Takes a stack instruction's time from the tables, with a state more for a word on the narrow bus.
+    // Takes a stack instruction's time. The one outside has what the narrow bus adds to the tables': a state for a word
+    // read and two for one written.
     private void SetStackTime(int before, int inside, int outside)
     {
         bool isOutside = _states != before;
-        _states = before + (isOutside ? outside + 1 : inside);
+        _states = before + (isOutside ? outside : inside);
     }
 
     private void ExecuteStore(byte opcode)
@@ -210,22 +208,29 @@ public sealed partial class Intel8098<TBus>
                 // POP. Its register is counted up first, as an address may be by it.
                 ushort stack = ReadRegisterWord(StackPointerRegister);
                 ushort popped = Pop();
-                _states = stack < 0x100 ? 12 : 15;
-                if (mode == 0) { WriteRegisterWord(FetchByte(), popped); }
+                int popTime = stack < 0x100 ? 12 : 15;
+                if (mode == 0)
+                {
+                    WriteRegisterWord(FetchByte(), popped);
+                    _states = popTime;
+                }
                 else
                 {
-                    _states += 2;
-                    WriteWord(FetchAddress(mode, 2), popped);
+                    // Unlike the other instructions', an odd register takes no longer.
+                    ushort place = FetchAddress(mode, 2);
+                    _states = popTime + 2;
+                    WriteWord(place, popped);
                 }
 
                 break;
             case >= 0xC8:
                 _states += 8;
                 ushort pushed = FetchWordOperand(mode);
-                int states = _states;
-                if (mode >= 2) { _states += 3; }
+
+                // A word in the instruction takes no longer, and one in the registers by its address a state more.
+                if (mode == 1) { _states--; }
+                else if (mode >= 2 && _dataStates == 0) { _states++; }
                 Push(pushed);
-                if (_states - states > 3) { _states -= 2; }
                 break;
             case 0xC0 or 0xC4:
                 _states += 4;
@@ -285,7 +290,7 @@ public sealed partial class Intel8098<TBus>
                 Normalize(operand);
                 break;
             default:
-                // 00h is SKIP.
+                // 00h is SKIP. The manual's map of opcodes has XCH at 04h and XCHB at 14h, which nothing else there describes.
                 _states += 4;
                 break;
         }
@@ -451,6 +456,7 @@ public sealed partial class Intel8098<TBus>
 
         if (operation is 0x8C or 0x9C)
         {
+            AddDivideTime(mode);
             Divide(target, (uint)source, isByte);
             return;
         }
@@ -520,6 +526,12 @@ public sealed partial class Intel8098<TBus>
         WriteQuotient(target, quotient, remainder, isByte);
     }
 
+    // A divisor in the registers by its address takes a state more than another operand there.
+    private void AddDivideTime(int mode)
+    {
+        if (mode >= 2 && _dataStates == 0) { _states++; }
+    }
+
     private void SetDivideOverflow(bool overflow) => _status = overflow
         ? _status | Mcs96Status.Overflow | Mcs96Status.OverflowTrap
         : _status & ~Mcs96Status.Overflow;
@@ -560,12 +572,13 @@ public sealed partial class Intel8098<TBus>
         }
 
         int register = FetchByte();
+        AddDivideTime(mode);
         _states += isByte ? 13 : 21;
         long dividend = isByte ? (short)ReadRegisterWord(register) : (int)ReadRegisterLong(register);
         long quotient = source == 0 ? long.MaxValue : dividend / source;
         long remainder = source == 0 ? dividend : dividend % source;
         int limit = isByte ? 0x7F : 0x7FFF;
-        SetDivideOverflow(quotient > limit || quotient < -limit);
+        SetDivideOverflow(quotient > limit || quotient < -limit - 1);
         WriteQuotient(register, (uint)quotient, (uint)remainder, isByte);
     }
 

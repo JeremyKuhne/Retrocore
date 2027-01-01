@@ -617,6 +617,13 @@ public sealed class DesktopRecoveryTests
         other.Save(user.Machines).Should().BeTrue();
         user.Machines.RomFolders.Should().Equal(Image("roms"), Image("more"));
         user.Machines.LastMedia.Paths().Should().Equal(Image("two.dsk"), Image("one.dsk"));
+
+        DesktopMachines launcher = DesktopMachines.ForLauncher(user.Places);
+        other.RomFolders.Remove(Image("roms"));
+        other.Save(user.Machines).Should().BeTrue();
+        launcher.RomFolders.Add(Image("games"));
+        launcher.Save(user.Machines).Should().BeTrue();
+        user.Machines.RomFolders.Should().Equal(Image("more"), Image("games"));
     }
 
     // The app's machine, the one it showed last, or an enhanced IIe with the WOZ in its first drive, made a quick start,

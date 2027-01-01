@@ -30,7 +30,7 @@ internal sealed class DesktopMachines
     private string? _readText;
     private bool _isRead;
 
-    // The ROM folders and ES-DE's as they were last read or written: only those changed here since then are written.
+    // The ROM folders and ES-DE's as they were last read or written, which tells what was changed here since.
     private List<string> _romFoldersBefore = [];
     private string? _esDeFolderBefore;
 
@@ -247,26 +247,28 @@ internal sealed class DesktopMachines
     {
         if (_path is null) { return false; }
         DesktopMachines shown = IsForLauncher ? current : this;
-        if (!IsForLauncher && current._isRead) { Merge(current); }
+        if (current._isRead)
+        {
+            if (!IsForLauncher) { Merge(current); }
+            MergeFolders(current);
+        }
+
         foreach ((string from, string to) in _moved)
         {
             if (PathComparer.Equals(current.MachineFile, from)) { current.MachineFile = to; }
             current.MoveImages(Path.GetDirectoryName(from) ?? "", Path.GetDirectoryName(to) ?? "");
         }
 
-        List<string> romFolders = IsForLauncher && RomFolders.SequenceEqual(_romFoldersBefore) ? current.RomFolders : RomFolders;
         JsonObject root = new()
         {
             ["machineFile"] = shown.MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
             ["recentImages"] = new JsonArray([.. shown.RecentImages.Select(path => (JsonNode)path)]),
-            ["romFolders"] = new JsonArray([.. romFolders.Select(path => (JsonNode)path)]),
+            ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),
             ["lastMedia"] = shown.LastMedia.ToJson(),
         };
 
-        // A launcher's window keeps only a folder chosen in it.
-        string? esDe = IsForLauncher && PathComparer.Equals(EsDeFolder, _esDeFolderBefore) ? current.EsDeFolder : EsDeFolder;
-        if (esDe is not null) { root["esDeFolder"] = esDe; }
+        if (EsDeFolder is not null) { root["esDeFolder"] = EsDeFolder; }
 
         try
         {
@@ -294,7 +296,11 @@ internal sealed class DesktopMachines
         RecentImages.Clear();
         RecentImages.AddRange(_newImages.Concat(current.RecentImages).Distinct(PathComparer).Take(MaximumRecentImages));
         LastMedia.Merge(current.LastMedia);
+    }
 
+    // The same for the ROM folders and ES-DE's, which a launcher's window can change too.
+    private void MergeFolders(DesktopMachines current)
+    {
         // When both changed the ROM folders, the other's list has this one's added and taken out.
         if (!current.RomFolders.SequenceEqual(_romFoldersBefore))
         {

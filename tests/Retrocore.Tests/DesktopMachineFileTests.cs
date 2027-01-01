@@ -528,7 +528,7 @@ public sealed class DesktopMachineFileTests
 
         try
         {
-            using MachineSession session = new(user.Settings, user.Machines);
+            using MachineSession session = new(user.Settings, user.Machines, open: quick);
             Quiet(session);
             session.MachineFile.Should().Be(quick);
             session.Host.HasJournal.Should().BeFalse();

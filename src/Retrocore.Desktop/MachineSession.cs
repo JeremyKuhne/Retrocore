@@ -78,10 +78,11 @@ internal sealed partial class MachineSession : DisposableBase
 
     /// <summary>
     ///  Sets up the app's machine, off, from its machine file, with the disks and tapes its recovery journal kept from
-    ///  its last run: the file given, else a quick start of the configuration named, else the machine shown last, or the last quick start
-    ///  used that is free when another window has that one, else
-    ///  a new quick start of the Apple IIe. One that cannot be opened is said, and the next is tried. The machine shown
-    ///  before, when another is shown now, is set aside while its journal keeps anything.
+    ///  its last run: the file given, else a quick start of the configuration named, else the machine shown last, else
+    ///  a new quick start of the Apple IIe. One that cannot be opened is said, and the next is tried. A machine shown
+    ///  last that another window has is not tried; when no file or configuration is given, the free quick starts are,
+    ///  the last used first. The machine shown before, when another is shown now, is set aside while its journal keeps
+    ///  anything.
     /// </summary>
     /// <param name="settings">The settings, for the media speeds.</param>
     /// <param name="machines">The machines kept on this PC, with the one shown last.</param>
@@ -710,6 +711,11 @@ internal sealed partial class MachineSession : DisposableBase
             if (index >= 0)
             {
                 machines.SetAside[index] = moved;
+            }
+            else if (IdOf(moved) is { } movedId && RecoveryJournal.Keeps(movedId))
+            {
+                // Another window showed it or set it aside since, which the file says by its old path.
+                machines.SetAside.Add(moved);
             }
 
             SaveMachines();

@@ -17,7 +17,7 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The window listens on a named pipe of the machine's id, which only the same user can open, for as long as it has the
+///   The window listens on a pipe named for the machine's id, which only the same user can open, for as long as it has the
 ///   machine. Whoever calls is told the window's process first, as Windows lets a program come forward only when the one
 ///   in front allows it.
 ///  </para>

@@ -31,9 +31,8 @@ internal static class Program
     ///  startup and exit after the first display callback (first machine picture with <c>--start</c>), or
     ///  <c>--rom-report</c>, to build the machine of an id, report the time its ROMs took and exit. A file or
     ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none
-    ///  or another window has it,
-    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off,
-    ///  for Start, unless <c>--start</c> is given.
+    ///  or another window has it, the Machine Library, with the last quick start that is free, or a new one of the Apple
+    ///  IIe, set up behind it. Either way the machine waits, off, for Start, unless <c>--start</c> is given.
     /// </param>
     /// <returns>
     ///  The application exit code, or 1 for bad arguments, a failed tour check or a launcher's game that did not start.

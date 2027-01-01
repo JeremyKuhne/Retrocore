@@ -1185,7 +1185,7 @@ internal sealed partial class MachinePane : ScrollViewer
             return;
         }
 
-        if (RecoveryJournal.InUse(id))
+        if (id != _session.Id && RecoveryJournal.InUse(id))
         {
             await CallElsewhere(id, machine);
             return;

@@ -51,7 +51,7 @@ internal sealed partial class SolDebugTarget
         string?[] disks = args.ImagePaths("disks", "disk.nsi");
         bool northStar = NorthStarRequested(args, disks, model);
 
-        (SolRoms roms, string personalityLabel, string? dumpFolder) = LoadRoms(args, characterSet);
+        (SolRoms roms, string personalityLabel, string? dumpFolder, bool sdkRoms) = LoadRoms(args, characterSet);
         (byte[] cardProm, bool sdkCardProm) = northStar ? LoadNorthStarProm(args, dumpFolder) : ([], false);
         NorthStarController? card = northStar ? new(cardProm, SolTiming.ClockHertz) : null;
 
@@ -100,6 +100,7 @@ internal sealed partial class SolDebugTarget
         {
             FastCassette = args.Bool("fastCassette") ?? true,
             FastDisk = args.Bool("fastDisk") ?? true,
+            SdkRoms = sdkRoms,
             SdkCardProm = sdkCardProm
         };
 
@@ -306,7 +307,7 @@ internal sealed partial class SolDebugTarget
         return cassette1 ?? cassette;
     }
 
-    private static (SolRoms Roms, string Label, string? DumpFolder) LoadRoms(
+    private static (SolRoms Roms, string Label, string? DumpFolder, bool SdkRoms) LoadRoms(
         JsonObject args,
         SolCharacterSet characterSet)
     {
@@ -341,7 +342,7 @@ internal sealed partial class SolDebugTarget
                 string? dumpFolder = Path.GetDirectoryName(full);
                 string explicitLabel = Path.GetFileNameWithoutExtension(full).ToUpperInvariant();
                 SolRoms directRoms = CreateRoms(personality, LoadCharacterGenerator(args, characterSet, dumpFolder));
-                return (directRoms, explicitLabel, dumpFolder);
+                return (directRoms, explicitLabel, dumpFolder, false);
             }
 
             string namedLabel = Path.GetFileNameWithoutExtension(explicitRom).ToUpperInvariant();
@@ -357,7 +358,7 @@ internal sealed partial class SolDebugTarget
                     $"the personality ROM {explicitRom}"),
                 () => throw MissingPersonality(explicitNames, namedLabel));
 
-            return (chosenRoms, namedLabel, chosenFolder);
+            return (chosenRoms, namedLabel, chosenFolder, false);
         }
 
         (string[] names, string label) = PersonalityOf(args);
@@ -383,7 +384,7 @@ internal sealed partial class SolDebugTarget
                     LoadCharacterGenerator(args, characterSet, dumpFolder: null))
                 : () => throw MissingPersonality(names, label));
 
-        return (roms, label, folder);
+        return (roms, label, folder, folder is null);
     }
 
     private static SolRoms CreateRoms(ReadOnlyMemory<byte> personality, ReadOnlyMemory<byte> characterGenerator)

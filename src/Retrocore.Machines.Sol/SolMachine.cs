@@ -144,7 +144,7 @@ public sealed class SolMachine
         _boardWait = false;
         _cardHolds = false;
         Bus.Reset();
-        Processor.Signals &= ~I8080Signals.Wait;
+        Processor.Signals &= ~(I8080Signals.Wait | I8080Signals.Hold);
         Processor.Reset();
     }
 
@@ -174,7 +174,7 @@ public sealed class SolMachine
         ulong start = Processor.CycleCount;
 
         // Only the 8080's first state after a boundary distinguishes an interrupt acknowledge from an RST's internal cycle.
-        bool fromBoundary = Processor.IsInstructionBoundary;
+        bool first = Processor.IsInstructionBoundary;
         bool tookInterrupt = false;
         for (int index = 0; index < maximumCycles; index++)
         {
@@ -192,15 +192,22 @@ public sealed class SolMachine
                 StepCycle();
             }
 
-            if (fromBoundary && index == 0)
+            // A state an S-100 DMA card's HOLD takes does not advance the CPU, so it neither leaves nor reaches a boundary.
+            if (Processor.IsHolding)
+            {
+                index--;
+                continue;
+            }
+
+            if (first)
             {
                 tookInterrupt = Processor.IsTakingInterrupt;
+                first = false;
             }
 
             // An S-100 card's READY wait (such as a disk controller awaiting a byte) can outlast an instruction budget.
             if (_cardHolds)
             {
-                fromBoundary = false;
                 index--;
                 continue;
             }
@@ -318,7 +325,7 @@ public sealed class SolMachine
         {
             _boardWait = false;
         }
-        else if (Processor.IsAddressOut && !Processor.IsHeld)
+        else if (Processor.IsAddressOut && !Processor.IsHeld && !Processor.IsBusReleased)
         {
             byte status = Processor.CycleStatus;
             if ((status & InterruptAcknowledgeStatus) == 0)
@@ -360,12 +367,15 @@ public sealed class SolMachine
 
     private void TickCards()
     {
+        bool busReleased = Processor.IsBusReleased;
         ushort address = Processor.AddressBus;
-        bool reading = (Processor.IsAddressOut || Processor.IsHeld)
+        bool reading = !busReleased
+            && (Processor.IsAddressOut || Processor.IsHeld)
             && (Processor.CycleStatus & MemoryReadStatus) != 0
             && !Bus.IsOnboardMemory(address);
 
         bool holds = false;
+        bool holdRequested = false;
         for (int index = 0; index < _cards.Length; index++)
         {
             IS100Card card = _cards[index];
@@ -374,9 +384,25 @@ public sealed class SolMachine
             {
                 holds = true;
             }
+
+            if (card.RequestsHold || busReleased)
+            {
+                card.StepDma(busReleased, Bus);
+            }
+
+            if (card.RequestsHold)
+            {
+                holdRequested = true;
+            }
         }
 
         _cardHolds = holds;
+        if (holdRequested != ((Processor.Signals & I8080Signals.Hold) != 0))
+        {
+            Processor.Signals = holdRequested
+                ? (Processor.Signals | I8080Signals.Hold)
+                : (Processor.Signals & ~I8080Signals.Hold);
+        }
     }
 
     private static MemoryKind Kind(SolMemoryArea area) => area switch

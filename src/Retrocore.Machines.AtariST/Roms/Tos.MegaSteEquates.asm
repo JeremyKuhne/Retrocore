@@ -252,6 +252,7 @@ ERROR_READ_FAULT = -11
 ;; The sectors couldn't be written.
 ERROR_WRITE_FAULT = -10
 
+.if TOS_VERSION >= $206
 ;; The IDE disk's data: a word.
 IdeData = $FFF00000
 
@@ -278,6 +279,7 @@ IdeCommand = $FFF0001D
 
 ;; Written, what the IDE disk is allowed, 0 for its interrupts; read, its status, which leaves the interrupt: a byte.
 IdeControl = $FFF00039
+.endif
 
 ;; The bits of <IdeCommand>'s status, by their numbers.
 .enum IdeStatus

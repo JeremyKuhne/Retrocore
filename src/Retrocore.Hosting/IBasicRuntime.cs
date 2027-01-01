@@ -33,7 +33,7 @@ internal interface IBasicRuntime : ILanguageRuntime
     BasicDialect? Dialect { get; }
 
     /// <summary>
-    ///  Gets whether the debugger has the source of the BASIC this machine runs, or will load from its disk, which a
+    ///  Gets whether the debugger has the source or the symbols of the BASIC this machine runs, or will load from its disk, which a
     ///  basic launch needs to find BASIC's prompt.
     /// </summary>
     bool HasSource { get; }
@@ -50,8 +50,8 @@ internal interface IBasicRuntime : ILanguageRuntime
     bool PressesReturnForPrompt { get; }
 
     /// <summary>
-    ///  Gets the BASIC ROM's statement dispatch and command loop, or null when the SDK's source of the running ROM
-    ///  was not assembled.
+    ///  Gets the BASIC ROM's statement dispatch and command loop, or null when the SDK has neither the source nor
+    ///  the symbols of the running ROM.
     /// </summary>
     BasicRom? Rom { get; }
 

@@ -110,7 +110,12 @@ internal sealed record RomPackage(string Catalog, bool HasSource)
                 if (IsWhole(path, folder)) { return folder; }
 
                 // Someone's changes to it, perhaps, so it is kept. What was published is what the ROM is built from.
-                Directory.Move(folder, $"{folder} changed {DateTime.Now:yyyy-MM-dd HHmmssfff}");
+                string changed = $"{folder} changed {DateTime.Now:yyyy-MM-dd HHmmssfff}";
+                string kept = changed;
+
+                // Two can be in the same millisecond.
+                for (int copy = 2; Directory.Exists(kept); copy++) { kept = $"{changed} {copy}"; }
+                Directory.Move(folder, kept);
             }
 
             // Under another name until it is whole, as two machines can start at once.

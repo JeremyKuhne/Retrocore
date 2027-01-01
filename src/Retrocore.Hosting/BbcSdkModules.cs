@@ -24,6 +24,21 @@ internal static class BbcSdkModules
     /// </summary>
     internal const int PagedOrigin = 0x8000;
 
+    /// <summary>
+    ///  The MOS's source, in <see cref="SdkDirectory"/>.
+    /// </summary>
+    internal const string MosSource = "Mos.asm";
+
+    /// <summary>
+    ///  BASIC II's source, in <see cref="SdkDirectory"/>.
+    /// </summary>
+    internal const string BasicSource = "BbcBasic.asm";
+
+    /// <summary>
+    ///  DNFS's source, in <see cref="SdkDirectory"/>.
+    /// </summary>
+    internal const string DnfsSource = "Dnfs.asm";
+
     // The SHA-256 digests of the dumps the sources build: MAME's os12.rom, basic2.rom and dnfs120.rom.
     private static readonly byte[] s_mos = Convert.FromHexString("2D9FEA69017864F6962704481829F95FEE08446C8C3A13826D5D4E44000AC9DE");
     private static readonly byte[] s_basic = Convert.FromHexString("45BD55DC0F6F0F8F1FE9E2481DE7DEF206565EEC8F600BA3068B849CA4132079");
@@ -35,15 +50,42 @@ internal static class BbcSdkModules
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Acorn");
 
     /// <summary>
-    ///  Gets the directory of the BBC Micro's ROM sources: a directory that holds them, or its <c>Acorn</c> folder.
+    ///  Gets the symbol files of the MOS, BASIC II and DNFS.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["Bbc"],
+        static directory =>
+        [
+            .. from source in (string[])[MosSource, BasicSource, DnfsSource] select Path.Join(SdkDirectory(directory), source)
+        ],
+        new() { ["bbca"] = "Bbc", ["bbcb"] = "Bbc" });
+
+    /// <summary>
+    ///  Gets the names BASIC debugging looks up in BASIC II.
+    /// </summary>
+    internal static string[] BasicNames { get; } =
+    [
+        "EXECUTE_STATEMENT", "IMMEDIATE_MODE", "BRK_HANDLER", "RUN_PROGRAM", "STOP_STATEMENT", "END_STATEMENT",
+        "MOVE_TO_NEXT_LINE_END_OF_PROGRAM", "DEFAULT_ERROR_HANDLER", "CALL_FN_PROC", "CALL_FN_PROC_RETURN",
+        "EXECUTE_LINE"
+    ];
+
+    /// <summary>
+    ///  Gets the names a debugger's typing looks up in the MOS.
+    /// </summary>
+    internal static string[] InputNames { get; } =
+    [
+        "READ_INPUT_CHARACTER_WAIT", "RDCH_CHARACTER", "RDCHV_DEFAULT", "REMV_DEFAULT", "INSV_DEFAULT", "KEYV_DEFAULT"
+    ];
+
+    /// <summary>
+    ///  Gets the directory of the BBC Micro's ROM sources: a directory's <c>Acorn</c> folder, or the directory itself
+    ///  when it has none.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
-    internal static string SdkDirectory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "Mos.asm")) ? root : Path.Join(root, "Acorn");
-    }
+    internal static string SdkDirectory(string? directory) => SdkFamily.Directory(directory, "Acorn");
 
     /// <summary>
     ///  Tests whether a ROM is MOS 1.20, the one <c>Mos.asm</c> builds.
@@ -73,7 +115,7 @@ internal static class BbcSdkModules
     /// <returns>The assembly, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleMos(string directory) =>
-        Assemble(Path.Join(directory, "Mos.asm"), MosOrigin, BbcRoms.RomSize);
+        Assemble(Path.Join(directory, MosSource), MosOrigin, BbcRoms.RomSize);
 
     /// <summary>
     ///  Assembles BASIC II.
@@ -82,7 +124,7 @@ internal static class BbcSdkModules
     /// <returns>The assembly, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBasic(string directory) =>
-        Assemble(Path.Join(directory, "BbcBasic.asm"), PagedOrigin, BbcRoms.RomSize);
+        Assemble(Path.Join(directory, BasicSource), PagedOrigin, BbcRoms.RomSize);
 
     /// <summary>
     ///  Assembles DNFS 1.20.
@@ -91,7 +133,7 @@ internal static class BbcSdkModules
     /// <returns>The assembly, byte-identical to the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleDnfs(string directory) =>
-        Assemble(Path.Join(directory, "Dnfs.asm"), PagedOrigin, BbcRoms.RomSize);
+        Assemble(Path.Join(directory, DnfsSource), PagedOrigin, BbcRoms.RomSize);
 
     /// <summary>
     ///  Assembles the SAA5050's 96 characters.
@@ -118,6 +160,15 @@ internal static class BbcSdkModules
         return roms;
     }
 
+    /// <summary>
+    ///  Assembles a 16K ROM's source, the SDK's or one of the user's own.
+    /// </summary>
+    /// <param name="path">The source.</param>
+    /// <param name="origin">The ROM's first address.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleRom(string path, int origin) => Assemble(path, origin, BbcRoms.RomSize);
+
     private static bool Matches(ReadOnlySpan<byte> rom, byte[] digest) =>
         rom.Length == BbcRoms.RomSize && SHA256.HashData(rom).AsSpan().SequenceEqual(digest);
 
@@ -127,7 +178,7 @@ internal static class BbcSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new SdkSourceResolver()
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full))
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(SdkFiles.ReadAllText(full), full), options, symbols: true);

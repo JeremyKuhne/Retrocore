@@ -131,9 +131,9 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | `cassette1` / `cassette` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 1. |
 | `cassette2` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 2. |
 | `fastCassette` | `true` | Run unthrottled while a cassette motor is on. |
-| `diskController` | `none` | Sol-20 only: `northStar` (or `true`) fits the single-density MDS-A controller (`$E800`–`$EBFF`, 3 drives, `EXEC E900`); `northStarDoubleDensity` fits the double-density MDS-A-D controller (`$E800`–`$EBFF`, 4 drives, `EXEC E800`). When omitted with `disks`, any 179,200-byte `.nsi` image or more than 3 drives selects `northStarDoubleDensity`; anything else selects `northStar`. |
-| `disks` | | Sol-20 only: up to 3 `.nsi` images on MDS-A (`northStar1`–`northStar3`, single density only) or up to 4 on MDS-A-D (`northStar1`–`northStar4`, double or single density). |
-| `fastDisk` | `true` | Sol-20 only: run unthrottled while the North Star MDS-A or MDS-A-D controller is active. |
+| `diskController` | `none` | Sol-20 only: `northStar` (or `true`) fits the single-density MDS-A controller (`$E800`–`$EBFF`, 3 drives, `EXEC E900`); `northStarDoubleDensity` fits the double-density MDS-A-D controller (`$E800`–`$EBFF`, 4 drives, `EXEC E800`); `helios` fits the Helios II controller at ports `$F0`–`$F7`. When omitted with `disks`, a `.raw` or zipped `.raw` image selects `helios`, any 179,200-byte `.nsi` image or more than 3 drives selects `northStarDoubleDensity`, and anything else selects `northStar`. |
+| `disks` | | Sol-20 only: up to 3 `.nsi` images on MDS-A (`northStar1`–`northStar3`, single density only), up to 4 on MDS-A-D (`northStar1`–`northStar4`, double or single density), or Helios II `.raw`/`.zip` images (`helios0`–`heliosN`). |
+| `fastDisk` | `true` | Sol-20 only: run unthrottled while the North Star MDS-A, MDS-A-D, or Helios II controller is active. |
 | `serialBaudRate` / `baudRate` | `9600` | `S3` baud rate (`0`–`9600`). |
 | `serialDataBits` | `8` | `S4` data bits (`5`–`8`). |
 | `serialParity` | `none` | `none`, `even`, or `odd`. |
@@ -235,12 +235,28 @@ executable SOLOS block (type `0x00`, project name truncated to five uppercase AS
 Launching with F5 mounts the tape in Recorder 1 (`cassette1`), boots SOLOS to its `>` prompt, types `XEQ`, and stops
 at the program's entry address with source symbols mapped.
 
+## Helios II disk memory system (Sol-20)
+
+On the Sol-20, setting `diskController: "helios"` (or passing a `.raw` image, or a `.zip` containing one `.raw` entry,
+in `disks`) fits the [`HeliosController`](../src/Retrocore.Machines.Sol/HeliosController.cs) at ports `$F0`–`$F7` with
+PerSci 270 8-inch dual-drive units (`helios0`, `helios1`, ...; even/odd unit pairs share one voice-coil carriage).
+Transfers use 8080A `HOLD` DMA in ~12-byte bursts, missing-second-clock `$FE` (`RMC`) sync marks, 13-byte headers,
+variable data blocks up to 4,095 bytes spanning hard sectors, and hardware CRC-16/CCITT (`$1021`, preset `$FFFF`).
+`IN $F0` triggers/renews the 1-second head-load one-shot (`U15`) with a 40 ms settle timer; `OUT $F5` clears the `U33`
+status latches (`TC`, `ABORT`, `CRC_ERR`, `CRC_CHK`) and `OUT $F1` releases `POC*` (`U39`). Launch with `personality: "bootload"`
+and a PTDOS 1.5 diskette to boot from `BOOTLOAD`.
+
+The Sol-10 has no S-100 expansion slots and refuses `diskController` or `disks`.
+
 ## Not emulated yet
 
-- **Helios II disk memory system** (Phase 8).
+All planned Phase 0–8 hardware features (including the North Star MDS-A, MDS-A-D, and Helios II disk systems) are
+emulated. Optional future items (alternate clock divisors, VDM-1 display card, BASIC dialects) are tracked in
+[docs/backlog/Sol20.md](backlog/Sol20.md).
 
 ## Documents
 
 - *Sol Systems Manual*, 730000, 4th printing (Processor Technology, Feb 1978) — `SOLSM78`
+- *Helios II Disk Memory System Manual*, 730009, 2nd printing (Processor Technology, Mar 1978) — `HELIOS78`
 - *SOLOS/CUTER User's Manual* (Software Technology, 1977) — `SOLOSUM77`
 - *CUTS Computer Users' Tape System Assembly and Test Instructions* (Processor Technology, 1977) — `CUTS77`

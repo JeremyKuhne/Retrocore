@@ -45,6 +45,20 @@ internal static class KeyShortcuts
     ];
 
     /// <summary>
+    ///  Gets the app's own keys on a Mac, whichever the machine.
+    /// </summary>
+    internal static IReadOnlyList<KeyShortcut> CommonOnMac { get; } =
+    [
+        new("⌘V", "Paste"),
+        new("⇧⌘V", "Paste (fast)"),
+        new("⌘C", "Copy the screen's text"),
+        new("⇧⌘P", "Go to a machine, title or image"),
+        new("⇧⌘E", "Side pane or screen"),
+        new("⌃⌘F", "Full screen, or out of it"),
+        new("⇧⌘D", "Next disk of a launcher's game")
+    ];
+
+    /// <summary>
     ///  Gets a machine's own keys.
     /// </summary>
     /// <param name="machine">The machine's key map, such as <c>apple2</c>.</param>

@@ -21,7 +21,7 @@ public sealed class Apple2gsCardTests
     private const string Added = "addCard";
     private const string Removed = "removeCard";
 
-    private static readonly string[] s_actions = ["addDiskII", "addGrappler", "addMockingboard", "addProFile", "addScsi", "addSuperDrive", "addSuperSerial", "addSuperSerialImageWriter"];
+    private static readonly string[] s_actions = ["addDiskII", "addGrappler", "addMockingboard", "addProFile", "addScsi", "addSuperDrive", "addSuperSerial", "addSuperSerialImageWriter", "addSuperSerialImageWriter2"];
 
     // The offset of slot 0's setting in the battery RAM.
     private const int SlotSettings = 0x20;

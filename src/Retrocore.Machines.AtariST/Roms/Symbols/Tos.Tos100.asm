@@ -1,0 +1,17051 @@
+; rom: $FC0000-$FEFFFF sha256=5003ba9cb0ff1af57163a1a2fbe78e61fa6a8781d9721917778eb1b608828b80
+; data: $FC0002-$FC001F
+; data: $FC046A-$FC048B
+; data: $FC0566-$FC0575
+; data: $FC05EE-$FC061D
+; data: $FC079C-$FC086F
+; data: $FC0898-$FC08F7
+; data: $FC0ABE-$FC0AD5
+; data: $FC0B00-$FC0B13
+; data: $FC0CB0-$FC0CE3
+; data: $FC1D08-$FC1D11
+; data: $FC2034-$FC21B3
+; data: $FC2314-$FC2365
+; data: $FC23EE-$FC240D
+; data: $FC274E-$FC2759
+; data: $FC27E4-$FC2803
+; data: $FC28F0-$FC2903
+; data: $FC2954-$FC298F
+; data: $FC2CEE-$FC2CF1
+; data: $FC2E84-$FC2E87
+; data: $FC301C-$FC3053
+; data: $FC40F2-$FC4119
+; data: $FC4194-$FC41A1
+; data: $FC4280-$FC42C5
+; data: $FC46B2-$FC46BD
+; data: $FC9C86-$FC9CD5
+; data: $FC9F3C-$FC9F3F
+; data: $FCA05E-$FCA08D
+; data: $FCA1AE-$FCA1BD
+; data: $FCA366-$FCA397
+; data: $FCA5A8-$FCA5CF
+; data: $FCA834-$FCA845
+; data: $FCEC3A-$FCEC3B
+; data: $FCF0E0-$FCF0E3
+; data: $FCF336-$FCF3E7
+; data: $FCFE30-$FCFE3F
+; data: $FD04C8-$FD04DF
+; data: $FD0514-$FD0533
+; data: $FD0BA0-$FD0C2F
+; data: $FD0CC0-$FD0CFF
+; data: $FD0D4C-$FD0D6D
+; data: $FD0FC6-$FD0FC9
+; data: $FD0FDA-$FD0FDB
+; data: $FD0FE8-$FD0FE9
+; data: $FD100C-$FD100D
+; data: $FD1022-$FD1023
+; data: $FD1054-$FD1057
+; data: $FD106A-$FD106B
+; data: $FD1074-$FD1079
+; data: $FD108A-$FD108B
+; data: $FD1094-$FD1099
+; data: $FD10B6-$FD10B9
+; data: $FD10D8-$FD10DB
+; data: $FD10EE-$FD10EF
+; data: $FD10F6-$FD10FD
+; data: $FD1118-$FD111B
+; data: $FD113A-$FD113D
+; data: $FD115C-$FD115F
+; data: $FD1180-$FD1181
+; data: $FD119E-$FD11A5
+; data: $FD1A14-$FD1A17
+; data: $FD1AF6-$FD91AD
+; data: $FD931A-$FD931B
+; data: $FD9326-$FD9327
+; data: $FD9338-$FD9339
+; data: $FD933C-$FD933F
+; data: $FD934E-$FD9353
+; data: $FD9426-$FD9427
+; data: $FD94AE-$FD94AF
+; data: $FD94BA-$FD94BB
+; data: $FD94CE-$FD94CF
+; data: $FD94DA-$FD94DB
+; data: $FD94F2-$FD94F3
+; data: $FD9516-$FD9517
+; data: $FD9526-$FD9529
+; data: $FD9542-$FD9543
+; data: $FD9558-$FD9559
+; data: $FD956A-$FD956B
+; data: $FD958C-$FD958D
+; data: $FD959C-$FD95A5
+; data: $FD95B2-$FD95B3
+; data: $FD95BC-$FD95BD
+; data: $FD95C6-$FD95C7
+; data: $FD95D8-$FD95D9
+; data: $FD95E2-$FD95E5
+; data: $FD95F8-$FD95F9
+; data: $FD9670-$FD967D
+; data: $FD9684-$FD9689
+; data: $FD9696-$FD9697
+; data: $FD96A0-$FD96A3
+; data: $FD96A8-$FD96B1
+; data: $FD96E0-$FD96E1
+; data: $FD96E4-$FD96E5
+; data: $FD96F4-$FD96F5
+; data: $FD9704-$FD9705
+; data: $FD9708-$FD9709
+; data: $FD971A-$FD971B
+; data: $FD9726-$FD9727
+; data: $FD9730-$FD9731
+; data: $FD973E-$FD973F
+; data: $FD974A-$FD974B
+; data: $FD9752-$FD9753
+; data: $FD975C-$FD975D
+; data: $FD977E-$FD977F
+; data: $FD9786-$FD9787
+; data: $FD978E-$FD978F
+; data: $FD979C-$FD979D
+; data: $FD97AC-$FD97AD
+; data: $FD97DE-$FD97DF
+; data: $FD97FE-$FD97FF
+; data: $FD980E-$FD980F
+; data: $FD9828-$FD9829
+; data: $FD9830-$FD9831
+; data: $FD983E-$FD983F
+; data: $FD9866-$FD9867
+; data: $FD9892-$FD9893
+; data: $FD98AC-$FD98AD
+; data: $FD98B4-$FD98B5
+; data: $FD98DE-$FD98DF
+; data: $FD992C-$FD992D
+; data: $FD993E-$FD993F
+; data: $FD995E-$FD995F
+; data: $FD9980-$FD9981
+; data: $FD9984-$FD9985
+; data: $FD99F4-$FD99F5
+; data: $FD9A74-$FD9A75
+; data: $FD9A84-$FD9A85
+; data: $FD9AC2-$FD9AC3
+; data: $FD9AD4-$FD9AD5
+; data: $FD9AFC-$FD9AFD
+; data: $FD9B12-$FD9B13
+; data: $FD9B1A-$FD9B1B
+; data: $FD9B3C-$FD9B3D
+; data: $FD9B4E-$FD9B4F
+; data: $FD9B68-$FD9B69
+; data: $FD9B76-$FD9B77
+; data: $FD9B82-$FD9B83
+; data: $FD9B88-$FD9B8B
+; data: $FD9BB6-$FD9BB7
+; data: $FD9C06-$FD9C07
+; data: $FD9C10-$FD9C11
+; data: $FD9C16-$FD9C17
+; data: $FD9C38-$FD9C39
+; data: $FD9C40-$FD9C41
+; data: $FD9CB0-$FD9CB1
+; data: $FD9D0C-$FD9D0D
+; data: $FD9D10-$FD9D11
+; data: $FD9D16-$FD9D17
+; data: $FD9D20-$FD9D21
+; data: $FD9D24-$FD9D27
+; data: $FD9DBA-$FD9DBB
+; data: $FD9E1E-$FD9E1F
+; data: $FD9E28-$FD9E29
+; data: $FD9E34-$FD9E35
+; data: $FD9E38-$FD9E39
+; data: $FD9E42-$FD9E43
+; data: $FD9E4E-$FD9E4F
+; data: $FD9E52-$FD9E53
+; data: $FD9EA0-$FD9EA1
+; data: $FD9EE2-$FD9EE3
+; data: $FD9F38-$FD9F39
+; data: $FD9F7A-$FD9F7B
+; data: $FD9F7E-$FD9F7F
+; data: $FD9FEE-$FD9FEF
+; data: $FDA022-$FDA023
+; data: $FDA03C-$FDA03D
+; data: $FDA044-$FDA045
+; data: $FDA09E-$FDA09F
+; data: $FDA0C2-$FDA0C3
+; data: $FDA0CA-$FDA0CD
+; data: $FDA0FE-$FDA0FF
+; data: $FDA106-$FDA107
+; data: $FDA124-$FDA125
+; data: $FDA14C-$FDA14D
+; data: $FDA160-$FDA161
+; data: $FDA164-$FDA165
+; data: $FDA1F4-$FDA1F5
+; data: $FDA246-$FDA247
+; data: $FDA264-$FDA265
+; data: $FDA2C4-$FDA2C5
+; data: $FDA2CC-$FDA2CD
+; data: $FDA2D6-$FDA2D7
+; data: $FDA2F0-$FDA2F1
+; data: $FDA31A-$FDA31B
+; data: $FDA330-$FDA331
+; data: $FDA376-$FDA377
+; data: $FDA394-$FDA395
+; data: $FDA3A6-$FDA3A7
+; data: $FDA3D6-$FDA3D7
+; data: $FDA406-$FDA407
+; data: $FDA41E-$FDA41F
+; data: $FDA438-$FDA439
+; data: $FDA44A-$FDA44B
+; data: $FDA44E-$FDA44F
+; data: $FDA47A-$FDA47B
+; data: $FDA4A6-$FDA4A7
+; data: $FDA4C2-$FDA4C3
+; data: $FDA4C8-$FDA4C9
+; data: $FDA4D6-$FDA4D7
+; data: $FDA4E4-$FDA4E5
+; data: $FDA4EE-$FDA4EF
+; data: $FDA506-$FDA507
+; data: $FDA510-$FDA511
+; data: $FDA552-$FDA553
+; data: $FDA592-$FDA593
+; data: $FDA5DA-$FDA5DB
+; data: $FDA640-$FDA641
+; data: $FDA64A-$FDA64B
+; data: $FDA660-$FDA661
+; data: $FDA664-$FDA665
+; data: $FDA6B0-$FDA6B1
+; data: $FDA6EE-$FDA6EF
+; data: $FDA72A-$FDA72B
+; data: $FDA760-$FDA761
+; data: $FDA77A-$FDA77B
+; data: $FDA786-$FDA787
+; data: $FDA798-$FDA799
+; data: $FDA7AE-$FDA7AF
+; data: $FDA7C6-$FDA7C7
+; data: $FDA7E2-$FDA7E3
+; data: $FDA828-$FDA829
+; data: $FDA84C-$FDA84D
+; data: $FDA8E4-$FDA8E5
+; data: $FDA8F4-$FDA8F5
+; data: $FDA904-$FDA905
+; data: $FDA914-$FDA915
+; data: $FDA938-$FDA939
+; data: $FDA948-$FDA949
+; data: $FDA950-$FDA951
+; data: $FDA962-$FDA963
+; data: $FDA976-$FDA977
+; data: $FDA98E-$FDA98F
+; data: $FDA996-$FDA997
+; data: $FDA9BA-$FDA9BB
+; data: $FDA9D0-$FDA9D1
+; data: $FDA9DC-$FDA9DD
+; data: $FDA9EE-$FDA9EF
+; data: $FDAA14-$FDAA15
+; data: $FDAA30-$FDAA31
+; data: $FDAA5A-$FDAA5B
+; data: $FDAA64-$FDAA65
+; data: $FDAAB0-$FDAAB1
+; data: $FDAAC2-$FDAAC3
+; data: $FDAB58-$FDAB59
+; data: $FDAC9A-$FDAC9B
+; data: $FDACC2-$FDACC3
+; data: $FDACD2-$FDACD3
+; data: $FDACD6-$FDACD7
+; data: $FDAD34-$FDAD35
+; data: $FDADA4-$FDADA5
+; data: $FDADCA-$FDADCB
+; data: $FDAE28-$FDAE29
+; data: $FDAE36-$FDAE37
+; data: $FDAE48-$FDAE49
+; data: $FDAE64-$FDAE65
+; data: $FDAE7E-$FDAE7F
+; data: $FDAE8A-$FDAE8B
+; data: $FDAE9C-$FDAE9D
+; data: $FDAED0-$FDAED1
+; data: $FDAEDA-$FDAEDB
+; data: $FDAEF6-$FDAEF7
+; data: $FDAF02-$FDAF03
+; data: $FDAF26-$FDAF27
+; data: $FDAF36-$FDAF37
+; data: $FDAF40-$FDAF41
+; data: $FDAF6A-$FDAF6B
+; data: $FDAF84-$FDAF85
+; data: $FDAFD6-$FDAFD7
+; data: $FDB012-$FDB013
+; data: $FDB048-$FDB049
+; data: $FDB0A8-$FDB0A9
+; data: $FDB0EA-$FDB0EB
+; data: $FDB1D0-$FDB1D1
+; data: $FDB1FC-$FDB1FD
+; data: $FDB2A2-$FDB2A3
+; data: $FDB2D4-$FDB2D5
+; data: $FDB2FE-$FDB2FF
+; data: $FDB328-$FDB329
+; data: $FDB344-$FDB345
+; data: $FDB3A6-$FDB3A7
+; data: $FDB3BE-$FDB3BF
+; data: $FDB3F4-$FDB3F5
+; data: $FDB400-$FDB401
+; data: $FDB414-$FDB415
+; data: $FDB42A-$FDB42B
+; data: $FDB440-$FDB441
+; data: $FDB456-$FDB457
+; data: $FDB462-$FDB463
+; data: $FDB49A-$FDB49B
+; data: $FDB54C-$FDB54D
+; data: $FDB568-$FDB569
+; data: $FDB578-$FDB579
+; data: $FDB588-$FDB589
+; data: $FDB5B4-$FDB5B5
+; data: $FDB5C4-$FDB5C5
+; data: $FDB5E8-$FDB5E9
+; data: $FDB606-$FDB607
+; data: $FDB616-$FDB617
+; data: $FDB624-$FDB625
+; data: $FDB630-$FDB631
+; data: $FDB63A-$FDB63D
+; data: $FDB650-$FDB651
+; data: $FDB65A-$FDB65F
+; data: $FDB66E-$FDB671
+; data: $FDB676-$FDB677
+; data: $FDB68C-$FDB68D
+; data: $FDB6A6-$FDB6A7
+; data: $FDB6B6-$FDB6B9
+; data: $FDB6C4-$FDB6C5
+; data: $FDB6CC-$FDB6CF
+; data: $FDB6D4-$FDB6D5
+; data: $FDB6E0-$FDB6E1
+; data: $FDB6EA-$FDB6EB
+; data: $FDB6EE-$FDB6EF
+; data: $FDB712-$FDB713
+; data: $FDB71A-$FDB71B
+; data: $FDB764-$FDB765
+; data: $FDB814-$FDB815
+; data: $FDB876-$FDB877
+; data: $FDB87A-$FDB87B
+; data: $FDB8C8-$FDB8C9
+; data: $FDB8DC-$FDB8DD
+; data: $FDB8F4-$FDB8F5
+; data: $FDB91A-$FDB91B
+; data: $FDB940-$FDB941
+; data: $FDB94C-$FDB94D
+; data: $FDB9AA-$FDB9AB
+; data: $FDB9C4-$FDB9C5
+; data: $FDBA72-$FDBA73
+; data: $FDBB1E-$FDBB1F
+; data: $FDBB66-$FDBB67
+; data: $FDBB88-$FDBB89
+; data: $FDBBA2-$FDBBA3
+; data: $FDBC5A-$FDBC5B
+; data: $FDBC62-$FDBC63
+; data: $FDBCA4-$FDBCA5
+; data: $FDBCC8-$FDBCC9
+; data: $FDBCF4-$FDBCF5
+; data: $FDBD04-$FDBD05
+; data: $FDBD08-$FDBD09
+; data: $FDBD3C-$FDBD3D
+; data: $FDBD68-$FDBD69
+; data: $FDBD82-$FDBD83
+; data: $FDBD8E-$FDBD8F
+; data: $FDBDB6-$FDBDB7
+; data: $FDBDC8-$FDBDC9
+; data: $FDBDEA-$FDBDEB
+; data: $FDBE1C-$FDBE1D
+; data: $FDBE28-$FDBE29
+; data: $FDBE48-$FDBE49
+; data: $FDBE74-$FDBE75
+; data: $FDBE94-$FDBE95
+; data: $FDBEA8-$FDBEA9
+; data: $FDBECC-$FDBECD
+; data: $FDBF04-$FDBF05
+; data: $FDBF40-$FDBF41
+; data: $FDBF8E-$FDBF8F
+; data: $FDBFDC-$FDBFDD
+; data: $FDC03C-$FDC03D
+; data: $FDC074-$FDC075
+; data: $FDC090-$FDC091
+; data: $FDC126-$FDC127
+; data: $FDC140-$FDC141
+; data: $FDC152-$FDC153
+; data: $FDC186-$FDC187
+; data: $FDC1A8-$FDC1A9
+; data: $FDC1E2-$FDC1E3
+; data: $FDC1F4-$FDC1F5
+; data: $FDC218-$FDC219
+; data: $FDC26E-$FDC26F
+; data: $FDC2CA-$FDC2CB
+; data: $FDC2DC-$FDC2DD
+; data: $FDC2F6-$FDC2F7
+; data: $FDC2FC-$FDC2FD
+; data: $FDC370-$FDC371
+; data: $FDC388-$FDC389
+; data: $FDC3AA-$FDC3AB
+; data: $FDC40E-$FDC40F
+; data: $FDC42A-$FDC42B
+; data: $FDC434-$FDC435
+; data: $FDC458-$FDC459
+; data: $FDC472-$FDC473
+; data: $FDC476-$FDC477
+; data: $FDC4B6-$FDC4B7
+; data: $FDC4E4-$FDC4E5
+; data: $FDC534-$FDC535
+; data: $FDC578-$FDC579
+; data: $FDC580-$FDC581
+; data: $FDC5B8-$FDC5B9
+; data: $FDC5E0-$FDC5E1
+; data: $FDC5FE-$FDC5FF
+; data: $FDC626-$FDC627
+; data: $FDC65A-$FDC65B
+; data: $FDC6DA-$FDC6DB
+; data: $FDC722-$FDC723
+; data: $FDC756-$FDC757
+; data: $FDC762-$FDC763
+; data: $FDC77C-$FDC77D
+; data: $FDC79E-$FDC79F
+; data: $FDC7A6-$FDC7A7
+; data: $FDC7B8-$FDC7B9
+; data: $FDC7C4-$FDC7C5
+; data: $FDC7CC-$FDC7CD
+; data: $FDC7DA-$FDC7DB
+; data: $FDC7F2-$FDC7F3
+; data: $FDC7FA-$FDC7FB
+; data: $FDC808-$FDC809
+; data: $FDC80C-$FDC80D
+; data: $FDC826-$FDC827
+; data: $FDC84A-$FDC84B
+; data: $FDC852-$FDC853
+; data: $FDC86C-$FDC86D
+; data: $FDC88E-$FDC88F
+; data: $FDC8B0-$FDC8B1
+; data: $FDC8B8-$FDC8B9
+; data: $FDC8DA-$FDC8DB
+; data: $FDC8EE-$FDC8EF
+; data: $FDC910-$FDC911
+; data: $FDC918-$FDC919
+; data: $FDC936-$FDC937
+; data: $FDC942-$FDC943
+; data: $FDC946-$FDC947
+; data: $FDC97A-$FDC97B
+; data: $FDC97E-$FDC97F
+; data: $FDC99C-$FDC99D
+; data: $FDC9A0-$FDC9A1
+; data: $FDC9C8-$FDC9C9
+; data: $FDC9CC-$FDC9CD
+; data: $FDCA02-$FDCA03
+; data: $FDCA10-$FDCA11
+; data: $FDCA14-$FDCA15
+; data: $FDCA3A-$FDCA3B
+; data: $FDCA42-$FDCA43
+; data: $FDCA4C-$FDCA51
+; data: $FDCA6A-$FDCA6B
+; data: $FDCA72-$FDCA73
+; data: $FDCA8E-$FDCA8F
+; data: $FDCAAC-$FDCAAD
+; data: $FDCABA-$FDCABB
+; data: $FDCAC6-$FDCAC7
+; data: $FDCAD6-$FDCAD7
+; data: $FDCAEA-$FDCAEB
+; data: $FDCAFE-$FDCAFF
+; data: $FDCB12-$FDCB13
+; data: $FDCB16-$FDCB17
+; data: $FDCB24-$FDCB25
+; data: $FDCB32-$FDCB33
+; data: $FDCB44-$FDCB45
+; data: $FDCB58-$FDCB59
+; data: $FDCB72-$FDCB73
+; data: $FDCB86-$FDCB87
+; data: $FDCB94-$FDCB95
+; data: $FDCB9E-$FDCB9F
+; data: $FDCBBE-$FDCBBF
+; data: $FDCBCC-$FDCBCD
+; data: $FDCBDE-$FDCBDF
+; data: $FDCBE6-$FDCBE7
+; data: $FDCBFE-$FDCBFF
+; data: $FDCC06-$FDCC07
+; data: $FDCC20-$FDCC21
+; data: $FDCC2A-$FDCC2B
+; data: $FDCC30-$FDCC31
+; data: $FDCC36-$FDCC37
+; data: $FDCC56-$FDCC57
+; data: $FDCC5A-$FDCC5B
+; data: $FDCC62-$FDCC63
+; data: $FDCC68-$FDCC69
+; data: $FDCC6C-$FDCC6D
+; data: $FDCC9E-$FDCC9F
+; data: $FDCCA8-$FDCCA9
+; data: $FDCCFA-$FDCCFD
+; data: $FDCD0A-$FDCD0B
+; data: $FDCD40-$FDCD41
+; data: $FDCD54-$FDCD55
+; data: $FDCD60-$FDCD61
+; data: $FDCD84-$FDCD85
+; data: $FDCD90-$FDCD91
+; data: $FDCDA4-$FDCDA5
+; data: $FDCDA8-$FDCDA9
+; data: $FDCDFC-$FDCDFD
+; data: $FDCE1C-$FDCE1D
+; data: $FDCE22-$FDCE25
+; data: $FDCE30-$FDCE31
+; data: $FDCE4A-$FDCE4B
+; data: $FDCE58-$FDCE59
+; data: $FDCE7C-$FDCE7D
+; data: $FDCEA6-$FDCEA7
+; data: $FDCEC0-$FDCEC1
+; data: $FDCEF8-$FDCEF9
+; data: $FDCF04-$FDCF05
+; data: $FDCF24-$FDCF25
+; data: $FDCF44-$FDCF45
+; data: $FDCF58-$FDCF59
+; data: $FDCF64-$FDCF65
+; data: $FDCF6C-$FDCF6D
+; data: $FDCF7A-$FDCF7B
+; data: $FDCFBE-$FDCFBF
+; data: $FDD058-$FDD059
+; data: $FDD066-$FDD067
+; data: $FDD08C-$FDD08D
+; data: $FDD0A0-$FDD0A1
+; data: $FDD0B2-$FDD0B3
+; data: $FDD0C2-$FDD0C3
+; data: $FDD0D4-$FDD0D5
+; data: $FDD0E2-$FDD0E3
+; data: $FDD0F2-$FDD0F3
+; data: $FDD0FE-$FDD0FF
+; data: $FDD128-$FDD129
+; data: $FDD132-$FDD133
+; data: $FDD192-$FDD193
+; data: $FDD1BE-$FDD1BF
+; data: $FDD21C-$FDD21D
+; data: $FDD230-$FDD231
+; data: $FDD246-$FDD247
+; data: $FDD25A-$FDD25B
+; data: $FDD268-$FDD269
+; data: $FDD270-$FDD271
+; data: $FDD280-$FDD281
+; data: $FDD292-$FDD293
+; data: $FDD2E2-$FDD2E3
+; data: $FDD2FA-$FDD2FB
+; data: $FDD318-$FDD319
+; data: $FDD334-$FDD335
+; data: $FDD33E-$FDD33F
+; data: $FDD34C-$FDD34D
+; data: $FDD36E-$FDD36F
+; data: $FDD390-$FDD391
+; data: $FDD3A8-$FDD3A9
+; data: $FDD3BC-$FDD3BD
+; data: $FDD3C0-$FDD3C1
+; data: $FDD3CE-$FDD3CF
+; data: $FDD3E2-$FDD3E3
+; data: $FDD3F4-$FDD3F5
+; data: $FDD408-$FDD409
+; data: $FDD414-$FDD415
+; data: $FDD42C-$FDD42D
+; data: $FDD43C-$FDD43D
+; data: $FDD45E-$FDD45F
+; data: $FDD48A-$FDD48B
+; data: $FDD4BE-$FDD4BF
+; data: $FDD4FC-$FDD4FD
+; data: $FDD51C-$FDD51D
+; data: $FDD534-$FDD535
+; data: $FDD558-$FDD559
+; data: $FDD56C-$FDD56D
+; data: $FDD58A-$FDD58B
+; data: $FDD5AA-$FDD5AB
+; data: $FDD5BE-$FDD5BF
+; data: $FDD5CA-$FDD5CB
+; data: $FDD608-$FDD609
+; data: $FDD626-$FDD627
+; data: $FDD62A-$FDD62B
+; data: $FDD680-$FDD681
+; data: $FDD698-$FDD699
+; data: $FDD69E-$FDD69F
+; data: $FDD6CA-$FDD6CB
+; data: $FDD6CE-$FDD6CF
+; data: $FDD6D2-$FDD6D3
+; data: $FDD6E8-$FDD6E9
+; data: $FDD6F0-$FDD6F1
+; data: $FDD6F6-$FDD6F7
+; data: $FDD708-$FDD709
+; data: $FDD770-$FDD771
+; data: $FDD77C-$FDD77D
+; data: $FDD7B2-$FDD7B3
+; data: $FDD7C8-$FDD7C9
+; data: $FDD7D0-$FDD7D1
+; data: $FDD7F6-$FDD7F7
+; data: $FDD804-$FDD805
+; data: $FDD80C-$FDD80D
+; data: $FDD812-$FDD813
+; data: $FDD820-$FDD821
+; data: $FDD828-$FDD829
+; data: $FDD82E-$FDD82F
+; data: $FDD848-$FDD849
+; data: $FDD850-$FDD851
+; data: $FDD856-$FDD857
+; data: $FDD864-$FDD865
+; data: $FDD86C-$FDD86D
+; data: $FDD872-$FDD873
+; data: $FDD87C-$FDD87D
+; data: $FDD882-$FDD883
+; data: $FDD888-$FDD889
+; data: $FDD89A-$FDD89B
+; data: $FDD8C2-$FDD8C3
+; data: $FDD8C8-$FDD8C9
+; data: $FDD8E2-$FDD8E3
+; data: $FDD8EA-$FDD8EB
+; data: $FDD906-$FDD907
+; data: $FDD91E-$FDD923
+; data: $FDD956-$FDD957
+; data: $FDD974-$FDD975
+; data: $FDD97C-$FDD97F
+; data: $FDD994-$FDD995
+; data: $FDD9A0-$FDD9A1
+; data: $FDD9A6-$FDD9A7
+; data: $FDD9B8-$FDD9B9
+; data: $FDD9BC-$FDD9BF
+; data: $FDD9D0-$FDD9D1
+; data: $FDD9D4-$FDD9D7
+; data: $FDD9FE-$FDD9FF
+; data: $FDDA0A-$FDDA0B
+; data: $FDDA10-$FDDA11
+; data: $FDDA1E-$FDDA1F
+; data: $FDDA26-$FDDA27
+; data: $FDDA2C-$FDDA2D
+; data: $FDDA46-$FDDA47
+; data: $FDDA52-$FDDA53
+; data: $FDDA58-$FDDA59
+; data: $FDDA90-$FDDA91
+; data: $FDDA9C-$FDDA9D
+; data: $FDDAA2-$FDDAA3
+; data: $FDDAB8-$FDDAB9
+; data: $FDDAC4-$FDDAC5
+; data: $FDDACA-$FDDACB
+; data: $FDDADC-$FDDADD
+; data: $FDDAE4-$FDDAE5
+; data: $FDDAEA-$FDDAEB
+; data: $FDDB04-$FDDB05
+; data: $FDDB10-$FDDB11
+; data: $FDDB16-$FDDB17
+; data: $FDDB28-$FDDB29
+; data: $FDDB30-$FDDB31
+; data: $FDDB36-$FDDB37
+; data: $FDDB44-$FDDB45
+; data: $FDDB52-$FDDB53
+; data: $FDDB5A-$FDDB5B
+; data: $FDDB60-$FDDB61
+; data: $FDDB6E-$FDDB6F
+; data: $FDDB80-$FDDB81
+; data: $FDDB88-$FDDB89
+; data: $FDDB8E-$FDDB8F
+; data: $FDDB9A-$FDDB9B
+; data: $FDDBA0-$FDDBA1
+; data: $FDDBA6-$FDDBA7
+; data: $FDDBBE-$FDDBBF
+; data: $FDDBC6-$FDDBC7
+; data: $FDDBCC-$FDDBCD
+; data: $FDDBE6-$FDDBE7
+; data: $FDDBF2-$FDDBF3
+; data: $FDDBF8-$FDDBF9
+; data: $FDDC06-$FDDC07
+; data: $FDDC0E-$FDDC0F
+; data: $FDDC14-$FDDC15
+; data: $FDDC22-$FDDC23
+; data: $FDDC2A-$FDDC2B
+; data: $FDDC30-$FDDC31
+; data: $FDDC3A-$FDDC3B
+; data: $FDDC40-$FDDC41
+; data: $FDDC46-$FDDC47
+; data: $FDDC50-$FDDC51
+; data: $FDDC56-$FDDC57
+; data: $FDDC5C-$FDDC5D
+; data: $FDDC6A-$FDDC6B
+; data: $FDDC72-$FDDC73
+; data: $FDDC78-$FDDC79
+; data: $FDDC82-$FDDC83
+; data: $FDDC88-$FDDC89
+; data: $FDDC8E-$FDDC8F
+; data: $FDDCA0-$FDDCA1
+; data: $FDDCA8-$FDDCA9
+; data: $FDDCAE-$FDDCAF
+; data: $FDDCC0-$FDDCC1
+; data: $FDDCC8-$FDDCC9
+; data: $FDDCCE-$FDDCCF
+; data: $FDDCE0-$FDDCE1
+; data: $FDDCE8-$FDDCE9
+; data: $FDDD0E-$FDDD0F
+; data: $FDDD24-$FDDD25
+; data: $FDDD2C-$FDDD2D
+; data: $FDDD32-$FDDD33
+; data: $FDDD60-$FDDD61
+; data: $FDDD6C-$FDDD6D
+; data: $FDDD72-$FDDD73
+; data: $FDDDB4-$FDDDB5
+; data: $FDDDB8-$FDDDB9
+; data: $FDDDF8-$FDDDF9
+; data: $FDDE0E-$FDDE0F
+; data: $FDDE28-$FDDE29
+; data: $FDDE2C-$FDDE2D
+; data: $FDDE48-$FDDE49
+; data: $FDDE58-$FDDE59
+; data: $FDDE7E-$FDDE7F
+; data: $FDDE82-$FDDE83
+; data: $FDDEA2-$FDDEA3
+; data: $FDDF66-$FDDF67
+; data: $FDDF6E-$FDDF6F
+; data: $FDDFA6-$FDDFA7
+; data: $FDDFE4-$FDDFE5
+; data: $FDE01C-$FDE01D
+; data: $FDE026-$FDE027
+; data: $FDE058-$FDE059
+; data: $FDE072-$FDE073
+; data: $FDE082-$FDE083
+; data: $FDE098-$FDE099
+; data: $FDE0B0-$FDE0B1
+; data: $FDE0BE-$FDE0BF
+; data: $FDE0C6-$FDE0C7
+; data: $FDE0E2-$FDE0E3
+; data: $FDE0EE-$FDE0EF
+; data: $FDE0F8-$FDE0F9
+; data: $FDE11E-$FDE11F
+; data: $FDE130-$FDE131
+; data: $FDE134-$FDE135
+; data: $FDE14E-$FDE14F
+; data: $FDE170-$FDE171
+; data: $FDE192-$FDE193
+; data: $FDE1A2-$FDE1A3
+; data: $FDE1C2-$FDE1C3
+; data: $FDE1CC-$FDE1CD
+; data: $FDE1D8-$FDE1D9
+; data: $FDE1F2-$FDE1F3
+; data: $FDE222-$FDE223
+; data: $FDE256-$FDE257
+; data: $FDE278-$FDE279
+; data: $FDE282-$FDE283
+; data: $FDE296-$FDE297
+; data: $FDE2AA-$FDE2AB
+; data: $FDE2BA-$FDE2BB
+; data: $FDE2BE-$FDE2BF
+; data: $FDE2DC-$FDE2DD
+; data: $FDE2F0-$FDE2F1
+; data: $FDE300-$FDE301
+; data: $FDE314-$FDE315
+; data: $FDE32C-$FDE32D
+; data: $FDE334-$FDE335
+; data: $FDE358-$FDE359
+; data: $FDE368-$FDE369
+; data: $FDE39A-$FDE39B
+; data: $FDE3BA-$FDE3BB
+; data: $FDE3DA-$FDE3DB
+; data: $FDE3FA-$FDE3FB
+; data: $FDE406-$FDE407
+; data: $FDE414-$FDE415
+; data: $FDE424-$FDE425
+; data: $FDE438-$FDE439
+; data: $FDE454-$FDE455
+; data: $FDE470-$FDE471
+; data: $FDE494-$FDE495
+; data: $FDE4AC-$FDE4AD
+; data: $FDE4C4-$FDE4C5
+; data: $FDE4CA-$FDE4CB
+; data: $FDE4E8-$FDE4E9
+; data: $FDE522-$FDE523
+; data: $FDE526-$FDE527
+; data: $FDE534-$FDE535
+; data: $FDE540-$FDE541
+; data: $FDE55A-$FDE55B
+; data: $FDE570-$FDE571
+; data: $FDE58C-$FDE58D
+; data: $FDE59C-$FDE59D
+; data: $FDE5B4-$FDE5B5
+; data: $FDE5C0-$FDE5C1
+; data: $FDE5E6-$FDE5E7
+; data: $FDE608-$FDE609
+; data: $FDE618-$FDE619
+; data: $FDE61E-$FDE61F
+; data: $FDE634-$FDE635
+; data: $FDE65A-$FDE65B
+; data: $FDE670-$FDE671
+; data: $FDE694-$FDE695
+; data: $FDE6AC-$FDE6AD
+; data: $FDE6C0-$FDE6C1
+; data: $FDE6D2-$FDE6D3
+; data: $FDE6E4-$FDE6E5
+; data: $FDE700-$FDE701
+; data: $FDE71C-$FDE71D
+; data: $FDE728-$FDE729
+; data: $FDE732-$FDE733
+; data: $FDE73C-$FDE73D
+; data: $FDE742-$FDE743
+; data: $FDE7FE-$FDE7FF
+; data: $FDE850-$FDE851
+; data: $FDE85E-$FDE85F
+; data: $FDE870-$FDE871
+; data: $FDE882-$FDE883
+; data: $FDE894-$FDE895
+; data: $FDE8A6-$FDE8A7
+; data: $FDE8B2-$FDE8B3
+; data: $FDE8E2-$FDE8E3
+; data: $FDE8F2-$FDE8F3
+; data: $FDE8FC-$FDE8FD
+; data: $FDE90A-$FDE90B
+; data: $FDE920-$FDE921
+; data: $FDE930-$FDE931
+; data: $FDE93E-$FDE93F
+; data: $FDE94A-$FDE94B
+; data: $FDE982-$FDE983
+; data: $FDE990-$FDE991
+; data: $FDE9A2-$FDE9A3
+; data: $FDE9AA-$FDE9AB
+; data: $FDE9BC-$FDE9BD
+; data: $FDE9CE-$FDE9CF
+; data: $FDEA0A-$FDEA0B
+; data: $FDEA42-$FDEA43
+; data: $FDEB28-$FDEB29
+; data: $FDEB44-$FDEB45
+; data: $FDEB54-$FDEB55
+; data: $FDEB72-$FDEB73
+; data: $FDEBC4-$FDEBC5
+; data: $FDEBFC-$FDEBFD
+; data: $FDEC3E-$FDEC3F
+; data: $FDEC66-$FDEC67
+; data: $FDEC78-$FDEC79
+; data: $FDEC8A-$FDEC8B
+; data: $FDECF4-$FDECF5
+; data: $FDED0A-$FDED0B
+; data: $FDED1C-$FDED1D
+; data: $FDED2A-$FDED2B
+; data: $FDED7E-$FDED7F
+; data: $FDEDBE-$FDEDBF
+; data: $FDEDD6-$FDEDD7
+; data: $FDEDEA-$FDEDEB
+; data: $FDEE14-$FDEE15
+; data: $FDEE20-$FDEE21
+; data: $FDEE3E-$FDEE3F
+; data: $FDEE56-$FDEE57
+; data: $FDEE6A-$FDEE6B
+; data: $FDEE7C-$FDEE7D
+; data: $FDEE9A-$FDEE9B
+; data: $FDEEF6-$FDEEF7
+; data: $FDEF32-$FDEF33
+; data: $FDEF7C-$FDEF7D
+; data: $FDEF9C-$FDEFA1
+; data: $FDEFBC-$FDEFBD
+; data: $FDF01A-$FDF01B
+; data: $FDF05A-$FDF05B
+; data: $FDF0EC-$FDF0ED
+; data: $FDF112-$FDF113
+; data: $FDF12E-$FDF12F
+; data: $FDF150-$FDF151
+; data: $FDF166-$FDF167
+; data: $FDF180-$FDF181
+; data: $FDF1A8-$FDF1A9
+; data: $FDF1E0-$FDF1E1
+; data: $FDF1F8-$FDF1F9
+; data: $FDF210-$FDF211
+; data: $FDF21A-$FDF21B
+; data: $FDF236-$FDF237
+; data: $FDF256-$FDF257
+; data: $FDF260-$FDF263
+; data: $FDF2AE-$FDF2AF
+; data: $FDF2BE-$FDF2BF
+; data: $FDF2CA-$FDF2CB
+; data: $FDF2D0-$FDF2D1
+; data: $FDF2E2-$FDF2E3
+; data: $FDF324-$FDF325
+; data: $FDF36A-$FDF36B
+; data: $FDF36E-$FDF36F
+; data: $FDF3E0-$FDF3E1
+; data: $FDF472-$FDF473
+; data: $FDF49A-$FDF49B
+; data: $FDF4B4-$FDF4B5
+; data: $FDF4C6-$FDF4C7
+; data: $FDF4D0-$FDF4D1
+; data: $FDF4DE-$FDF4DF
+; data: $FDF530-$FDF531
+; data: $FDF55E-$FDF55F
+; data: $FDF564-$FDF565
+; data: $FDF576-$FDF577
+; data: $FDF580-$FDF581
+; data: $FDF58E-$FDF58F
+; data: $FDF5B4-$FDF5B5
+; data: $FDF5C8-$FDF5C9
+; data: $FDF5D8-$FDF5D9
+; data: $FDF5DC-$FDF5DD
+; data: $FDF624-$FDF625
+; data: $FDF628-$FDF629
+; data: $FDF63C-$FDF63D
+; data: $FDF64E-$FDF64F
+; data: $FDF662-$FDF663
+; data: $FDF66E-$FDF66F
+; data: $FDF67A-$FDF67B
+; data: $FDF680-$FDF681
+; data: $FDF696-$FDF697
+; data: $FDF6B6-$FDF6B7
+; data: $FDF6DC-$FDF6DD
+; data: $FDF6F0-$FDF6F1
+; data: $FDF6F4-$FDF6F5
+; data: $FDF722-$FDF723
+; data: $FDF746-$FDF747
+; data: $FDF768-$FDF769
+; data: $FDF76E-$FDF76F
+; data: $FDF774-$FDF775
+; data: $FDF784-$FDF785
+; data: $FDF792-$FDF793
+; data: $FDF7A2-$FDF7A3
+; data: $FDF7B6-$FDF7B7
+; data: $FDF7D6-$FDF7D7
+; data: $FDF7E0-$FDF7E1
+; data: $FDF7F2-$FDF7F3
+; data: $FDF81E-$FDF81F
+; data: $FDF842-$FDF843
+; data: $FDF856-$FDF857
+; data: $FDF85A-$FDF85B
+; data: $FDF862-$FDF863
+; data: $FDF86C-$FDF86D
+; data: $FDF870-$FDF871
+; data: $FDF874-$FDF875
+; data: $FDF8AA-$FDF8AB
+; data: $FDF8D4-$FDF8D5
+; data: $FDF912-$FDF913
+; data: $FDF942-$FDF943
+; data: $FDF96E-$FDF96F
+; data: $FDF97C-$FDF97D
+; data: $FDF9A2-$FDF9A3
+; data: $FDF9C0-$FDF9C1
+; data: $FDF9F0-$FDF9F1
+; data: $FDFA10-$FDFA11
+; data: $FDFA14-$FDFA15
+; data: $FDFA36-$FDFA37
+; data: $FDFA68-$FDFA69
+; data: $FDFA78-$FDFA79
+; data: $FDFA86-$FDFA87
+; data: $FDFA92-$FDFA93
+; data: $FDFA96-$FDFA97
+; data: $FDFAAA-$FDFAAB
+; data: $FDFAB0-$FDFAB1
+; data: $FDFAC2-$FDFAC3
+; data: $FDFAD8-$FDFAD9
+; data: $FDFAF0-$FDFAF1
+; data: $FDFAF4-$FDFAF7
+; data: $FDFB0A-$FDFB0B
+; data: $FDFB1A-$FDFB1B
+; data: $FDFB30-$FDFB31
+; data: $FDFB42-$FDFB45
+; data: $FDFB5E-$FDFB5F
+; data: $FDFB84-$FDFB85
+; data: $FDFB96-$FDFB97
+; data: $FDFBDC-$FDFBDD
+; data: $FDFBF2-$FDFBF3
+; data: $FDFC04-$FDFC05
+; data: $FDFC08-$FDFC09
+; data: $FDFC0C-$FDFC0D
+; data: $FDFC1E-$FDFC1F
+; data: $FDFC30-$FDFC31
+; data: $FDFC4A-$FDFC4B
+; data: $FDFC62-$FDFC63
+; data: $FDFC7A-$FDFC7B
+; data: $FDFC8C-$FDFC8D
+; data: $FDFCA0-$FDFCA1
+; data: $FDFCB4-$FDFCB5
+; data: $FDFCBE-$FDFCBF
+; data: $FDFCDA-$FDFCDB
+; data: $FDFCFA-$FDFCFB
+; data: $FDFD18-$FDFD19
+; data: $FDFD38-$FDFD39
+; data: $FDFD64-$FDFD65
+; data: $FDFD98-$FDFD99
+; data: $FDFDB4-$FDFDB5
+; data: $FDFDD2-$FDFDD3
+; data: $FDFDEA-$FDFDEB
+; data: $FDFE4C-$FDFE4D
+; data: $FDFE7C-$FDFE7D
+; data: $FDFE82-$FDFE83
+; data: $FDFEA2-$FDFEA3
+; data: $FDFEDC-$FDFEDD
+; data: $FDFEEC-$FDFEED
+; data: $FDFF18-$FDFF19
+; data: $FDFF2C-$FDFF2D
+; data: $FDFF36-$FDFF37
+; data: $FDFF44-$FDFF45
+; data: $FDFF50-$FDFF51
+; data: $FDFF5A-$FDFF5B
+; data: $FDFFC6-$FDFFC7
+; data: $FDFFE2-$FDFFE3
+; data: $FE000C-$FE000D
+; data: $FE001A-$FE001B
+; data: $FE0026-$FE0027
+; data: $FE0090-$FE0091
+; data: $FE00A2-$FE00A3
+; data: $FE00D6-$FE00D7
+; data: $FE0138-$FE0139
+; data: $FE0194-$FE0195
+; data: $FE01BA-$FE01BB
+; data: $FE01CA-$FE01CB
+; data: $FE01E8-$FE01E9
+; data: $FE020A-$FE020B
+; data: $FE0216-$FE0217
+; data: $FE021A-$FE021B
+; data: $FE0236-$FE0237
+; data: $FE0246-$FE0247
+; data: $FE0254-$FE0255
+; data: $FE0272-$FE0273
+; data: $FE029A-$FE029B
+; data: $FE02C8-$FE02C9
+; data: $FE02D4-$FE02D5
+; data: $FE02E0-$FE02E1
+; data: $FE02F8-$FE02F9
+; data: $FE0308-$FE0309
+; data: $FE031A-$FE031B
+; data: $FE0320-$FE0321
+; data: $FE0330-$FE0331
+; data: $FE0338-$FE0339
+; data: $FE034A-$FE034B
+; data: $FE035E-$FE035F
+; data: $FE036E-$FE036F
+; data: $FE0392-$FE0393
+; data: $FE03A0-$FE03A1
+; data: $FE03D4-$FE03D5
+; data: $FE03DC-$FE03DD
+; data: $FE03FA-$FE03FB
+; data: $FE0418-$FE0419
+; data: $FE0432-$FE0433
+; data: $FE044C-$FE044D
+; data: $FE046E-$FE046F
+; data: $FE0480-$FE0481
+; data: $FE0498-$FE0499
+; data: $FE04AC-$FE04AD
+; data: $FE04BC-$FE04BD
+; data: $FE04DA-$FE04DB
+; data: $FE04F6-$FE04F7
+; data: $FE0510-$FE0511
+; data: $FE0514-$FE0515
+; data: $FE0572-$FE0573
+; data: $FE0588-$FE0589
+; data: $FE05B0-$FE05B1
+; data: $FE05EC-$FE05ED
+; data: $FE05F2-$FE05F3
+; data: $FE0622-$FE0623
+; data: $FE0640-$FE0641
+; data: $FE0662-$FE0663
+; data: $FE06B0-$FE06B1
+; data: $FE06D6-$FE06D7
+; data: $FE06F4-$FE06F5
+; data: $FE06FC-$FE06FD
+; data: $FE0732-$FE0733
+; data: $FE0740-$FE0741
+; data: $FE075E-$FE075F
+; data: $FE0766-$FE0767
+; data: $FE0794-$FE0795
+; data: $FE07B0-$FE07B1
+; data: $FE07CC-$FE07CD
+; data: $FE07D8-$FE07D9
+; data: $FE07F4-$FE07F5
+; data: $FE0818-$FE0819
+; data: $FE083E-$FE083F
+; data: $FE085A-$FE085B
+; data: $FE0862-$FE0863
+; data: $FE0884-$FE0885
+; data: $FE0898-$FE0899
+; data: $FE08B4-$FE08B5
+; data: $FE08B8-$FE08B9
+; data: $FE08E6-$FE08E7
+; data: $FE08FA-$FE08FB
+; data: $FE0912-$FE0913
+; data: $FE091A-$FE091B
+; data: $FE091E-$FE091F
+; data: $FE0934-$FE0935
+; data: $FE0950-$FE0951
+; data: $FE0972-$FE0973
+; data: $FE0980-$FE0981
+; data: $FE098A-$FE098B
+; data: $FE09A4-$FE09A5
+; data: $FE09AA-$FE09AB
+; data: $FE09AE-$FE09AF
+; data: $FE09EE-$FE09EF
+; data: $FE0A1A-$FE0A1B
+; data: $FE0A86-$FE0A87
+; data: $FE0ADE-$FE0ADF
+; data: $FE0AFE-$FE0AFF
+; data: $FE0B28-$FE0B29
+; data: $FE0B2E-$FE0B2F
+; data: $FE0B4C-$FE0B4D
+; data: $FE0B52-$FE0B53
+; data: $FE0B9A-$FE0B9B
+; data: $FE0BBE-$FE0BBF
+; data: $FE0BDA-$FE0BDB
+; data: $FE0BE6-$FE0BE7
+; data: $FE0C06-$FE0C07
+; data: $FE0C10-$FE0C11
+; data: $FE0C1C-$FE0C1D
+; data: $FE0C34-$FE0C35
+; data: $FE0C40-$FE0C41
+; data: $FE0C50-$FE0C51
+; data: $FE0C6A-$FE0C6B
+; data: $FE0C9E-$FE0C9F
+; data: $FE0CAA-$FE0CAB
+; data: $FE0CAE-$FE0CAF
+; data: $FE0CB2-$FE0CB3
+; data: $FE0CDE-$FE0CDF
+; data: $FE0CEA-$FE0CEB
+; data: $FE0CF0-$FE0CF1
+; data: $FE0D04-$FE0D05
+; data: $FE0D10-$FE0D11
+; data: $FE0D18-$FE0D19
+; data: $FE0D54-$FE0D55
+; data: $FE0D5E-$FE0D5F
+; data: $FE0D64-$FE0D65
+; data: $FE0D8E-$FE0D8F
+; data: $FE0DA4-$FE0DA5
+; data: $FE0DD0-$FE0DD1
+; data: $FE0E04-$FE0E05
+; data: $FE0E28-$FE0E29
+; data: $FE0E3E-$FE0E3F
+; data: $FE0E62-$FE0E63
+; data: $FE0E72-$FE0E73
+; data: $FE0E7C-$FE0E7D
+; data: $FE0E94-$FE0E95
+; data: $FE0EA0-$FE0EA1
+; data: $FE0EBE-$FE0EBF
+; data: $FE0EE8-$FE0EE9
+; data: $FE0EF8-$FE0EF9
+; data: $FE0F16-$FE0F17
+; data: $FE0F2C-$FE0F2D
+; data: $FE0F3C-$FE0F3D
+; data: $FE0F4E-$FE0F4F
+; data: $FE0F64-$FE0F65
+; data: $FE0F74-$FE0F75
+; data: $FE0F88-$FE0F89
+; data: $FE0F9E-$FE0F9F
+; data: $FE0FAA-$FE0FAB
+; data: $FE0FD8-$FE0FD9
+; data: $FE0FF8-$FE0FF9
+; data: $FE1010-$FE1011
+; data: $FE1032-$FE1033
+; data: $FE105C-$FE105D
+; data: $FE1070-$FE1071
+; data: $FE108E-$FE108F
+; data: $FE1094-$FE1095
+; data: $FE10B0-$FE10B1
+; data: $FE10C4-$FE10C5
+; data: $FE10F2-$FE10F3
+; data: $FE1122-$FE1123
+; data: $FE112A-$FE112B
+; data: $FE112E-$FE1131
+; data: $FE114C-$FE114D
+; data: $FE1152-$FE1153
+; data: $FE1184-$FE1185
+; data: $FE11D4-$FE11D5
+; data: $FE11EC-$FE11ED
+; data: $FE11F8-$FE11F9
+; data: $FE1212-$FE1213
+; data: $FE1238-$FE1239
+; data: $FE1250-$FE1251
+; data: $FE1266-$FE1267
+; data: $FE129C-$FE129D
+; data: $FE12AA-$FE12AB
+; data: $FE12B0-$FE12B1
+; data: $FE12C6-$FE12C7
+; data: $FE12F8-$FE12F9
+; data: $FE1316-$FE1317
+; data: $FE1326-$FE1327
+; data: $FE1344-$FE1345
+; data: $FE1370-$FE1371
+; data: $FE1394-$FE1395
+; data: $FE139E-$FE139F
+; data: $FE13B8-$FE13B9
+; data: $FE13BC-$FE13BF
+; data: $FE13D4-$FE13D5
+; data: $FE13D8-$FE13D9
+; data: $FE13F8-$FE13F9
+; data: $FE140E-$FE140F
+; data: $FE141C-$FE141D
+; data: $FE1430-$FE1431
+; data: $FE145E-$FE145F
+; data: $FE1470-$FE1471
+; data: $FE1492-$FE1493
+; data: $FE149A-$FE149B
+; data: $FE14B4-$FE14B5
+; data: $FE14CA-$FE14CB
+; data: $FE14EA-$FE14EB
+; data: $FE156A-$FE156B
+; data: $FE1588-$FE1589
+; data: $FE1592-$FE1593
+; data: $FE15C4-$FE15C5
+; data: $FE15EC-$FE15ED
+; data: $FE15F0-$FE15F1
+; data: $FE1614-$FE1615
+; data: $FE1624-$FE1625
+; data: $FE1636-$FE1637
+; data: $FE1648-$FE1649
+; data: $FE165A-$FE165B
+; data: $FE1668-$FE1669
+; data: $FE1674-$FE1675
+; data: $FE1678-$FE1679
+; data: $FE1684-$FE1685
+; data: $FE168A-$FE168B
+; data: $FE1698-$FE1699
+; data: $FE16A0-$FE16A1
+; data: $FE16AC-$FE16AD
+; data: $FE16CE-$FE16CF
+; data: $FE173C-$FE173D
+; data: $FE174E-$FE174F
+; data: $FE1762-$FE1763
+; data: $FE1774-$FE1775
+; data: $FE177C-$FE177D
+; data: $FE1782-$FE1783
+; data: $FE17B2-$FE17B3
+; data: $FE17C8-$FE17C9
+; data: $FE17E8-$FE17E9
+; data: $FE17FC-$FE17FD
+; data: $FE1804-$FE1805
+; data: $FE181C-$FE181D
+; data: $FE1836-$FE1837
+; data: $FE1854-$FE1855
+; data: $FE1862-$FE1867
+; data: $FE186A-$FE186B
+; data: $FE186E-$FE186F
+; data: $FE1878-$FE187B
+; data: $FE1880-$FE1881
+; data: $FE1884-$FE1885
+; data: $FE188C-$FE188F
+; data: $FE1892-$FE1893
+; data: $FE18B0-$FE18B1
+; data: $FE18D0-$FE18D1
+; data: $FE18E0-$FE18E1
+; data: $FE18E6-$FE18E7
+; data: $FE1902-$FE1903
+; data: $FE1930-$FE1931
+; data: $FE194C-$FE194D
+; data: $FE197E-$FE197F
+; data: $FE1994-$FE1995
+; data: $FE19AA-$FE19AB
+; data: $FE19D8-$FE19D9
+; data: $FE19E4-$FE19E5
+; data: $FE19EE-$FE19EF
+; data: $FE19F4-$FE19F5
+; data: $FE1A06-$FE1A07
+; data: $FE1A16-$FE1A17
+; data: $FE1A1C-$FE1A1D
+; data: $FE1A3C-$FE1A3D
+; data: $FE1A44-$FE1A45
+; data: $FE1A4C-$FE1A4D
+; data: $FE1A54-$FE1A5B
+; data: $FE1A5E-$FE1A5F
+; data: $FE1A64-$FE1A65
+; data: $FE1A8C-$FE1A8D
+; data: $FE1A92-$FE1A93
+; data: $FE1AB0-$FE1AB1
+; data: $FE1ADA-$FE1ADB
+; data: $FE1AE6-$FE1AE7
+; data: $FE1B0A-$FE1B0B
+; data: $FE1B22-$FE1B23
+; data: $FE1B42-$FE1B43
+; data: $FE1B4E-$FE1B4F
+; data: $FE1B54-$FE1B55
+; data: $FE1B5C-$FE1B5D
+; data: $FE1B6E-$FE1B6F
+; data: $FE1B7A-$FE1B7B
+; data: $FE1B84-$FE1B85
+; data: $FE1B96-$FE1B97
+; data: $FE1BA8-$FE1BA9
+; data: $FE1BBC-$FE1BBD
+; data: $FE1BD8-$FE1BD9
+; data: $FE1C00-$FE1C01
+; data: $FE1C18-$FE1C19
+; data: $FE1C36-$FE1C37
+; data: $FE1C42-$FE1C43
+; data: $FE1C6A-$FE1C6B
+; data: $FE1C92-$FE1C93
+; data: $FE1C9C-$FE1C9D
+; data: $FE1CA0-$FE1CA1
+; data: $FE1CF0-$FE1CF1
+; data: $FE1D22-$FE1D23
+; data: $FE1D30-$FE1D31
+; data: $FE1D54-$FE1D55
+; data: $FE1D82-$FE1D83
+; data: $FE1D9A-$FE1D9B
+; data: $FE1DA4-$FE1DA5
+; data: $FE1DC0-$FE1DC1
+; data: $FE1DF6-$FE1DF7
+; data: $FE1E30-$FE1E31
+; data: $FE1E3E-$FE1E3F
+; data: $FE1E4E-$FE1E4F
+; data: $FE1E82-$FE1E83
+; data: $FE1E8E-$FE1E8F
+; data: $FE1E9A-$FE1E9D
+; data: $FE1EAC-$FE1EAD
+; data: $FE1EB4-$FE1EB5
+; data: $FE1EDC-$FE1EDD
+; data: $FE1F1C-$FE1F1D
+; data: $FE1F50-$FE1F53
+; data: $FE1F6C-$FE1F6D
+; data: $FE1F78-$FE1F79
+; data: $FE1F7E-$FE1F7F
+; data: $FE1F86-$FE1F89
+; data: $FE1F8E-$FE1F8F
+; data: $FE1F9A-$FE1F9B
+; data: $FE1FA2-$FE1FA3
+; data: $FE1FB6-$FE1FB7
+; data: $FE1FD0-$FE1FD1
+; data: $FE1FD4-$FE1FD5
+; data: $FE1FE8-$FE1FE9
+; data: $FE1FFE-$FE1FFF
+; data: $FE2014-$FE2015
+; data: $FE202A-$FE202B
+; data: $FE203E-$FE203F
+; data: $FE2052-$FE2053
+; data: $FE205E-$FE205F
+; data: $FE2066-$FE2067
+; data: $FE206A-$FE206B
+; data: $FE2072-$FE2073
+; data: $FE20C6-$FE20C7
+; data: $FE20D6-$FE20D7
+; data: $FE20E0-$FE20E1
+; data: $FE20F0-$FE20F1
+; data: $FE2110-$FE2111
+; data: $FE2118-$FE2119
+; data: $FE2120-$FE2121
+; data: $FE2124-$FE2125
+; data: $FE212A-$FE212B
+; data: $FE212E-$FE212F
+; data: $FE213A-$FE213D
+; data: $FE2142-$FE2143
+; data: $FE214A-$FE214B
+; data: $FE216C-$FE216D
+; data: $FE2254-$FE2255
+; data: $FE225E-$FE225F
+; data: $FE2264-$FE2265
+; data: $FE2294-$FE2295
+; data: $FE22D6-$FE22D7
+; data: $FE2340-$FE2341
+; data: $FE2358-$FE2359
+; data: $FE235C-$FE235D
+; data: $FE2376-$FE2377
+; data: $FE23A6-$FE23A7
+; data: $FE23B6-$FE23B7
+; data: $FE23BA-$FE23BB
+; data: $FE23F6-$FE23F7
+; data: $FE2412-$FE2413
+; data: $FE2416-$FE2417
+; data: $FE245E-$FE245F
+; data: $FE2492-$FE2493
+; data: $FE249C-$FE249D
+; data: $FE24A8-$FE24A9
+; data: $FE252C-$FE252D
+; data: $FE255A-$FE255B
+; data: $FE25A0-$FE25A1
+; data: $FE25D0-$FE25D1
+; data: $FE25F6-$FE25F7
+; data: $FE2602-$FE2603
+; data: $FE262A-$FE262B
+; data: $FE264C-$FE264D
+; data: $FE2660-$FE2661
+; data: $FE2678-$FE2679
+; data: $FE26C6-$FE26C7
+; data: $FE2758-$FE2759
+; data: $FE2772-$FE2773
+; data: $FE27F2-$FE27F3
+; data: $FE288A-$FE288B
+; data: $FE28A4-$FE28A5
+; data: $FE28D4-$FE28D5
+; data: $FE28F8-$FE28F9
+; data: $FE2912-$FE2913
+; data: $FE2926-$FE2927
+; data: $FE2940-$FE2941
+; data: $FE2970-$FE2971
+; data: $FE2994-$FE2995
+; data: $FE29AE-$FE29AF
+; data: $FE29B6-$FE29B7
+; data: $FE29D0-$FE29D1
+; data: $FE29E8-$FE29E9
+; data: $FE2A0C-$FE2A0D
+; data: $FE2A42-$FE2A43
+; data: $FE2A5A-$FE2A5B
+; data: $FE2A6C-$FE2A6D
+; data: $FE2A7E-$FE2A7F
+; data: $FE2A8C-$FE2A8D
+; data: $FE2B38-$FE2B39
+; data: $FE2B66-$FE2B67
+; data: $FE2BB2-$FE2BB3
+; data: $FE2BB6-$FE2BB7
+; data: $FE2BC4-$FE2BC5
+; data: $FE2C1C-$FE2C1D
+; data: $FE2C36-$FE2C37
+; data: $FE2C48-$FE2C49
+; data: $FE2C4C-$FE2C4D
+; data: $FE2C5A-$FE2C5B
+; data: $FE2CD0-$FE2CD1
+; data: $FE2CD4-$FE2CD5
+; data: $FE2D14-$FE2D15
+; data: $FE2D36-$FE2D37
+; data: $FE2D76-$FE2D77
+; data: $FE2D9C-$FE2D9D
+; data: $FE2DAC-$FE2DAD
+; data: $FE2DBC-$FE2DBD
+; data: $FE2DDE-$FE2DDF
+; data: $FE2E04-$FE2E05
+; data: $FE2E12-$FE2E13
+; data: $FE2E76-$FE2E77
+; data: $FE2EA0-$FE2EA1
+; data: $FE2ED6-$FE2ED7
+; data: $FE2EE4-$FE2EE5
+; data: $FE2EFA-$FE2EFB
+; data: $FE2EFE-$FE2EFF
+; data: $FE2F2E-$FE2F2F
+; data: $FE305E-$FE305F
+; data: $FE3062-$FE3065
+; data: $FE307E-$FE307F
+; data: $FE30D4-$FE30D5
+; data: $FE30EE-$FE30EF
+; data: $FE30FC-$FE30FD
+; data: $FE3100-$FE3101
+; data: $FE3112-$FE3113
+; data: $FE3116-$FE3117
+; data: $FE3124-$FE3125
+; data: $FE312A-$FE312B
+; data: $FE3138-$FE3139
+; data: $FE313C-$FE313D
+; data: $FE3146-$FE3149
+; data: $FE3156-$FE3157
+; data: $FE315A-$FE315B
+; data: $FE3170-$FE3171
+; data: $FE319E-$FE319F
+; data: $FE31AC-$FE31AD
+; data: $FE31D8-$FE31D9
+; data: $FE31EA-$FE31EB
+; data: $FE3216-$FE3217
+; data: $FE3224-$FE3225
+; data: $FE3228-$FE3229
+; data: $FE3242-$FE3243
+; data: $FE324E-$FE324F
+; data: $FE3268-$FE3269
+; data: $FE3274-$FE3275
+; data: $FE328A-$FE328B
+; data: $FE328E-$FE328F
+; data: $FE329C-$FE329D
+; data: $FE32A8-$FE32A9
+; data: $FE32BA-$FE32BB
+; data: $FE32BE-$FE32BF
+; data: $FE32CC-$FE32CD
+; data: $FE32D0-$FE32D1
+; data: $FE32E2-$FE32E3
+; data: $FE32EE-$FE32EF
+; data: $FE32FC-$FE32FD
+; data: $FE3324-$FE3325
+; data: $FE333A-$FE333B
+; data: $FE333E-$FE333F
+; data: $FE3360-$FE3361
+; data: $FE3364-$FE3365
+; data: $FE3378-$FE3379
+; data: $FE3388-$FE3389
+; data: $FE33CC-$FE33CD
+; data: $FE33E6-$FE33E7
+; data: $FE3400-$FE3401
+; data: $FE340E-$FE340F
+; data: $FE3412-$FE3413
+; data: $FE3428-$FE3429
+; data: $FE3472-$FE3473
+; data: $FE3486-$FE3487
+; data: $FE348A-$FE348B
+; data: $FE3498-$FE3499
+; data: $FE349C-$FE349D
+; data: $FE34B6-$FE34B7
+; data: $FE34E0-$FE34E1
+; data: $FE34F0-$FE34F1
+; data: $FE34F4-$FE34F5
+; data: $FE3502-$FE3503
+; data: $FE3506-$FE3507
+; data: $FE385E-$FE385F
+; data: $FE38A4-$FE38A7
+; data: $FE38CE-$FE38CF
+; data: $FE38D4-$FE38D5
+; data: $FE3906-$FE3907
+; data: $FE3956-$FE3957
+; data: $FE3984-$FE3985
+; data: $FE3990-$FE3991
+; data: $FE399E-$FE399F
+; data: $FE3A00-$FE3A01
+; data: $FE3A0E-$FE3A0F
+; data: $FE3A18-$FE3A19
+; data: $FE3A22-$FE3A23
+; data: $FE3A2C-$FE3A2D
+; data: $FE3A36-$FE3A37
+; data: $FE3A40-$FE3A41
+; data: $FE3A60-$FE3A61
+; data: $FE3B10-$FE3B11
+; data: $FE3B50-$FE3B51
+; data: $FE3B7E-$FE3B7F
+; data: $FE3B94-$FE3B95
+; data: $FE3BA0-$FE3BA1
+; data: $FE3BB6-$FE3BB7
+; data: $FE3BD6-$FE3BD7
+; data: $FE3BE0-$FE3BE1
+; data: $FE3C1A-$FE3C1B
+; data: $FE3C2A-$FE3C2B
+; data: $FE3C3E-$FE3C3F
+; data: $FE3C44-$FE3C45
+; data: $FE3C4A-$FE3C4B
+; data: $FE3C5C-$FE3C5D
+; data: $FE3C68-$FE3C69
+; data: $FE3C78-$FE3C7B
+; data: $FE3C86-$FE3C87
+; data: $FE3C8E-$FE3C8F
+; data: $FE3C98-$FE3C99
+; data: $FE3CAA-$FE3CAB
+; data: $FE3CB2-$FE3CB3
+; data: $FE3CBC-$FE3CBD
+; data: $FE3CD8-$FE3CD9
+; data: $FE3CEA-$FE3CEB
+; data: $FE3D0A-$FE3D0D
+; data: $FE3D28-$FE3D29
+; data: $FE3D30-$FE3D31
+; data: $FE3D48-$FE3D49
+; data: $FE3D4C-$FE3D4D
+; data: $FE3D5E-$FE3D5F
+; data: $FE3D6A-$FE3D6B
+; data: $FE3D7A-$FE3D7B
+; data: $FE3DB2-$FE3DB3
+; data: $FE3E00-$FE3E01
+; data: $FE3E2E-$FE3E2F
+; data: $FE3E38-$FE3E39
+; data: $FE3E44-$FE3E45
+; data: $FE3E66-$FE3E67
+; data: $FE3E84-$FE3E85
+; data: $FE3E98-$FE3E99
+; data: $FE3EC0-$FE3EC1
+; data: $FE3EEC-$FE3EED
+; data: $FE3F10-$FE3F11
+; data: $FE3F54-$FE3F55
+; data: $FE3F84-$FE3F85
+; data: $FE3FA6-$FE3FA7
+; data: $FE4032-$FE4033
+; data: $FE405A-$FE405B
+; data: $FE40AE-$FE40AF
+; data: $FE4110-$FE4111
+; data: $FE4118-$FE4119
+; data: $FE413E-$FE413F
+; data: $FE414E-$FE414F
+; data: $FE4152-$FE4153
+; data: $FE4174-$FE4175
+; data: $FE4188-$FE4189
+; data: $FE41DC-$FE41DD
+; data: $FE4202-$FE4203
+; data: $FE420A-$FE420B
+; data: $FE4214-$FE4215
+; data: $FE421E-$FE421F
+; data: $FE4222-$FE4223
+; data: $FE4238-$FE4239
+; data: $FE4244-$FE4245
+; data: $FE4268-$FE4269
+; data: $FE4276-$FE4277
+; data: $FE4286-$FE4287
+; data: $FE4298-$FE4299
+; data: $FE429E-$FE429F
+; data: $FE42A2-$FE42A3
+; data: $FE42CC-$FE42CD
+; data: $FE42D0-$FE42D1
+; data: $FE432A-$FE432B
+; data: $FE4352-$FE4353
+; data: $FE437C-$FE437D
+; data: $FE4454-$FE4455
+; data: $FE448E-$FE448F
+; data: $FE44A0-$FE44A1
+; data: $FE44DC-$FE44DD
+; data: $FE44F2-$FE44F3
+; data: $FE451E-$FE451F
+; data: $FE4522-$FE4523
+; data: $FE455C-$FE455D
+; data: $FE4570-$FE4571
+; data: $FE458E-$FE458F
+; data: $FE459C-$FE459F
+; data: $FE45C0-$FE45C3
+; data: $FE45F2-$FE45F3
+; data: $FE4604-$FE4605
+; data: $FE4618-$FE461B
+; data: $FE464E-$FE464F
+; data: $FE4662-$FE4663
+; data: $FE466A-$FE466B
+; data: $FE4674-$FE4675
+; data: $FE4678-$FE4679
+; data: $FE46A6-$FE46A9
+; data: $FE46B0-$FE46B1
+; data: $FE46CC-$FE46CD
+; data: $FE46E2-$FE46E3
+; data: $FE46F2-$FE46F3
+; data: $FE4700-$FE4701
+; data: $FE4766-$FE4767
+; data: $FE4770-$FE4771
+; data: $FE47A2-$FE47A3
+; data: $FE47C4-$FE47C5
+; data: $FE47C8-$FE47C9
+; data: $FE47D8-$FE47D9
+; data: $FE47DC-$FE47DD
+; data: $FE47EC-$FE47ED
+; data: $FE47F0-$FE47F1
+; data: $FE480A-$FE480B
+; data: $FE4832-$FE4833
+; data: $FE4846-$FE4847
+; data: $FE4852-$FE4853
+; data: $FE488A-$FE488B
+; data: $FE48B8-$FE48B9
+; data: $FE48CC-$FE48CD
+; data: $FE48DA-$FE48DB
+; data: $FE490E-$FE4911
+; data: $FE492E-$FE492F
+; data: $FE4932-$FE4933
+; data: $FE4954-$FE4955
+; data: $FE4964-$FE4965
+; data: $FE4968-$FE4969
+; data: $FE4998-$FE4999
+; data: $FE4A1E-$FE4A1F
+; data: $FE4A22-$FE4A23
+; data: $FE4A72-$FE4A73
+; data: $FE4A9A-$FE4A9B
+; data: $FE4AD0-$FE4AD1
+; data: $FE4ADA-$FE4ADB
+; data: $FE4AF4-$FE4AF5
+; data: $FE4B56-$FE4B57
+; data: $FE4B92-$FE4B93
+; data: $FE4BBA-$FE4BBB
+; data: $FE4BBE-$FE4BBF
+; data: $FE4BE4-$FE4BE5
+; data: $FE4BF0-$FE4BF1
+; data: $FE4BFA-$FE4BFB
+; data: $FE4C52-$FE4C53
+; data: $FE4C62-$FE4C63
+; data: $FE4C88-$FE4C89
+; data: $FE4C96-$FE4C97
+; data: $FE4CA4-$FE4CA5
+; data: $FE4CA8-$FE4CA9
+; data: $FE4CC0-$FE4CC1
+; data: $FE4D38-$FE4D3B
+; data: $FE4D54-$FE4D55
+; data: $FE4D66-$FE4D67
+; data: $FE4D9C-$FE4D9D
+; data: $FE4DA0-$FE4DA1
+; data: $FE4DBE-$FE4DBF
+; data: $FE4DD2-$FE4DD3
+; data: $FE4DDE-$FE4DDF
+; data: $FE4E2C-$FE4E2D
+; data: $FE4E30-$FE4E31
+; data: $FE4E5E-$FE4E5F
+; data: $FE4E6E-$FE4E6F
+; data: $FE4E8A-$FE4E8B
+; data: $FE4EB4-$FE4EB5
+; data: $FE4EF4-$FE4EF5
+; data: $FE4F1A-$FE4F1B
+; data: $FE4F8A-$FE4F8B
+; data: $FE4F90-$FE4F91
+; data: $FE4FA8-$FE4FA9
+; data: $FE4FBE-$FE4FBF
+; data: $FE4FC2-$FE4FC3
+; data: $FE4FCC-$FE4FCD
+; data: $FE4FDC-$FE4FDD
+; data: $FE4FE6-$FE4FE7
+; data: $FE4FFC-$FE4FFD
+; data: $FE5030-$FE5031
+; data: $FE5070-$FE5071
+; data: $FE50A0-$FE50A1
+; data: $FE50C0-$FE50C1
+; data: $FE50C4-$FE50C5
+; data: $FE50DA-$FE50DB
+; data: $FE5140-$FE5141
+; data: $FE5146-$FE5147
+; data: $FE5184-$FE5185
+; data: $FE518A-$FE518B
+; data: $FE519A-$FE519B
+; data: $FE519E-$FE519F
+; data: $FE51E8-$FE51E9
+; data: $FE5208-$FE5209
+; data: $FE521A-$FE521B
+; data: $FE5234-$FE5235
+; data: $FE5250-$FE5251
+; data: $FE52E4-$FE52E5
+; data: $FE53B2-$FE53B3
+; data: $FE53D6-$FE53D7
+; data: $FE5410-$FE5411
+; data: $FE542A-$FE542B
+; data: $FE5486-$FE5487
+; data: $FE54B8-$FE54B9
+; data: $FE54C0-$FE54C1
+; data: $FE54D2-$FE54D3
+; data: $FE54DA-$FE54DB
+; data: $FE5566-$FE5567
+; data: $FE5586-$FE5587
+; data: $FE5594-$FE5595
+; data: $FE55B0-$FE55B1
+; data: $FE55C4-$FE55C5
+; data: $FE55CE-$FE55CF
+; data: $FE55FA-$FE55FB
+; data: $FE55FE-$FE55FF
+; data: $FE5604-$FE5605
+; data: $FE5628-$FE5629
+; data: $FE563C-$FE563D
+; data: $FE564C-$FE564D
+; data: $FE5662-$FE5663
+; data: $FE56FA-$FE56FB
+; data: $FE5716-$FE5717
+; data: $FE572C-$FE572D
+; data: $FE5750-$FE5751
+; data: $FE5798-$FE5799
+; data: $FE57CE-$FE57CF
+; data: $FE5802-$FE5803
+; data: $FE5816-$FE5817
+; data: $FE5834-$FE5835
+; data: $FE5848-$FE5849
+; data: $FE5856-$FE5857
+; data: $FE586C-$FE586D
+; data: $FE5898-$FE5899
+; data: $FE58BE-$FE58BF
+; data: $FE58DE-$FE58DF
+; data: $FE5916-$FE5917
+; data: $FE592A-$FE592B
+; data: $FE5948-$FE5949
+; data: $FE595C-$FE595D
+; data: $FE597C-$FE597D
+; data: $FE5992-$FE5993
+; data: $FE59A2-$FE59A3
+; data: $FE59B6-$FE59B7
+; data: $FE59C4-$FE59C5
+; data: $FE59FA-$FE59FB
+; data: $FE5A0E-$FE5A0F
+; data: $FE5A2A-$FE5A2B
+; data: $FE5A5E-$FE5A5F
+; data: $FE5A9A-$FE5A9B
+; data: $FE5AD4-$FE5AD5
+; data: $FE5AEA-$FE5AEB
+; data: $FE5AFC-$FE5AFD
+; data: $FE5B22-$FE5B23
+; data: $FE5B48-$FE5B49
+; data: $FE5BA0-$FE5BA1
+; data: $FE5BAC-$FE5BAD
+; data: $FE5BD4-$FE5BD5
+; data: $FE5BEE-$FE5BEF
+; data: $FE5C0C-$FE5C0D
+; data: $FE5C20-$FE5C21
+; data: $FE5C2C-$FE5C2D
+; data: $FE5C46-$FE5C47
+; data: $FE5C5A-$FE5C5B
+; data: $FE5C70-$FE5C71
+; data: $FE5C7E-$FE5C7F
+; data: $FE5C8A-$FE5C8B
+; data: $FE5CA4-$FE5CA5
+; data: $FE5CC0-$FE5CC1
+; data: $FE5CD6-$FE5CD7
+; data: $FE5CE6-$FE5CE7
+; data: $FE5D32-$FE5D33
+; data: $FE5D46-$FE5D47
+; data: $FE5D52-$FE5D53
+; data: $FE5D70-$FE5D71
+; data: $FE5D90-$FE5D91
+; data: $FE5DA6-$FE5DA7
+; data: $FE5DBE-$FE5DBF
+; data: $FE5DEC-$FE5DED
+; data: $FE5E06-$FE5E07
+; data: $FE5E1A-$FE5E1B
+; data: $FE5E2A-$FE5E2B
+; data: $FE5E40-$FE5E41
+; data: $FE5E52-$FE5E53
+; data: $FE5E74-$FE5E75
+; data: $FE5E88-$FE5E89
+; data: $FE5EAC-$FE5EAD
+; data: $FE5ED4-$FE5ED5
+; data: $FE5F02-$FE5F03
+; data: $FE5F2E-$FE5F2F
+; data: $FE5F4E-$FE5F4F
+; data: $FE5F60-$FE5F63
+; data: $FE5F66-$FE5F69
+; data: $FE5F7A-$FE5F7B
+; data: $FE5F7E-$FE5F7F
+; data: $FE5F94-$FE5F95
+; data: $FE5FA2-$FE5FA3
+; data: $FE5FB4-$FE5FB5
+; data: $FE5FDA-$FE5FDB
+; data: $FE600C-$FE600D
+; data: $FE6056-$FE6057
+; data: $FE605A-$FE605B
+; data: $FE6066-$FE6067
+; data: $FE6078-$FE6079
+; data: $FE608E-$FE608F
+; data: $FE6098-$FE6099
+; data: $FE60A2-$FE60A3
+; data: $FE60C6-$FE60C7
+; data: $FE613A-$FE613B
+; data: $FE6194-$FE6195
+; data: $FE61A2-$FE61A3
+; data: $FE61AC-$FE61AD
+; data: $FE61B2-$FE61B5
+; data: $FE61C0-$FE61C1
+; data: $FE61C4-$FE61C5
+; data: $FE61F2-$FE61F3
+; data: $FE61FE-$FE61FF
+; data: $FE6204-$FE6205
+; data: $FE6212-$FE6213
+; data: $FE621E-$FE621F
+; data: $FE6224-$FE6225
+; data: $FE6240-$FE6241
+; data: $FE6244-$FE6245
+; data: $FE6266-$FE6267
+; data: $FE626A-$FE626B
+; data: $FE6296-$FE6297
+; data: $FE62A6-$FE62A7
+; data: $FE62DE-$FE62DF
+; data: $FE62FE-$FE62FF
+; data: $FE6336-$FE6337
+; data: $FE635A-$FE635B
+; data: $FE637A-$FE637B
+; data: $FE638E-$FE638F
+; data: $FE63C4-$FE63C5
+; data: $FE63DC-$FE63DD
+; data: $FE63F6-$FE63F7
+; data: $FE640E-$FE640F
+; data: $FE6428-$FE6429
+; data: $FE645A-$FE645B
+; data: $FE6488-$FE6489
+; data: $FE6498-$FE6499
+; data: $FE64A0-$FE64A1
+; data: $FE64A8-$FE64A9
+; data: $FE64BC-$FE64BD
+; data: $FE64D8-$FE64D9
+; data: $FE64F4-$FE64F5
+; data: $FE6506-$FE6507
+; data: $FE6518-$FE6519
+; data: $FE652A-$FE652B
+; data: $FE6532-$FE6533
+; data: $FE656C-$FE656D
+; data: $FE65FA-$FE65FB
+; data: $FE661C-$FE661D
+; data: $FE6660-$FE6661
+; data: $FE6682-$FE6683
+; data: $FE6690-$FE6691
+; data: $FE66B2-$FE66B3
+; data: $FE66D4-$FE66D5
+; data: $FE66FC-$FE66FD
+; data: $FE6754-$FE6755
+; data: $FE6798-$FE6799
+; data: $FE67BE-$FE67BF
+; data: $FE67DC-$FE67DD
+; data: $FE67FC-$FE67FD
+; data: $FE6808-$FE6809
+; data: $FE681E-$FE681F
+; data: $FE682E-$FE682F
+; data: $FE6872-$FE6873
+; data: $FE6888-$FE6889
+; data: $FE689C-$FE689D
+; data: $FE68B8-$FE68B9
+; data: $FE68D6-$FE68D7
+; data: $FE68E0-$FE68E1
+; data: $FE68F0-$FE68F1
+; data: $FE69A4-$FE69A5
+; data: $FE69CE-$FE69CF
+; data: $FE6A1E-$FE6A1F
+; data: $FE6A3A-$FE6A3B
+; data: $FE6A6E-$FE6A6F
+; data: $FE6A76-$FE6A77
+; data: $FE6A80-$FE6A81
+; data: $FE6A8A-$FE6A8B
+; data: $FE6A94-$FE6A95
+; data: $FE6AA0-$FE6AA1
+; data: $FE6AAA-$FE6AAB
+; data: $FE6AB8-$FE6AB9
+; data: $FE6AC2-$FE6AC3
+; data: $FE6ACC-$FE6ACD
+; data: $FE6AD0-$FE6AD1
+; data: $FE6AD8-$FE6AD9
+; data: $FE6ADE-$FE6ADF
+; data: $FE6AEE-$FE6AEF
+; data: $FE6B0E-$FE6B0F
+; data: $FE6B1C-$FE6B1D
+; data: $FE6B2C-$FE6B2D
+; data: $FE6B52-$FE6B53
+; data: $FE6B62-$FE6B65
+; data: $FE6BCA-$FE6BCB
+; data: $FE6BDE-$FE6BDF
+; data: $FE6BEA-$FE6BEB
+; data: $FE6C48-$FE6C49
+; data: $FE6C8E-$FE6C8F
+; data: $FE6C98-$FE6C99
+; data: $FE6CBC-$FE6CBD
+; data: $FE6D08-$FE6D09
+; data: $FE6D2E-$FE6D2F
+; data: $FE6D6E-$FE6D6F
+; data: $FE6D98-$FE6D99
+; data: $FE6DC8-$FE6DC9
+; data: $FE6E00-$FE6E01
+; data: $FE6E12-$FE6E15
+; data: $FE6E1C-$FE6E1D
+; data: $FE6E24-$FE6E25
+; data: $FE6E5A-$FE6E5B
+; data: $FE6E7C-$FE6E7D
+; data: $FE6EA0-$FE6EA1
+; data: $FE6EC2-$FE6EC3
+; data: $FE6EE2-$FE6EE3
+; data: $FE6EF6-$FE6EF7
+; data: $FE6F0C-$FE6F0D
+; data: $FE6F34-$FE6F35
+; data: $FE6F46-$FE6F47
+; data: $FE6F4C-$FE6F4D
+; data: $FE6F68-$FE6F69
+; data: $FE6F74-$FE6F75
+; data: $FE6F7E-$FE6F7F
+; data: $FE6F86-$FE6F87
+; data: $FE6F90-$FE6F91
+; data: $FE6FAC-$FE6FAD
+; data: $FE6FB6-$FE6FB7
+; data: $FE6FD4-$FE6FD5
+; data: $FE6FE8-$FE6FE9
+; data: $FE6FEC-$FE6FED
+; data: $FE705C-$FE705D
+; data: $FE7072-$FE7073
+; data: $FE70D4-$FE70D5
+; data: $FE70E6-$FE70E7
+; data: $FE70FA-$FE70FB
+; data: $FE7110-$FE7111
+; data: $FE7114-$FE7115
+; data: $FE714E-$FE714F
+; data: $FE7154-$FE7155
+; data: $FE716A-$FE716B
+; data: $FE7182-$FE7183
+; data: $FE718C-$FE718D
+; data: $FE719C-$FE719D
+; data: $FE71B0-$FE71B1
+; data: $FE71BA-$FE71BB
+; data: $FE7212-$FE7213
+; data: $FE7234-$FE7235
+; data: $FE7260-$FE7261
+; data: $FE7276-$FE7277
+; data: $FE72C2-$FE72C3
+; data: $FE72E6-$FE72E7
+; data: $FE72F6-$FE72F7
+; data: $FE7360-$FE7361
+; data: $FE7364-$FE7365
+; data: $FE73AA-$FE73AB
+; data: $FE73C6-$FE73C7
+; data: $FE73F8-$FE73F9
+; data: $FE7408-$FE7409
+; data: $FE7440-$FE7441
+; data: $FE748A-$FE748B
+; data: $FE74A0-$FE74A1
+; data: $FE74BA-$FE74BB
+; data: $FE74D6-$FE74D7
+; data: $FE74F8-$FE74F9
+; data: $FE74FC-$FE74FD
+; data: $FE7520-$FE7521
+; data: $FE7542-$FE7543
+; data: $FE7552-$FE7553
+; data: $FE755E-$FE755F
+; data: $FE756E-$FE756F
+; data: $FE75BA-$FE75BB
+; data: $FE7620-$FE7621
+; data: $FE7648-$FE7649
+; data: $FE7654-$FE7655
+; data: $FE7660-$FE7661
+; data: $FE766C-$FE766D
+; data: $FE7674-$FE7675
+; data: $FE7686-$FE7687
+; data: $FE7696-$FE7697
+; data: $FE76A6-$FE76A7
+; data: $FE76BC-$FE76BD
+; data: $FE76CC-$FE76CD
+; data: $FE76DA-$FE76DB
+; data: $FE76FA-$FE76FB
+; data: $FE770A-$FE770B
+; data: $FE7720-$FE7721
+; data: $FE773C-$FE773D
+; data: $FE7752-$FE7753
+; data: $FE7760-$FE7761
+; data: $FE7776-$FE7777
+; data: $FE777E-$FE777F
+; data: $FE77A8-$FE77A9
+; data: $FE77CA-$FE77CB
+; data: $FE77DC-$FE77DD
+; data: $FE77EC-$FE77ED
+; data: $FE780C-$FE780D
+; data: $FE781A-$FE781B
+; data: $FE782A-$FE782B
+; data: $FE783A-$FE783B
+; data: $FE7864-$FE7865
+; data: $FE7876-$FE7877
+; data: $FE7886-$FE7887
+; data: $FE789E-$FE789F
+; data: $FE78AE-$FE78AF
+; data: $FE78C8-$FE78C9
+; data: $FE78DC-$FE78DD
+; data: $FE78FA-$FE78FB
+; data: $FE790C-$FE790D
+; data: $FE792A-$FE792B
+; data: $FE7938-$FE7939
+; data: $FE7950-$FE7951
+; data: $FE79A8-$FE79A9
+; data: $FE79CC-$FE79CD
+; data: $FE79DC-$FE79DD
+; data: $FE79E4-$FE79E5
+; data: $FE79F4-$FE79F5
+; data: $FE7A2E-$FE7A2F
+; data: $FE7A44-$FE7A45
+; data: $FE7A52-$FE7A53
+; data: $FE7A8C-$FE7A8D
+; data: $FE7A9C-$FE7A9D
+; data: $FE7AA8-$FE7AA9
+; data: $FE7AB4-$FE7AB5
+; data: $FE7ADC-$FE7ADD
+; data: $FE7B08-$FE7B09
+; data: $FE7B18-$FE7B19
+; data: $FE7B4E-$FE7B4F
+; data: $FE7B72-$FE7B73
+; data: $FE7B80-$FE7B81
+; data: $FE7B98-$FE7B99
+; data: $FE7BBA-$FE7BBB
+; data: $FE7BD6-$FE7BD7
+; data: $FE7BE4-$FE7BE5
+; data: $FE7BF4-$FE7BF5
+; data: $FE7C02-$FE7C03
+; data: $FE7C16-$FE7C17
+; data: $FE7C28-$FE7C29
+; data: $FE7C42-$FE7C43
+; data: $FE7C4A-$FE7C4B
+; data: $FE7C52-$FE7C53
+; data: $FE7C56-$FE7C57
+; data: $FE7C78-$FE7C79
+; data: $FE7C8C-$FE7C8D
+; data: $FE7C98-$FE7C99
+; data: $FE7CA4-$FE7CA5
+; data: $FE7CA8-$FE7CA9
+; data: $FE7CB6-$FE7CB7
+; data: $FE7CCA-$FE7CCB
+; data: $FE7CE6-$FE7CE7
+; data: $FE7CF2-$FE7CF3
+; data: $FE7D10-$FE7D11
+; data: $FE7D40-$FE7D41
+; data: $FE7D52-$FE7D53
+; data: $FE7D60-$FE7D61
+; data: $FE7DB6-$FE7DB7
+; data: $FE7DC8-$FE7DC9
+; data: $FE7DE8-$FE7DE9
+; data: $FE7DF4-$FE7DF5
+; data: $FE7E20-$FE7E21
+; data: $FE7E34-$FE7E35
+; data: $FE7E64-$FE7E65
+; data: $FE7E70-$FE7E73
+; data: $FE7E8C-$FE7E8D
+; data: $FE7E9C-$FE7E9D
+; data: $FE7EA4-$FE7EA5
+; data: $FE7EA8-$FE7EA9
+; data: $FE7EBE-$FE7EBF
+; data: $FE7EC4-$FE7EC5
+; data: $FE7ECC-$FE7ECD
+; data: $FE7ED0-$FE7ED1
+; data: $FE7ED4-$FE7ED5
+; data: $FE7EDE-$FE7EDF
+; data: $FE7EE4-$FE7EE5
+; data: $FE7EFA-$FE7EFB
+; data: $FE7F1A-$FE7F1B
+; data: $FE7F46-$FE7F47
+; data: $FE7F6A-$FE7F6D
+; data: $FE7F90-$FE7F91
+; data: $FE7F98-$FE7F99
+; data: $FE7FAE-$FE7FAF
+; data: $FE7FB4-$FE7FB5
+; data: $FE7FCA-$FE7FCB
+; data: $FE7FE6-$FE7FE7
+; data: $FE7FFE-$FE7FFF
+; data: $FE8026-$FE8027
+; data: $FE8040-$FE8041
+; data: $FE8064-$FE8067
+; data: $FE80B8-$FE80B9
+; data: $FE80C0-$FE80C1
+; data: $FE80EA-$FE80EB
+; data: $FE80FA-$FE80FD
+; data: $FE812E-$FE812F
+; data: $FE814C-$FE814D
+; data: $FE8154-$FE8155
+; data: $FE817E-$FE817F
+; data: $FE818E-$FE8191
+; data: $FE81C4-$FE81C5
+; data: $FE81CC-$FE81CD
+; data: $FE81FC-$FE81FD
+; data: $FE820C-$FE820D
+; data: $FE8224-$FE8225
+; data: $FE822C-$FE822D
+; data: $FE8244-$FE8245
+; data: $FE824E-$FE824F
+; data: $FE826E-$FE826F
+; data: $FE8290-$FE8291
+; data: $FE829A-$FE829B
+; data: $FE82B8-$FE82B9
+; data: $FE82C4-$FE82C5
+; data: $FE82E8-$FE82E9
+; data: $FE8320-$FE8321
+; data: $FE832A-$FE832B
+; data: $FE8358-$FE8359
+; data: $FE836A-$FE836B
+; data: $FE83B0-$FE83B1
+; data: $FE83B8-$FE83B9
+; data: $FE83C4-$FE83C7
+; data: $FE83E0-$FE83E1
+; data: $FE840E-$FE840F
+; data: $FE8426-$FE8427
+; data: $FE842A-$FE842B
+; data: $FE8430-$FE8433
+; data: $FE8446-$FE8447
+; data: $FE8452-$FE8453
+; data: $FE846A-$FE846B
+; data: $FE8492-$FE8493
+; data: $FE84A6-$FE84A7
+; data: $FE84B0-$FE84B5
+; data: $FE84CA-$FE84CB
+; data: $FE84CE-$FE84CF
+; data: $FE84D8-$FE84DB
+; data: $FE8522-$FE8523
+; data: $FE8564-$FE8565
+; data: $FE8572-$FE8573
+; data: $FE8576-$FE8577
+; data: $FE8582-$FE8583
+; data: $FE858C-$FE858D
+; data: $FE8592-$FE8595
+; data: $FE85F8-$FE85F9
+; data: $FE8636-$FE8637
+; data: $FE8650-$FE8651
+; data: $FE8658-$FE865B
+; data: $FE8694-$FE8695
+; data: $FE869C-$FE869D
+; data: $FE86D6-$FE86D7
+; data: $FE86DE-$FE86DF
+; data: $FE86EA-$FE86EB
+; data: $FE86F6-$FE86F7
+; data: $FE8700-$FE8701
+; data: $FE8708-$FE8709
+; data: $FE8714-$FE8715
+; data: $FE871E-$FE8721
+; data: $FE872C-$FE872D
+; data: $FE8736-$FE8737
+; data: $FE8740-$FE8741
+; data: $FE874A-$FE874B
+; data: $FE874E-$FE874F
+; data: $FE8758-$FE8759
+; data: $FE8762-$FE8763
+; data: $FE876A-$FE876B
+; data: $FE8772-$FE8773
+; data: $FE8778-$FE8779
+; data: $FE8788-$FE8789
+; data: $FE8796-$FE8797
+; data: $FE879A-$FE879D
+; data: $FE87B6-$FE87B7
+; data: $FE87C2-$FE87C3
+; data: $FE87D8-$FE87D9
+; data: $FE87E2-$FE87E3
+; data: $FE87FE-$FE87FF
+; data: $FE8802-$FE8803
+; data: $FE881C-$FE881D
+; data: $FE8822-$FE8823
+; data: $FE8826-$FE8827
+; data: $FE8832-$FE8833
+; data: $FE8846-$FE8847
+; data: $FE884E-$FE884F
+; data: $FE8856-$FE8857
+; data: $FE885E-$FE8861
+; data: $FE886A-$FE886B
+; data: $FE8876-$FE8877
+; data: $FE8880-$FE8883
+; data: $FE88A2-$FE88A3
+; data: $FE88B6-$FE88B7
+; data: $FE88C0-$FE88C3
+; data: $FE88EA-$FE88EB
+; data: $FE890C-$FE890D
+; data: $FE8916-$FE8917
+; data: $FE891C-$FE891D
+; data: $FE892A-$FE892B
+; data: $FE8934-$FE8937
+; data: $FE8948-$FE8949
+; data: $FE894E-$FE894F
+; data: $FE8954-$FE8955
+; data: $FE8962-$FE8963
+; data: $FE896C-$FE896F
+; data: $FE8992-$FE8993
+; data: $FE8998-$FE8999
+; data: $FE899E-$FE899F
+; data: $FE89AC-$FE89AD
+; data: $FE89B6-$FE89B9
+; data: $FE89C2-$FE89C3
+; data: $FE89C8-$FE89C9
+; data: $FE89D2-$FE89D3
+; data: $FE89D6-$FE89D7
+; data: $FE89F4-$FE89F5
+; data: $FE89F8-$FE89F9
+; data: $FE8A0C-$FE8A0D
+; data: $FE8A18-$FE8A19
+; data: $FE8A6A-$FE8A6B
+; data: $FE8A78-$FE8A79
+; data: $FE8A7E-$FE8A7F
+; data: $FE8AAE-$FE8AAF
+; data: $FE8ABA-$FE8ABB
+; data: $FE8AC6-$FE8AC7
+; data: $FE8AD4-$FE8AD5
+; data: $FE8AEE-$FE8AEF
+; data: $FE8AF6-$FE8AF9
+; data: $FE8B4E-$FE8B4F
+; data: $FE8B62-$FE8B63
+; data: $FE8B6E-$FE8B6F
+; data: $FE8B74-$FE8B75
+; data: $FE8BD8-$FE8BD9
+; data: $FE8C08-$FE8C09
+; data: $FE8C16-$FE8C17
+; data: $FE8C5E-$FE8C5F
+; data: $FE8C8A-$FE8C8B
+; data: $FE8CDA-$FE8CDB
+; data: $FE8D14-$FE8D15
+; data: $FE8D44-$FE8D45
+; data: $FE8D54-$FE8D55
+; data: $FE8D62-$FE8D63
+; data: $FE8D74-$FE8D75
+; data: $FE8D82-$FE8D83
+; data: $FE8D92-$FE8D93
+; data: $FE8DB0-$FE8DB1
+; data: $FE8DCA-$FE8DCB
+; data: $FE8E00-$FE8E01
+; data: $FE8E0C-$FE8E0D
+; data: $FE8E34-$FE8E35
+; data: $FE8E44-$FE8E45
+; data: $FE8ED6-$FE8ED7
+; data: $FE8F28-$FE8F29
+; data: $FE8F34-$FE8F35
+; data: $FE8F52-$FE8F53
+; data: $FE8F6A-$FE8F6B
+; data: $FE8F82-$FE8F83
+; data: $FE8F86-$FE8F87
+; data: $FE8FB6-$FE8FB7
+; data: $FE8FC8-$FE8FC9
+; data: $FE8FEA-$FE8FEB
+; data: $FE8FFC-$FE8FFD
+; data: $FE9046-$FE9047
+; data: $FE9090-$FE9091
+; data: $FE9094-$FE9095
+; data: $FE9118-$FE9119
+; data: $FE9120-$FE9121
+; data: $FE914C-$FE914D
+; data: $FE9160-$FE9161
+; data: $FE91A8-$FE91A9
+; data: $FE91EA-$FE91EB
+; data: $FE9208-$FE9209
+; data: $FE922A-$FE922B
+; data: $FE925C-$FE925D
+; data: $FE9276-$FE9277
+; data: $FE929C-$FE929D
+; data: $FE92AC-$FE92AD
+; data: $FE92B6-$FE92B7
+; data: $FE92C8-$FE92C9
+; data: $FE92E6-$FE92E7
+; data: $FE92EE-$FE92F1
+; data: $FE9330-$FE9331
+; data: $FE937A-$FE937B
+; data: $FE93A6-$FE93A7
+; data: $FE93B0-$FE93B1
+; data: $FE93C2-$FE93C3
+; data: $FE93CC-$FE93CD
+; data: $FE93DC-$FE93DD
+; data: $FE93EE-$FE93EF
+; data: $FE93F8-$FE93F9
+; data: $FE9404-$FE9405
+; data: $FE9448-$FE9449
+; data: $FE9452-$FE9453
+; data: $FE9488-$FE9489
+; data: $FE949A-$FE949B
+; data: $FE94AC-$FE94AD
+; data: $FE94BE-$FE94BF
+; data: $FE9522-$FE9523
+; data: $FE953A-$FE953B
+; data: $FE955A-$FE955B
+; data: $FE956A-$FE956B
+; data: $FE957E-$FE957F
+; data: $FE95A4-$FE95A5
+; data: $FE95C0-$FE95C1
+; data: $FE960E-$FE960F
+; data: $FE962E-$FE962F
+; data: $FE965C-$FE965D
+; data: $FE968E-$FE968F
+; data: $FE96CE-$FE96CF
+; data: $FE96F6-$FE96F7
+; data: $FE9710-$FE9711
+; data: $FE971C-$FE971D
+; data: $FE972C-$FE972D
+; data: $FE9744-$FE9745
+; data: $FE976C-$FE976D
+; data: $FE977A-$FE977B
+; data: $FE9780-$FE9781
+; data: $FE97AA-$FE97AB
+; data: $FE97B2-$FE97B3
+; data: $FE9826-$FE9827
+; data: $FE9850-$FE9851
+; data: $FE985C-$FE985D
+; data: $FE9876-$FE9877
+; data: $FE987A-$FE987B
+; data: $FE98C6-$FE98C7
+; data: $FE9908-$FE9909
+; data: $FE9920-$FE9921
+; data: $FE994A-$FE994B
+; data: $FE9956-$FE9957
+; data: $FE999A-$FE999B
+; data: $FE99BC-$FE99BD
+; data: $FE9A04-$FE9A05
+; data: $FE9A32-$FE9A33
+; data: $FE9A48-$FE9A49
+; data: $FE9A5A-$FE9A5B
+; data: $FE9A68-$FE9A69
+; data: $FE9A76-$FE9A77
+; data: $FE9AA2-$FE9AA3
+; data: $FE9ABA-$FE9ABB
+; data: $FE9ACA-$FE9ACB
+; data: $FE9AE6-$FE9AE7
+; data: $FE9B24-$FE9B25
+; data: $FE9B40-$FE9B41
+; data: $FE9B52-$FE9B53
+; data: $FE9B68-$FE9B69
+; data: $FE9BB6-$FE9BB7
+; data: $FE9BD0-$FE9BD1
+; data: $FE9C2C-$FE9C2D
+; data: $FE9C4E-$FE9C4F
+; data: $FE9C98-$FE9C99
+; data: $FE9CB2-$FE9CB3
+; data: $FE9D08-$FE9D09
+; data: $FE9D26-$FE9D27
+; data: $FE9D44-$FE9D45
+; data: $FE9D50-$FE9D51
+; data: $FE9D6E-$FE9D6F
+; data: $FE9D7E-$FE9D7F
+; data: $FE9DA8-$FE9DA9
+; data: $FE9DDA-$FE9DDB
+; data: $FE9E16-$FE9E17
+; data: $FE9E32-$FE9E33
+; data: $FE9E4E-$FE9E4F
+; data: $FE9E62-$FE9E63
+; data: $FE9E82-$FE9E83
+; data: $FE9EA2-$FE9EA3
+; data: $FE9EB4-$FE9EB5
+; data: $FE9ED2-$FE9ED3
+; data: $FE9EFC-$FE9EFD
+; data: $FE9F04-$FE9F05
+; data: $FE9F1C-$FE9F1D
+; data: $FE9F3A-$FE9F3B
+; data: $FE9F4E-$FE9F4F
+; data: $FE9F6C-$FE9F6D
+; data: $FE9F74-$FE9F77
+; data: $FE9FAA-$FE9FAB
+; data: $FE9FBC-$FE9FBD
+; data: $FE9FD2-$FE9FD3
+; data: $FE9FE8-$FE9FE9
+; data: $FEA014-$FEA015
+; data: $FEA07A-$FEA07B
+; data: $FEA0A0-$FEA0A1
+; data: $FEA104-$FEA105
+; data: $FEA122-$FEA123
+; data: $FEA16A-$FEA16B
+; data: $FEA19A-$FEA19B
+; data: $FEA1B8-$FEA1B9
+; data: $FEA1C8-$FEA1C9
+; data: $FEA26E-$FEA26F
+; data: $FEA2A6-$FEA2A7
+; data: $FEA2EC-$FEA2ED
+; data: $FEA2F4-$FEA2F5
+; data: $FEA322-$FEA323
+; data: $FEA37E-$FEA37F
+; data: $FEA39A-$FEA39B
+; data: $FEA39E-$FEA3A1
+; data: $FEA3D2-$FEA3D3
+; data: $FEA3F2-$FEA3F3
+; data: $FEA422-$FEA423
+; data: $FEA444-$FEA445
+; data: $FEA448-$FEA449
+; data: $FEA46A-$FEA46B
+; data: $FEA46E-$FEA46F
+; data: $FEA4BE-$FEA4BF
+; data: $FEA4CA-$FEA4CB
+; data: $FEA510-$FEA511
+; data: $FEA58A-$FEA58B
+; data: $FEA5BC-$FEA5BD
+; data: $FEA5D4-$FEA5D5
+; data: $FEA5EC-$FEA5ED
+; data: $FEA5FA-$FEA5FB
+; data: $FEA604-$FEA605
+; data: $FEA630-$FEA631
+; data: $FEA69C-$FEA69D
+; data: $FEA6B4-$FEA6B5
+; data: $FEA6D8-$FEA6D9
+; data: $FEA6FE-$FEA6FF
+; data: $FEA712-$FEA713
+; data: $FEA74E-$FEA74F
+; data: $FEA758-$FEA759
+; data: $FEA76C-$FEA76D
+; data: $FEA7A2-$FEA7A3
+; data: $FEA7AA-$FEA7AB
+; data: $FEA7CC-$FEA7CD
+; data: $FEA7D6-$FEA7D7
+; data: $FEA7FE-$FEA7FF
+; data: $FEA806-$FEA807
+; data: $FEA82A-$FEA82B
+; data: $FEA840-$FEA841
+; data: $FEA85E-$FEA85F
+; data: $FEA896-$FEA897
+; data: $FEA8B6-$FEA8B7
+; data: $FEA8C2-$FEA8C3
+; data: $FEA8D8-$FEA8D9
+; data: $FEA8DE-$FEA8DF
+; data: $FEA8E6-$FEA8E7
+; data: $FEA8F4-$FEA8F5
+; data: $FEA8FA-$FEA8FD
+; data: $FEA92A-$FEA92B
+; data: $FEA94A-$FEA94B
+; data: $FEA968-$FEA969
+; data: $FEA978-$FEA979
+; data: $FEA98A-$FEA98B
+; data: $FEA994-$FEA995
+; data: $FEA9A8-$FEA9A9
+; data: $FEA9B6-$FEA9B7
+; data: $FEA9C0-$FEA9C1
+; data: $FEA9DC-$FEA9DD
+; data: $FEA9F0-$FEA9F1
+; data: $FEA9FC-$FEA9FD
+; data: $FEAA1A-$FEAA1B
+; data: $FEAA34-$FEAA35
+; data: $FEAA4C-$FEAA4D
+; data: $FEAA62-$FEAA63
+; data: $FEAA70-$FEAA71
+; data: $FEAA84-$FEAA85
+; data: $FEAA9A-$FEAA9B
+; data: $FEAA9E-$FEAA9F
+; data: $FEAAC8-$FEAACB
+; data: $FEAAE2-$FEAAE3
+; data: $FEAAEC-$FEAAED
+; data: $FEAAF6-$FEAAF7
+; data: $FEAB10-$FEAB11
+; data: $FEAB2A-$FEAB2B
+; data: $FEAB44-$FEAB45
+; data: $FEAB48-$FEAB49
+; data: $FEAB52-$FEAB57
+; data: $FEAB6A-$FEAB6B
+; data: $FEAB76-$FEAB77
+; data: $FEAB7A-$FEAB7B
+; data: $FEAB8A-$FEAB8B
+; data: $FEAB8E-$FEAB8F
+; data: $FEAB9E-$FEAB9F
+; data: $FEABA2-$FEABA3
+; data: $FEABB6-$FEABB7
+; data: $FEABC8-$FEABC9
+; data: $FEABCE-$FEABCF
+; data: $FEABE2-$FEABE3
+; data: $FEABF4-$FEABF5
+; data: $FEAC26-$FEAC27
+; data: $FEAC30-$FEAC31
+; data: $FEAC44-$FEAC45
+; data: $FEAC56-$FEAC57
+; data: $FEAC62-$FEAC63
+; data: $FEAC76-$FEAC77
+; data: $FEAC7C-$FEAC7D
+; data: $FEAC90-$FEAC91
+; data: $FEAC96-$FEAC97
+; data: $FEAC9C-$FEACA1
+; data: $FEACA6-$FEACA7
+; data: $FEACAE-$FEACB3
+; data: $FEACBA-$FEACBB
+; data: $FEACBE-$FEACBF
+; data: $FEACCA-$FEACD5
+; data: $FEACD8-$FEACD9
+; data: $FEACDC-$FEACDD
+; data: $FEAD00-$FEAD01
+; data: $FEAD18-$FEAD19
+; data: $FEAD1C-$FEAD1D
+; data: $FEAD34-$FEAD35
+; data: $FEAD44-$FEAD45
+; data: $FEAD54-$FEAD55
+; data: $FEAD76-$FEAD77
+; data: $FEAD8E-$FEAD8F
+; data: $FEADBE-$FEADBF
+; data: $FEAE16-$FEAE17
+; data: $FEAE2A-$FEAE2B
+; data: $FEAE5E-$FEAE5F
+; data: $FEAE6E-$FEAE6F
+; data: $FEAE76-$FEAE77
+; data: $FEAEF4-$FEAEF5
+; data: $FEAEFE-$FEAEFF
+; data: $FEAF0A-$FEAF0B
+; data: $FEAF16-$FEAF17
+; data: $FEAF20-$FEAF21
+; data: $FEAF32-$FEAF33
+; data: $FEAF4A-$FEAF4B
+; data: $FEAF96-$FEAF97
+; data: $FEAFA6-$FEAFA7
+; data: $FEAFC8-$FEAFC9
+; data: $FEB000-$FEB001
+; data: $FEB026-$FEB027
+; data: $FEB054-$FEB055
+; data: $FEB064-$FEB065
+; data: $FEB0F4-$FEB0F5
+; data: $FEB0F8-$FEB0F9
+; data: $FEB102-$FEB105
+; data: $FEB116-$FEB117
+; data: $FEB128-$FEB129
+; data: $FEB138-$FEB139
+; data: $FEB148-$FEB149
+; data: $FEB152-$FEB155
+; data: $FEB15A-$FEB15B
+; data: $FEB160-$FEB161
+; data: $FEB192-$FEB193
+; data: $FEB1B0-$FEB1B1
+; data: $FEB1C6-$FEB1C7
+; data: $FEB1E2-$FEB1E3
+; data: $FEB1F2-$FEB1F3
+; data: $FEB1FC-$FEB1FD
+; data: $FEB20E-$FEB20F
+; data: $FEB25E-$FEB25F
+; data: $FEB286-$FEB287
+; data: $FEB298-$FEB299
+; data: $FEB2A4-$FEB2A5
+; data: $FEB2B4-$FEB2B5
+; data: $FEB2BA-$FEB2BB
+; data: $FEB2CA-$FEB2CB
+; data: $FEB2D6-$FEB2D7
+; data: $FEB2E8-$FEB2E9
+; data: $FEB2F4-$FEB2F5
+; data: $FEB322-$FEB323
+; data: $FEB36A-$FEB36B
+; data: $FEB3DC-$FEB3DD
+; data: $FEB420-$FEB421
+; data: $FEB4A2-$FEB4A3
+; data: $FEB4BC-$FEB4BD
+; data: $FEB4C2-$FEB4C3
+; data: $FEB4E0-$FEB4E1
+; data: $FEB4EE-$FEB4EF
+; data: $FEB4F8-$FEB4F9
+; data: $FEB4FC-$FEB4FD
+; data: $FEB526-$FEB527
+; data: $FEB55C-$FEB55D
+; data: $FEB560-$FEB561
+; data: $FEB58E-$FEB58F
+; data: $FEB5AE-$FEB5AF
+; data: $FEB5B6-$FEB5B7
+; data: $FEB5E6-$FEB5E7
+; data: $FEB60E-$FEB60F
+; data: $FEB618-$FEB619
+; data: $FEB624-$FEB625
+; data: $FEB632-$FEB633
+; data: $FEB63C-$FEB63D
+; data: $FEB67E-$FEB67F
+; data: $FEB686-$FEB687
+; data: $FEB6A4-$FEB6A5
+; data: $FEB6AE-$FEB6AF
+; data: $FEB6BA-$FEB6BB
+; data: $FEB6D0-$FEB6D1
+; data: $FEB6D8-$FEB6D9
+; data: $FEB736-$FEB737
+; data: $FEB73A-$FEB73B
+; data: $FEB766-$FEB767
+; data: $FEB76E-$FEB76F
+; data: $FEB780-$FEB781
+; data: $FEB79C-$FEB79D
+; data: $FEB7B6-$FEB7B7
+; data: $FEB7BE-$FEB7BF
+; data: $FEB85A-$FEB85B
+; data: $FEB88E-$FEB88F
+; data: $FEB910-$FEB911
+; data: $FEB93C-$FEB93D
+; data: $FEB974-$FEB975
+; data: $FEB9C4-$FEB9C5
+; data: $FEB9C8-$FEB9C9
+; data: $FEB9F2-$FEB9F3
+; data: $FEBA0C-$FEBA0D
+; data: $FEBA10-$FEBA11
+; data: $FEBA5C-$FEBA5D
+; data: $FEBA94-$FEBA95
+; data: $FEBAA0-$FEBAA1
+; data: $FEBAD6-$FEBAD7
+; data: $FEBB08-$FEBB09
+; data: $FEBB4E-$FEBB4F
+; data: $FEBB72-$FEBB73
+; data: $FEBBC8-$FEBBC9
+; data: $FEBBFC-$FEBBFD
+; data: $FEBC6A-$FEBC6B
+; data: $FEBCBA-$FEBCBB
+; data: $FEBD0E-$FEBD0F
+; data: $FEBD38-$FEBD39
+; data: $FEBD60-$FEBD61
+; data: $FEBDC8-$FEBDC9
+; data: $FEBDCC-$FEBDCD
+; data: $FEBDE4-$FEBDE5
+; data: $FEBDF6-$FEBDF7
+; data: $FEBE04-$FEBE05
+; data: $FEBE26-$FEBE27
+; data: $FEBE38-$FEBE39
+; data: $FEBE70-$FEBE71
+; data: $FEBE78-$FEBE79
+; data: $FEBE94-$FEBE95
+; data: $FEBEAA-$FEBEAB
+; data: $FEBED0-$FEBED1
+; data: $FEBEEA-$FEBEEB
+; data: $FEBF2E-$FEBF2F
+; data: $FEBF44-$FEBF45
+; data: $FEBF56-$FEBF57
+; data: $FEBF66-$FEBF67
+; data: $FEBF84-$FEBF85
+; data: $FEBFAE-$FEBFAF
+; data: $FEBFBC-$FEBFBD
+; data: $FEBFD0-$FEBFD1
+; data: $FEBFDE-$FEBFDF
+; data: $FEC006-$FEC007
+; data: $FEC00A-$FEC00B
+; data: $FEC036-$FEC037
+; data: $FEC042-$FEC043
+; data: $FEC04A-$FEC04B
+; data: $FEC080-$FEC083
+; data: $FEC0A0-$FEC0A1
+; data: $FEC0AC-$FEC0AD
+; data: $FEC0B8-$FEC0B9
+; data: $FEC0C2-$FEC0C3
+; data: $FEC0FA-$FEC0FB
+; data: $FEC11C-$FEC11D
+; data: $FEC134-$FEC135
+; data: $FEC19E-$FEC19F
+; data: $FEC1E0-$FEC1E1
+; data: $FEC214-$FEC215
+; data: $FEC23C-$FEC23D
+; data: $FEC24E-$FEC24F
+; data: $FEC2A0-$FEC2A1
+; data: $FEC2CE-$FEC2CF
+; data: $FEC2EE-$FEC2EF
+; data: $FEC2F6-$FEC2F7
+; data: $FEC31E-$FEC31F
+; data: $FEC326-$FEC327
+; data: $FEC340-$FEC341
+; data: $FEC34A-$FEC34B
+; data: $FEC358-$FEC359
+; data: $FEC35C-$FEC35D
+; data: $FEC376-$FEC377
+; data: $FEC396-$FEC397
+; data: $FEC3AC-$FEC3AD
+; data: $FEC3CC-$FEC3CD
+; data: $FEC3DA-$FEC3DB
+; data: $FEC3E6-$FEC3E7
+; data: $FEC3F0-$FEC3F1
+; data: $FEC3FE-$FEC3FF
+; data: $FEC40C-$FEC40D
+; data: $FEC480-$FEC481
+; data: $FEC48E-$FEC48F
+; data: $FEC4E0-$FEC4E1
+; data: $FEC51A-$FEC51B
+; data: $FEC52A-$FEC52B
+; data: $FEC53A-$FEC53B
+; data: $FEC548-$FEC549
+; data: $FEC558-$FEC559
+; data: $FEC594-$FEC595
+; data: $FEC5A8-$FEC5A9
+; data: $FEC5C8-$FEC5C9
+; data: $FEC606-$FEC607
+; data: $FEC616-$FEC617
+; data: $FEC626-$FEC627
+; data: $FEC632-$FEC633
+; data: $FEC63C-$FEC63D
+; data: $FEC654-$FEC655
+; data: $FEC65C-$FEC65D
+; data: $FEC66E-$FEC66F
+; data: $FEC67C-$FEC67D
+; data: $FEC686-$FEC687
+; data: $FEC698-$FEC699
+; data: $FEC69E-$FEC6A1
+; data: $FEC6B2-$FEC6B3
+; data: $FEC6B6-$FEC6B7
+; data: $FEC6C8-$FEC6C9
+; data: $FEC6CC-$FEC6CD
+; data: $FEC6E8-$FEC6E9
+; data: $FEC78C-$FEC78D
+; data: $FEC7C2-$FEC7C3
+; data: $FEC7D2-$FEC7D3
+; data: $FEC7FA-$FEC7FB
+; data: $FEC7FE-$FEC7FF
+; data: $FEC824-$FEC825
+; data: $FEC844-$FEC845
+; data: $FEC87E-$FEC87F
+; data: $FEC890-$FEC891
+; data: $FEC89E-$FEC89F
+; data: $FEC8BC-$FEC8BD
+; data: $FEC8C6-$FEC8C7
+; data: $FEC8E6-$FEC8E7
+; data: $FEC8F2-$FEC8F3
+; data: $FEC9D8-$FEC9D9
+; data: $FECA0A-$FECA0B
+; data: $FECA10-$FECA13
+; data: $FECA2C-$FECA2D
+; data: $FECA34-$FECA35
+; data: $FECA52-$FECA53
+; data: $FECA62-$FECA63
+; data: $FECA6E-$FECA6F
+; data: $FECA76-$FECA79
+; data: $FECB26-$FECB27
+; data: $FECCE4-$FECCE5
+; data: $FECD08-$FECD09
+; data: $FECD72-$FECD73
+; data: $FECD8C-$FECD8D
+; data: $FECDAE-$FECDAF
+; data: $FECDC8-$FECDC9
+; data: $FECDD2-$FECDD3
+; data: $FECDE0-$FECDE1
+; data: $FECDFC-$FECDFD
+; data: $FECE1E-$FECE1F
+; data: $FECE38-$FECE39
+; data: $FECE42-$FECE43
+; data: $FECE50-$FECE51
+; data: $FECE7A-$FECE7B
+; data: $FECEB8-$FECEB9
+; data: $FECEE0-$FECEE1
+; data: $FECEFC-$FECEFD
+; data: $FECF16-$FECF17
+; data: $FECF30-$FECF31
+; data: $FECF4C-$FECF4D
+; data: $FECF76-$FECF77
+; data: $FECF96-$FECF97
+; data: $FECFB0-$FECFB1
+; data: $FECFDA-$FECFDB
+; data: $FED02A-$FED02B
+; data: $FED042-$FED043
+; data: $FED066-$FED067
+; data: $FED086-$FED087
+; data: $FED0D0-$FED0D1
+; data: $FED112-$FED113
+; data: $FED140-$FED141
+; data: $FED152-$FED153
+; data: $FED16C-$FED16D
+; data: $FED174-$FED175
+; data: $FED19C-$FED19D
+; data: $FED1A0-$FED1A1
+; data: $FED1B2-$FED1B3
+; data: $FED1B6-$FED1B7
+; data: $FED1E8-$FED1E9
+; data: $FED228-$FED229
+; data: $FED246-$FED247
+; data: $FED274-$FED275
+; data: $FED392-$FED393
+; data: $FED40C-$FED40D
+; data: $FED43C-$FED43D
+; data: $FED4DE-$FED4DF
+; data: $FED5E4-$FED5E5
+; data: $FED630-$FED631
+; data: $FED722-$FED723
+; data: $FED734-$FED735
+; data: $FED782-$FED783
+; data: $FED7A8-$FED7A9
+; data: $FED7CA-$FED7CB
+; data: $FED7D4-$FED7D5
+; data: $FED7EE-$FED7EF
+; data: $FED7FC-$FED801
+; data: $FED80A-$FED80B
+; data: $FED820-$FED821
+; data: $FED82A-$FED82B
+; data: $FED83E-$FED83F
+; data: $FED846-$FED847
+; data: $FED85E-$FED85F
+; data: $FED87A-$FED87B
+; data: $FED884-$FED885
+; data: $FED88E-$FED88F
+; data: $FED898-$FED899
+; data: $FED8A8-$FED8A9
+; data: $FED8B2-$FED8B3
+; data: $FED8C8-$FED8C9
+; data: $FED8E0-$FED8E1
+; data: $FED8E6-$FED8E7
+; data: $FED8EA-$FED8EB
+; data: $FED8F8-$FED8F9
+; data: $FED8FC-$FED8FD
+; data: $FED908-$FED909
+; data: $FED90C-$FED90D
+; data: $FED944-$FED945
+; data: $FED972-$FED973
+; data: $FED982-$FED983
+; data: $FED99C-$FED99D
+; data: $FED9B8-$FED9B9
+; data: $FED9C0-$FED9C1
+; data: $FED9D0-$FED9D1
+; data: $FED9F0-$FED9F1
+; data: $FEDA02-$FEDA03
+; data: $FEDA06-$FEDA07
+; data: $FEDA26-$FEDA27
+; data: $FEDA32-$FEDA33
+; data: $FEDA4C-$FEDA4D
+; data: $FEDA58-$FEDA59
+; data: $FEDA5E-$FEDA5F
+; data: $FEDA62-$FEDA63
+; data: $FEDA66-$FEDA67
+; data: $FEDA7E-$FEDA7F
+; data: $FEDA90-$FEDA91
+; data: $FEDA9A-$FEDA9B
+; data: $FEDAA6-$FEDAA7
+; data: $FEDAB0-$FEDAB1
+; data: $FEDAD2-$FEDAD3
+; data: $FEDADE-$FEDADF
+; data: $FEDAE4-$FEDAE5
+; data: $FEDAF4-$FEDAF5
+; data: $FEDB0A-$FEDB0B
+; data: $FEDB20-$FEDB21
+; data: $FEDB26-$FEDB27
+; data: $FEDB2E-$FEDB2F
+; data: $FEDB46-$FEDB47
+; data: $FEDB64-$FEDB65
+; data: $FEDB76-$FEDB77
+; data: $FEDB86-$FEDB87
+; data: $FEDB9E-$FEDB9F
+; data: $FEDBA6-$FEDBA7
+; data: $FEDBB2-$FEDBB3
+; data: $FEDBC4-$FEDBC5
+; data: $FEDBD2-$FEDBD3
+; data: $FEDBDC-$FEDBDD
+; data: $FEDBE2-$FEDBE5
+; data: $FEDC00-$FEDC01
+; data: $FEDC10-$FEDC11
+; data: $FEDC26-$FEDC27
+; data: $FEDC32-$FEDC33
+; data: $FEDC5E-$FEDC5F
+; data: $FEDC64-$FEDC65
+; data: $FEDC72-$FEDC73
+; data: $FEDC80-$FEDC81
+; data: $FEDC90-$FEDC91
+; data: $FEDCBA-$FEDCBB
+; data: $FEDCCE-$FEDCCF
+; data: $FEDCE2-$FEDCE3
+; data: $FEDCE8-$FEDCEB
+; data: $FEDCFA-$FEDCFB
+; data: $FEDD06-$FEDD07
+; data: $FEDD0A-$FEDD0B
+; data: $FEDD40-$FEDD41
+; data: $FEDDAA-$FEDDAB
+; data: $FEDDD0-$FEDDD1
+; data: $FEDE10-$FEDE11
+; data: $FEDE2A-$FEDE2B
+; data: $FEDE4E-$FEDE4F
+; data: $FEDEC0-$FEDEC1
+; data: $FEDED6-$FEDED7
+; data: $FEDF12-$FEDF13
+; data: $FEDF3A-$FEDF3B
+; data: $FEDF5C-$FEDF5D
+; data: $FEDF6C-$FEDF6D
+; data: $FEDF8C-$FEDF8D
+; data: $FEDF9C-$FEDF9D
+; data: $FEDFEC-$FEDFED
+; data: $FEE012-$FEE013
+; data: $FEE070-$FEE071
+; data: $FEE094-$FEE095
+; data: $FEE0B4-$FEE0B5
+; data: $FEE0BE-$FEE0BF
+; data: $FEE0D6-$FEE0D7
+; data: $FEE0E6-$FEE0E7
+; data: $FEE0EA-$FEE0EB
+; data: $FEE0F2-$FEE0F3
+; data: $FEE0FC-$FEE0FD
+; data: $FEE104-$FEE105
+; data: $FEE108-$FEE10D
+; data: $FEE116-$FEE117
+; data: $FEE15E-$FEE15F
+; data: $FEE1A2-$FEE1A3
+; data: $FEE1D0-$FEE1D1
+; data: $FEE1DC-$FEE1DD
+; data: $FEE1E4-$FEE1E5
+; data: $FEE20A-$FEE20B
+; data: $FEE23E-$FEE23F
+; data: $FEE248-$FEE249
+; data: $FEE256-$FEE257
+; data: $FEE2CC-$FEE2CD
+; data: $FEE2FA-$FEE2FB
+; data: $FEE37E-$FEE37F
+; data: $FEE3D2-$FEE3D3
+; data: $FEE3F0-$FEE3F1
+; data: $FEE412-$FEE413
+; data: $FEE41C-$FEE41D
+; data: $FEE43C-$FEE43D
+; data: $FEE444-$FEE449
+; data: $FEE4AE-$FEE4AF
+; data: $FEE516-$FEE519
+; data: $FEE55C-$FEE55D
+; data: $FEE572-$FEE573
+; data: $FEE576-$FEE577
+; data: $FEE5C4-$FEE5C5
+; data: $FEE5E4-$FEE5E5
+; data: $FEE616-$FEE617
+; data: $FEE62A-$FEE62B
+; data: $FEE648-$FEE649
+; data: $FEE64E-$FEE64F
+; data: $FEE66E-$FEE66F
+; data: $FEE67A-$FEE67B
+; data: $FEE680-$FEE681
+; data: $FEE684-$FEE685
+; data: $FEE694-$FEE695
+; data: $FEE6AA-$FEE6AB
+; data: $FEE6BA-$FEE6BB
+; data: $FEE6BE-$FEE6BF
+; data: $FEE740-$FEE741
+; data: $FEE756-$FEE757
+; data: $FEE76A-$FEE76B
+; data: $FEE77C-$FEE77D
+; data: $FEE780-$FEE781
+; data: $FEE80E-$FEE80F
+; data: $FEE81E-$FEE81F
+; data: $FEE8E8-$FEE8E9
+; data: $FEE92C-$FEE92D
+; data: $FEE946-$FEE947
+; data: $FEE96C-$FEE96D
+; data: $FEE9F6-$FEE9F7
+; data: $FEEA18-$FEEA19
+; data: $FEEA2A-$FEEA2B
+; data: $FEEA30-$FEEA31
+; data: $FEEA40-$FEEA41
+; data: $FEEA5C-$FEEA5D
+; data: $FEEA6A-$FEEA6B
+; data: $FEEB0A-$FEEB0B
+; data: $FEEB1C-$FEEB1D
+; data: $FEEB20-$FEEB21
+; data: $FEEB2A-$FEEB2B
+; data: $FEEB36-$FEEB37
+; data: $FEEB4A-$FEEB4B
+; data: $FEEB54-$FEEB55
+; data: $FEEB62-$FEEB63
+; data: $FEEB70-$FEEB71
+; data: $FEEB82-$FEEB83
+; data: $FEEB92-$FEEB93
+; data: $FEEB9E-$FEEBA1
+; data: $FEEBB2-$FEEBB3
+; data: $FEEBBA-$FEEBBB
+; data: $FEEBC2-$FEEBC3
+; data: $FEEBCA-$FEEBCD
+; data: $FEEC02-$FEEC05
+; data: $FEEC0C-$FEFFFF
+; equate: RenewedPath
+;; The names of the Atari ST family's TOS 1.00, $FC0000-$FEFFFF
+;;
+;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
+;; ROM comes from a file, or from a full source where there is one.
+
+.cpu M68000
+
+.include "../SystemVariables.asm"
+
+.include "../Hardware.asm"
+
+;; <DriveState::TRACK>: where the drive's head is isn't known.
+TRACK_UNKNOWN = -256
+
+;; <AccessSoundChip>: bit 7 has it write the register, and not only read it. It is negative as `MOVEQ` takes a byte with
+;; its sign.
+SOUND_WRITES = -128
+
+;; GEMDOS's records don't fit together.
+ERROR_INTERNAL = -65
+
+;; No more file matches.
+ERROR_NO_MORE_FILES = -49
+
+;; No memory was given out at this address.
+ERROR_BAD_BLOCK = -40
+
+;; There isn't enough memory.
+ERROR_NO_MEMORY = -39
+
+;; The handle stands for nothing.
+ERROR_BAD_HANDLE = -37
+
+;; The file can't be used so.
+ERROR_NO_ACCESS = -36
+
+;; Too many files are open.
+ERROR_NO_HANDLE_LEFT = -35
+
+;; There is no such call.
+ERROR_NOT_A_CALL = -32
+
+;; For `Setexc`: only tells the vector.
+KEEP_VECTOR = -1
+
+;; What GEMDOS puts in the table for a file's last cluster. A fault: only this one is taken for the end, and other marks
+;; of it for clusters. Only <RemoveEntry> stops at those too, but then doesn't free the last cluster.
+LAST_CLUSTER = -1
+
+;; <SectorBuffer::DRIVE>: the buffer is empty.
+NO_DRIVE = -1
+
+;; The trap 2's D0 to ask for the VDI's address.
+VDI_ADDRESS_CALL = -1
+
+;; <CloseFile>: the file leaves its directory's list, as for `Fclose`.
+CLOSE_FOR_GOOD = 0
+
+;; <PointerSaveState>: the bit that is set when <PointerSave> holds a piece of the screen.
+POINTER_IS_SAVED = 0
+
+;; <PrintJob::PRINTER>: Atari's matrix printer.
+PRINTER_MONOCHROME = 0
+
+;; <SectorBuffer::KIND>: a sector of the file allocation table.
+TABLE_SECTOR = 0
+
+;; <FindResource>: the address of a tree.
+TREE_RESOURCE = 0
+
+;; Twice the number of the country that this edition of the ROM is for, and in bit 0 whether its television has 50
+;; pictures a second.
+VERSION_COUNTRY = 0
+
+;; `Rwabs`'s direction: set to write.
+WRITES_BIT = 0
+
+;; <LoadBootSector>'s answer: the drive has no disk that can be read.
+BOOT_NOT_READY = 1
+
+;; <ClockRegister::MODE>: the registers are those of bank 1.
+CLOCK_BANK_1 = 1
+
+;; <conterm>: a key clicks.
+CONSOLE_CLICKS = 1
+
+;; <SerialPort::FLOW_CONTROL>: with <XON> and <XOFF>.
+FLOW_XON = 1
+
+;; <MemoryBlock::OWNER>: the record describes nothing.
+FREE_RECORD = 1
+
+;; <RecordGroup::USE>: four records of `MemoryBlock`.
+GROUP_OF_BLOCKS = 1
+
+;; In a program's list of addresses to change: nothing is to be changed here, and the next is <RELOCATION_STEP> further.
+NEXT_RELOCATION_FAR = 1
+
+;; <PointerSaveState>: the bit that is set when that is a long wide instead of a word.
+POINTER_IS_WIDE = 1
+
+;; <PrintJob::PRINTER>: Atari's color printer.
+PRINTER_COLOR = 1
+
+;; An attribute: the file can't be written.
+READ_ONLY = 1
+
+;; The VDI's way of drawing that replaces what was there.
+REPLACE_MODE = 1
+
+;; <SectorBuffer::KIND>: a sector of a root directory.
+ROOT_SECTOR = 1
+
+;; `Rwabs`'s direction: from here on, a change of the disk doesn't matter.
+ANY_DISK = 2
+
+;; <conterm>: Control-G rings the bell.
+BELL_BIT = 2
+
+;; <LoadBootSector>'s answer: there is no drive to start from.
+BOOT_NO_DRIVE = 2
+
+;; <conterm>: a key that is held repeats.
+CONSOLE_REPEATS = 2
+
+;; <SectorBuffer::KIND>: a sector of a file or another directory.
+FILE_SECTOR = 2
+
+;; <SerialPort::FLOW_CONTROL>: with the lines RTS and CTS.
+FLOW_RTS = 2
+
+;; The AES's number for a file that isn't there.
+GEM_NO_FILE = 2
+
+;; The place of the descriptions of the Desktop's icons among the resources of <ChooseResource>.
+ICON_DETAILS_PART = 2
+
+;; The number of the key 1, the first of the row with the digits.
+KEY_1 = 2
+
+;; <PrintJob::PRINTER>: Atari's daisy wheel printer.
+PRINTER_DAISY_WHEEL = 2
+
+;; `ReturnGem`: D3 was kept.
+SAVED_D3 = 2
+
+;; <VDI_ESCAPE>: ends the text screen, `v_exit_cur`.
+START_GRAPHICS = 2
+
+;; The AES's resource: the line at the top with a program's name.
+TITLE_TREE = 2
+
+;; <LoadBootSector>'s answer: the disk can't be read.
+BOOT_UNREADABLE = 3
+
+;; What a negative handle needs added to be a device of the BIOS: -1 is the console, -2 the serial port and -3 the
+;; printer.
+CHARACTER_DEVICES = 3
+
+;; The VDI's way of drawing that inverts what was there.
+INVERT_MODE = 3
+
+;; The normal font, for <DrawLettersAt> and <EditedText::FONT>.
+NORMAL_FONT = 3
+
+;; <PrintJob::PRINTER>: an Epson, or one like it.
+PRINTER_EPSON = 3
+
+;; <VDI_ESCAPE>: starts the text screen, `v_enter_cur`.
+START_TEXT = 3
+
+;; <LoadBootSector>'s answer: the disk's first sector isn't a program.
+BOOT_NOT_A_PROGRAM = 4
+
+;; The place of the icons' pictures among them.
+ICON_PICTURES_PART = 4
+
+;; <WriteMode> for <LogicRules::CLEAR>. The other rules follow, so that text can also be drawn by any of them.
+LOGIC_MODES = 4
+
+;; The AES's number for something that GEMDOS doesn't allow.
+GEM_NO_ACCESS = 5
+
+;; `Pexec`'s mode that only makes a base page.
+PEXEC_BASE_PAGE = 5
+
+;; The small font.
+SMALL_FONT = 5
+
+;; The VDI's function 5, whose parts <ControlArray::SUBFUNCTION> tells apart.
+VDI_ESCAPE = 5
+
+;; The first handle that isn't a standard one.
+FIRST_HANDLE = 6
+
+;; <ClockRegister::MODE>: the clock runs.
+CLOCK_RUNS = 8
+
+;; How far down the path folders are copied.
+FOLDER_DEPTH = 8
+
+;; The least distance between two columns of icons on the desktop, on a screen with more than <WIDE_LINES> lines.
+GRID_GAP = 8
+
+;; The XBIOS call `Floprd`: reads sectors of a floppy disk.
+READ_DISK_CALL = 8
+
+;; Port A's line RTS of the serial port, low when the computer can take bytes.
+RTS = 8
+
+;; An attribute: the entry is the disk's name.
+VOLUME = 8
+
+;; The first of the serial port's four interrupts.
+SEND_ERROR_INTERRUPT = 9
+
+;; The XBIOS call `Flopwr`: writes them.
+WRITE_DISK_CALL = 9
+
+;; The registers that a call puts on the stack: D1 to D7 and A0 to A2.
+STACKED_REGISTERS = 10
+
+;; The object of <DiskDialogs> that the dialog for copying starts with.
+COPY_DIALOG = 11
+
+;; Port A's line DTR of the serial port, low when the computer is there.
+DTR = 16
+
+;; Up to TOS 1.04, how many characters <WatchKeys> takes from a device before it goes on. Later it takes all there are.
+KEYS_AT_ONCE = 16
+
+;; <FindResource>: the place with a picture's address.
+PICTURES_RESOURCE = 16
+
+;; An attribute: the entry is a directory.
+SUBDIRECTORY = 16
+
+;; `ObjectFlag` of a button of which only one in its box is selected.
+CHOICE = 17
+
+;; The object of <DiskDialogs> that the box shown during the work starts with.
+WORKING_DIALOG = 17
+
+;; The character that asks the other side to go on.
+XON = 17
+
+;; A search has found nothing more, as the AES's number.
+NO_MORE_FILES_ERROR = 18
+
+;; The character that asks the other side to wait.
+XOFF = 19
+
+;; The count for the DMA chip as a track is written, in sectors of 512 bytes: more than a track has.
+TRACK_BUFFER_SECTORS = 31
+
+;; The number of the key F1.
+F1 = 59
+
+;; The places of <DesktopData::DRAGGED>: how many icons can be dragged at a time.
+DRAGGED_COUNT = 60
+
+;; What <RunProgramNow> keeps free on the stack above the part that the program's calls of the AES use.
+PROCESS_ROOM = 64
+
+;; The number of the key Clr Home.
+HOME = 71
+
+;; The number of the arrow to the left.
+LEFT_ARROW = 75
+
+;; The number of the arrow to the right.
+RIGHT_ARROW = 77
+
+;; What fills a track's gaps.
+GAP_BYTE = 78
+
+;; The characters of a device in <TypedKeys>.
+TYPED_LONGS = 80
+
+;; The number of the key Insert.
+INSERT = 82
+
+;; What <ReadFolder> leaves in <GemdosAnswer> when there was no memory for even one file, or before TOS 1.04 when there
+;; are more files than records.
+NO_RECORDS_LEFT = 100
+
+;; The trap 2's D0 for the VDI.
+VDI_CALL = 115
+
+;; <BlitterControl>: starts the blitter, and is set while it works.
+BLITTER_BUSY = 128
+
+;; What a key's number has when the key goes up.
+KEY_UP = 128
+
+;; The first bytes of DESKTOP.INF's text, the lines `#a` to `#d`, which the Desktop leaves as they are. The Control
+;; Panel keeps its settings there.
+OTHERS_BYTES = 128
+
+;; <GemdosCall::KIND>: the call takes a handle, which may stand for a character device.
+USES_HANDLE = 128
+
+;; <DmaMode>: the hard disk's port, and not the floppy controller.
+DMA_DISK = 136
+
+;; The trap 2's D0 for the AES.
+AES_CALL = 200
+
+;; The trap 2's D0 to let the other processes run, and nothing else.
+GIVE_WAY_CALL = 201
+
+;; The floppy controller's command to write a whole track, with everything between the sectors.
+FDC_WRITE_TRACK = 240
+
+;; `RunDiskDialog`: the dialog starts with copying.
+COPY_A_DISK = 251
+
+;; `RunDiskDialog`: the dialog starts with formatting.
+FORMAT_A_DISK = 252
+
+;; <GemMemory::COMMAND>: in the same way, the Desktop wants to print a file.
+PRINT_A_FILE = 253
+
+;; How far <NEXT_RELOCATION_FAR> goes.
+RELOCATION_STEP = 254
+
+;; <GemMemory::COMMAND>: in the place of the command line's length, for <RunBuiltInProgram>: the Desktop wants to show a
+;; file.
+SHOW_A_FILE = 254
+
+;; <RecordGroup::USE>: one record of 64 bytes.
+GROUP_OF_ONE = 255
+
+;; <SetMouseShapeAndYield>: the shape at the other argument's address.
+OWN_POINTER = 255
+
+;; The byte after a text for <SendText>.
+PRINTER_TEXT_END = 255
+
+;; `Crawio`'s argument to read a character.
+RAW_INPUT = 255
+
+;; <SetMouseShapeAndYield>: hides the pointer.
+HIDE_POINTER = 256
+
+;; <GlobalArray::VERSION> of this AES.
+AES_VERSION = 288
+
+;; The version that <StartDesktopGlobals> puts into the Desktop's `GlobalArray`, though into the word for the number of
+;; programs. `appl_init` tells other programs $0140.
+GEM_VERSION = 288
+
+;; A screen with more lines than this has the <GRID_GAP> between the columns of its icons.
+WIDE_LINES = 300
+
+;; The most points that a VDI call works on, but in TOS 1.00, which has 128.
+MOST_POINTS = 512
+
+;; `ReturnGem`: A5 was kept.
+SAVED_A5 = 2048
+
+;; 360 degrees.
+ANGLE_360 = 3600
+
+;; GEMDOS's version, its low byte first: 0.19.
+VERSION = 4864
+
+;; The status register: supervisor mode.
+SUPERVISOR = 8192
+
+;; The memory for what is under a menu: up to TOS 1.04 at least this much, from TOS 1.06 on just this much.
+SMALLEST_SAVE = 13312
+
+;; What the 256 words of a program that a reset is to run add up to.
+RESIDENT_CHECKSUM = 22136
+
+;; The first word of a program's file.
+PROGRAM_MAGIC = 24602
+
+;; What <GetSine> answers for 1.
+WHOLE = 32767
+
+;; <FillLine>: the bit that says which way the fill goes from this piece, down when it is set.
+COMES_FROM_ABOVE = 32768
+
+;; The bit of a word's first pixel.
+FIRST_PIXEL = 32768
+
+;; <ScaleStep> for text of twice the size.
+DOUBLE_SIZE = 65535
+
+;; What a routine for critical errors answers to have the disk's work done again.
+TRY_AGAIN = 65536
+
+;; The first long of a program that a reset is to run.
+RESIDENT_VALID = 303182934
+
+;; The bit of a call's address in <BiosCalls> that makes it the address of a vector.
+THROUGH_VECTOR = 2147483648
+
+;; What `Flopfmt` must be given, as <FloppyFrame::MAGIC>.
+FORMAT_MAGIC = 2271560481
+
+.scope BootSector
+
+;; A second serial number, which newer systems give a disk: four bytes. Only TOS 2.06 looks at it.
+VOLUME_SERIAL = 39
+
+.endscope
+
+.scope Bpb
+
+;; Bit 0 is set for a table with 16 bits for a cluster; from TOS 2.06 on, `BPB_ONE_TABLE` for a disk with one table.
+;; A word.
+;; Also: bflags (GEMDOS90)
+FLAGS = 16
+
+;; The disk's serial number, three bytes, which tells one disk from another.
+SERIAL = 28
+
+.endscope
+
+.scope ClockRegister
+
+;; <CLOCK_RUNS> and <CLOCK_BANK_1>.
+MODE = 27
+
+;; The resets: of the alarm, of the count below a second, and more.
+RESET = 31
+
+.endscope
+
+.scope ControlArray
+
+;; The number of the escape function or of the drawing: a word.
+SUBFUNCTION = 10
+
+.endscope
+
+.scope CopyJob
+
+;; The color for the pixels that are set, whose bits come out one for each plane: a word.
+;; Also: FG_COL (SALAD87)
+FRONT_COLOR = -70
+
+;; The color for the others: a word.
+;; Also: BG_COL (SALAD87)
+BACK_COLOR = -68
+
+;; The bits that count of the place in the pattern: a word.
+;; Also: P_MASK (SALAD87)
+PATTERN_MASK = -26
+
+.endscope
+
+.scope DesktopData
+
+;; The records for directories.
+FOLDERS = 16004
+
+;; Room for 122 bytes, whose address is kept, but which nothing uses.
+SPARE = 16712
+
+;; What `Fsfirst` has found for a window.
+FOUND = 16838
+
+;; 0 when the windows show icons, and 1 when they show text: a word.
+SHOWS_TEXT = 22610
+
+;; How the files are sorted, `SortOrder`: a word.
+SORT_ORDER = 22626
+
+;; The size of this memory: a long, or in TOS 1.00 a word.
+COPY_BYTES = 22888
+
+;; What `Fsfirst` keeps for each depth of directories.
+SEARCHES = 22890
+
+;; A path or a line of text, 128 bytes.
+TEXT = 23298
+
+;; The places of the dragged icons, two words for each, on the screen, and while the mouse moves them as distances
+;; from the corner of the area around them: 60 of them.
+DRAGGED = 23426
+
+;; The message that has come.
+MESSAGE = 23666
+
+;; The program to start, 128 bytes.
+PROGRAM = 23702
+
+;; The command line for it: the number of its characters, and then these, 128 bytes.
+COMMAND = 23834
+
+;; Room for 36 bytes, whose address is kept, but which nothing uses.
+SPARE_TEXT = 23966
+
+;; Room for 36 more.
+OTHER_SPARE_TEXT = 24006
+
+;; Not 0 to ask before files are copied: a word.
+ASKS_TO_COPY = 24116
+
+;; Not 0 to ask before files are deleted: a word.
+ASKS_TO_DELETE = 24118
+
+;; From TOS 1.02 on, not 0 when the menu's `Blitter` is checked. In TOS 1.00 it is how fast a double click has to
+;; be, 0 to 4: a word.
+BLITTER_OR_CLICKS = 24120
+
+;; The outline of an icon that is dragged, 9 points of two words each.
+ICON_OUTLINE = 24130
+
+;; The outline of a line of text that is dragged, 5 points.
+TEXT_OUTLINE = 24166
+
+;; The text of DESKTOP.INF, 2,048 bytes. When it is written, it starts with 128 bytes for other programs.
+SETTINGS = 24206
+
+;; The names and patterns of the <DesktopData::INSTALLED>, 2,048 bytes.
+NAMES = 26256
+
+;; The records for icons and programs.
+INSTALLED = 28308
+
+;; The icons, by `IconNumber`, with which a click is compared.
+PICTURES = 29212
+
+;; The icons, of which each item gets a copy.
+FILE_PICTURES = 29416
+
+;; The windows, from the lowest to the top.
+SAVED_WINDOWS = 29656
+
+;; What is on the desktop and in the windows, as a tree: the root, the desktop, four windows, and 127 icons or lines
+;; of text.
+ITEMS = 31900
+
+.endscope
+
+.scope DesktopDialog
+
+;; The menu bar, `MenuItem`.
+MENU = 0
+
+;; What is known of a file, `FileDialog`.
+FILE = 1
+
+;; What is known of a disk, `DiskDialog`.
+DISK = 2
+
+;; What is known of a folder, `FolderInfoDialog`.
+FOLDER_INFO = 3
+
+;; About the Desktop, `AboutDialog`.
+ABOUT = 4
+
+;; About the trash can.
+TRASH = 5
+
+;; The parameters for a program, `OpenDialog`.
+OPEN = 6
+
+;; An icon for a drive, `DriveDialog`.
+INSTALL_DRIVE = 7
+
+;; A program for documents, `ProgramDialog`.
+INSTALL_PROGRAM = 8
+
+;; Copying files, `CopyDialog`.
+COPY = 9
+
+;; Deleting files, `CopyDialog`.
+DELETE = 10
+
+;; Two files of the same name, `ConflictDialog`.
+CONFLICT = 11
+
+;; A folder's name, `FolderDialog`.
+NEW_FOLDER = 12
+
+;; The settings, `PreferencesDialog`.
+PREFERENCES = 13
+
+.endscope
+
+.scope DesktopText
+
+;; An alert: the document can be shown or printed.
+DOCUMENT = 6
+
+;; An alert: formatting erases the disk.
+ERASES_DISK = 9
+
+;; An alert: copying a disk erases the other.
+COPIES_DISK = 13
+
+.endscope
+
+.scope DesktopWindow
+
+;; The object on the desktop that it was opened from, or 0: a word.
+ITEM = 8
+
+;; The first column that is shown: a word.
+COLUMN = 12
+
+;; The first row that is shown: a word.
+ROW = 14
+
+.endscope
+
+.scope Directory
+
+;; How far the search for the directories in it has come: a long.
+SEARCHED = 48
+
+.endscope
+
+.scope DirectoryEntry
+
+;; The time: a word.
+TIME = 22
+
+.endscope
+
+.scope Disk
+
+;; What does it for the files': a word.
+FILE_OFFSET = 4
+
+;; The sectors of a cluster: a word.
+CLUSTER_SECTORS = 10
+
+;; The bytes of a cluster: a word.
+CLUSTER_BYTES = 12
+
+;; The bytes of a sector: a word.
+SECTOR_BYTES = 14
+
+.endscope
+
+.scope DrawingRequest
+
+;; <OwnDrawing::ARGUMENT>: a long.
+;; Also: pb_parm (COMPENDIUM92)
+ARGUMENT = 26
+
+.endscope
+
+.scope DriveState
+
+;; The track that the drive's head is on, or <TRACK_UNKNOWN>: a word.
+TRACK = 0
+
+;; The drive's step rate, in the floppy controller's code: a word.
+STEP_RATE = 2
+
+.endscope
+
+.scope EditedText
+
+;; The address of what is typed in, ending with a 0: a long. The first character `@` stands for no text.
+;; Also: te_ptext (COMPENDIUM92)
+TEXT = 0
+
+;; The address of what is shown, with an underline character for each place to type in: a long.
+;; Also: te_ptmplt (COMPENDIUM92)
+TEMPLATE = 4
+
+;; The address of a text that says which characters each place takes: a long.
+;; Also: te_pvalid (COMPENDIUM92)
+ALLOWED = 8
+
+;; The font, 3 for the normal and 5 for the small one: a word.
+;; Also: te_font (COMPENDIUM92)
+FONT = 12
+
+;; Where the text is in its box: 0 at the left, 1 at the right, 2 in the middle. A word.
+;; Also: te_just (COMPENDIUM92)
+ALIGN = 16
+
+;; The colors and the pattern: a word.
+;; Also: te_color (COMPENDIUM92)
+COLOR = 18
+
+;; How thick the border is, to the inside, or to the outside when it is below 0: a word.
+;; Also: te_thickness (COMPENDIUM92)
+BORDER = 22
+
+;; The bytes of the text with its 0: a word.
+;; Also: te_txtlen (COMPENDIUM92)
+TEXT_BYTES = 24
+
+;; The bytes of the template with its 0: a word.
+;; Also: te_tmplen (COMPENDIUM92)
+TEMPLATE_BYTES = 26
+
+.endscope
+
+.scope EventBlock
+
+;; The next in the list for this kind of event: a long.
+NEXT = 4
+
+;; What it waits for, depending on the kind: a long.
+WAITS_FOR = 16
+
+;; The bits of `EventFlag`: a word.
+FLAGS = 20
+
+;; What the event brought, and before that, for the mouse's place, the rectangle's width and height: a long.
+ANSWER = 24
+
+.endscope
+
+.scope EventKind
+
+;; Bytes from a process's queue. The argument is the address of a `QueueRequest`.
+READ = 1
+
+;; Room in a process's queue, in the same way.
+WRITE = 2
+
+;; The mouse. The argument is the address of a word, 0 to wait until it is in a rectangle and 1 until it isn't, and
+;; of the rectangle behind it.
+PLACE = 6
+
+.endscope
+
+.scope FileMatch
+
+;; Where the search is: the next entry's place in the directory, a long.
+PLACE = 13
+
+.endscope
+
+.scope FileSelector
+
+;; The path with the pattern, which can be typed in.
+PATH = 2
+
+;; The name, which can be typed in.
+NAME = 3
+
+;; The box that leads to the folder above.
+CLOSE = 4
+
+;; The pattern above the list.
+PATTERN = 5
+
+;; The arrow up.
+UP = 8
+
+;; The arrow down.
+DOWN = 9
+
+.endscope
+
+.scope FileWork
+
+;; Count the files, the folders and their bytes.
+COUNT = 0
+
+;; Delete them.
+DELETE = 1
+
+;; Copy them.
+COPY = 2
+
+.endscope
+
+.scope FloppyFrame
+
+;; Where the sectors come from or go to: a long.
+BUFFER = 4
+
+;; <FORMAT_MAGIC>, to format: a long.
+MAGIC = 22
+
+.endscope
+
+.scope FontHeader
+
+;; `FontFlag`: a word.
+FLAGS = 66
+
+;; The address of what moves each character from its place, bytes: a long.
+OFFSETS = 68
+
+.endscope
+
+.scope GemCall
+
+;; <CallVdiWithWord>.
+CallVdiWithWord = 0
+
+;; <FillWithPattern>.
+FillWithPattern = 4
+
+;; <FitText>.
+FitText = 8
+
+;; <CopyRectangle>.
+CopyRectangle = 12
+
+;; <PlaceText>.
+PlaceText = 16
+
+;; <DrawLettersAt>.
+DrawLettersAt = 20
+
+;; <CopyPixels>.
+CopyPixels = 24
+
+;; <FillArea>.
+FillArea = 28
+
+;; <SetColors>.
+SetColors = 32
+
+;; <DrawTextIn>.
+DrawTextIn = 36
+
+;; <MakeRectangle>.
+MakeRectangle = 40
+
+;; <HideMouse>.
+HideMouse = 44
+
+;; <ShrinkRectangle>.
+ShrinkRectangle = 48
+
+;; <DrawEdge>.
+DrawEdge = 52
+
+;; <ShowMouse>.
+ShowMouse = 56
+
+;; <SplitRectangle>.
+SplitRectangle = 60
+
+;; <VdiClip>.
+VdiClip = 64
+
+;; <DrawDottedLines>.
+DrawDottedLines = 68
+
+;; <VdiPolyline>.
+VdiPolyline = 72
+
+;; <RunVdiCall>.
+RunVdiCall = 76
+
+;; <SetOutlinePoints>.
+SetOutlinePoints = 80
+
+;; <SetForm>.
+SetForm = 84
+
+;; <VdiCopyOpaque>.
+VdiCopyOpaque = 88
+
+;; <VdiCopyTransparent>.
+VdiCopyTransparent = 92
+
+;; <VdiConvertForm>.
+VdiConvertForm = 96
+
+;; <CallVdi>.
+CallVdi = 100
+
+;; <VdiTextHeight>.
+VdiTextHeight = 104
+
+;; <VdiLineWidth>.
+VdiLineWidth = 108
+
+;; <VdiFill>.
+VdiFill = 112
+
+;; <GetFontWidth>.
+GetFontWidth = 116
+
+;; <GetFontHeight>.
+GetFontHeight = 120
+
+;; <TextToWords>.
+TextToWords = 124
+
+;; <GetSmaller>.
+GetSmaller = 128
+
+;; <FindObjectAndYield>.
+FindObjectAndYield = 132
+
+;; <IsOnIcon>.
+IsOnIcon = 136
+
+;; <WaitForEventsAndYield>.
+WaitForEventsAndYield = 140
+
+;; <PlaceInGrid>.
+PlaceInGrid = 144
+
+;; <RedrawPlace>.
+RedrawPlace = 148
+
+;; <SetMouseShapeAndYield>.
+SetMouseShapeAndYield = 152
+
+;; <DrawOutline>.
+DrawOutline = 156
+
+;; <DrawOutlines>.
+DrawOutlines = 160
+
+;; <IsButtonHeld>.
+IsButtonHeld = 164
+
+;; <FindAreaOfPoints>.
+FindAreaOfPoints = 168
+
+;; <MakePlacesRelative>.
+MakePlacesRelative = 172
+
+;; <SetDrawingArea>.
+SetDrawingArea = 176
+
+;; <ReadMouseStateAndYield>.
+ReadMouseStateAndYield = 180
+
+;; <KeepInRectangle>.
+KeepInRectangle = 184
+
+;; <HoldOutlines>.
+HoldOutlines = 188
+
+;; <FindWindowAtAndYield>.
+FindWindowAtAndYield = 192
+
+;; <FindDesktopWindow>.
+FindDesktopWindow = 196
+
+;; <FindIconAt>.
+FindIconAt = 200
+
+;; <SetIconState>.
+SetIconState = 204
+
+;; <FindItemOfObject>.
+FindItemOfObject = 208
+
+;; <IntersectRectangles>.
+IntersectRectangles = 212
+
+;; <ChangeObjectAndYield>.
+ChangeObjectAndYield = 216
+
+;; <UniteRectangles>.
+UniteRectangles = 220
+
+;; <SetIconsInArea>.
+SetIconsInArea = 224
+
+;; <DragRubberBoxAndYield>.
+DragRubberBoxAndYield = 228
+
+;; <CollectIconPlaces>.
+CollectIconPlaces = 232
+
+;; <DragOutlines>.
+DragOutlines = 236
+
+;; <MoveDesktopIcons>.
+MoveDesktopIcons = 240
+
+;; <WaitForButtonAndYield>.
+WaitForButtonAndYield = 244
+
+;; <ReadHexDigit>.
+ReadHexDigit = 248
+
+;; <MakeHexDigit>.
+MakeHexDigit = 252
+
+;; <ReadHexNumber>.
+ReadHexNumber = 256
+
+;; <ReadNameAt>.
+ReadNameAt = 260
+
+;; <FindResourceAndYield>.
+FindResourceAndYield = 264
+
+;; <CopyBytesDown>.
+CopyBytesDown = 268
+
+;; <ConvertPicture>.
+ConvertPicture = 272
+
+;; <CopyTextToEnd>.
+CopyTextToEnd = 276
+
+;; <CallFopen>.
+CallFopen = 280
+
+;; <CallFcreate>.
+CallFcreate = 284
+
+;; <ChooseResource>.
+ChooseResource = 288
+
+;; <CopyCountedBytes>.
+CopyCountedBytes = 292
+
+;; <GetLarger>.
+GetLarger = 296
+
+;; <CallMalloc>.
+CallMalloc = 300
+
+;; <CopyWordsDown>.
+CopyWordsDown = 304
+
+;; <ConvertStoredPicture>.
+ConvertStoredPicture = 308
+
+;; <GetDesktopTextAndYield>.
+GetDesktopTextAndYield = 312
+
+;; <ReadDrives>.
+ReadDrives = 316
+
+;; <OpenSettingsFile>.
+OpenSettingsFile = 320
+
+;; <CallFread>.
+CallFread = 324
+
+;; <CallFclose>.
+CallFclose = 328
+
+;; <FindCartridgePrograms>.
+FindCartridgePrograms = 332
+
+;; <TakeItemRecord>.
+TakeItemRecord = 336
+
+;; <ReadInstalledItem>.
+ReadInstalledItem = 340
+
+;; <LoadIconPictures>.
+LoadIconPictures = 344
+
+;; <FillMemory>.
+FillMemory = 348
+
+;; <WriteHexNumber>.
+WriteHexNumber = 352
+
+;; <ReverseItems>.
+ReverseItems = 356
+
+;; <WriteName>.
+WriteName = 360
+
+;; <PutDesktopTextAndYield>.
+PutDesktopTextAndYield = 364
+
+;; <GoToStartFolder>.
+GoToStartFolder = 368
+
+;; <CheckGemdosAnswer>.
+CheckGemdosAnswer = 372
+
+;; <GoBackToFolder>.
+GoBackToFolder = 376
+
+;; <CallFwrite>.
+CallFwrite = 380
+
+;; <FindTopWindow>.
+FindTopWindow = 384
+
+;; <RefreshSameFolder>.
+RefreshSameFolder = 388
+
+;; <CallDgetdrv>.
+CallDgetdrv = 392
+
+;; <CallDgetpath>.
+CallDgetpath = 396
+
+;; <SetStartDrive>.
+SetStartDrive = 400
+
+;; <CallDsetpath>.
+CallDsetpath = 404
+
+;; <CallDsetdrv>.
+CallDsetdrv = 408
+
+;; <SetWindowObject>.
+SetWindowObject = 412
+
+;; <AskXbios>.
+AskXbios = 416
+
+;; <TakeItem>.
+TakeItem = 420
+
+;; <KeepDriveBits>.
+KeepDriveBits = 424
+
+;; <FitsPattern>.
+FitsPattern = 428
+
+;; <CenterDialogAndYield>.
+CenterDialogAndYield = 432
+
+;; <DrawObjectsAndYield>.
+DrawObjectsAndYield = 436
+
+;; <ShowBusy>.
+ShowBusy = 440
+
+;; <RedrawDialog>.
+RedrawDialog = 444
+
+;; <ShowDialog>.
+ShowDialog = 448
+
+;; <RunDialogAndYield>.
+RunDialogAndYield = 452
+
+;; <ChangeObject>.
+ChangeObject = 456
+
+;; <PrepareDialogAndYield>.
+PrepareDialogAndYield = 460
+
+;; <FindObjectPlaceAndYield>.
+FindObjectPlaceAndYield = 464
+
+;; <AppendText>.
+AppendText = 468
+
+;; <SplitFileName>.
+SplitFileName = 472
+
+;; <ShowGemdosErrorAndYield>.
+ShowGemdosErrorAndYield = 476
+
+;; <CallFdelete>.
+CallFdelete = 480
+
+;; <GetFormName>.
+GetFormName = 484
+
+;; <SetDialogText>.
+SetDialogText = 488
+
+;; <ShowNameConflict>.
+ShowNameConflict = 492
+
+;; <TakeSelection>.
+TakeSelection = 496
+
+;; <GetDialogText>.
+GetDialogText = 500
+
+;; <IsSameText>.
+IsSameText = 504
+
+;; <JoinFileName>.
+JoinFileName = 508
+
+;; <PutPatternIntoPath>.
+PutPatternIntoPath = 512
+
+;; <PutNameIntoPath>.
+PutNameIntoPath = 516
+
+;; <ShowDesktopAlert>.
+ShowDesktopAlert = 520
+
+;; <DeleteOneFile>.
+DeleteOneFile = 524
+
+;; <CallFdatime>.
+CallFdatime = 528
+
+;; <CallFsetdta>.
+CallFsetdta = 532
+
+;; <CallFsfirst>.
+CallFsfirst = 536
+
+;; <CallDdelete>.
+CallDdelete = 540
+
+;; <FormatText>.
+FormatText = 544
+
+;; <ShowDialogObject>.
+ShowDialogObject = 548
+
+;; <LeaveFolder>.
+LeaveFolder = 552
+
+;; <PutFolderIntoPath>.
+PutFolderIntoPath = 556
+
+;; <CallDcreate>.
+CallDcreate = 560
+
+;; <CopyFile>.
+CopyFile = 564
+
+;; <CallFsnext>.
+CallFsnext = 568
+
+;; <MeasureText>.
+MeasureText = 572
+
+;; <CutNextPart>.
+CutNextPart = 576
+
+;; <MeasureFreeMemory>.
+MeasureFreeMemory = 580
+
+;; <WorkOnFolder>.
+WorkOnFolder = 584
+
+;; <CallMfree>.
+CallMfree = 588
+
+;; <HideDialog>.
+HideDialog = 592
+
+;; <StartFileRecords>.
+StartFileRecords = 596
+
+;; <StartFolderRecords>.
+StartFolderRecords = 600
+
+;; <FindRecordBefore>.
+FindRecordBefore = 604
+
+;; <FreeFiles>.
+FreeFiles = 608
+
+;; <TakeFolderRecord>.
+TakeFolderRecord = 612
+
+;; <MakePath>.
+MakePath = 616
+
+;; <FreeFolderRecord>.
+FreeFolderRecord = 620
+
+;; <CompareTexts>.
+CompareTexts = 624
+
+;; <FindCharacter>.
+FindCharacter = 628
+
+;; <CompareFiles>.
+CompareFiles = 632
+
+;; <CompareFoldersFirst>.
+CompareFoldersFirst = 636
+
+;; <FindFirstCartridge>.
+FindFirstCartridge = 640
+
+;; <TakeFileRecord>.
+TakeFileRecord = 644
+
+;; <FindNextCartridge>.
+FindNextCartridge = 648
+
+;; <FreeFileRecord>.
+FreeFileRecord = 652
+
+;; <SortFiles>.
+SortFiles = 656
+
+;; <ShowAlertAndYield>.
+ShowAlertAndYield = 660
+
+;; <SendMessageAndYield>.
+SendMessageAndYield = 664
+
+;; <FindWindowByOrder>.
+FindWindowByOrder = 668
+
+;; <ReadFolder>.
+ReadFolder = 672
+
+;; <SelectWindow>.
+SelectWindow = 676
+
+;; <MakeInfoLine>.
+MakeInfoLine = 680
+
+;; <SetWindowFieldAndYield>.
+SetWindowFieldAndYield = 684
+
+;; <GetWindowArea>.
+GetWindowArea = 688
+
+;; <SendWindowMessage>.
+SendWindowMessage = 692
+
+;; <CanCopyTo>.
+CanCopyTo = 696
+
+;; <WorkOnFiles>.
+WorkOnFiles = 700
+
+;; <GetObjectDetails>.
+GetObjectDetails = 704
+
+;; <DoFileWork>.
+DoFileWork = 708
+
+;; <CopyIntoPath>.
+CopyIntoPath = 712
+
+;; <ClearSelection>.
+ClearSelection = 716
+
+;; <FindInstalledItem>.
+FindInstalledItem = 720
+
+;; <DropOnItem>.
+DropOnItem = 724
+
+;; <MakeFolderRecord>.
+MakeFolderRecord = 728
+
+;; <FreeFolder>.
+FreeFolder = 732
+
+;; <DropDriveOnto>.
+DropDriveOnto = 736
+
+;; <FindNextSelected>.
+FindNextSelected = 740
+
+;; <GetProgramName>.
+GetProgramName = 744
+
+;; <KeepProgramToRun>.
+KeepProgramToRun = 748
+
+;; <SetProgram>.
+SetProgram = 752
+
+;; <DropFilesOnWindow>.
+DropFilesOnWindow = 756
+
+;; <DropFilesOnIcon>.
+DropFilesOnIcon = 760
+
+;; <DropIconsIntoWindow>.
+DropIconsIntoWindow = 764
+
+;; <DropIconsOnIcon>.
+DropIconsOnIcon = 768
+
+;; <FreeResourceAndYield>.
+FreeResourceAndYield = 772
+
+;; <CloseAccessories>.
+CloseAccessories = 776
+
+;; <PassMessage>.
+PassMessage = 780
+
+;; <LetOthersRun>.
+LetOthersRun = 784
+
+;; <GiveWay>.
+GiveWay = 788
+
+;; <WaitForEvents>.
+WaitForEvents = 792
+
+;; <WaitForButton>.
+WaitForButton = 796
+
+;; <SetClickSpeed>.
+SetClickSpeed = 800
+
+;; <RunDialog>.
+RunDialog = 804
+
+;; <PrepareDialog>.
+PrepareDialog = 808
+
+;; <ShowAlert>.
+ShowAlert = 812
+
+;; <ShowGemdosError>.
+ShowGemdosError = 816
+
+;; <CenterDialog>.
+CenterDialog = 820
+
+;; <FindResource>.
+FindResource = 824
+
+;; <SetMouseShape>.
+SetMouseShape = 828
+
+;; <DragRubberBox>.
+DragRubberBox = 832
+
+;; <ReadMouseState>.
+ReadMouseState = 836
+
+;; <GrowBox>.
+GrowBox = 840
+
+;; <ShrinkBox>.
+ShrinkBox = 844
+
+;; <ChangeObjectState>.
+ChangeObjectState = 848
+
+;; <ShowMenuBar>.
+ShowMenuBar = 852
+
+;; <FindObjectPlace>.
+FindObjectPlace = 856
+
+;; <ReorderObject>.
+ReorderObject = 860
+
+;; <FindObject>.
+FindObject = 864
+
+;; <AddObject>.
+AddObject = 868
+
+;; <DrawObjects>.
+DrawObjects = 872
+
+;; <FreeResource>.
+FreeResource = 876
+
+;; <SetProgramToRun>.
+SetProgramToRun = 880
+
+;; <GetDesktopText>.
+GetDesktopText = 884
+
+;; <PutDesktopText>.
+PutDesktopText = 888
+
+;; <CloseWindow>.
+CloseWindow = 892
+
+;; <DeleteWindow>.
+DeleteWindow = 896
+
+;; <FindWindowAt>.
+FindWindowAt = 900
+
+;; <LockScreen>.
+LockScreen = 904
+
+;; <CreateWindow>.
+CreateWindow = 908
+
+;; <OpenWindow>.
+OpenWindow = 912
+
+;; <GetWindowField>.
+GetWindowField = 916
+
+;; <SetWindowField>.
+SetWindowField = 920
+
+;; <FindWindowSize>.
+FindWindowSize = 924
+
+;; <PutTwoDigits>.
+PutTwoDigits = 928
+
+;; <PutDate>.
+PutDate = 932
+
+;; <PutTime>.
+PutTime = 936
+
+;; <WriteFileLine>.
+WriteFileLine = 940
+
+;; <GetDrawingArea>.
+GetDrawingArea = 944
+
+;; <DrawFileText>.
+DrawFileText = 948
+
+;; <RunDialogBox>.
+RunDialogBox = 952
+
+;; <PutIntoDialog>.
+PutIntoDialog = 956
+
+;; <PutFileDetails>.
+PutFileDetails = 960
+
+;; <SetDialogState>.
+SetDialogState = 964
+
+;; <CallFrename>.
+CallFrename = 968
+
+;; <CallFattrib>.
+CallFattrib = 972
+
+;; <CountForDialog>.
+CountForDialog = 976
+
+;; <RunDialogWithOneButton>.
+RunDialogWithOneButton = 980
+
+;; <MeasureDisk>.
+MeasureDisk = 984
+
+;; <ReadDiskLabel>.
+ReadDiskLabel = 988
+
+;; <FindSelected>.
+FindSelected = 992
+
+;; <SetNextResolution>.
+SetNextResolution = 996
+
+;; <ToCapital>.
+ToCapital = 1000
+
+;; <FreeItemRecord>.
+FreeItemRecord = 1004
+
+;; <AddObjectAndYield>.
+AddObjectAndYield = 1008
+
+;; <SetProgramWithBusyShape>.
+SetProgramWithBusyShape = 1012
+
+;; <GrowFromIcon>.
+GrowFromIcon = 1016
+
+;; <SetProgramToRunAndYield>.
+SetProgramToRunAndYield = 1020
+
+;; <CopyText>.
+CopyText = 1024
+
+;; <PlaceFiles>.
+PlaceFiles = 1028
+
+;; <AlignPlace>.
+AlignPlace = 1032
+
+;; <GetPlaceInTree>.
+GetPlaceInTree = 1036
+
+;; <GrowBoxAndYield>.
+GrowBoxAndYield = 1040
+
+;; <OpenWindowAndYield>.
+OpenWindowAndYield = 1044
+
+;; <CloseWindowAndYield>.
+CloseWindowAndYield = 1048
+
+;; <ShrinkBoxAndYield>.
+ShrinkBoxAndYield = 1052
+
+;; <IsSameRectangle>.
+IsSameRectangle = 1056
+
+;; <MakeTitle>.
+MakeTitle = 1060
+
+;; <PutWindowOnTop>.
+PutWindowOnTop = 1064
+
+;; <OpenPath>.
+OpenPath = 1068
+
+;; <AskForParameters>.
+AskForParameters = 1072
+
+;; <TakeWindow>.
+TakeWindow = 1076
+
+;; <CanUseDrive>.
+CanUseDrive = 1080
+
+;; <ShowFolder>.
+ShowFolder = 1084
+
+;; <FreeWindow>.
+FreeWindow = 1088
+
+;; <TakePathApart>.
+TakePathApart = 1092
+
+;; <OpenListedFile>.
+OpenListedFile = 1096
+
+;; <GoToFolderInWindow>.
+GoToFolderInWindow = 1100
+
+;; <OpenDrive>.
+OpenDrive = 1104
+
+;; <ShowFileInfo>.
+ShowFileInfo = 1108
+
+;; <ShowFolderInfo>.
+ShowFolderInfo = 1112
+
+;; <ShowDiskInfo>.
+ShowDiskInfo = 1116
+
+;; <GetIconName>.
+GetIconName = 1120
+
+;; <ShrinkWindow>.
+ShrinkWindow = 1124
+
+;; <CloseFolderWindow>.
+CloseFolderWindow = 1128
+
+;; <GoUpInWindow>.
+GoUpInWindow = 1132
+
+;; <AskBios>.
+AskBios = 1136
+
+;; <ShowErrorAlert>.
+ShowErrorAlert = 1140
+
+;; <FindFileOfObject>.
+FindFileOfObject = 1144
+
+;; <EnableMenuItemAndYield>.
+EnableMenuItemAndYield = 1148
+
+;; <EnableItems>.
+EnableItems = 1152
+
+;; <OpenSelected>.
+OpenSelected = 1156
+
+;; <ShowInfo>.
+ShowInfo = 1160
+
+;; <MakeNewFolder>.
+MakeNewFolder = 1164
+
+;; <CloseFolder>.
+CloseFolder = 1168
+
+;; <FormatDisk>.
+FormatDisk = 1172
+
+;; <CheckMenuItemAndYield>.
+CheckMenuItemAndYield = 1176
+
+;; <SetView>.
+SetView = 1180
+
+;; <InstallDrive>.
+InstallDrive = 1184
+
+;; <PlaceDesktopIcons>.
+PlaceDesktopIcons = 1188
+
+;; <InstallProgram>.
+InstallProgram = 1192
+
+;; <PlaceAllFiles>.
+PlaceAllFiles = 1196
+
+;; <RefreshAllWindows>.
+RefreshAllWindows = 1200
+
+;; <ChoosePreferences>.
+ChoosePreferences = 1204
+
+;; <KeepSettings>.
+KeepSettings = 1208
+
+;; <WriteDesktopFile>.
+WriteDesktopFile = 1212
+
+;; <PrintGemScreen>.
+PrintGemScreen = 1216
+
+;; <ClickIcon>.
+ClickIcon = 1220
+
+;; <DragIcons>.
+DragIcons = 1224
+
+;; <DropIcons>.
+DropIcons = 1228
+
+;; <ChooseFromFile>.
+ChooseFromFile = 1232
+
+;; <UpdateMenu>.
+UpdateMenu = 1236
+
+;; <ChooseFromDesk>.
+ChooseFromDesk = 1240
+
+;; <ChooseFromView>.
+ChooseFromView = 1244
+
+;; <SortWindows>.
+SortWindows = 1248
+
+;; <ChooseFromOptions>.
+ChooseFromOptions = 1252
+
+;; <SetMenuTitleAndYield>.
+SetMenuTitleAndYield = 1256
+
+;; <HandleMenu>.
+HandleMenu = 1260
+
+;; <ChangeWindowSize>.
+ChangeWindowSize = 1264
+
+;; <StepWindow>.
+StepWindow = 1268
+
+;; <MoveSlider>.
+MoveSlider = 1272
+
+;; <SetClickSpeedAndYield>.
+SetClickSpeedAndYield = 1276
+
+;; <StartDesktopGlobals>.
+StartDesktopGlobals = 1280
+
+;; <LockScreenAndYield>.
+LockScreenAndYield = 1284
+
+;; <FindWindowSizeAndYield>.
+FindWindowSizeAndYield = 1288
+
+;; <UseDesktopResource>.
+UseDesktopResource = 1292
+
+;; <GetDesktopResource>.
+GetDesktopResource = 1296
+
+;; <ReadDesktopFile>.
+ReadDesktopFile = 1300
+
+;; <LeaveGem>.
+LeaveGem = 1304
+
+;; <StartObjects>.
+StartObjects = 1308
+
+;; <StartFolders>.
+StartFolders = 1312
+
+;; <ShowMenuBarAndYield>.
+ShowMenuBarAndYield = 1316
+
+;; <UseSettings>.
+UseSettings = 1320
+
+;; <HandleMessage>.
+HandleMessage = 1324
+
+;; <HandleKey>.
+HandleKey = 1328
+
+;; <HandleClick>.
+HandleClick = 1332
+
+;; <StartItems>.
+StartItems = 1336
+
+;; <TakeWindowObject>.
+TakeWindowObject = 1340
+
+;; <CreateWindowAndYield>.
+CreateWindowAndYield = 1344
+
+;; <DeleteWindowAndYield>.
+DeleteWindowAndYield = 1348
+
+;; <ReorderObjectAndYield>.
+ReorderObjectAndYield = 1352
+
+;; <FindWindowObject>.
+FindWindowObject = 1356
+
+;; <PlanFiles>.
+PlanFiles = 1360
+
+;; <FindKindOfFile>.
+FindKindOfFile = 1364
+
+;; <ScaleRounded>.
+ScaleRounded = 1368
+
+;; <CopyOnScreen>.
+CopyOnScreen = 1372
+
+;; <ScrollWindow>.
+ScrollWindow = 1376
+
+;; <StartDiskDialogs>.
+StartDiskDialogs = 1380
+
+;; <RedrawObject>.
+RedrawObject = 1384
+
+;; <PrepareBars>.
+PrepareBars = 1388
+
+;; <AskXbiosBusily>.
+AskXbiosBusily = 1392
+
+;; <ShowDiskError>.
+ShowDiskError = 1396
+
+;; <AskBiosBusily>.
+AskBiosBusily = 1400
+
+;; <MarkBadCluster>.
+MarkBadCluster = 1404
+
+;; <ShowDiskTitle>.
+ShowDiskTitle = 1408
+
+;; <TakeFreeMemory>.
+TakeFreeMemory = 1412
+
+;; <TransferTracks>.
+TransferTracks = 1416
+
+;; <ShowCriticalError>.
+ShowCriticalError = 1420
+
+;; <SwapTableBytes>.
+SwapTableBytes = 1424
+
+;; <DrawTitleObject>.
+DrawTitleObject = 1428
+
+;; <MarkEvent>.
+MarkEvent = 1432
+
+;; <AwaitOne>.
+AwaitOne = 1436
+
+;; <FindProcess>.
+FindProcess = 1440
+
+;; <WaitForTime>.
+WaitForTime = 1444
+
+;; <AddPendingCall>.
+AddPendingCall = 1448
+
+;; <LockInterrupts>.
+LockInterrupts = 1452
+
+;; <UnlockInterrupts>.
+UnlockInterrupts = 1456
+
+;; <TakeEventBlock>.
+TakeEventBlock = 1460
+
+;; <UseQueue>.
+UseQueue = 1464
+
+;; <StartTimeEvent>.
+StartTimeEvent = 1468
+
+;; <AwaitLock>.
+AwaitLock = 1472
+
+;; <StartKeyEvent>.
+StartKeyEvent = 1476
+
+;; <StartMouseEvent>.
+StartMouseEvent = 1480
+
+;; <StartButtonEvent>.
+StartButtonEvent = 1484
+
+;; <DropEvent>.
+DropEvent = 1488
+
+;; <FindProgramNumber>.
+FindProgramNumber = 1492
+
+;; <PlayEvents>.
+PlayEvents = 1496
+
+;; <RecordEvents>.
+RecordEvents = 1500
+
+;; <WaitForKey>.
+WaitForKey = 1504
+
+;; <WaitForPlace>.
+WaitForPlace = 1508
+
+;; <WaitForMessage>.
+WaitForMessage = 1512
+
+;; <RegisterAccessory>.
+RegisterAccessory = 1516
+
+;; <RemoveObject>.
+RemoveObject = 1520
+
+;; <EditField>.
+EditField = 1524
+
+;; <HandleDialogKey>.
+HandleDialogKey = 1528
+
+;; <HandleDialogButton>.
+HandleDialogButton = 1532
+
+;; <DragBox>.
+DragBox = 1536
+
+;; <MoveBox>.
+MoveBox = 1540
+
+;; <WatchObject>.
+WatchObject = 1544
+
+;; <DragObject>.
+DragObject = 1548
+
+;; <GetScrapPath>.
+GetScrapPath = 1552
+
+;; <SetScrapPath>.
+SetScrapPath = 1556
+
+;; <RunFileSelector>.
+RunFileSelector = 1560
+
+;; <LoadResource>.
+LoadResource = 1564
+
+;; <SetResource>.
+SetResource = 1568
+
+;; <FixObject>.
+FixObject = 1572
+
+;; <ReadProgramToRun>.
+ReadProgramToRun = 1576
+
+;; <FindProgramFile>.
+FindProgramFile = 1580
+
+;; <FindVariable>.
+FindVariable = 1584
+
+;; <ShowSystemAlert>.
+ShowSystemAlert = 1588
+
+;; <RunGemCall>.
+RunGemCall = 1592
+
+;; <HandleGemCall>.
+HandleGemCall = 1596
+
+;; <EndTrapCall>.
+EndTrapCall = 1600
+
+;; <MakeProcessMemory>.
+MakeProcessMemory = 1604
+
+;; <LoadProgramFile>.
+LoadProgramFile = 1608
+
+;; <StartProcess>.
+StartProcess = 1612
+
+;; <LoadCartridgeAccessories>.
+LoadCartridgeAccessories = 1616
+
+;; <LoadAccessory>.
+LoadAccessory = 1620
+
+;; <PrepareProcess>.
+PrepareProcess = 1624
+
+;; <SendMessage>.
+SendMessage = 1628
+
+;; <BuildBorders>.
+BuildBorders = 1632
+
+;; <GetWindowPlace>.
+GetWindowPlace = 1636
+
+;; <DragCorner>.
+DragCorner = 1640
+
+;; <SendWhenReleased>.
+SendWhenReleased = 1644
+
+;; <HandleWindowClick>.
+HandleWindowClick = 1648
+
+;; <IsInRectangle>.
+IsInRectangle = 1652
+
+;; <TrackMenu>.
+TrackMenu = 1656
+
+;; <SetMouseArea>.
+SetMouseArea = 1660
+
+;; <SetInputOwners>.
+SetInputOwners = 1664
+
+;; <GiveTopWindowMouse>.
+GiveTopWindowMouse = 1668
+
+;; <HandleBorderClick>.
+HandleBorderClick = 1672
+
+;; <HandleMenuBar>.
+HandleMenuBar = 1676
+
+;; <AppendProcess>.
+AppendProcess = 1680
+
+;; <ReadKeyboard>.
+ReadKeyboard = 1684
+
+;; <SaveContext>.
+SaveContext = 1688
+
+;; <QueueProcess>.
+QueueProcess = 1692
+
+;; <RunPendingCalls>.
+RunPendingCalls = 1696
+
+;; <WaitForReadyProcess>.
+WaitForReadyProcess = 1700
+
+;; <RestoreContext>.
+RestoreContext = 1704
+
+;; <StartEvent>.
+StartEvent = 1708
+
+;; <AwaitEvents>.
+AwaitEvents = 1712
+
+;; <TakeEvent>.
+TakeEvent = 1716
+
+;; <TellMouse>.
+TellMouse = 1720
+
+;; <TakeTypedKey>.
+TakeTypedKey = 1724
+
+;; <MatchButtons>.
+MatchButtons = 1728
+
+;; <TestPlace>.
+TestPlace = 1732
+
+;; <CancelEvents>.
+CancelEvents = 1736
+
+;; <AnswerEvent>.
+AnswerEvent = 1740
+
+;; <TryLock>.
+TryLock = 1744
+
+;; <FinishEvent>.
+FinishEvent = 1748
+
+;; <AddEvent>.
+AddEvent = 1752
+
+;; <ParseAlertPart>.
+ParseAlertPart = 1756
+
+;; <SetObjectPlace>.
+SetObjectPlace = 1760
+
+;; <ParseAlert>.
+ParseAlert = 1764
+
+;; <LayOutAlert>.
+LayOutAlert = 1768
+
+;; <SaveUnderDialog>.
+SaveUnderDialog = 1772
+
+;; <RestoreUnderDialog>.
+RestoreUnderDialog = 1776
+
+;; <GetMouseArea>.
+GetMouseArea = 1780
+
+;; <GetInputOwners>.
+GetInputOwners = 1784
+
+;; <GiveMouse>.
+GiveMouse = 1788
+
+;; <FindFlaggedObject>.
+FindFlaggedObject = 1792
+
+;; <GetObjectState>.
+GetObjectState = 1796
+
+;; <FindParent>.
+FindParent = 1800
+
+;; <TakeMouse>.
+TakeMouse = 1804
+
+;; <DropKeys>.
+DropKeys = 1808
+
+;; <FindField>.
+FindField = 1812
+
+;; <SoundBell>.
+SoundBell = 1816
+
+;; <DrawDesktop>.
+DrawDesktop = 1820
+
+;; <RedrawWindows>.
+RedrawWindows = 1824
+
+;; <FindSystemText>.
+FindSystemText = 1828
+
+;; <InsertCharacter>.
+InsertCharacter = 1832
+
+;; <FindPathEnd>.
+FindPathEnd = 1836
+
+;; <CallCconout>.
+CallCconout = 1840
+
+;; <SetFieldText>.
+SetFieldText = 1844
+
+;; <StepFirstLine>.
+StepFirstLine = 1848
+
+;; <InvertLine>.
+InvertLine = 1852
+
+;; <ShowLines>.
+ShowLines = 1856
+
+;; <GetObjectArea>.
+GetObjectArea = 1860
+
+;; <ReadSelectorFolder>.
+ReadSelectorFolder = 1864
+
+;; <GetMousePlace>.
+GetMousePlace = 1868
+
+;; <FindPattern>.
+FindPattern = 1872
+
+;; <ShowSelectorFolder>.
+ShowSelectorFolder = 1876
+
+;; <ReadDialogText>.
+ReadDialogText = 1880
+
+;; <ScrollLines>.
+ScrollLines = 1884
+
+;; <PrepareInverting>.
+PrepareInverting = 1888
+
+;; <ChooseSteps>.
+ChooseSteps = 1892
+
+;; <DrawDottedCorners>.
+DrawDottedCorners = 1896
+
+;; <DrawDottedBox>.
+DrawDottedBox = 1900
+
+;; <DrawDraggedBox>.
+DrawDraggedBox = 1904
+
+;; <HoldMouse>.
+HoldMouse = 1908
+
+;; <MeasureToMouse>.
+MeasureToMouse = 1912
+
+;; <HoldBox>.
+HoldBox = 1916
+
+;; <DrawBoxes>.
+DrawBoxes = 1920
+
+;; <FindMiddle>.
+FindMiddle = 1924
+
+;; <GetObjectPlace>.
+GetObjectPlace = 1928
+
+;; <OpenScreenStation>.
+OpenScreenStation = 1932
+
+;; <MeasureScreen>.
+MeasureScreen = 1936
+
+;; <SetMouseRoutines>.
+SetMouseRoutines = 1940
+
+;; <SwitchScreen>.
+SwitchScreen = 1944
+
+;; <PutMouseRoutinesBack>.
+PutMouseRoutinesBack = 1948
+
+;; <OpenStation>.
+OpenStation = 1952
+
+;; <CopyWithMenuMemory>.
+CopyWithMenuMemory = 1956
+
+;; <SetVdiRoutineAddress>.
+SetVdiRoutineAddress = 1960
+
+;; <GetSecondVdiAddress>.
+GetSecondVdiAddress = 1964
+
+;; <SetVdiAnsweredPoints>.
+SetVdiAnsweredPoints = 1968
+
+;; <SetVdiWords>.
+SetVdiWords = 1972
+
+;; <SetVdiAnswers>.
+SetVdiAnswers = 1976
+
+;; <SetVdiPoints>.
+SetVdiPoints = 1980
+
+;; <SetFirstVdiAddress>.
+SetFirstVdiAddress = 1984
+
+;; <SetSecondVdiAddress>.
+SetSecondVdiAddress = 1988
+
+;; <SetGemAddresses>.
+SetGemAddresses = 1992
+
+;; <DisableInterrupts>.
+DisableInterrupts = 1996
+
+;; <TakeGemTrap>.
+TakeGemTrap = 2000
+
+;; <EnableInterrupts>.
+EnableInterrupts = 2004
+
+;; <StartScreenManager>.
+StartScreenManager = 2008
+
+;; <ReadStartSettings>.
+ReadStartSettings = 2012
+
+;; <LoadAccessories>.
+LoadAccessories = 2016
+
+;; <OpenGemScreen>.
+OpenGemScreen = 2020
+
+;; <TakeErrorRoutine>.
+TakeErrorRoutine = 2024
+
+;; <SwitchToGraphics>.
+SwitchToGraphics = 2028
+
+;; <SetVdiRoutine>.
+SetVdiRoutine = 2032
+
+;; <FitResource>.
+FitResource = 2036
+
+;; <StartWindows>.
+StartWindows = 2040
+
+;; <StartSelector>.
+StartSelector = 2044
+
+;; <RunShell>.
+RunShell = 2048
+
+;; <FreeMenuSave>.
+FreeMenuSave = 2052
+
+;; <GiveBackErrorRoutine>.
+GiveBackErrorRoutine = 2056
+
+;; <FreeAccessories>.
+FreeAccessories = 2060
+
+;; <CloseGemScreen>.
+CloseGemScreen = 2064
+
+;; <GiveBackGemTrap>.
+GiveBackGemTrap = 2068
+
+;; <TellMousePlace>.
+TellMousePlace = 2072
+
+;; <TellButtons>.
+TellButtons = 2076
+
+;; <GiveKey>.
+GiveKey = 2080
+
+;; <KeepTypedKey>.
+KeepTypedKey = 2084
+
+;; <ChooseOwnerOfPlace>.
+ChooseOwnerOfPlace = 2088
+
+;; <CountClickTime>.
+CountClickTime = 2092
+
+;; <MatchPlace>.
+MatchPlace = 2096
+
+;; <CopyUnderMenu>.
+CopyUnderMenu = 2100
+
+;; <SetMousePlace>.
+SetMousePlace = 2104
+
+;; <GetMouseButtons>.
+GetMouseButtons = 2108
+
+;; <ChangeSelected>.
+ChangeSelected = 2112
+
+;; <OpenMenu>.
+OpenMenu = 2116
+
+;; <DrawStraightLine>.
+DrawStraightLine = 2120
+
+;; <SetProcessName>.
+SetProcessName = 2124
+
+;; <GetCharacterArea>.
+GetCharacterArea = 2128
+
+;; <IsInRanges>.
+IsInRanges = 2132
+
+;; <FindPlace>.
+FindPlace = 2136
+
+;; <GetTextDetails>.
+GetTextDetails = 2140
+
+;; <FillTemplate>.
+FillTemplate = 2144
+
+;; <GetTypedPart>.
+GetTypedPart = 2148
+
+;; <DrawFieldPart>.
+DrawFieldPart = 2152
+
+;; <DeleteCharacter>.
+DeleteCharacter = 2156
+
+;; <IsAllowed>.
+IsAllowed = 2160
+
+;; <FindInTemplate>.
+FindInTemplate = 2164
+
+;; <CallWithRequest>.
+CallWithRequest = 2168
+
+;; <TakeObjectDetails>.
+TakeObjectDetails = 2172
+
+;; <IsInClip>.
+IsInClip = 2176
+
+;; <SplitColors>.
+SplitColors = 2180
+
+;; <DrawFrame>.
+DrawFrame = 2184
+
+;; <DrawIcon>.
+DrawIcon = 2188
+
+;; <CallOwnDrawing>.
+CallOwnDrawing = 2192
+
+;; <VisitObjects>.
+VisitObjects = 2196
+
+;; <FindObjectBefore>.
+FindObjectBefore = 2200
+
+;; <DrawObject>.
+DrawObject = 2204
+
+;; <IsProcess>.
+IsProcess = 2208
+
+;; <MarkContext>.
+MarkContext = 2212
+
+;; <CopyTextUpTo>.
+CopyTextUpTo = 2216
+
+;; <TakeProcessRecord>.
+TakeProcessRecord = 2220
+
+;; <PushStart>.
+PushStart = 2224
+
+;; <MoveQueueBytes>.
+MoveQueueBytes = 2228
+
+;; <AttachResource>.
+AttachResource = 2232
+
+;; <ScaleCoordinate>.
+ScaleCoordinate = 2236
+
+;; <GetResourceAddress>.
+GetResourceAddress = 2240
+
+;; <GetTableEntry>.
+GetTableEntry = 2244
+
+;; <FixPlace>.
+FixPlace = 2248
+
+;; <FixOne>.
+FixOne = 2252
+
+;; <CountCharacters>.
+CountCharacters = 2256
+
+;; <ChooseOwner>.
+ChooseOwner = 2260
+
+;; <CallFseek>.
+CallFseek = 2264
+
+;; <FixTrees>.
+FixTrees = 2268
+
+;; <FixTexts>.
+FixTexts = 2272
+
+;; <FixKind>.
+FixKind = 2276
+
+;; <FixObjects>.
+FixObjects = 2280
+
+;; <ReadResource>.
+ReadResource = 2284
+
+;; <CapitalizeCommand>.
+CapitalizeCommand = 2288
+
+;; <RunProgramNow>.
+RunProgramNow = 2292
+
+;; <TakeTrapAndErrors>.
+TakeTrapAndErrors = 2296
+
+;; <SetScreenKind>.
+SetScreenKind = 2300
+
+;; <MakeMenuSave>.
+MakeMenuSave = 2304
+
+;; <ForceMouse>.
+ForceMouse = 2308
+
+;; <HideGemMouse>.
+HideGemMouse = 2312
+
+;; <FindFileName>.
+FindFileName = 2316
+
+;; <FindPathEntry>.
+FindPathEntry = 2320
+
+;; <SwitchToText>.
+SwitchToText = 2324
+
+;; <RunCartridgeProgram>.
+RunCartridgeProgram = 2328
+
+;; <TakeDesktopMemory>.
+TakeDesktopMemory = 2332
+
+;; <RunDesktop>.
+RunDesktop = 2336
+
+;; <FreeDesktopMemory>.
+FreeDesktopMemory = 2340
+
+;; <RunBuiltInProgram>.
+RunBuiltInProgram = 2344
+
+;; <ShowFile>.
+ShowFile = 2348
+
+;; <PrintFile>.
+PrintFile = 2352
+
+;; <FormatWholeDisk>.
+FormatWholeDisk = 2356
+
+;; <CopyWholeDisk>.
+CopyWholeDisk = 2360
+
+;; <FindWindowPlace>.
+FindWindowPlace = 2364
+
+;; <AppendObject>.
+AppendObject = 2368
+
+;; <PlaceBorder>.
+PlaceBorder = 2372
+
+;; <DrawInWindow>.
+DrawInWindow = 2376
+
+;; <DrawWindow>.
+DrawWindow = 2380
+
+;; <PlaceInBar>.
+PlaceInBar = 2384
+
+;; <PlaceSlider>.
+PlaceSlider = 2388
+
+;; <ClearTree>.
+ClearTree = 2392
+
+;; <BuildBar>.
+BuildBar = 2396
+
+;; <UnitePieces>.
+UnitePieces = 2400
+
+;; <CutAtLeft>.
+CutAtLeft = 2404
+
+;; <SendRedraw>.
+SendRedraw = 2408
+
+;; <SetWindowPlace>.
+SetWindowPlace = 2412
+
+;; <MoveOnScreen>.
+MoveOnScreen = 2416
+
+;; <FreeAllPieces>.
+FreeAllPieces = 2420
+
+;; <TakePiece>.
+TakePiece = 2424
+
+;; <StartWindowRecord>.
+StartWindowRecord = 2428
+
+;; <ChangeWindow>.
+ChangeWindow = 2432
+
+;; <ShowWindow>.
+ShowWindow = 2436
+
+;; <GetNextPiece>.
+GetNextPiece = 2440
+
+;; <GetMenuMemory>.
+GetMenuMemory = 2444
+
+;; <SetWindowText>.
+SetWindowText = 2448
+
+;; <GiveUpLock>.
+GiveUpLock = 2452
+
+;; <MakePiece>.
+MakePiece = 2456
+
+;; <SplitPiece>.
+SplitPiece = 2460
+
+;; <AskGemdos>.
+AskGemdos = 2464
+
+;; <TypeFile>.
+TypeFile = 2468
+
+;; <ShowPages>.
+ShowPages = 2472
+
+;; <ReadFileCharacter>.
+ReadFileCharacter = 2476
+
+;; <CallCrawio>.
+CallCrawio = 2480
+
+;; <PrintFileCharacter>.
+PrintFileCharacter = 2484
+
+;; <ShowScreenful>.
+ShowScreenful = 2488
+
+;; <AskForMore>.
+AskForMore = 2492
+
+;; <ShowLine>.
+ShowLine = 2496
+
+;; <ShowPlainText>.
+ShowPlainText = 2500
+
+;; <StartNewLine>.
+StartNewLine = 2504
+
+;; <CallCprnout>.
+CallCprnout = 2508
+
+;; <LoadCartridgeAccessory>.
+LoadCartridgeAccessory = 2512
+
+;; <NextCartridgeProgram>.
+NextCartridgeProgram = 2516
+
+.endscope
+
+.scope GemEvent
+
+;; The mouse goes into a rectangle, or out of it.
+;; Also: MU_M1 (COMPENDIUM92)
+PLACE_1 = 4
+
+;; The same for a second rectangle.
+;; Also: MU_M2 (COMPENDIUM92)
+PLACE_2 = 8
+
+.endscope
+
+.scope GemMemory
+
+;; The first three `ProcessRecord` records. The third is the first accessory's, and those of further ones are with
+;; their other memory.
+PROCESSES = 4614
+
+;; The first of the `EventBlock` records.
+EVENTS = 5274
+
+;; The queue of the calls that wait.
+CALLS = 5694
+
+;; The records for the windows' visible parts.
+PIECES = 5950
+
+;; The text that is in the text field that is typed in, 81 bytes.
+FIELD_TEXT = 6910
+
+;; What `Fsfirst` finds for the AES, a `FileMatch`, or the copy of one of the AES's own texts that <FindSystemText>
+;; makes: 256 bytes.
+SEARCH = 7234
+
+;; The clipboard's directory, for `scrp_read` and `scrp_write`.
+SCRAP_PATH = 7746
+
+;; The path of a file that is looked for, 128 bytes, or up to TOS 1.02 82.
+SEARCH_PATH = 7910
+
+;; The AES's own `GlobalArray`.
+ARRAYS = 7992
+
+;; The path of the program to run, 128 bytes.
+PROGRAM = 8022
+
+;; The text of DESKTOP.INF, 4,192 bytes, or up to TOS 1.02 2,048.
+DESKTOP_TEXT = 8150
+
+;; The command line for the program, 128 bytes.
+COMMAND = 10198
+
+.endscope
+
+.scope GemMessageKind
+
+;; A choice from a menu: the object of the title and that of the choice.
+;; Also: MN_SELECTED (COMPENDIUM92)
+MENU_CHOSEN = 10
+
+;; A part of a window has to be drawn: its rectangle.
+;; Also: WM_REDRAW (COMPENDIUM92)
+REDRAW = 20
+
+;; A window's closing box was clicked.
+;; Also: WM_CLOSED (COMPENDIUM92)
+CLOSE = 22
+
+;; A scroll bar's arrow or its page was clicked: `ScrollStep`.
+;; Also: WM_ARROWED (COMPENDIUM92)
+STEP = 24
+
+;; The main program ends: the line's number.
+;; Also: AC_CLOSE (COMPENDIUM92)
+CLOSE_ACCESSORY = 41
+
+.endscope
+
+.scope GemdosCall
+
+;; <USES_HANDLE> and, below it, a standard handle's number for the calls of the character devices, or how many longs
+;; are among the arguments: a word.
+KIND = 4
+
+.endscope
+
+.scope GlobalArray
+
+;; The AES's version: a word.
+;; Also: ap_version (COMPENDIUM92)
+VERSION = 0
+
+.endscope
+
+.scope Handle
+
+;; How often it was made or given to a standard handle, less how often it was closed: a word. `Fdup`'s copy counts
+;; for itself.
+USES = 8
+
+.endscope
+
+.scope IconDetails
+
+;; The address of its mask: a long.
+;; Also: ib_pmask (COMPENDIUM92)
+MASK = 0
+
+;; The address of its picture: a long.
+;; Also: ib_pdata (COMPENDIUM92)
+PICTURE = 4
+
+;; The address of its name: a long.
+;; Also: ib_ptext (COMPENDIUM92)
+LABEL = 8
+
+;; Its colors, and in the low byte a character that is drawn in it, as a drive's letter: a word.
+;; Also: ib_char (COMPENDIUM92)
+LETTER = 12
+
+;; The column of the character: a word.
+;; Also: ib_xchar (COMPENDIUM92)
+LETTER_X = 14
+
+;; The line of the character: a word.
+;; Also: ib_ychar (COMPENDIUM92)
+LETTER_Y = 16
+
+.endscope
+
+.scope InstalledItem
+
+;; `ItemFlag`: a word.
+FLAGS = 4
+
+;; What it is, `ItemKind`: a word.
+KIND = 6
+
+;; The address of the icon's name, or of the pattern that a program's name has: a long.
+NAME = 10
+
+;; The address of the pattern that the names of the files have, with which the program is opened: a long.
+DOCUMENT = 14
+
+.endscope
+
+.scope ItemFlag
+
+;; The program is one for GEM, with the screen in graphics.
+USES_GEM = 1
+
+.endscope
+
+.scope LineEnd
+
+;; At the point.
+SQUARE = 0
+
+.endscope
+
+.scope MemoryBlock
+
+;; The base page of the program that has it: a long. <FREE_RECORD> for a record that describes nothing.
+;; Also: m_own (HITCHHIKER90)
+OWNER = 12
+
+.endscope
+
+.scope MemoryPool
+
+;; The free block after which the next search starts: a long.
+;; Also: mp_rover (HITCHHIKER90)
+NEXT_LOOK = 8
+
+.endscope
+
+.scope MenuItem
+
+;; `Open`.
+OPEN = 18
+
+;; `Show Info...`.
+SHOW_INFO = 19
+
+;; `New Folder...`.
+NEW_FOLDER = 21
+
+;; `Show as Icons`.
+ICONS = 29
+
+;; `Show as Text`.
+TEXT = 30
+
+;; `Sort by Name`.
+BY_NAME = 32
+
+;; `Sort by Type`.
+BY_KIND = 35
+
+;; `Install Disk Drive...`.
+INSTALL_DRIVE = 37
+
+;; `Set Preferences...`.
+PREFERENCES = 40
+
+;; From TOS 1.02 on, `Blitter`.
+BLITTER = 44
+
+.endscope
+
+.scope ObjectFlag
+
+;; Selecting it takes the selection from the others in the same object.
+;; Also: RBUTTON (COMPENDIUM92)
+ONE_OF_GROUP = 16
+
+;; Pressing the button on it ends the dialog.
+;; Also: TOUCHEXIT (COMPENDIUM92)
+ENDS_ON_PRESS = 64
+
+;; It isn't drawn or found, nor what it contains.
+;; Also: HIDETREE (COMPENDIUM92)
+HIDDEN = 128
+
+;; <ScreenObject::DETAILS> isn't what the object needs, but the address of it.
+;; Also: INDIRECT (COMPENDIUM92)
+INDIRECT_DETAILS = 256
+
+.endscope
+
+.scope ObjectKind
+
+;; A box.
+;; Also: G_BOX (COMPENDIUM92)
+BOX = 20
+
+;; Text with a font and a color: an `EditedText`.
+;; Also: G_TEXT (COMPENDIUM92)
+TEXT = 21
+
+;; The same in a box.
+;; Also: G_BOXTEXT (COMPENDIUM92)
+BOXED_TEXT = 22
+
+;; What a routine of the program draws, an `OwnDrawing`.
+;; Also: G_USERDEF (COMPENDIUM92)
+OWN_DRAWING = 24
+
+.endscope
+
+.scope ObjectState
+
+;; For an icon: its mask isn't drawn while the background is white.
+WITHOUT_MASK = 64
+
+.endscope
+
+.scope OwnDrawing
+
+;; What the routine is given in <DrawingRequest::ARGUMENT>: a long.
+;; Also: ub_parm (COMPENDIUM92)
+ARGUMENT = 4
+
+.endscope
+
+.scope PictureDetails
+
+;; The first column to draw: a word.
+;; Also: bi_x (COMPENDIUM92)
+X = 8
+
+;; The first line to draw: a word.
+;; Also: bi_y (COMPENDIUM92)
+Y = 10
+
+;; Its color: a word.
+;; Also: bi_color (COMPENDIUM92)
+COLOR = 12
+
+.endscope
+
+.scope PlainTextJob
+
+;; The height after scaling: a word.
+SCALED_HEIGHT = -80
+
+;; What thick text carries over into the next word: a word.
+THICK_REST = -68
+
+;; The pattern for slanted text: a word.
+SKEW_MASK = -66
+
+;; The pattern for light text: a word.
+LIGHT_MASK = -64
+
+;; What thick text is wider by: a word.
+THICKNESS = -62
+
+;; How far the character moves to the right, or with bit 15 set to the left: a word.
+SHIFT = -36
+
+;; The bits of the last word that the character covers: a word.
+LAST_MASK = -30
+
+;; The bits of a word up to the place <PlainTextJob::THICKNESS> columns before the end, where the character ended
+;; before it became thicker, unless it goes straight to the screen in a font whose characters are all equally wide:
+;; a word.
+THICK_MASK = -28
+
+;; The character's columns: a word.
+COLUMNS = -16
+
+.endscope
+
+.scope PrintJob
+
+;; The dots of a line: a word.
+COLUMNS = 6
+
+;; The number of lines, or 0 to print a text of <PrintJob::COLUMNS> characters: a word.
+LINES = 8
+
+;; <PRINTER_MONOCHROME>, <PRINTER_COLOR>, <PRINTER_DAISY_WHEEL> or <PRINTER_EPSON>: a word.
+PRINTER = 22
+
+.endscope
+
+.scope ProcessContext
+
+;; 1 while the process is in a call of the AES, and from its start until its first call ends: a word.
+IS_CALLING = 0
+
+;; Its supervisor stack: a long.
+STACK = 62
+
+.endscope
+
+.scope ProcessInput
+
+;; The first that waits for the mouse's button: a long.
+BUTTON_EVENTS = 10
+
+;; The keys that nobody has asked for yet, 8 words.
+KEYS = 14
+
+.endscope
+
+.scope ProcessRecord
+
+;; The address of its base page, or for the screen manager that of its routine: a long.
+START = 24
+
+;; 0 when it can run, 1 when it waits: a word. From TOS 2.05 on it has bits, and `PROCESS_CAN_RUN`, 1, is the first.
+STATE = 30
+
+;; The bits of its event blocks that are in use: a word.
+USED_EVENTS = 32
+
+;; The bits that have come: a word.
+HAPPENED_EVENTS = 36
+
+;; The messages for it, 128 bytes.
+QUEUE = 56
+
+.endscope
+
+.scope ProgramHeader
+
+;; The size of the memory to clear after them: a long.
+CLEARED_BYTES = 10
+
+;; The program's flags: a long. With bit 0 set, only the memory of <ProgramHeader::CLEARED_BYTES> is cleared, and
+;; not all that is free.
+FLAGS = 22
+
+.endscope
+
+.scope RecordGroup
+
+;; 0 when it is free, <GROUP_OF_BLOCKS> or <GROUP_OF_ONE>: a byte.
+USE = 4
+
+.endscope
+
+.scope ScreenObject
+
+;; What it is, `ObjectKind`, in the low byte. The high byte is free for programs: a word.
+;; Also: ob_type (COMPENDIUM92)
+KIND = 6
+
+;; How it can be used, `ObjectFlag`: a word.
+;; Also: ob_flags (COMPENDIUM92)
+FLAGS = 8
+
+;; How it looks, `ObjectState`: a word.
+;; Also: ob_state (COMPENDIUM92)
+STATE = 10
+
+;; Its colors and its border, or an address, depending on the kind: a long.
+;; Also: ob_spec (COMPENDIUM92)
+DETAILS = 12
+
+;; Its place from the left of the object that contains it: a word.
+;; Also: ob_x (COMPENDIUM92)
+X = 16
+
+;; Its place from the top of the object that contains it: a word.
+;; Also: ob_y (COMPENDIUM92)
+Y = 18
+
+;; Its width: a word.
+;; Also: ob_width (COMPENDIUM92)
+WIDTH = 20
+
+;; Its height: a word.
+;; Also: ob_height (COMPENDIUM92)
+HEIGHT = 22
+
+.endscope
+
+.scope SectorBuffer
+
+;; The drive, or <NO_DRIVE> for an empty buffer: a word.
+;; Also: b_bufdrv (HITCHHIKER90)
+DRIVE = 4
+
+;; <TABLE_SECTOR>, <ROOT_SECTOR> or <FILE_SECTOR>: a word.
+;; Also: b_buftyp (HITCHHIKER90)
+KIND = 6
+
+.endscope
+
+.scope SerialPort
+
+;; The receiver's status with the last byte: a byte.
+RECEIVER_STATUS = 28
+
+;; The sender's status with the last byte: a byte.
+SENDER_STATUS = 29
+
+;; <FLOW_XON> and <FLOW_RTS>: a byte.
+FLOW_CONTROL = 32
+
+;; <XON> or <XOFF>, when one is to go before the queue's bytes: a byte.
+URGENT = 33
+
+.endscope
+
+.scope TextFlag
+
+;; A character after the last column goes to the next row.
+WRAPS = 3
+
+;; The text cursor is being inverted, so that <BlinkCursor> must leave it alone.
+IS_BUSY = 6
+
+.endscope
+
+.scope TextJob
+
+;; The inverted pattern for slanted text, or 0: a word.
+SKEW_MASK = -18
+
+.endscope
+
+.scope WindowField
+
+;; The title's text: its address.
+;; Also: WF_NAME (COMPENDIUM92)
+NAME = 2
+
+;; The rectangle that the program draws in.
+;; Also: WF_WORKXYWH (COMPENDIUM92)
+WORK_AREA = 4
+
+.endscope
+
+.scope WindowObject
+
+;; The box that closes the window.
+CLOSE_BOX = 2
+
+;; The title.
+TITLE = 3
+
+;; The information line.
+INFO = 5
+
+;; The bar at the right.
+BAR_Y = 9
+
+;; Its arrow up.
+UP_ARROW = 10
+
+;; The bar at the bottom.
+BAR_X = 14
+
+.endscope
+
+.scope WindowRecord
+
+;; Bit 0 is set when it exists, and bit 1 when a higher window covers some of it: a word.
+FLAGS = 0
+
+;; Its title, borders and boxes: a word.
+PARTS = 6
+
+;; Its largest rectangle.
+FULL_AREA = 16
+
+;; The part that its program draws in.
+WORK_AREA = 24
+
+;; Where it was before the last change.
+AREA_BEFORE = 32
+
+.endscope
+
+.scope WorkingDialog
+
+;; The frame of the bar for the disk that is written.
+TARGET_FRAME = 3
+
+.endscope
+
+.scope Workstation
+
+;; The color to fill with, as the screen has it: a word.
+FILL_COLOR = 30
+
+;; The number of the pattern or hatching to fill with: a word.
+FILL_INDEX = 32
+
+;; 1 when filled shapes get an outline: a word.
+OUTLINES_FILLS = 34
+
+;; What to fill with, `FillKind`: a word.
+FILL_KIND = 36
+
+;; How a line starts, `LineEnd`: a word.
+LINE_START = 42
+
+;; How a line ends, `LineEnd`: a word.
+LINE_END = 46
+
+;; The header of the font whose size is made from another.
+SCALED_FONT = 72
+
+;; The program's own pattern to fill with: 16 words, or 16 for each plane.
+OWN_PATTERN = 166
+
+;; The first column to draw in: a word.
+CLIP_LEFT = 300
+
+.endscope
+
+.scope WriteModes
+
+;; The pattern's set bits are inverted.
+INVERT = 2
+
+.endscope
+
+
+;; The address that the 68000 starts at.
+ResetVector = $04
+
+;; The vector of the instructions that start with %1010, which the VDI's lowest part uses.
+LineAVector = $28
+
+;; The vector of the instructions that start with %1111, which up to TOS 1.04 call the AES's routines.
+LineFVector = $2C
+
+;; The vector of the first of the 68000's seven interrupts, those that no device answers.
+FirstInterruptVector = $64
+
+;; The vector of the trap 1, for GEMDOS.
+GemdosVector = $84
+
+;; The vector of the trap 2.
+GemTrapVector = $88
+
+;; The vector of the MFP's timer C, the 200 Hz clock.
+TimerCVector = $0114
+
+;; The vector of the MFP's interrupt for the keyboard's and the MIDI's chips.
+KeyboardVector = $0118
+
+;; The vector of the MFP's timer B.
+TimerBVector = $0120
+
+;; The first byte that a cold start clears.
+FirstCleared = $0400
+
+;; Where <RunResidentPrograms> stops looking.
+ResidentsEnd = $0400
+
+;; The routine that takes the next character for the text screen, and so what the characters before it mean: a long. It
+;; is one of <TakeAnyCharacter>, <TakeEscape>, <TakeRow>, <TakeColumn>, <TakeTextColor> and <TakeBackColor>.
+;; Also: con_state (COMPENDIUM92)
+ConsoleState = $04A8
+
+;; The row of an ESC Y whose column is still to come: a word.
+;; Also: save_row (COMPENDIUM92)
+AskedRow = $04AC
+
+;; The room for the queue at <_vblqueue>: eight addresses of routines.
+BlankQueue = $04CE
+
+;; The environment of the first program: `PATH=` and the start disk's root.
+StartEnvironment = $0840
+
+;; <RunAutoFolder>'s return address: a long.
+AutoReturn = $093A
+
+;; The end of the room for the registers that a BIOS call saves, which go down from here.
+CallSavesEnd = $093A
+
+;; The pattern of the programs in the AUTO folder, with its path: a long.
+AutoPattern = $093E
+
+;; Where the name starts in <AutoPattern>'s text: a long.
+AutoName = $0942
+
+;; What `Fsfirst` finds in the AUTO folder.
+AutoMatch = $0946
+
+;; The path of the AUTO folder's program to run: 32 bytes.
+AutoPath = $0972
+
+;; What Alt and Help have `Prtblk` print: the screen.
+ScreenJob = $0992
+
+;; How many more times to try: a word.
+RetriesLeft = $09B0
+
+;; Whether each drive's disk was write protected when <WatchDrives> last looked: two bytes, 0 or $FF.
+ProtectedNow = $09B2
+
+;; Whether each drive's disk was write protected at any time since the disk was last looked at: two bytes. Taking a disk
+;; out covers the sensor for a moment, so a set byte may mean another disk.
+ProtectedSince = $09B4
+
+;; <_frclock>, or up to TOS 1.02 <_hz_200>, at each drive's last use: two longs.
+LastUses = $09B6
+
+;; Not zero while a drive's motor may run: a byte.
+MotorOn = $09BE
+
+;; Not zero once <WatchDrives> has deselected the drives: a word.
+DrivesOff = $09C0
+
+;; The drive of the call: a word.
+FloppyDrive = $09C2
+
+;; The track of the call: a word.
+FloppyTrack = $09C4
+
+;; The next sector of the call: a word.
+FloppySector = $09C6
+
+;; The side of the call: a word.
+FloppySide = $09C8
+
+;; The number of sectors that are left: a word.
+FloppyCount = $09CA
+
+;; Where the next sector comes from or goes to: a long.
+FloppyBuffer = $09CC
+
+;; The end of the memory for the sectors to read or write: a long.
+FloppyBufferEnd = $09D0
+
+;; The sectors of the track to format: a word.
+FormatSectors = $09D4
+
+;; The distance between two sectors' numbers in the track to format, or from TOS 1.02 on a negative number when a table
+;; has their order: a word.
+FormatInterleave = $09D6
+
+;; What the new sectors are filled with: a word.
+FormatFill = $09D8
+
+;; <SelectDrive> clears this byte, which nothing reads.
+DmaHighCleared = $09DA
+
+;; The code for an error that nothing better is known of: a word.
+UsualError = $09DE
+
+;; The code of the last error: a word.
+FloppyError = $09E0
+
+;; The registers that a call of the floppy driver restores: nine longs.
+FloppyRegisters = $09E2
+
+;; The state of the two drives.
+DriveStates = $0A06
+
+;; The room for the serial port's received bytes: 256 bytes.
+ReceivedBytes = $0A0E
+
+;; The room for the serial port's bytes to send: 256 bytes.
+BytesToSend = $0B0E
+
+;; The room for the keys: 256 bytes.
+KeyboardKeys = $0C0E
+
+;; The room for the MIDI port's received bytes: 128 bytes.
+MidiBytes = $0D0E
+
+;; The serial port's record.
+Serial = $0D8E
+
+;; The queue of keys. Each is a long.
+KeyQueue = $0DB0
+
+;; The queue of the MIDI port's received bytes.
+Midi = $0DBE
+
+;; The routine for a byte from the MIDI port: a long.
+;; Also: midivec (HITCHHIKER90)
+MidiRoutine = $0DCC
+
+;; The routine for a keyboard byte that was lost: a long.
+;; Also: vkbderr (HITCHHIKER90)
+KeyboardErrorRoutine = $0DD0
+
+;; The routine for a MIDI byte that was lost: a long.
+;; Also: vmiderr (HITCHHIKER90)
+MidiErrorRoutine = $0DD4
+
+;; The routine for the keyboard's status reports: a long.
+;; Also: statvec (HITCHHIKER90)
+StatusRoutine = $0DD8
+
+;; The routine for the keyboard's mouse reports: a long.
+;; Also: mousevec (HITCHHIKER90)
+MouseRoutine = $0DDC
+
+;; The routine for the keyboard's time report: a long.
+;; Also: clockvec (HITCHHIKER90)
+TimeRoutine = $0DE0
+
+;; The routine for the keyboard's joystick reports: a long.
+;; Also: joyvec (HITCHHIKER90)
+JoystickRoutine = $0DE4
+
+;; The routine for the MIDI port's interrupt: a long.
+;; Also: midisys (HITCHHIKER90)
+MidiSystem = $0DE8
+
+;; The routine for the keyboard's interrupt: a long.
+;; Also: ikbdsys (HITCHHIKER90)
+KeyboardSystem = $0DEC
+
+;; The kind of the report that the keyboard is sending, or 0: a byte.
+ReportKind = $0DF0
+
+;; How many bytes of it are to come: a byte.
+ReportLeft = $0DF1
+
+;; A status report: seven bytes.
+StatusReport = $0DF2
+
+;; The mouse's place: five bytes.
+AbsoluteMouseReport = $0DF9
+
+;; The mouse's movement: three bytes.
+MouseReport = $0DFE
+
+;; The time: six bytes.
+TimeReport = $0E01
+
+;; The joysticks' report: its first byte, and then a byte for each joystick.
+JoystickReport = $0E07
+
+;; The time that the keyboard has sent, as GEMDOS keeps it: a long, the date first.
+KeyboardTime = $0E0A
+
+;; The time to set the keyboard's clock to: a long.
+TimeToSet = $0E0E
+
+;; The time to send to the keyboard: six bytes, each of two digits.
+TimeDigits = $0E12
+
+;; A mouse report made of keys: three bytes. <TimeDigits> ends here.
+KeyMouseReport = $0E18
+
+;; The shift keys that are down, as `Kbshift` has them: a byte.
+ShiftKeys = $0E1B
+
+;; The tables of the keys.
+Keys = $0E1C
+
+;; The bytes that set the keyboard's mouse mode: 17 bytes.
+MouseCommand = $0E28
+
+;; The number of the key that is held down, or 0: a byte.
+RepeatedKey = $0E39
+
+;; The time until the held key repeats: a byte.
+DelayLeft = $0E3A
+
+;; The time until its next repeat: a byte.
+RateLeft = $0E3B
+
+;; The time until a held key repeats, in fiftieths of a second: a byte.
+RepeatDelay = $0E3C
+
+;; The time between two repeats, in fiftieths of a second: a byte.
+RepeatRate = $0E3D
+
+;; <_hz_200> when <PrinterOutput> last failed, also without asking the printer: a long.
+PrinterFailed = $0E3E
+
+;; A bit in each four, which goes around: the system timer calls at every fourth tick. A word.
+TickBits = $0E42
+
+;; The next command of the sound list, or 0: a long.
+SoundPlace = $0E44
+
+;; The time until it, in fiftieths of a second: a byte.
+SoundDelay = $0E48
+
+;; The value that the list's <SOUND_SWEEP> changes: a byte.
+SoundValue = $0E49
+
+;; The printer's settings, as `Setprt` has them: a word.
+PrinterSettings = $0E4A
+
+;; Not zero until the keyboard's time has come: a byte.
+TimeAwaited = $0E4C
+
+;; <CallBios>'s return address: a long.
+BiosReturn = $0E50
+
+;; <InstallTraps> keeps the status register here: a word.
+SavedStatus = $0E58
+
+;; The end of the stack for GEMDOS's calls.
+GemdosStackEnd = $166E
+
+;; The routine that <etv_timer> had before GEMDOS's: a long.
+OldTimerRoutine = $1672
+
+;; The routine that the trap 2 had before: a long.
+OldTrap2 = $1676
+
+;; The buffer at <_dskbufp>: for one sector, and for the VDI's drawing.
+DiskBuffer = $167A
+
+;; 0 when a contour fill ends where the color <FillLimit> is, and 1 when it covers only what has that color: a word.
+FillsOneColor = $167A
+
+;; The columns where a polygon's edges cross the line in hand: words.
+RowCrossings = $167A
+
+;; The color that ends a contour fill, or that it covers: a word.
+FillLimit = $167C
+
+;; The contour fill's queue: the number of its first word in <FillQueue>, always 0. A word.
+FillFirst = $167E
+
+;; The number of the first word after the queue's last piece: a word.
+FillEnd = $1680
+
+;; The number of the next piece to look at: a word.
+FillNext = $1682
+
+;; The number of the piece in hand while the queue is searched: a word.
+FillSlot = $1684
+
+;; The number of the first free place in the queue, or -1: a word.
+FillFree = $1686
+
+;; The line of the piece in hand, with <COMES_FROM_ABOVE> as its bit 15: a word.
+FillLine = $1688
+
+;; The first column of the piece in hand: a word.
+FillLeft = $168A
+
+;; The last column of the piece in hand: a word.
+FillRight = $168C
+
+;; The first column of the piece found on the next line: a word.
+NextLeft = $168E
+
+;; The last column of the piece found on the next line: a word.
+NextRight = $1690
+
+;; The first column of the piece looked for: a word.
+SeekLeft = $1692
+
+;; The last column of the piece looked for: a word.
+SeekRight = $1694
+
+;; What leads from <FillLine> to the next line, 1 or -1: a word.
+FillStep = $1696
+
+;; Not 0 when the contour fill is to end: a word.
+FillStops = $1698
+
+;; Not 0 when the piece found on the next line is still to fill: a word.
+NextIsNew = $169A
+
+;; The line of the pieces at the left, as <FillLine>: a word.
+LeftLine = $169C
+
+;; <FillStep> for the pieces at the left: a word.
+LeftStep = $169E
+
+;; <NextIsNew> for the pieces at the left: a word.
+LeftIsNew = $16A0
+
+;; <NextWasQueued> for the pieces at the left: a word.
+LeftWasQueued = $16A2
+
+;; Where the text's place is across it, `TextAlign`: a word.
+TextAlignX = $16A2
+
+;; 1 when the piece found was in the queue already, and has been filled and taken out: a word.
+NextWasQueued = $16A4
+
+;; Which of the text's lines its place is on, 0 to 5: a word.
+TextAlignY = $16A4
+
+;; The contour fill's queue: three words for each piece, <FillLine>, <FillLeft> and <FillRight>, or -1 as the first for
+;; a free place.
+FillQueue = $16A6
+
+;; The number of the column in hand: a word.
+PrintColumn = $16A6
+
+;; The length of the text in pixels: a word.
+TextLength = $16A6
+
+;; The first column of the queue's first piece: a word.
+FillQueueLeft = $16A8
+
+;; The lines printed: a word.
+LinesDone = $16A8
+
+;; The lines that the text needs, with its effects: a word.
+TextLines = $16A8
+
+;; The last column of the queue's first piece: a word.
+FillQueueRight = $16AA
+
+;; What each blank of justified text is wider by, across the screen: a word.
+SpaceX = $16AA
+
+;; The same down the screen: a word.
+SpaceY = $16AC
+
+;; The number of blanks that get a pixel more: a word.
+SpaceRest = $16AE
+
+;; That pixel's step across the screen: a word.
+SpaceRestX = $16B0
+
+;; That pixel's step down the screen: a word.
+SpaceRestY = $16B2
+
+;; What each character of justified text is wider by, across the screen: a word.
+LetterX = $16B4
+
+;; The same down the screen: a word.
+LetterY = $16B6
+
+;; The number of characters that get a pixel more: a word.
+LetterRest = $16B8
+
+;; That pixel's step across the screen: a word.
+LetterRestX = $16BA
+
+;; That pixel's step down the screen: a word.
+LetterRestY = $16BC
+
+;; What <VdiTrap> returns in D0: 0, or 1 after a call that has set it because its answer of points has sizes in it. Not
+;; all such calls do. It lies in <FillQueue> and behind <RowCrossings>: after a contour fill with five pieces or more in
+;; the queue, <VdiTrap> returns what is left of them, as a rule $FFFF, and after a polygon with more than 34 crossings
+;; on a line, a column. A word.
+AnswersSizes = $16BE
+
+;; The VDI's own room for text with effects: two buffers, the second <SecondTextRoom> bytes on.
+TextRoom = $1766
+
+;; A copy of the call's points: two words each, up to <MOST_POINTS> points, or 128 in TOS 1.00. The call works on the
+;; copy.
+CallPoints = $197A
+
+;; The angle in hand, in tenths of a degree: a word.
+ArcAngle = $25AC
+
+;; The angle at which the arc starts: a word.
+ArcStart = $25AE
+
+;; The font in use: a long.
+;; Also: CUR_FONT (SALAD87)
+CurrentFont = $25B0
+
+;; The angle from the arc's start to its end: a word.
+ArcSpan = $25B4
+
+;; The angle at which the arc ends: a word.
+ArcEnd = $25BC
+
+;; How many of a polygon's edges cross the line in hand: a word.
+Crossings = $25BE
+
+;; The polygon's last line: a word.
+PolygonBottom = $25C0
+
+;; The polygon's first line: a word.
+PolygonTop = $25C2
+
+;; The number of straight pieces to draw the arc with: a word.
+ArcSteps = $25C4
+
+;; <Workstation::LINE_START>, kept by <KeepFillSettings>: a word.
+KeptLineStart = $25C8
+
+;; <Workstation::LINE_END>, kept by <KeepFillSettings>: a word.
+KeptLineEnd = $25CA
+
+;; <Workstation::FILL_COLOR>, kept by <KeepFillSettings>: a word.
+KeptFillColor = $25CC
+
+;; <Workstation::OUTLINES_FILLS>, kept by <KeepFillSettings>: a word.
+KeptOutlines = $25CE
+
+;; A copy of <ArcStart>: a word.
+ArcFirst = $25D6
+
+;; The column of the arc's center: a word.
+CenterX = $25D8
+
+;; The arc's radius across the screen: a word.
+RadiusX = $25DA
+
+;; The line of the arc's center: a word.
+CenterY = $25DE
+
+;; The arc's radius down the screen: a word.
+RadiusY = $25E0
+
+;; The column of the pointer's hot spot in its form: a word.
+;; Also: M_POS_HX (SALAD87)
+PointerHotX = $25E2
+
+;; The line of the pointer's hot spot in its form: a word.
+;; Also: M_POS_HY (SALAD87)
+PointerHotY = $25E4
+
+;; How the pointer is drawn: 1 for a form with a mask, or -1 to invert what is under it. A word.
+;; Also: M_PLANES (SALAD87)
+PointerMode = $25E6
+
+;; The color of the pointer's mask: a word.
+;; Also: M_CDB_BG (SALAD87)
+PointerBackColor = $25E8
+
+;; The color of the pointer's form: a word.
+;; Also: M_CDB_FG (SALAD87)
+PointerFrontColor = $25EA
+
+;; The pointer's mask and form: for each of its 16 lines a word of the mask, and then a word of the form.
+;; Also: MASK_FORM (SALAD87)
+PointerForm = $25EC
+
+;; What `vq_extnd` answers about the screen: 45 words.
+;; Also: INQ_TAB (SALAD87)
+DeviceDetails = $262C
+
+;; The number of colors for the background: a word.
+DeviceBackgrounds = $262E
+
+;; The effects of text that there are, `TextEffect`: a word.
+DeviceEffects = $2630
+
+;; The number of planes: a word.
+DevicePlanes = $2634
+
+;; 1 when the colors go through a palette, or 0: a word.
+DeviceHasPalette = $2636
+
+;; The most points of a call: a word.
+DeviceMostPoints = $2648
+
+;; Whether drawing keeps to a rectangle: a word.
+DeviceClips = $2652
+
+;; What `v_opnwk` answers about the screen: 45 words. The first is the number of its last column.
+;; Also: DEV_TAB (SALAD87)
+DeviceTable = $2686
+
+;; The number of the screen's last line, <DeviceTable>'s second word.
+LastLine = $2688
+
+;; The width of a pixel in thousandths of a millimeter: a word.
+PixelWidth = $268C
+
+;; The height of a pixel in thousandths of a millimeter: a word.
+PixelHeight = $268E
+
+;; The number of sizes of text: a word.
+DeviceTextSizes = $2690
+
+;; The number of typefaces, of this workstation once a call has started: a word.
+DeviceFaces = $269A
+
+;; The number of colors: a word.
+DeviceColors = $26A0
+
+;; 1 for a screen in color, or 0: a word.
+DeviceHasColor = $26CC
+
+;; The number of colors to choose from, or 0 for more than 32767: a word.
+DeviceShades = $26D4
+
+;; The column of the pointer's hot spot on the screen: a word.
+;; Also: GCURX (SALAD87)
+PointerX = $26E0
+
+;; The line of the pointer's hot spot on the screen: a word.
+;; Also: GCURY (SALAD87)
+PointerY = $26E2
+
+;; How often the pointer has been hidden without being shown again: a word.
+;; Also: M_HID_CT (SALAD87)
+PointerHides = $26E4
+
+;; The mouse's buttons that are down: bit 0 for the left one, and bit 1 for the right one. A word.
+;; Also: MOUSE_BT (SALAD87)
+PointerButtons = $26E6
+
+;; The red, green and blue that a program asked for, for each of the 16 colors: 48 words.
+;; Also: REQ_COL (SALAD87)
+RequestedColors = $26E8
+
+;; The sizes of text, lines and markers: 15 words, of which `v_opnwk` answers the first 12.
+;; Also: SIZ_TAB (SALAD87)
+DeviceSizes = $2748
+
+;; The height of the lowest character: a word.
+LowestCharacter = $274A
+
+;; The width of the widest character: a word.
+WidestCharacter = $274C
+
+;; The height of the highest character: a word.
+HighestCharacter = $274E
+
+;; The width of the thinnest line: a word.
+ThinnestLine = $2750
+
+;; The width of the thickest line: a word.
+ThickestLine = $2754
+
+;; The width of the smallest marker: a word.
+NarrowestMarker = $2758
+
+;; The height of the smallest marker: a word.
+LowestMarker = $275A
+
+;; The height of the largest marker: a word.
+HighestMarker = $275E
+
+;; The key or button of the call for input: a word.
+InputCharacter = $2766
+
+;; How the choice device answers, `InputMode`: a word.
+ChoiceMode = $2768
+
+;; The workstation of the call: a long.
+;; Also: CUR_WORK (SALAD87)
+CurrentWorkstation = $276A
+
+;; The font that a new workstation starts with: a long.
+;; Also: DEF_FONT (SALAD87)
+DefaultFont = $276E
+
+;; The first fonts of the lists to look through: longs, up to one of 0.
+;; Also: FONT_RING (SALAD87)
+FontLists = $2772
+
+;; <FontLists>'s second: the fonts whose headers were copied to memory.
+MiddleFonts = $2776
+
+;; <FontLists>'s third: the fonts that the workstation has loaded.
+LoadedFonts = $277A
+
+;; <FontLists>'s fourth, 0.
+FontListsEnd = $277E
+
+;; The number of typefaces in the lists, without loaded ones: a word.
+;; Also: FONT_COUNT (SALAD87)
+FontCount = $2782
+
+;; The width of the lines that <RoundHalves> is for, or -1: a word.
+RoundWidth = $2784
+
+;; How the locator answers, `InputMode`: a word.
+LocatorMode = $2786
+
+;; The words in <RoundHalves>: a word.
+RoundLines = $2788
+
+;; For each line from the middle of a wide line's round end, half its width: words.
+RoundHalves = $278A
+
+;; How the keyboard answers, `InputMode`: a word.
+StringMode = $27DA
+
+;; How the valuator answers, `InputMode`: a word.
+ValuatorMode = $27DC
+
+;; The mouse's buttons: the left one in bit 0 and the right one in bit 1. Bit 5 is set when it has moved, bit 6 when the
+;; left button has changed, and bit 7 when the right one has: a byte.
+;; Also: CUR_MS_STAT (SALAD87)
+MouseState = $27DE
+
+;; How often the text cursor has been hidden without being shown again: a word.
+;; Also: V_HID_CNT (SALAD87)
+CursorHides = $27E0
+
+;; The column where the next vertical blanking draws the pointer: a word.
+;; Also: CUR_X (SALAD87)
+NewPointerX = $27E2
+
+;; The line where the next vertical blanking draws the pointer: a word.
+;; Also: CUR_Y (SALAD87)
+NewPointerY = $27E4
+
+;; Not 0 when the next vertical blanking is to draw the pointer in its new place: a byte.
+;; Also: CUR_FLAG (SALAD87)
+PointerMoved = $27E6
+
+;; Not 0 while the vertical blanking isn't to draw the pointer, as while its form changes: a byte.
+;; Also: MOUSE_FLAG (SALAD87)
+PointerIsBusy = $27E7
+
+;; <CallGemdosFromC>'s return address: a long.
+VdiReturn = $27E8
+
+;; The text cursor's column that ESC j keeps: a word.
+;; Also: V_SAV_XY (SALAD87)
+SavedColumn = $27EC
+
+;; The text cursor's row that ESC j keeps: a word.
+SavedRow = $27EE
+
+;; The number of lines that were saved from under the pointer: a word.
+;; Also: SAVE_LEN (SALAD87)
+PointerSaveLines = $27F0
+
+;; The address on the screen of what was saved from under the pointer: a long.
+;; Also: SAVE_ADDR (SALAD87)
+PointerSavePlace = $27F2
+
+;; What <PointerSave> holds (<POINTER_IS_SAVED>, <POINTER_IS_WIDE>): bits of a byte.
+;; Also: SAVE_STAT (SALAD87)
+PointerSaveState = $27F6
+
+;; The piece of the screen that is under the pointer: room for four planes of 16 longs.
+;; Also: SAVE_AREA (SALAD87)
+PointerSave = $27F8
+
+;; A program's routine for each tick of the timer, which <VdiTimer> calls: a long.
+;; Also: USER_TIM (SALAD87)
+UserTimer = $28F8
+
+;; The timer's routine from before, to which <VdiTimer> goes on: a long.
+;; Also: NEXT_TIM (SALAD87)
+NextTimer = $28FC
+
+;; A program's routine for a change of the mouse's buttons: a long.
+;; Also: USER_BUT (SALAD87)
+UserButton = $2900
+
+;; A program's routine that draws the pointer: a long.
+;; Also: USER_CUR (SALAD87)
+UserPointer = $2904
+
+;; A program's routine for a movement of the mouse: a long.
+;; Also: USER_MOT (SALAD87)
+UserMotion = $2908
+
+;; The lines of a character on the text screen: a word.
+;; Also: V_CEL_HT (SALAD87)
+CellHeight = $290C
+
+;; The number of the text screen's last column: a word.
+;; Also: V_CEL_MX (SALAD87)
+LastColumn = $290E
+
+;; The number of the text screen's last row: a word.
+;; Also: V_CEL_MY (SALAD87)
+LastRow = $2910
+
+;; The bytes from a row of text to the next: a word.
+;; Also: V_CEL_WR (SALAD87)
+RowBytes = $2912
+
+;; The color of the text screen's background: a word.
+;; Also: V_COL_BG (SALAD87)
+TextBackColor = $2914
+
+;; The color of the text screen's characters: a word.
+;; Also: V_COL_FG (SALAD87)
+TextColor = $2916
+
+;; The text cursor's address on the screen: a long.
+;; Also: V_CUR_AD (SALAD87)
+CursorPlace = $2918
+
+;; The bytes from the screen's start to the text screen's first row: a word.
+;; Also: V_CUR_OF (SALAD87)
+TextOffset = $291C
+
+;; The text cursor's column: a word.
+;; Also: V_CUR_XY (SALAD87)
+CursorColumn = $291E
+
+;; The text cursor's row: a word.
+CursorRow = $2920
+
+;; The vertical blankings between two changes of the blinking text cursor: a byte.
+;; Also: V_PERIOD (SALAD87)
+BlinkPeriod = $2922
+
+;; The vertical blankings until the next change of the text cursor: a byte.
+;; Also: V_CUR_CT (SALAD87)
+BlinkCount = $2923
+
+;; The address of the pictures of the text screen's characters: a long.
+;; Also: V_FNT_AD (SALAD87)
+TextFontData = $2924
+
+;; The last character that the text screen's font has: a word.
+;; Also: V_FNT_ND (SALAD87)
+TextFontLast = $2928
+
+;; The first character that the text screen's font has: a word.
+;; Also: V_FNT_ST (SALAD87)
+TextFontFirst = $292A
+
+;; The bytes across the pictures of the text screen's font: a word.
+;; Also: V_FNT_WD (SALAD87)
+TextFontWidth = $292C
+
+;; The pixels across the screen: a word.
+;; Also: V_REZ_HZ (SALAD87)
+ScreenWidth = $292E
+
+;; The address of the table that has the place of each character in the text screen's font: a long.
+;; Also: V_OFF_AD (SALAD87)
+TextFontPlaces = $2930
+
+;; The state of the text screen (`TextFlag`): a byte.
+TextFlags = $2934
+
+;; What `Cursconf`'s function 6 sets, and what <BlinkCount> starts from after a character is written, when it isn't 0: a
+;; byte.
+CursorDelay = $2935
+
+;; The lines of the screen: a word.
+;; Also: V_REZ_VT (SALAD87)
+ScreenHeight = $2936
+
+;; The bytes from a line of the screen to the next: a word.
+;; Also: BYTES_LIN (SALAD87)
+LineBytes = $2938
+
+;; The screen's planes: a word.
+;; Also: PLANES (SALAD87)
+ScreenPlanes = $293A
+
+;; The bytes across the screen, for drawing: a word.
+;; Also: WIDTH (SALAD87)
+FormBytes = $293C
+
+;; The call's control array: a long.
+;; Also: CONTRL (SALAD87)
+CallControl = $293E
+
+;; The call's input of words: a long.
+;; Also: INTIN (SALAD87)
+IntegerInput = $2942
+
+;; The call's input of points: a long.
+;; Also: PTSIN (SALAD87)
+PointInput = $2946
+
+;; Where the call's answer of words goes: a long.
+;; Also: INTOUT (SALAD87)
+IntegerOutput = $294A
+
+;; Where the call's answer of points goes: a long.
+;; Also: PTSOUT (SALAD87)
+PointOutput = $294E
+
+;; Not 0 when the color to draw in has its bit of plane 0 set: a word.
+;; Also: COLBIT0 (SALAD87)
+ColorBit0 = $2952
+
+;; The same for plane 1.
+;; Also: COLBIT1 (SALAD87)
+ColorBit1 = $2954
+
+;; The same for plane 2.
+;; Also: COLBIT2 (SALAD87)
+ColorBit2 = $2956
+
+;; The same for plane 3.
+;; Also: COLBIT3 (SALAD87)
+ColorBit3 = $2958
+
+;; 0 for a line that another follows from its last pixel, and not 0 otherwise. Drawn with exclusive or, a line with 0
+;; leaves that pixel out, which the next would invert back. A word.
+;; Also: LSTLIN (SALAD87)
+IsLastLine = $295A
+
+;; The pattern to draw a line with: a word.
+;; Also: LNMASK (SALAD87)
+LineMask = $295C
+
+;; How to draw, `WriteModes`: a word.
+;; Also: WMODE (SALAD87)
+WriteMode = $295E
+
+;; A drawing's first column: a word.
+X1 = $2960
+
+;; A drawing's first line: a word.
+Y1 = $2962
+
+;; A drawing's last column: a word.
+X2 = $2964
+
+;; A drawing's last line: a word.
+Y2 = $2966
+
+;; The address of the pattern to fill with: a long.
+;; Also: PATPTR (SALAD87)
+PatternPlace = $2968
+
+;; The bits of a line's number that count in the pattern: a word.
+;; Also: PATMSK (SALAD87)
+PatternMask = $296C
+
+;; Not 0 when the pattern has words for each of the planes: a word.
+;; Also: MFILL (SALAD87)
+PatternPlanes = $296E
+
+;; Not 0 when drawing keeps to the rectangle that follows: a word.
+;; Also: CLIP (SALAD87)
+Clips = $2970
+
+;; The first column to draw in: a word.
+;; Also: XMINCL (SALAD87)
+ClipLeft = $2972
+
+;; The first line to draw in: a word.
+;; Also: YMINCL (SALAD87)
+ClipTop = $2974
+
+;; The last column to draw in: a word.
+;; Also: XMAXCL (SALAD87)
+ClipRight = $2976
+
+;; The last line to draw in: a word.
+;; Also: YMAXCL (SALAD87)
+ClipBottom = $2978
+
+;; The fractions that add up while text is scaled: a word. The VDI's own text starts with $7FFF, and programs are told
+;; to start with $8000.
+;; Also: XDDA (SALAD87)
+ScaleSum = $297A
+
+;; What each pixel of scaled text adds to <ScaleSum>: a word.
+;; Also: DDAINC (SALAD87)
+ScaleStep = $297C
+
+;; Not 0 when text is made larger, 0 when it is made smaller: a word.
+;; Also: SCALDIR (SALAD87)
+ScalesUp = $297E
+
+;; Not 0 when all characters of the font are equally wide: a word.
+;; Also: MONO (SALAD87)
+IsMonospaced = $2980
+
+;; The column of the character in the font's picture: a word.
+;; Also: SOURCEX (SALAD87)
+SourceX = $2982
+
+;; The line of the character in the font's picture: a word.
+;; Also: SOURCEY (SALAD87)
+SourceY = $2984
+
+;; The column of the character on the screen: a word.
+;; Also: DESTX (SALAD87)
+TextX = $2986
+
+;; The line of the character on the screen: a word.
+;; Also: DESTY (SALAD87)
+TextY = $2988
+
+;; The width of the character: a word.
+;; Also: DELX (SALAD87)
+TextWidth = $298A
+
+;; The height of the character: a word.
+;; Also: DELY (SALAD87)
+TextHeight = $298C
+
+;; The address of the font's picture: a long.
+;; Also: FBASE (SALAD87)
+FontData = $298E
+
+;; The bytes across the font's picture: a word.
+;; Also: FWIDTH (SALAD87)
+FontBytes = $2992
+
+;; The effects of the text, `TextEffect`: a word.
+;; Also: STYLE (SALAD87)
+TextEffects = $2994
+
+;; The pattern that light text is thinned with: a word.
+;; Also: LITEMASK (SALAD87)
+LightMask = $2996
+
+;; The pattern whose bits say on which lines slanted text moves by a pixel: a word.
+;; Also: SKEWMASK (SALAD87)
+SkewMask = $2998
+
+;; The pixels that thick text is wider: a word.
+;; Also: WEIGHT (SALAD87)
+ThickPixels = $299A
+
+;; What slanted text needs to the right, above its base line: a word.
+;; Also: ROFF (SALAD87)
+SkewRight = $299C
+
+;; What slanted text needs to the left, below its base line: a word.
+;; Also: LOFF (SALAD87)
+SkewLeft = $299E
+
+;; Not 0 when text is scaled: a word.
+;; Also: SCALE (SALAD87)
+Scales = $29A0
+
+;; The angle that text is turned by, in tenths of a degree: 0, 900, 1800, 2700, or by a fault of <SetTextAngle> 3600. A
+;; word.
+;; Also: CHUP (SALAD87)
+TextAngle = $29A2
+
+;; The color of the text: a word.
+;; Also: TEXTFG (SALAD87)
+TextFront = $29A4
+
+;; The address of two buffers in which text gets its effects: a long.
+;; Also: SCRTCHP (SALAD87)
+EffectBuffer = $29A6
+
+;; The bytes from <EffectBuffer>'s address to the second buffer: a word.
+;; Also: SCRPT2 (SALAD87)
+EffectBuffer2 = $29AA
+
+;; The color of the text's background: a word.
+;; Also: TEXTBG (SALAD87)
+TextBack = $29AC
+
+;; Not 0 when `Copy raster form` is to turn a form of one plane into colors: a word.
+;; Also: COPYTRAN (SALAD87)
+CopiesTransparent = $29AE
+
+;; The routine that a contour fill calls now and then, when it comes to its queue's end, and that ends the fill with an
+;; answer that isn't 0: a long.
+;; Also: SEEDABORT (SALAD87)
+FillAbort = $29B0
+
+;; How long after a drive's last use its disk can't have been changed, in frames, or up to TOS 1.02 in <_hz_200>'s
+;; ticks: a long.
+ChangeDelay = $29B4
+
+;; The last random number, before it was cut: a long.
+RandomSeed = $29B8
+
+;; 1 to print on the printer's port, and 0 on the serial port: a byte.
+ToPrinterPort = $29BC
+
+;; What is to be printed.
+Job = $29BE
+
+;; GEMDOS's own memory: 80 pieces, or 3000 words in TOS 1.00 and 8000 in TOS 1.02.
+OwnMemory = $29DC
+
+;; The byte of dots for the printer: a byte.
+PrintByte = $414C
+
+;; The next word of <OwnMemory> that was never used, counted from its start: a word.
+OwnMemoryNext = $414E
+
+;; The blue of the color in hand: a word.
+ColorBlue = $4150
+
+;; The column that the cursor of each of the three devices is in: words.
+Columns = $4152
+
+;; How often <AskGemdos> has started the call: a word.
+Tries = $4158
+
+;; The milliseconds since <CurrentTime> last changed: a word.
+TickedTime = $415A
+
+;; A copy of <Font8x8>'s header.
+MiddleFont = $415C
+
+;; 1 while no dot has been seen in the columns looked at: a byte.
+BandIsEmpty = $41B6
+
+;; For each drive, 0, <MAYBE_CHANGED> or <SURELY_CHANGED>: two bytes.
+DiskStates = $4DB8
+
+;; The start's stack and each program's supervisor stack go down from here.
+FirstStackEnd = $4DB8
+
+;; 1 with the BIOS's half-tones, whose last is empty: a byte. The columns at the right without dots aren't printed then.
+UsesBiosMasks = $4DBA
+
+;; The columns to print of the band: a word.
+BandColumns = $4DBC
+
+;; `Pexec`'s caller's place, for an error while the program starts.
+StartReturnPoint = $4DBE
+
+;; The number of characters typed ahead at each device: bytes.
+TypedCounts = $4DCA
+
+;; The parameters of the two drives' disks.
+DriveBpbs = $4DCE
+
+;; The time, as GEMDOS keeps it: seconds by two in the low five bits, then six bits for the minute and five for the
+;; hour. A word.
+CurrentTime = $4E0E
+
+;; The words of memory of a band: a word.
+BandWords = $4E10
+
+;; The last answer of the BIOS's disk calls: a long.
+LastError = $4E12
+
+;; The low byte of the number of dots that a band has across: a byte.
+GraphicsLow = $4E16
+
+;; Its high byte.
+GraphicsHigh = $4E18
+
+;; The hues (<ColorHues>) of a column's dots: four words.
+DotHues = $4E1A
+
+;; The four buffers of 512 bytes, of which two are for the tables and the root directories.
+TableBuffer = $4E22
+
+;; The second.
+TableBuffer2 = $5022
+
+;; The first of the two for the files.
+FileBuffer = $5222
+
+;; The second.
+FileBuffer2 = $5422
+
+;; The drive that the only drive stands for: a word.
+DriveInUse = $5622
+
+;; The red of the color in hand: a word.
+ColorRed = $5624
+
+;; The words of memory of a line: a word.
+LineWords = $5626
+
+;; For each of the 16 colors, the three bits of its hue, red the highest: words.
+ColorHues = $5628
+
+;; The first word of the band: a long.
+BandPlace = $5648
+
+;; The directories that are some program's current one: 40 longs. Number 0 isn't used.
+Directories = $564C
+
+;; The memory for programs.
+Memory = $56EC
+
+;; The planes of the picture: a word.
+Planes = $56F8
+
+;; What the ROM's header gives as the start of GEMDOS's own memory. Only the long at its $10, `AddedMemory`, is used: a
+;; program like `FOLDR100.PRG` puts its memory there. Up to TOS 1.02 it has the lists of the freed records, a long for
+;; each size.
+OwnMemoryRoot = $56FA
+
+;; The color in hand: a word.
+Color = $574A
+
+;; The first dot's place in its word: a word.
+FirstBit = $574C
+
+;; The word of the dot in hand, in the plane in hand: a long.
+PlanePlace = $574E
+
+;; <AskGemdos>'s place, for an error in the call.
+CallReturnPoint = $5752
+
+;; 1 to print on a color printer: a byte.
+IsColorPrinter = $575E
+
+;; For each of the 16 colors, one more than the largest of its red, green and blue, or 8 without a color printer: words.
+ColorPeaks = $5760
+
+;; 1 to print on an Epson: a byte.
+IsEpson = $5780
+
+;; The number of the pass over the band, of which the final quality has two: a word.
+PrintPass = $5782
+
+;; The half-tones of a column's dots: eight bytes.
+DotMasks = $5784
+
+;; The screen's workstation, which the others follow.
+FirstWorkstation = $578C
+
+;; What <ResetDrive> has said of each drive as the BIOS looked for them: two words.
+DriveErrors = $58C0
+
+;; How many programs have each of <Directories>: bytes.
+DirectoryUses = $58C4
+
+;; The word of the dot in hand, in the first plane: a long.
+DotPlace = $58EC
+
+;; The handles from <FIRST_HANDLE> on.
+Handles = $58F0
+
+;; The disks that have been used, by the drives' numbers: 16 longs.
+Disks = $5BDE
+
+;; The characters typed ahead at the three devices: 80 longs for each, the printer's first.
+TypedKeys = $5C1E
+
+;; How many words of <OwnMemory> were never used: a word.
+OwnMemoryLeft = $5FDE
+
+;; The lines of the band: a word.
+BandLines = $5FE0
+
+;; The drives that are in <Disks>, as bits: a word.
+UsedDrives = $5FE2
+
+;; 1 for a picture in medium resolution: a byte.
+IsMediumResolution = $5FE4
+
+;; 1 for a picture in high resolution: a byte.
+IsHighResolution = $5FE6
+
+;; The green of the color in hand: a word.
+ColorGreen = $5FE8
+
+;; The word of the column in hand, in the band's first line: a long.
+ColumnPlace = $5FEA
+
+;; The peaks (<ColorPeaks>) of a column's dots: four words.
+DotPeaks = $5FEE
+
+;; 1 when the ribbon in hand prints only the dot's share of black, the half-tone of its peak (<DotPeaks>): a byte.
+LeavesDot = $5FF6
+
+;; The lines of a full band: a word.
+FullBandLines = $5FF8
+
+;; All the milliseconds that <CountTime> has had: a long.
+TickedLong = $5FFA
+
+;; 1 for the draft quality: a byte.
+IsDraft = $5FFE
+
+;; 1 at every second byte: a byte.
+OddByte = $6000
+
+;; For each of the 16 colors, the number of its half-tone, 0 to 8: how light it is, or with a color printer the least of
+;; its red, green and blue, and 8 for white. Words.
+ColorLevels = $6002
+
+;; The bytes that a column has across: a word.
+ColumnBytes = $6022
+
+;; What a bit of the plane in hand counts: a word.
+PlaneValue = $6024
+
+;; What the printer's needle in hand counts in <PrintByte>: a word.
+NeedleValue = $6026
+
+;; The column's place in its word: a word.
+ColumnBit = $6028
+
+;; The drive of <LastError>: a word.
+ErrorDrive = $602A
+
+;; The base page of the program that runs: a long.
+CurrentProgram = $602C
+
+;; The number of the dot's color: a word.
+DotColor = $6030
+
+;; A copy of <Font8x16>'s header.
+LargeFont = $6032
+
+;; The bit of the dots that are printed in high resolution: a word.
+InkBit = $608C
+
+;; Where in <TypedKeys> each device's next character is: longs.
+TypedStarts = $608E
+
+;; 1 for a picture in low resolution: a byte.
+IsLowResolution = $609A
+
+;; 1 for a daisy wheel printer: a byte.
+IsDaisyWheel = $609C
+
+;; The date: the day in the low five bits, then four for the month and seven for the years since 1980. A word.
+CurrentDate = $609E
+
+;; 1 when the last band was a full one: a byte.
+WasFullBand = $60A0
+
+;; The number of the pass of the color printer, each with a ribbon of its own: a word.
+Ribbon = $60A2
+
+;; The first of the two buffers for the tables and the root directories.
+TableBuffers = $60A4
+
+;; The second.
+TableBuffers2 = $60B8
+
+;; The first of the two buffers for the files.
+FileBuffers = $60CC
+
+;; The second.
+FileBuffers2 = $60E0
+
+;; Where in <TypedKeys> each device's next character goes: longs.
+TypedEnds = $60F4
+
+;; The return address of <AskGemdos>: a long.
+GemdosReturn = $6100
+
+;; The start of the memory for programs.
+SystemEnd = $6100
+
+;; <StartGem> clears it, and nothing uses it: a long.
+UnusedAtStart = $6104
+
+;; The screen's resolution. Up to TOS 1.06 as the number of the VDI's device: 2 to 4 for the low to the high one. From
+;; TOS 1.62 on 1 to 3 for them. At the first start it is 1. A word.
+NextResolution = $6108
+
+;; Not 0 when GEM ends to start again in another resolution: a word.
+ChangesResolution = $610A
+
+;; The resolution that was chosen last in the dialog of the settings, or that DESKTOP.INF has, as in <NextResolution>: a
+;; word.
+ChosenResolution = $610C
+
+;; The end of the stack for the AES's start.
+GemStack = $618E
+
+;; 1 when DESKTOP.INF can be read from the disk, and 0 after a start disk that couldn't be read: a word.
+ReadsDesktopFile = $6192
+
+;; The status register while the dispatcher changes from one process to another: a word.
+SwitchStatus = $6194
+
+;; The status register while <LockInterrupts> keeps the interrupts out: a word.
+GemStatus = $6196
+
+;; The status register while <PushStart> keeps the interrupts out: a word.
+SwitchStatus2 = $6198
+
+;; Where the stack of the dispatcher starts, which goes down from here to <SwitchStatus2>.
+DispatcherStack = $641A
+
+;; GEMDOS's routine for critical errors from before the AES: a long.
+OldErrorRoutine = $641E
+
+;; The vector of the trap 2 from before the AES, which is the VDI's: a long.
+OldGemTrap = $6422
+
+;; <ProcessContext::STACK> while a program runs: a long.
+StackBeforeProgram = $6426
+
+;; The address of the assembly routine that draws a file's line of text in a window, by way of `DrawFileText`: a long.
+FileTextDrawing = $642A
+
+;; The stack pointer while `DrawListedFile` has its own: a long.
+StackBeforeDrawing = $642E
+
+;; Where the stack for the VDI's calls starts. It goes down from here for 1024 bytes: a long.
+CallStack = $6432
+
+;; What the last <DivideNumbers> has left, or $80000000 after a division by 0: a long.
+DivisionRemainder = $6436
+
+;; The stack pointer while <ShowCriticalError> has its own: a long.
+StackBeforeAlert = $643A
+
+;; Where the stack for critical errors starts, which goes down from here.
+ErrorStack = $6C3E
+
+;; What the AES's `rsrc_gaddr` has found: a long.
+FoundResource = $6C44
+
+;; How many times <TakeMouse> was called without giving it back: a word.
+DialogDepth = $6C48
+
+;; <MenuTree> from before <TakeMouse>: a long.
+MenuBefore = $6C4A
+
+;; <OwnedArea> from that time.
+OwnedAreaBefore = $6C4E
+
+;; <MouseOwner> from that time, which nothing reads: a long.
+MouseOwnerBefore = $6C56
+
+;; Where a click belongs to <AreaOwner>. In TOS 1.00 and 1.02 `TakeMouse` keeps the <MouseOwner> from before here, and
+;; nothing reads it; their area is `MouseArea`.
+OwnedArea = $6C56
+
+;; <KeyboardOwner> from that time: a long.
+KeyboardOwnerBefore = $6C5A
+
+;; What <VdiTrap> is given: the addresses of the arrays.
+VdiArrays = $6C5E
+
+;; The routine that draws the mouse pointer while <PlayEvents> moves it, which is the VDI's: a long.
+PointerRoutine = $6C72
+
+;; The address of the AES's routine for the timer's interrupt: a long.
+TickRoutine = $6C76
+
+;; The program's stack pointer during <ButtonInterrupt> and <MoveInterrupt>: a long.
+MouseStack = $6C7A
+
+;; The program's stack pointer during <CountTick>: a long.
+TimerStack = $6C7E
+
+;; The address of the routine that the timer's interrupt had before: a long.
+OldTickRoutine = $6C82
+
+;; The interrupts of the timer since <TimerEvents> was last brought up to date: a long. It only counts while <TicksLeft>
+;; isn't 0.
+TicksPassed = $6C86
+
+;; The interrupts until the first of <TimerEvents> has happened, or 0 when none waits: a long.
+TicksLeft = $6C8A
+
+;; The end of the stack for <ButtonInterrupt> and <MoveInterrupt>.
+MouseStackEnd = $6CEA
+
+;; The end of the stack for <CountTick>.
+TimerStackEnd = $6D4A
+
+;; The key that <AskForMore> was given: a word.
+PageKey = $6D4E
+
+;; How many backspaces <AskForMore> still has to show, less 1: a word.
+BackspacesLeft = $6D50
+
+;; How many lines <ShowScreenful> still has to show, less 1: a word.
+LinesLeft = $6D52
+
+;; The return address of <AskXbiosBusily>: a long.
+BusyXbiosReturn = $6D54
+
+;; The return address of <AskBiosBusily>: a long.
+BusyBiosReturn = $6D58
+
+;; The return address of <AskBios> during the call: a long.
+AskBiosReturn = $6D5C
+
+;; The return address of <AskXbios> during the call: a long.
+AskXbiosReturn = $6D60
+
+;; The rectangle that drawing keeps to, its first column: a word.
+ClipX = $6D64
+
+;; Its width, or 0 to draw everywhere: a word.
+ClipWidth = $6D66
+
+;; The VDI calls' input words.
+VdiWords = $6D68
+
+;; The Desktop's `GlobalArray`.
+DesktopGlobals = $6E68
+
+;; What the screen manager waits for with the mouse, as <EventKind::PLACE> has it: 0 for entering, a word, and then
+;; <MenuArea>.
+LeavesMenu = $6E86
+
+;; Where the mouse opens the menus.
+MenuArea = $6E88
+
+;; The place of a window as a `VisiblePiece`, for which <FindPieces> has <CutPieces> cut the lower windows. Its first
+;; long is only cleared.
+CoveringPiece = $6E90
+
+;; The place in <CoveringPiece>: the window's rectangle with its shadow.
+CoveringArea = $6E94
+
+;; Where the next event is recorded: a long.
+RecordAddress = $6E9C
+
+;; Not 0 while <DrawTitleObject> is to leave the line at the top alone: a word.
+ProgramNameHidden = $6EA0
+
+;; Not 0 when the program to run uses GEM: a word.
+WantsGraphics = $6EA2
+
+;; The address of <BorderObjects>: a long.
+BorderTree = $6EA4
+
+;; Where <FindFirstCartridge> and <FindNextCartridge> put what they find: a long.
+CartridgeMatch = $6EA8
+
+;; The address of the first `EditedText` of these dialogs: a long.
+DiskTexts = $6EAC
+
+;; The height of a menu bar and of a window's boxes, <LetterHeight> and 3: a word.
+BoxHeight = $6EB0
+
+;; Its first line: a word.
+ClipY = $6EB2
+
+;; The words that the VDI's calls answer with. The array goes on up to <VdiAnsweredPoints>.
+VdiAnswerWords = $6EB4
+
+;; The color that the VDI writes in, or -1: a word.
+TextColorNow = $6EC8
+
+;; The menu bar.
+MenuBarArea = $6ECA
+
+;; The base page of the accessory that uses the third of <GemMemory::PROCESSES>: a long.
+FirstAccessory = $6ED2
+
+;; How many more events there is room for: a word.
+RecordRoom = $6ED6
+
+;; The file selector's tree, `FileSelector`: a long.
+SelectorTree = $6ED8
+
+;; <GemClicks> before that change: a word.
+ClicksBefore = $6EDC
+
+;; The number of the process that has shown the menu. <ShowMenuBar> writes a long, whose low word has the number, but
+;; <HandleMenuBar> reads the high word, which is 0.
+MenuProcess = $6EDE
+
+;; The windows as a tree, the lowest one first. Its root is the desktop, which is window 0.
+WindowObjects = $6EE2
+
+;; The same for the small font: a word.
+SmallLetterWidth = $6FA2
+
+;; How far <EventBlock::NEXT> is from the record's start, as a link to the block before counts it: a long.
+LinkDistance = $6FA4
+
+;; The `ProcessInput` of the process that runs: a long.
+CurrentInput = $6FA8
+
+;; The `GlobalArray` of the program whose resource is worked on: a long.
+ResourceOwner = $6FAC
+
+;; The address of <GemMemory::ARRAYS>, the `GlobalArray` of the AES: a long.
+GemGlobals = $6FB0
+
+;; The screen's width in pixels: a word.
+GemScreenWidth = $6FB4
+
+;; The font that the VDI writes in, 3 or 5, or -1: a word.
+FontNow = $6FB6
+
+;; The path of the current directory while <GoToStartFolder> has changed it.
+KeptPath = $6FB8
+
+;; The process that gets the clicks in <OwnedArea>: a long.
+AreaOwner = $7032
+
+;; Not 0 when the shell has a program to run, and 0 for the Desktop: a word.
+RunsProgram = $7036
+
+;; The pattern of the VDI's fills, or -1: a word.
+FillPatternNow = $7038
+
+;; The whole screen.
+ScreenArea = $703A
+
+;; The screen without the menu bar.
+DesktopArea = $7042
+
+;; The message that the screen manager sends.
+ManagerMessage = $704A
+
+;; The VDI calls' points, two words for each.
+VdiPoints = $705A
+
+;; 1 when the last GEMDOS call returned something below 0, and otherwise 0: a word.
+GemdosFailed = $7082
+
+;; The tree of the window in hand, made for each anew (<WindowObject>).
+BorderObjects = $7084
+
+;; The object of that tree that drawing starts with: a word.
+OwnDesktopObject = $724C
+
+;; The cartridge's program to look at next, or 0: a long.
+CartridgeProgram = $724E
+
+;; The points that the VDI's calls answer with.
+VdiAnsweredPoints = $7252
+
+;; The mouse's buttons as they were at the last interrupt: a word.
+ButtonsNow = $7266
+
+;; How far a character's baseline is under its top: a word.
+LetterBaseline = $7268
+
+;; How far a small character's baseline is under its top: a word.
+SmallBaseline = $726A
+
+;; The width of a window's boxes, so that they look square: a word.
+BoxWidth = $726C
+
+;; The `ProcessRecord` that gets the keys: a long.
+KeyboardOwner = $726E
+
+;; The columns that <LayOutAlert> leaves beside an alert's parts, or dots in the high byte: a word. <ShowAlert> sets it.
+AlertMarginWidth = $7272
+
+;; The message of <SendRedraw>.
+RedrawMessage = $7274
+
+;; The kind of the VDI's fills, `FillKind`, or -1: a word.
+FillKindNow = $7284
+
+;; What `wind_update` takes: the right to draw on the screen.
+ScreenLock = $7286
+
+;; How often they were clicked for that: a word.
+GemClicks = $7290
+
+;; The `ProcessRecord` that gets the mouse's buttons: a long.
+MouseOwner = $7292
+
+;; What the file selector works on: a character for the kind, and a name as a form shows it.
+SelectorLine = $7296
+
+;; The tree of the menu, or 0 when there is none: a long.
+MenuTree = $72BE
+
+;; Not 0 while the screen is prepared for GEM: a word.
+InGraphics = $72C2
+
+;; The address of <WindowObjects>: a long.
+WindowTree = $72C4
+
+;; A rectangle of nothing.
+NoArea = $72C8
+
+;; The current drive then: a word.
+KeptDrive = $72D0
+
+;; The `ProcessRecord` of the screen manager, which handles the menus and the windows' borders: a long.
+ScreenManager = $72D2
+
+;; The part of the screen where the process <AreaOwner> gets the mouse, besides its windows: a `Rectangle`.
+MouseArea = $72D6
+
+;; A second text of this kind.
+SelectorText = $72DE
+
+;; The end of the path from the last `\` on, 40 bytes.
+PathEndText = $7306
+
+;; How many lines of text fit on the screen: a word.
+TextRows = $7338
+
+;; The offset of a tree's address, for <GetResourceAddress>: a word.
+TreeOffset = $733A
+
+;; Where the next character is in the memory that the file is read into, or -1 at the end: a word.
+CharacterPlace = $733C
+
+;; What is copied.
+SourceForm = $733E
+
+;; The rows that <LayOutAlert> leaves above and below an alert's parts, or dots in the high byte: a word.
+AlertMarginHeight = $7352
+
+;; The object of the first of these lines in the menu's tree: a word.
+FirstAccessoryLine = $7354
+
+;; 1 when the Desktop's resource was prepared: a word. In TOS 1.00 and 1.02 it is 1 while the resource still has to be
+;; prepared, and then 0.
+IsDesktopResourceReady = $7356
+
+;; Their base pages: longs.
+AccessoryPages = $7358
+
+;; The number of the window on top, or -1: a word.
+TopWindow = $7370
+
+;; Where it is copied to.
+TargetForm = $7372
+
+;; Where the next call to run is: a word.
+PendingOut = $7386
+
+;; Where the file selector is on the screen, with its frame.
+SelectorArea = $7388
+
+;; The width of a character without the space: a word.
+LetterInkWidth = $7390
+
+;; The width of a small character without the space: a word.
+SmallInkWidth = $7392
+
+;; The mouse pointer's place from the left, as the AES knows it: a word.
+GemMouseX = $7394
+
+;; Its place from the top: a word.
+GemMouseY = $7396
+
+;; <GemButtons> before that change: a word.
+ButtonsBefore = $7398
+
+;; <GemMouseX> at the last change of the buttons: a word.
+MouseXBefore = $739A
+
+;; 1 while the resource of the dialogs for disks still has to be prepared: a word.
+IsDiskResourceNew = $739C
+
+;; The first `ProcessRecord` of those that have become ready, and that the dispatcher still has to put behind
+;; <CurrentProcess>: a long.
+ReadyList = $739E
+
+;; The first `EventBlock` that waits for a time: a long.
+TimerEvents = $73A2
+
+;; <GemMouseY> at that time: a word.
+MouseYBefore = $73A6
+
+;; A copy of the text object that is drawn or typed in.
+FieldDetails = $73A8
+
+;; The address of that resource: a long.
+ResourceNow = $73C4
+
+;; 1 when the AES's resource was prepared: a word. In TOS 1.00 and 1.02 it is 1 while the resource still has to be
+;; prepared, then 0, and 2 when it also fits the screen.
+IsAesResourceReady = $73C8
+
+;; Set to 1 by <AddPendingCall>, and not used: a byte.
+CallWasAdded = $73CA
+
+;; The memory for what is under a menu or an alert.
+MenuSave = $73CC
+
+;; The address of `GemMemory`, the AES's own memory.
+GemData = $73E0
+
+;; Where the stack is while the memory's size is being found.
+TemporaryStack = $8000
+
+;; Where <LeaveGem> reads messages that nobody looks at.
+DiscardedMessages = $8F80
+
+;; The height of a character with the space around it: a word.
+LetterHeight = $9DFA
+
+;; The most that <FolderDepth> was while the files were counted: a word.
+DeepestFolder = $9DFC
+
+;; The first `EventBlock` that isn't used: a long.
+FreeEvents = $9DFE
+
+;; Not 0 to keep other processes from running: a byte.
+KeepsProcess = $9E02
+
+;; How many records of <GemMemory::PROCESSES> are in use, up to 3: a word.
+ProcessCount = $9E04
+
+;; How many accessories have a `ProcessRecord` in memory of their own: a word.
+AccessoryCount = $9E06
+
+;; How many lines of the menu belong to accessories: a word.
+AccessoryNameCount = $9E08
+
+;; The object that is the first menu's box, behind which its lines are: a word.
+MenusObject = $9E0A
+
+;; What <DesktopGlobals> is when the Desktop's resource is prepared: 15 words.
+KeptDesktopArray = $9E0C
+
+;; The address of the memory that the Desktop works with: a long.
+DesktopState = $9E2A
+
+;; The address of the mouse pointer's shape while something takes time, a bee: a long.
+BusyShape = $9E2E
+
+;; 1 while the calls of <GemMemory::CALLS> are run. Nothing reads it: a byte.
+RunsPendingCalls = $9E32
+
+;; Where the next call goes: a word.
+PendingIn = $9E34
+
+;; Their memory, which starts with the `ProcessRecord`: longs.
+AccessoryRecords = $9E36
+
+;; The interrupts that are left to click again: a word.
+ClickTicks = $9E4E
+
+;; How many buttons' events the screen manager is to ignore, as <ShowMenuBar> has made them up: a word.
+SkippedClicks = $9E50
+
+;; The texts of these lines: longs.
+AccessoryNames = $9E52
+
+;; The address of the text that the line at the top shows meanwhile: a long.
+DiskTitle = $9E6A
+
+;; What it is when the resource of the dialogs for disks is prepared: 15 words.
+KeptDiskArray = $9E6E
+
+;; What the AES's `GlobalArray` is when its resource is prepared: 15 words.
+KeptAesArray = $9E8C
+
+;; The first `ProcessRecord` of those that wait: a long.
+WaitingList = $9EAA
+
+;; The keys Shift, Control and Alternate that are held, as the VDI's function 128 tells them: a word.
+ShiftKeysNow = $9EAE
+
+;; The clicks so far: a word.
+ClickCount = $9EB0
+
+;; The address of the file selector's list: 16 bytes for each name, first a 7 for a folder and a space for a file, and
+;; then the name as <SplitFileName> makes it: a long. Up to TOS 1.02 each takes only its own length, and
+;; `SelectorPlaces` says where it is; the name is as `Fsfirst` gives it.
+SelectorNames = $9EB2
+
+;; A copy of the `PictureDetails` of the picture that is drawn, or of one of the alerts' icons that is made ready at the
+;; start.
+GadgetPicture = $9EB6
+
+;; A copy of the icon that is drawn.
+IconToDraw = $9EC4
+
+;; The address of the mouse pointer's normal shape, an arrow: a long.
+ArrowShape = $9EE6
+
+;; The VDI's handle for the AES's workstation: a word.
+VdiHandle = $9EEA
+
+;; The interrupts that a click has to be followed by another in: a word.
+ClickTime = $9EEC
+
+;; The parts of the ROM's resources, six bytes for each: its address, a long, and its size, a word.
+ResourceParts = $9EEE
+
+;; The screen's height in pixels: a word.
+GemScreenHeight = $9F12
+
+;; The Desktop's number as a program, from `appl_init`: a word.
+DesktopId = $9F14
+
+;; The `ProcessRecord` that runs: a long.
+CurrentProcess = $9F16
+
+;; The buttons whose clicks are counted: a word.
+ClickedButtons = $9F1A
+
+;; Not 0 while `appl_trecord` records events: a word.
+IsRecording = $9F1C
+
+;; The number for that from `evnt_dclick`, 0 to 4: a word.
+ClickSpeed = $9F1E
+
+;; The address of <GemMemory::PROGRAM>: a long.
+ProgramPath = $9F20
+
+;; The address of the `EditedText` of the text in the line at the top: a long.
+TitleDetails = $9F24
+
+;; The title of the window in <BorderObjects>.
+TitleText = $9F28
+
+;; Its information line.
+InfoText = $9F44
+
+;; Its height, or 0 to draw everywhere: a word.
+ClipHeight = $9F60
+
+;; The VDI calls' control array.
+VdiControl = $9F62
+
+;; Half a character's height, as dots in the high byte: a word. <ShowAlert> sets it for <LayOutAlert>.
+AlertHalfRow = $9F7A
+
+;; The address of the places of the names in <SelectorNames>, a long for each: a long.
+SelectorPlaces = $9F7C
+
+;; The VDI's routine for the mouse's buttons from before the AES's: a long.
+OldButtonRoutine = $9F80
+
+;; The address of <GemMemory::SEARCH_PATH>: a long.
+SearchedPath = $9F84
+
+;; The address of the path that can be typed in, the text of <FileSelector::PATH>: a long.
+SelectorPath = $9F84
+
+;; The address of the last path that could be read: a long.
+ShownPath = $9F84
+
+;; Where nothing is kept: its address and that of <EventBlock::NEXT> after it only give their distance.
+LinkPlaces = $9F88
+
+;; The address of the tree <TITLE_TREE>, the line at the top with a program's name: a long.
+TitleTree = $9FA4
+
+;; The first `VisiblePiece` that isn't used: a long.
+FreePieces = $9FA8
+
+;; What <KeepDriveBits> gets second, always 0: a word.
+NoDrives = $9FAC
+
+;; The address of <GemMemory::COMMAND>: a long.
+ProgramCommand = $9FAE
+
+;; The address of 512 bytes for a text that is being put together: a long.
+DesktopBuffer = $9FB2
+
+;; The width of a character with the space around it: a word.
+LetterWidth = $9FB6
+
+;; How many folders deep the one in hand is, from the disk's root, which is 0; to copy or move, at its new place. It
+;; also chooses among <DesktopData::SEARCHES>. In TOS 1.00 and 1.02 it is how many folders are in each other at most in
+;; what the last search went through. A word.
+FolderDepth = $9FB8
+
+;; How often the buttons have changed since a process was last told about the mouse: a word.
+ButtonChanges = $9FBA
+
+;; The address of what `Fsfirst` finds for the file selector: a long.
+SelectorMatch = $9FBC
+
+;; Not 0 when the next program gets the screen in graphics whatever <WantsGraphics> says: a word.
+StartsGraphics = $9FC0
+
+;; The address of <ScreenLock>: a long.
+ScreenLockAddress = $9FC2
+
+;; The same for the small font: a word.
+SmallLetterHeight = $9FC6
+
+;; The address of <VdiWords>: a long.
+VdiWordsAddress = $9FC8
+
+;; <WriteMode>'s number for the VDI, or -1: a word.
+WriteModeNow = $9FCC
+
+;; The first `EventBlock` of those that have happened and whose answer wasn't fetched yet: a long.
+FinishedEvents = $9FCE
+
+;; How many wait for more than one click. While there are none, a click isn't held back to see if another follows: a
+;; word.
+ClickWaiters = $9FD2
+
+;; The drives that have an icon on the desktop, from bit 15 for A down: a word. From TOS 2.05 on nothing sets it.
+IconDrives = $9FD4
+
+;; The address of the four `DesktopWindow` records: a long.
+DesktopWindows = $9FDE
+
+;; The address of the memory for 400 `ListedFile` records: a long. In TOS 1.00 it is the same place as <DesktopWindows>,
+;; and has the windows' records; the files are in `DesktopData::FILES`.
+ListedFiles = $9FDE
+
+;; A box in the middle of the screen, where growing boxes start that have no other place.
+CenterArea = $9FE2
+
+;; How often the mouse pointer was hidden without being shown again: a word.
+MouseHides = $9FEA
+
+;; The header of a resource file, to learn its size.
+HeaderRoom = $9FEC
+
+;; The first of the 57 words that the VDI tells about the opened workstation, the number of the screen's last column: a
+;; word.
+GemLastColumn = $A010
+
+;; The number of the screen's last line: a word.
+GemLastLine = $A012
+
+;; 0 when the device can scale pictures exactly, and otherwise 1: a word.
+GemScaling = $A014
+
+;; The width of a pixel in micrometers: a word.
+GemPixelWidth = $A016
+
+;; The height of a pixel in micrometers: a word.
+GemPixelHeight = $A018
+
+;; The number of the colors that can be shown at a time: a word.
+ColorCount = $A02A
+
+;; The height of the smallest characters, for the small font: a word.
+SmallFontHeight = $A06C
+
+;; The height of the largest characters, and then of the normal font: a word.
+NormalFontHeight = $A070
+
+;; The color that the VDI draws lines in, or -1: a word.
+LineColorNow = $A082
+
+;; How many calls wait in <GemMemory::CALLS>: a word.
+PendingCount = $A084
+
+;; The buttons of the event that was taken last, for the process's answer: a word.
+AnsweredButtons = $A086
+
+;; The mouse's buttons, as the AES knows them, the left one in bit 0: a word.
+GemButtons = $A086
+
+;; Not 0 while the screen is that for graphics, <SetScreenKind>: a word.
+ShowsGraphics = $A088
+
+;; Where the bars stand in their box: a word.
+BarsX = $A08A
+
+;; Where they stand in it: a word.
+BarsY = $A08C
+
+;; How many characters fit in a line of the screen: a word.
+TextColumns = $A08E
+
+;; The screen's planes: a word.
+ScreenPlaneCount = $A090
+
+;; Set to -1 and not used: a word.
+FillColorNow = $A092
+
+;; What the last GEMDOS call has returned, the low word: a word.
+GemdosAnswer = $A094
+
+;; The time between two of the timer's interrupts, in milliseconds: a word.
+TickLength = $A096
+
+;; The columns at the right of an alert's lines: a word, 0 in the low resolution. <ShowAlert> sets it for <LayOutAlert>.
+AlertGap = $A098
+
+;; The VDI's routine for the mouse's movements from before the AES's: a long.
+OldMouseRoutine = $A09A
+
+;; The size of this memory: a long.
+MenuSaveBytes = $A09E
+
+;; The address of the environment that GEM was started with: a long.
+GemEnvironment = $A0A2
+
+;; Where the menu's titles are.
+MenuTitlesArea = $A0A6
+
+;; The numbers of their processes: words.
+AccessoryOwners = $A0AE
+
+;; 1 when <StartsGraphics> was not 0 for the program that runs, and otherwise 0; not used: a word.
+StartedGraphics = $A0BA
+
+;; 1 when the window that is to come to the top wasn't covered by others: a word.
+WasUncovered = $A0BC
+
+;; Not 0 to draw no windows and send no messages about them: a word.
+StopsWindows = $A0BE
+
+;; The tree that the program wants to have behind the windows, or 0: a long.
+OwnDesktop = $A0C0
+
+;; The address of the dialogs for formatting and copying: a long.
+DiskDialogs = $A0C4
+
+;; The end of GEM's memory, where the free memory starts while GEM is there.
+GemMemoryEnd = $A100
+
+;; Where the screen is while the memory's size isn't known.
+TemporaryScreen = $10000
+
+;; The start of the ROM, whose first eight bytes the 68000 also sees at address 0 as it is reset: the long at 4 is where
+;; it starts, <Restart>. The first is no useful stack pointer, so <SetUpSystem> sets one. The rest is the header that
+;; <_sysbase> leads programs to.
+RomStart = $FC0000
+
+;; The header after its first instruction: the version, and where things are.
+Header = $FC0002
+
+;; Starts the machine, after power-on, after a reset, after a change of the monitor and after an exception that nothing
+;; handles. A cartridge can take over at once. Each routine gets its return address in A6, or <TestBank> in A5, as there
+;; is no stack yet.
+Restart = $FC0020
+
+;; Goes first to the program that has left its address in <resvector>, at an even address below 16 MB. It can come back
+;; to the address in A6.
+TryResetVector = $FC0050
+
+;; Sets the sound chip's ports, the picture's timing and the colors. Memory that a start has already sized keeps its
+;; size and is not tested.
+;; Out: d5 = the end of the memory, when it is known, d6 = the memory controller's configuration, when it is known
+SetUpHardware = $FC0074
+
+;; Finds the size of the two banks of memory. With the memory controller set for two banks of 2 MB, a smaller bank
+;; appears again and again in its 2 MB: a pattern at the bank's start shows again 512 bytes on in a bank of 128 KB, and
+;; 1 KB on in a bank of 512 KB. An STE's memory controller repeats a bank after its own size instead, so TOS
+;; looks 256 KB on and 512 KB on from 1.06 on. A second test then finds the end of the memory.
+;; Out: d5 = the end of the memory, d6 = the memory controller's configuration
+SizeMemory = $FC00E0
+
+;; Finds the end of the memory, in steps of 128 KB: a pattern is written below each end and read back, until it differs
+;; or a bus error comes.
+;; In: d0 = the pattern's first word, d6 = the memory controller's configuration, a5 = 0, needed from TOS 1.06 on
+;; Out: d5 = the end of the memory
+FindMemoryEnd = $FC014A
+
+;; Sets the system's variables and the exceptions' vectors, and starts the ports, the disks, the screen and the VDI's
+;; lowest part. <StartPrograms> follows.
+SetUpSystem = $FC01C2
+
+;; Starts GEMDOS, and then the programs: the start disk's own, those of its AUTO folder, and the first program.
+StartPrograms = $FC03C0
+
+;; The environment of the first program: `PATH=`, an entry whose mark is replaced by a drive's letter, and the end.
+StartPath = $FC046A
+
+;; The program that runs in the desktop's place with <_cmdload>.
+CommandName = $FC0476
+
+;; The desktop's name, which nothing uses.
+DesktopName = $FC0482
+
+;; An empty text, for a name, a command line or an environment.
+EmptyText = $FC0489
+
+;; Starts the program in the start disk's boot sector, if it has one. <hdv_boot>'s routine reads the sector.
+StartFromDisk = $FC048C
+
+;; Does nothing: the shared `rts` of the start's waits.
+Nothing = $FC04A6
+
+;; Looks for a hard disk's first sector, on each of the eight devices of its port, and runs its program if the sector's
+;; words add up to <BOOT_CHECKSUM>. The disk's driver comes in this way.
+;; Out: d7 = 0, if the programs keep D7, which has the device
+StartFromHardDisk = $FC04A8
+
+;; Reads the first sector of a device on the hard disk's port into <_dskbufp>'s buffer. From TOS 1.04 on a bad status
+;; gets a second try, but no answer doesn't.
+;; In: d7 = the device, in the high three bits of the byte, a4 = 0, needed from TOS 1.04 on
+;; Out: d0 = 0, or something else after an error; zero = set after none
+ReadHardDiskSector = $FC04D6
+
+;; The command's next four bytes, in the high words, each with the DMA chip's mode for what follows: sector 0, and one
+;; sector.
+HardDiskCommand = $FC0566
+
+;; Sends a byte of a command to the hard disk's port, and waits a moment for the answer.
+;; In: d0 = the byte in the high word, and the DMA chip's next mode in the low one, a4 = 0, needed from TOS 1.04 on, a5
+;;   = <DmaData>'s address; from TOS 1.06 on, d1 = how long to wait, in <_hz_200>'s ticks
+;; Out: zero = set when the device has answered
+SendHardDiskByte = $FC0576
+
+;; Waits for the hard disk's answer.
+;; In: d1 = how long, in <_hz_200>'s ticks, a4 = 0, needed from TOS 1.04 on
+;; Out: zero = set when the device has answered
+WaitForHardDisk = $FC057A
+
+;; Runs the applications of the cartridge that want to be called at this point. The registers are kept.
+;; In: d0 = the bit of <Application::INITIALIZE> for this point
+;; Keeps: d0-d7, a2-a6
+RunCartridges = $FC0596
+
+;; Only returns: the routine of the calls and devices that don't exist, and at first that of <etv_timer>, <etv_term> and
+;; <swv_vec>.
+DoNothing = $FC05C0
+
+;; Looks for the pattern of <SizeMemory> in a bank.
+;; In: a0 = where the pattern is to be, as a distance from the bank's start, d1 = the bank's address, a5 = the return
+;;   address
+;; Out: zero = set when the pattern is there
+TestBank = $FC05C2
+
+;; Tests whether the memory's size is known from an earlier start.
+;; In: a6 = the return address
+;; Out: zero = set when it is
+TestMemoryMarks = $FC05D8
+
+;; Four longs of 0, which clear the memory at the start.
+ClearedLongs = $FC05EE
+
+;; The colors at the start: white, red, green, yellow, blue, magenta, cyan, light gray, dark gray, six paler colors, and
+;; black. The first 16 words of <Palette>. An STE's digits are 0 to $F, with bit 0 of the level in bit 3.
+StartColors = $FC05FE
+
+;; The horizontal blanking's interrupt, which nothing uses: it raises the interrupted program's level, so that it
+;; doesn't come again.
+LineInterrupt = $FC061E
+
+;; The vertical blanking's interrupt: restarts the system if the monitor was changed, has the VDI draw the cursor and
+;; the mouse's pointer, changes the colors and the screen for `Setpalette` and `Setscreen`, looks after the floppy
+;; drives, runs the queue at <_vblqueue>, and prints the screen after Alt and Help.
+BlankInterrupt = $FC0634
+
+;; Returns from an exception, and does nothing.
+Ignore = $FC0724
+
+;; The XBIOS call `Vsync`: waits for the next vertical blanking.
+WaitForBlank = $FC0726
+
+;; Goes to <etv_critic>'s routine after a disk's error, with the error's code and the drive on the stack.
+;; In: a7 = the stack, which after the return address has the code, a word, and the drive, a word
+;; Out: d0 = <RETRY>, or an error's code
+CallCritic = $FC073E
+
+;; <etv_critic>'s routine until the AES has its own: the error stands.
+;; Out: d0 = -1
+CriticAnswer = $FC0744
+
+;; The XBIOS's calls, `trap #14`.
+;; In: a7 = the trap's frame, after the call's number and arguments, which are on the caller's own stack
+;; Out: d0 = the call's answer
+XbiosTrap = $FC0748
+
+;; The BIOS's calls, `trap #13`.
+;; In: a7 = the trap's frame, after the call's number and arguments, which are on the caller's own stack
+;; Out: d0 = the call's answer
+BiosTrap = $FC074E
+
+;; Runs a call, with the caller's registers and return address saved where <savptr> says, not on the stack, so that a
+;; call's routine can itself make calls. The routine gets 0 in A5.
+;; In: a0 = the calls' table: their number, a word, and then their routines' addresses, or a vector's with
+;;   <THROUGH_VECTOR>
+RunCall = $FC0752
+
+;; The BIOS's calls, by their numbers. The disks' three go through vectors.
+BiosCalls = $FC079C
+
+;; The XBIOS's calls, by their numbers. There is a call for the numbers 0 and 2 to 39, from TOS 1.02 on for 64, and from
+;; TOS 1.04 on for 41.
+XbiosCalls = $FC07CE
+
+;; The XBIOS call `Supexec`: runs a program's routine, in supervisor mode as every call.
+RunInSupervisorMode = $FC0870
+
+;; The BIOS call `Bconstat`: whether a character device has something to read.
+ConsoleStatus = $FC0876
+
+;; The BIOS call `Bconin`: reads a character from a device, and waits for it.
+ConsoleInput = $FC087C
+
+;; The BIOS call `Bcostat`: whether a character device can take a character.
+ConsoleOutputStatus = $FC0882
+
+;; The BIOS call `Bconout`: writes a character to a device.
+ConsoleOutput = $FC0888
+
+;; The routines of the BIOS call `Bconstat`, by device: the printer, the serial port, the console, MIDI, the keyboard
+;; and the screen without control characters.
+StatusRoutines = $FC0898
+
+;; The routines of the BIOS call `Bconin`, by device.
+InputRoutines = $FC08B0
+
+;; The routines of the BIOS call `Bcostat`, by device. MIDI's and the keyboard's are the wrong way round.
+OutputStatusRoutines = $FC08C8
+
+;; The routines of the BIOS call `Bconout`, by device.
+OutputRoutines = $FC08E0
+
+;; The BIOS call `Drvmap`: which drives there are.
+;; Out: d0 = <_drvbits>
+GetDrives = $FC08F8
+
+;; The BIOS call `Kbshift`: the shift keys that are down, which it can also set.
+;; Out: d0 = the keys that were down
+GetShiftKeys = $FC08FE
+
+;; The BIOS call `Getmpb`: describes the memory for programs to GEMDOS, as one free block.
+GetMemory = $FC0910
+
+;; The BIOS call `Setexc`: reads an exception's vector, and changes it unless the new one is negative.
+;; Out: d0 = the vector that was there
+SetException = $FC093C
+
+;; The BIOS call `Tickcal`.
+;; Out: d0 = the milliseconds between two calls of the system timer
+GetTick = $FC0954
+
+;; The XBIOS call `Physbase`.
+;; Out: d0 = the address of the screen that is shown
+GetShownScreen = $FC095C
+
+;; The XBIOS call `Logbase`.
+;; Out: d0 = the address of the screen that is drawn on
+GetScreen = $FC0970
+
+;; The XBIOS call `Getrez`.
+;; Out: d0 = the resolution, as <Resolution>'s
+GetResolution = $FC0976
+
+;; The XBIOS call `Setscreen`: changes the screen that is drawn on, the screen that is shown, and the resolution, each
+;; unless it is negative. A change of the resolution clears the screen. Up to TOS 1.04, the screen that is shown starts
+;; at a multiple of 256, whatever the address says.
+SetScreen = $FC0982
+
+;; The XBIOS call `Setpalette`: has the next vertical blanking set all 16 colors.
+SetPalette = $FC09D0
+
+;; The XBIOS call `Setcolor`: reads a color, and changes it unless the new one is negative.
+;; Out: d0 = the color that was there
+SetColor = $FC09D8
+
+;; The XBIOS call `Puntaes`: does away with an AES in RAM, and restarts the system without it. An AES in ROM stays, and
+;; the call returns.
+DiscardAes = $FC09FE
+
+;; Where every exception without a routine leads: keeps the processor's state where a debugger can find it, draws as
+;; many bombs as the exception's number, and ends the program. A fault from TOS 1.04 on: A5 is always kept as 0.
+ReportCrash = $FC0A1A
+
+SaveCrash = $FC0A1E
+
+;; Draws a row of bombs in the middle of the screen that is shown.
+;; In: d1 = their number, less 1, a5 = 0, needed from TOS 1.04 on
+DrawBombs = $FC0A70
+
+;; Where the bombs start on the screen, by the resolution.
+BombPlaces = $FC0ABE
+
+;; The planes, less 1, by the resolution.
+BombPlanes = $FC0AC6
+
+;; The bytes of a line of the screen, by the resolution.
+BombLineBytes = $FC0ACE
+
+;; Copies a sector a byte at a time, as one of its addresses can be odd.
+CopySector = $FC0AD6
+
+;; Goes to <hdv_init>'s routine, which looks for the floppy drives.
+InitializeDrives = $FC0AF8
+
+;; The programs of the AUTO folder: the path, and in it the name alone.
+AutoProgramsName = $FC0B00
+
+AutoProgramNames = $FC0B06
+
+;; Runs the programs in the start disk's AUTO folder, in the order of its directory. A first program is made without a
+;; file, whose code is <RunAutoPrograms>, as GEMDOS runs programs only for a program.
+RunAutoFolder = $FC0B14
+
+;; The first program, which runs the AUTO folder's programs one after the other.
+RunAutoPrograms = $FC0B78
+
+;; The XBIOS call `Scrdmp`: goes to <scr_dump>'s routine to print the screen.
+PrintScreen = $FC0C1A
+
+;; <scr_dump>'s routine: has <PrintPicture> print the whole screen, as the printer's settings say.
+DumpScreen = $FC0C2C
+
+;; The screen's columns, and then its lines, by the resolution.
+PictureSizes = $FC0CB0
+
+;; The printers, by the low three bits of `Setprt`'s settings.
+PrinterKinds = $FC0CBC
+
+;; The bomb that <DrawBombs> draws.
+Bomb = $FC0CC4
+
+;; Waits until the picture's last line has gone by, so that its timing can change without harm.
+;; In: a6 = the return address
+WaitForLine = $FC0CE4
+
+;; Looks through the memory for programs that stay after a reset, at each 512 bytes from <phystop> down to
+;; <ResidentsEnd>, and runs them: each has <RESIDENT_VALID> and its own address first, and words that add up to
+;; <RESIDENT_CHECKSUM>.
+RunResidentPrograms = $FC0D20
+
+;; <hdv_init>'s routine: counts the drives that are there, and adds both A and B to <_drvbits> if there is one.
+FindDrives = $FC0D60
+
+;; The XBIOS call 11, which has no debugger to talk to.
+;; Out: d0 = 0
+GetDebugMessage = $FC0DDC
+
+;; <hdv_bpb>'s routine, for the BIOS call `Getbpb`: reads a disk's boot sector and works out the disk's parameters. The
+;; disk then counts as unchanged, or as maybe changed when it is write protected.
+;; Out: d0 = the address of the drive's `Bpb`, or 0 after an error or for a disk that has none
+GetDiskParameters = $FC0DE6
+
+;; <hdv_mediach>'s routine, for the BIOS call `Mediach`: whether a disk may have been changed since it was last looked
+;; at. A drive that was used a moment ago can't have another disk yet.
+;; Out: d0 = 0, <MAYBE_CHANGED> or <SURELY_CHANGED>, or an error's code. 0 and <MAYBE_CHANGED> are only words: the high
+;;   word is what the time since the drive's last use left there
+CheckMediaChange = $FC0F96
+
+;; Finds out for certain whether a disk that may have been changed was: by the serial number in its boot sector.
+;; Out: d0 = 0, <SURELY_CHANGED> or an error's code
+CheckDisk = $FC1000
+
+;; <hdv_rw>'s routine, for the BIOS call `Rwabs`: reads or writes sectors by their numbers. A buffer at address 0 only
+;; marks the disk's state.
+;; Out: d0 = 0, or an error's code
+TransferDisk = $FC10D2
+
+;; Reads or writes sectors by their numbers: as many as are left on one side of a track at once, or one at a time
+;; through <DiskBuffer> when the buffer's address is odd, as the DMA chip only has even ones.
+;; Out: d0 = 0, or an error's code
+TransferSectors = $FC115C
+
+;; The XBIOS call `Random`: a random number of 24 bits. The first comes from the time since the start.
+;; Out: d0 = the number
+GetRandomNumber = $FC132C
+
+;; <hdv_boot>'s routine: reads the first sector of the disk in drive A, or up to TOS 1.02 in the drive <_bootdev>, if
+;; that is A or B, and finds out whether it can be started.
+;; Out: d0 = 0 for a sector that can be, <BOOT_NO_DRIVE>, <BOOT_NOT_READY>, <BOOT_UNREADABLE> or <BOOT_NOT_A_PROGRAM>
+LoadBootSector = $FC137C
+
+;; The XBIOS call `Protobt`: makes a boot sector in the caller's buffer, or changes parts of the one that is there.
+MakeBootSector = $FC1414
+
+;; Adds up words.
+;; Out: d0 = the sum
+SumWords = $FC1500
+
+;; Reads a word that has its low byte first, as a boot sector's parameters have.
+;; Out: d0 = the word
+ReadIntelWord = $FC1530
+
+;; Finds out whether there is a drive, by moving its head to track 0.
+;; In: a7 = the stack, which after the return address has `FloppyFrame`'s arguments, of which only the drive matters
+;; Out: d0 = 0, or the error's code
+ResetDrive = $FC1556
+
+;; The XBIOS call `Floprd`, which reads sectors of one track.
+;; In: a7 = the stack, which after the return address has `FloppyFrame`'s arguments
+;; Out: d0 = 0, or the error's code
+ReadFloppy = $FC159E
+
+;; Makes an error's code of the floppy controller's status. A fault of TOS 1.00: the test for a check error is the wrong
+;; way round, so <ERROR_CHECK> stands for the other errors, and a check error gives <UsualError>.
+;; In: d0 = the status
+;; Out: FloppyError = the code
+;; Out: d1 = the code
+SetFloppyError = $FC165A
+
+;; The XBIOS call `Flopwr`, which writes sectors of one track.
+;; In: a7 = the stack, which after the return address has `FloppyFrame`'s arguments
+;; Out: d0 = 0, or the error's code
+WriteFloppy = $FC167C
+
+;; The XBIOS call `Flopfmt`, which formats a track and reads its sectors back. A fault: with a wrong magic number it
+;; ends the call without having begun it. The DMA chip's modes go to where the caller's A6 points, and the caller gets
+;; the error of the call before, and the registers that <FloppyRegisters> still has from it.
+;; In: a7 = the stack, which after the return address has `FloppyFrame`'s arguments
+;; Out: d0 = 0, or the error's code. With 0 or <ERROR_BAD_SECTORS>, <FloppyFrame::BUFFER>'s words are the numbers of the
+;;   bad sectors, and a 0.
+FormatFloppy = $FC1734
+
+;; Makes a track's bytes in the buffer, with everything between the sectors, and has the floppy controller write them.
+;; Out: zero = set after no error
+WriteTrack = $FC17A4
+
+;; Writes a byte several times.
+;; In: d0 = the byte, d1 = how many, less 1, a2 = where
+;; Out: a2 = the address after the last
+FillBytes = $FC18C6
+
+;; The XBIOS call `Flopver`, which reads sectors and lists the bad ones.
+;; In: a7 = the stack, which after the return address has `FloppyFrame`'s arguments
+;; Out: d0 = 0, also with bad sectors, whose numbers and a 0 are then <FloppyFrame::BUFFER>'s words; or the error's code
+;;   if the track wasn't found
+VerifyFloppy = $FC18CE
+
+;; Reads the call's sectors into the memory after the list of the bad ones.
+ReadBack = $FC18EA
+
+;; Watches the floppy drives while nothing is read, at each vertical blanking: it looks at the write protection of a
+;; drive every eighth time, and deselects the drives once the motor has stopped.
+WatchDrives = $FC19B0
+
+;; Begins a call of the floppy driver: keeps the registers, takes the arguments, and moves the head to track 0 if the
+;; drive's track isn't known.
+;; In: d0 = the code for an error that nothing better is known of, a7 = the stack, which after two return addresses has
+;;   `FloppyFrame`'s arguments
+;; Out: a1 = the address of the drive's `DriveState`, a5 = 0, a6 = <DmaMode>'s address
+StartFloppy = $FC1A34
+
+;; Ends a call of the floppy driver that failed.
+;; Out: d0 = the error's code
+EndWithError = $FC1ACC
+
+;; Ends a call of the floppy driver that went well. A last move to the track that the head is on already has the motor
+;; stop after a while.
+;; Out: d0 = 0
+EndFloppy = $FC1ADA
+
+;; Moves the head to the call's track, without looking whether it is the right one.
+;; Out: zero = clear if the drive doesn't answer
+SeekWithoutCheck = $FC1B28
+
+;; Moves the head, without looking whether it is the right track.
+;; In: d7 = the track
+;; Out: zero = clear if the drive doesn't answer
+SeekTrack = $FC1B2E
+
+;; Moves the head to the call's track by way of track 0 and <RESEEK_TRACK>, for when the head isn't where it should be.
+;; Out: zero = clear if it failed
+ReseekTrack = $FC1B46
+
+;; Moves the head to the call's track, and sees by a sector's header that it is there.
+;; Out: zero = clear if it failed
+GoToTrack = $FC1B7A
+
+;; Moves the head to track 0.
+;; Out: zero = clear if it failed
+GoToTrack0 = $FC1BA0
+
+;; Runs a command that moves the head, at the drive's step rate, and waits for its end.
+;; In: d6 = the command, a1 = the drive's `DriveState`
+;; Out: d7 = the floppy controller's status, d6 = 0, or 1 if the drive didn't answer, zero = set if it did
+RunFdcCommand = $FC1BB6
+
+;; Stops the floppy controller's command.
+;; Out: d7 = the status
+StopFdc = $FC1BFA
+
+;; Selects the call's drive and side, and gives the floppy controller the head's track and the call's sector, and the
+;; DMA chip the address.
+SelectDrive = $FC1C14
+
+;; Gives the floppy controller the call's sector, and the DMA chip the address.
+SetSectorAndAddress = $FC1C3C
+
+;; Sets port A's <DRIVE_LINES>, and leaves its other lines as they are.
+;; In: d0 = the lines
+;; Out: d2 = port A's value before
+SetDriveLines = $FC1C60
+
+;; Writes a command to the floppy controller.
+;; In: d6 = the command
+WriteCommand = $FC1C86
+
+;; Writes to the floppy controller's or the DMA chip's register that <DmaMode> has selected.
+;; In: d7 = the value
+WriteFdc = $FC1C90
+
+;; Reads the register that <DmaMode> has selected.
+;; Out: d7 = the value
+ReadFdc = $FC1C9A
+
+;; Reads the register that <DmaMode> has selected, the status in every place that calls this.
+;; Out: d0 = the value
+ReadStatus = $FC1CA4
+
+;; Waits a moment, as the floppy controller needs between two uses.
+;; Keeps: d7
+WaitForFdc = $FC1CAC
+
+;; Has the only drive stand for both: when a call is for the drive that it doesn't stand for now, <etv_critic>'s routine
+;; gets <ERROR_OTHER_DISK>, to ask for the other disk. The call's drive then becomes A.
+;; In: a7 = the stack, which after two return addresses has `FloppyFrame`'s arguments
+ChooseDisk = $FC1CBE
+
+;; Notes for the call's drive whether its disk may have been changed.
+;; In: d0 = 0, <MAYBE_CHANGED> or <SURELY_CHANGED>, a5 = 0
+MarkDisk = $FC1CF6
+
+;; <TimeRoutine>'s routine: takes the keyboard's report of its clock, and makes GEMDOS's date and time of it. The year
+;; is counted from 80, so that 00 becomes 2028.
+TakeTime = $FC1D12
+
+;; Asks the keyboard for its clock, and waits for the answer: for a second, or up to TOS 1.02 for ever.
+;; Out: d0 = the date and the time, or from TOS 1.04 on 0 when there was no answer
+GetKeyboardTime = $FC1D5C
+
+;; Sets the keyboard's clock. A fault: from 2000 to 2059 the year's first digit is over 9, and the keyboard keeps the
+;; year that it had.
+SetKeyboardTime = $FC1D76
+
+;; Puts a number's two digits before the last ones.
+;; In: d0 = the number, a0 = the address after its place
+;; Out: a0 = the place
+PutDigits = $FC1DE4
+
+;; Makes a number of two digits.
+;; In: a0 = their address
+;; Out: d0 = the number, a0 = the next address
+TakeDigits = $FC1DFC
+
+;; Whether the MIDI port can take a byte. The BIOS's table has this routine as the keyboard's, and the keyboard's as the
+;; MIDI port's.
+;; Out: d0 = -1 when it can, or 0
+MidiOutputStatus = $FC1E14
+
+;; `Bconout` for the MIDI port.
+MidiOutput = $FC1E26
+
+;; Sends a byte to the MIDI port, once it can take one.
+;; In: d1 = the byte, a5 = 0
+SendMidiByte = $FC1E2A
+
+;; The XBIOS call `Midiws`: sends bytes to the MIDI port.
+WriteMidi = $FC1E40
+
+;; `Bconstat` for the MIDI port.
+;; Out: d0 = -1 when a byte is there, or 0
+MidiStatus = $FC1E54
+
+;; `Bconin` for the MIDI port: waits for a byte.
+;; Out: d0 = the byte in the low eight bits, with all others set
+MidiInput = $FC1E70
+
+;; `Bconout` for the printer: sends a byte, and waits up to 30 s for the printer to take it. A printer that didn't
+;; answer isn't asked again until five seconds have passed without a try. The bytes for a printer on the serial port are
+;; meant to go there, but the bit is looked for in the high byte of <PrinterSettings>, where `Setprt`'s bit 12 is, and
+;; not its bit 4.
+;; Out: d0 = -1, or 0 when the printer didn't answer; nothing certain when the byte went to the serial port
+PrinterOutput = $FC1EA0
+
+;; Takes the printer's strobe line high, which is its rest.
+RaiseStrobe = $FC1F08
+
+;; Takes the printer's strobe line low.
+LowerStrobe = $FC1F0E
+
+;; `Bconin` for the printer: reads a byte from its port, for something that can send there.
+;; Out: d0 = the byte
+PrinterInput = $FC1F14
+
+;; `Bcostat` for the printer: whether it isn't busy.
+;; Out: d0 = -1 when it can take a byte, or 0
+PrinterStatus = $FC1F34
+
+;; `Bconstat` for the serial port.
+;; Out: d0 = -1 when a byte is in the queue, or 0
+;; Uses: a0, a2, a3
+SerialStatus = $FC1F48
+
+;; `Bconin` for the serial port: waits for a byte.
+;; Out: d0 = the byte
+;; Uses: d1-d3, a0-a3
+SerialInput = $FC1F5E
+
+;; `Bcostat` for the serial port.
+;; Out: d0 = -1 when the queue has room, or 0
+;; Uses: d2, a0
+SerialOutputStatus = $FC1F6E
+
+;; `Bconout` for the serial port: sends a byte, or puts it in the queue, waiting for room.
+;; Uses: d1, d2, a0, a1
+SerialOutput = $FC1F86
+
+;; Whether the keyboard can take a byte.
+;; Out: d0 = -1 when it can, or 0
+KeyboardOutputStatus = $FC1F92
+
+;; `Bconout` for the keyboard: sends a byte to its processor.
+KeyboardOutput = $FC1FA4
+
+;; Sends a byte to the keyboard's processor, once the line can take one, and from TOS 1.02 on after a pause that gives
+;; the processor time.
+;; In: d1 = the byte
+;; Uses: d2, a1
+SendKeyboardByte = $FC1FA8
+
+;; The XBIOS call `Ikbdws`: sends bytes to the keyboard's processor.
+WriteKeyboard = $FC1FBE
+
+;; Sends bytes to the keyboard's processor.
+;; In: d3 = their number, less 1, a2 = their address
+SendKeyboardBytes = $FC1FC8
+
+;; `Bconstat` for the console: whether a key waits.
+;; Out: d0 = -1 when one does, or 0
+ConsoleInputStatus = $FC1FD2
+
+;; `Bconin` for the console: waits for a key.
+;; Out: d0 = the key: its character in the low byte, its number in the high word's low byte, and with bit 3 of <conterm>
+;;   the shift keys in the high byte
+GetKey = $FC1FE8
+
+;; `Bcostat` for the screen, which can always take a character.
+;; Out: d0 = -1
+AlwaysReady = $FC2018
+
+;; Plays the bell's sound, unless <conterm> says no.
+RingBell = $FC201C
+
+;; The characters of the keys, by the keys' numbers, for the American keyboard or the British one, which has
+;; one key more, number $60. 0 stands for none.
+PlainKeys = $FC2034
+
+;; The characters with a shift key.
+ShiftedKeys = $FC20B4
+
+;; The characters with Caps Lock.
+CapsLockKeys = $FC2134
+
+;; Starts the MFP with its timers, the serial port, the keyboard's and the MIDI port's lines, and all that belongs to
+;; them.
+SetUpPorts = $FC21B4
+
+;; The keyboard's reports that nothing wants end here.
+NoReport = $FC230A
+
+;; Copies bytes.
+;; In: a1 = where from, a0 = where to, d0 = how many, less 1
+;; Out: a0, a1 = the addresses after them
+CopyBytes = $FC230C
+
+;; What the keyboard is sent at the start: the reset and its argument, and then no reports of the mouse and none of the
+;; joysticks.
+KeyboardStartCommands = $FC2314
+
+;; What <KeyQueue> starts as.
+KeyboardStart = $FC2318
+
+;; What <Midi> starts as.
+MidiStart = $FC2326
+
+;; What <Serial> starts as. <XON> and <XOFF> are in use.
+SerialPortStart = $FC2334
+
+;; The serial port's interrupts, from <SEND_ERROR_INTERRUPT> on.
+SerialRoutines = $FC2356
+
+;; Stops one of the MFP's timers, and starts it anew. Its interrupt is off then.
+;; In: d0 = the timer, 0 for A to 3 for D, d1 = its control register's bits, d2 = its count
+;; Keeps: d0-d4, a0-a3
+SetTimer = $FC2366
+
+;; Clears a timer's bits in one of the MFP's registers.
+;; In: d0 = the timer, a0 = <Mfp>'s address, a2 = a table of the bits to keep, a3 = a table of registers
+;; Out: a3 = the register's address
+;; Uses: d3, a2
+ClearTimerBits = $FC23D8
+
+;; Finds a timer's register.
+;; In: d0 = the timer, a0 = <Mfp>'s address, a2 = a table of bits, a3 = a table of registers
+;; Out: a3 = the register's address, a2 = the address of the timer's bits
+;; Uses: d3
+FindTimerRegister = $FC23E0
+
+;; The registers that allow the timers' interrupts.
+TimerEnables = $FC23EE
+
+;; The registers that have the timers' waiting interrupts.
+TimerPendings = $FC23F2
+
+;; The registers that have the timers' interrupts in service.
+TimerServices = $FC23F6
+
+;; The registers that let the timers' interrupts through.
+TimerMasks = $FC23FA
+
+;; Every bit but the timer's, in those registers.
+TimerInterruptBits = $FC23FE
+
+;; The timers' control registers.
+TimerControls = $FC2402
+
+;; The bits of those that aren't the timer's.
+TimerControlBits = $FC2406
+
+;; The registers with the timers' counts.
+TimerCounts = $FC240A
+
+;; The XBIOS call `Mfpint`: sets the routine of one of the MFP's interrupts, and allows it.
+SetMfpInterrupt = $FC240E
+
+;; Sets the routine of one of the MFP's interrupts, and allows it.
+;; In: d0 = the interrupt, 0 to 15, a2 = the routine
+;; Keeps: d0-d2, a0-a2
+SetInterrupt = $FC241C
+
+;; The XBIOS call `Jdisint`: turns one of the MFP's interrupts off.
+DisableMfpInterrupt = $FC2438
+
+;; Turns one of the MFP's interrupts off.
+;; In: d0 = the interrupt, 0 to 15
+;; Keeps: d0, d1, a0, a1
+DisableInterrupt = $FC2442
+
+;; The XBIOS call `Jenabint`: allows one of the MFP's interrupts.
+EnableMfpInterrupt = $FC2472
+
+;; Allows one of the MFP's interrupts.
+;; In: d0 = the interrupt, 0 to 15
+;; Keeps: d0, d1, a0, a1
+EnableInterrupt = $FC247C
+
+;; Finds an interrupt's bit in one of the MFP's pairs of registers.
+;; In: d0 = the interrupt, a1 = the register of group A
+;; Out: d1 = the bit, a1 = the register
+FindInterruptBit = $FC249C
+
+;; The addresses that the routines of the serial port need.
+;; Out: a0 = <Serial>'s address; a1 = <Mfp>'s address
+FindSerialPort = $FC24B0
+
+;; How many bytes the serial port's input queue has.
+;; In: a0 = <Serial>'s address
+;; Out: d2 = the bytes, but by a fault the queue's size when it is empty
+;; Uses: d3
+CountInput = $FC24BE
+
+;; Has the line RTS say that the computer can take bytes, when the flow control is by RTS and CTS.
+;; In: a0 = <Serial>'s address
+;; Uses: d2
+AskForSerialBytes = $FC24D2
+
+;; Gives the serial sender a byte if it is idle and no other byte waits, and puts it in the output queue otherwise.
+;; While the other side asks to wait by <XOFF>, all bytes go to the queue.
+;; In: d1 = the byte
+;; Out: carry = set when the queue had no room for it; a0 = <Serial>'s address
+;; Uses: d2, a1
+PutSerialByte = $FC24E0
+
+;; Takes the next byte of the serial port's input queue. When the other side was asked to wait by <XOFF> and the queue
+;; has just become short enough, <XON> tells it to go on.
+;; Out: d0 = the byte, but what it was before when there is none; a0 = <Serial>'s address. The carry flag is set for an
+;;   empty queue, but with <XON> and <XOFF> it is lost at the end.
+;; Uses: d1, d2, d3, a1
+TakeSerialInput = $FC253C
+
+;; The interrupt of a byte that the serial port has received: puts it in the queue. The other side is asked to wait when
+;; the queue has just become too long, by <XOFF>; with RTS and CTS it must wait while this runs. A byte for which there
+;; is no room is lost. With RTS and CTS, RTS then stays off, as it does when the queue has just become too long, and by
+;; a fault taking bytes from the queue doesn't turn it on again, only <PutSerialByte> or another received byte.
+TakeSerialByte = $FC2596
+
+;; The interrupt of the serial sender that can take a byte: gives it the next one of the queue. With RTS and CTS,
+;; <TakeClearToSend> does it instead.
+ContinueSending = $FC2666
+
+;; The interrupt of the serial port's line CTS, by which the other side says that it can take bytes: gives the sender
+;; the next one of the queue.
+TakeClearToSend = $FC26B2
+
+;; The interrupt of a byte that came in wrong: keeps the status, and drops the byte.
+TakeReceiveError = $FC26FA
+
+;; The interrupt of an error of the serial sender: keeps the status.
+TakeSendError = $FC2718
+
+;; The XBIOS call `Iorec`: finds a device's queues.
+;; Out: d0 = the address of the `SerialBuffer`
+GetQueue = $FC2732
+
+;; The queues of the serial port, of the keyboard and of the MIDI port.
+Queues = $FC274E
+
+;; The XBIOS call `Rsconf`: sets the serial port's speed, its flow control and the MFP's registers, but for negative
+;; arguments; in TOS 1.04, only -1 is one for the flow control. From TOS 1.04 on, a speed of -2 only asks for the speed.
+;;
+;; For the flow control, both kinds at once make <XON> and <XOFF> alone, but not in TOS 1.00, which takes every value as
+;; it is. In TOS 1.04, RTS and CTS alone become none, a fault, so nothing can turn them on. From TOS 1.06 on they work,
+;; and negative values and those above 3 change nothing.
+;; Out: d0 = the MFP's registers before, from <MfpRegister::SERIAL_CONTROL> on, or from TOS 1.04 on the speed for -2
+SetSerialPort = $FC275A
+
+;; Timer D's control bits, by the speeds of `Rsconf`, which are meant to be 19200 to 50 bits a second. A fault: the last
+;; two have the timer count at a tenth of its clock and not a 16th, so that 75 and 50 are really 120 and 80.
+SpeedControls = $FC27E4
+
+;; Timer D's counts for them.
+SpeedCounts = $FC27F4
+
+;; Goes on by one place in the serial port's input queue.
+;; In: d1 = the place, a0 = <Serial>'s address
+;; Out: d1 = the next
+NextPlace = $FC2804
+
+;; Goes on by one place in the serial port's output queue.
+;; In: d2 = the place, a0 = <Serial>'s address
+;; Out: d2 = the next
+NextOutputPlace = $FC2810
+
+;; The interrupt that the keyboard's and the MIDI port's lines share: has both looked at until neither has anything.
+TakeInput = $FC281C
+
+;; <MidiSystem>'s routine: takes a byte from the MIDI port, if there is one.
+LookAtMidi = $FC284A
+
+;; <KeyboardSystem>'s routine: takes a byte from the keyboard, if there is one.
+LookAtKeyboard = $FC285A
+
+;; Takes a byte from a line, and goes to the line's error routine if one was lost.
+;; In: a0 = the line's queue, a1 = the address of its chip, a2 = its error routine, a5 = 0
+LookAtLine = $FC2868
+
+;; The routine for a lost byte that does nothing.
+NoErrorRoutine = $FC288E
+
+;; Takes a byte from the keyboard's or the MIDI port's line.
+;; In: a0 = the line's queue, a1 = the address of its chip, a5 = 0
+TakeLineByte = $FC2890
+
+;; The kinds of the reports, from <STATUS_REPORT> on.
+ReportKinds = $FC28F0
+
+;; Their lengths, without the first byte.
+ReportLengths = $FC28FA
+
+;; Puts a byte in the report that it belongs to, and goes to the report's routine after the last. A fault: the entry in
+;; <Reports> of the report of both joysticks ends a byte too soon, so that its two bytes go to the places of the first
+;; byte and joystick 0.
+;; In: d0 = the byte, a5 = 0
+TakeReportByte = $FC2904
+
+;; The kinds of reports, from 1 on, each as `ReportBytes` describes: the report, its end, and the address that has its
+;; routine.
+Reports = $FC2954
+
+;; Takes the byte of a report of one joystick, which goes to that joystick's place.
+;; In: d0 = the byte, a5 = 0
+TakeJoystickByte = $FC2990
+
+;; Takes a key's number from the keyboard: 1 to $72 as a key goes down, and with bit 7 set as it goes up.
+;; In: d0 = the number, a0 = <KeyQueue>'s address, a5 = 0
+TakeKey = $FC29AA
+
+;; Clicks, and makes a character of a key, or a mouse movement. The timer comes here too, to repeat a key.
+;; In: d0 = the key's number, a0 = <KeyQueue>'s address, a5 = 0
+MakeKey = $FC2A90
+
+;; Only returns: the end of <MakeKey>, and of keys that put nothing in the queue.
+KeyDone = $FC2C80
+
+;; Goes to <MidiRoutine>'s routine with a byte from the MIDI port.
+;; In: d0 = the byte, a0 = <Midi>'s address, a5 = 0
+PassMidiByte = $FC2C82
+
+;; <MidiRoutine>'s routine: puts the byte in the MIDI port's queue. A byte that finds no room is lost.
+;; In: d0 = the byte, a0 = <Midi>'s address
+TakeMidiByte = $FC2C88
+
+;; Makes a mouse's button of Home or Insert with Alt.
+;; In: d1 = the key's number, a5 = 0, with a0's value on the stack
+PressButton = $FC2CAA
+
+;; Reports a movement of the mouse that comes from the keys.
+;; In: d1 = the movement across, d2 = the movement down, a5 = 0, with a0's value on the stack
+MoveMouse = $FC2CC8
+
+;; The keys that are the mouse's buttons with Alt.
+ButtonKeys = $FC2CEE
+
+;; The XBIOS call `Giaccess`: reads or writes one of the sound chip's registers.
+;; Out: d0 = the register's value
+AccessSound = $FC2CF2
+
+;; Reads or writes one of the sound chip's registers.
+;; In: d1 = the register, with <SOUND_WRITES> to write it, d0 = the value to write
+;; Out: d0 = the register's value
+;; Keeps: d1, d2, a0
+AccessSoundChip = $FC2CFA
+
+;; Sets the serial port's line <RTS> to say that no more bytes are to come.
+LowerRequest = $FC2D26
+
+;; Sets the serial port's line <RTS> to say that bytes can come.
+RaiseRequest = $FC2D2A
+
+;; Sets the serial port's line <DTR> to say that the computer is there.
+RaiseTerminalReady = $FC2D32
+
+;; The XBIOS call `Ongibit`: sets bits of port A.
+SetPortBits = $FC2D36
+
+;; Sets bits of port A.
+;; In: d2 = the bits
+;; Keeps: d0-d2
+SetPortA = $FC2D3C
+
+;; The XBIOS call `Offgibit`: clears bits of port A.
+ClearPortBits = $FC2D5C
+
+;; Clears bits of port A.
+;; In: d2 = the bits to keep
+;; Keeps: d0-d2
+ClearPortA = $FC2D62
+
+;; The XBIOS call `Initmous`: sets how the keyboard reports the mouse, and the routine for its reports.
+;; Out: d0 = -1, or 0 for a mode that doesn't exist
+SetMouse = $FC2D82
+
+;; Puts what all modes have in the keyboard's commands: two numbers for the movement, where the top is, and what the
+;; buttons do.
+;; In: a3 = the `MouseSettings`, a2 = the place
+;; Out: a2 = the next place
+PutMouseSettings = $FC2E32
+
+;; The XBIOS call `Xbtimer`: sets one of the MFP's timers, and the routine of its interrupt unless that is negative.
+SetMfpTimer = $FC2E4C
+
+;; The timers' interrupts.
+TimerInterrupts = $FC2E84
+
+;; The XBIOS call `Keytbl`: sets the keys' tables, each unless it is negative.
+;; Out: d0 = <Keys>'s address
+SetKeyTables = $FC2E88
+
+;; The XBIOS call `Bioskeys`: goes back to the ROM's tables.
+ResetKeyTables = $FC2EB4
+
+;; The XBIOS call `Dosound`: has the system timer play a sound list, unless the address is negative.
+;; Out: d0 = the address of what was playing, or 0
+PlaySound = $FC2ECE
+
+;; The XBIOS call `Setprt`: sets the printer's settings, unless the new ones are negative.
+;; Out: d0 = the settings before
+SetPrinter = $FC2EE2
+
+;; The XBIOS call `Kbrate`: sets how the keys repeat: the delay, and then the rate. A negative delay leaves both, and a
+;; negative rate only the rate.
+;; Out: d0 = <RepeatDelay> in the high byte, and <RepeatRate> in the low one, as they were
+SetKeyRepeat = $FC2EF4
+
+;; The XBIOS call `Kbdvbase`: finds the addresses of the keyboard's and the MIDI port's routines.
+;; Out: d0 = <MidiRoutine>'s address, the first of nine
+GetKeyboardRoutines = $FC2F16
+
+;; Timer C's interrupt, 200 times a second: counts, and at every fourth time goes on with the sound list and the keys'
+;; repeat, and calls <etv_timer>'s routine.
+SystemTimer = $FC2F1E
+
+;; Goes on with the sound list. The commands are a register's number and its value, or one of <SOUND_SET>, <SOUND_SWEEP>
+;; and <SOUND_WAIT>.
+;; In: a5 = 0
+;; Keeps: d0, d1, a0
+GoOnWithSound = $FC2F84
+
+;; The sound of the bell, as `Dosound` takes it.
+BellSound = $FC301C
+
+;; The click of a key.
+KeySound = $FC303A
+
+;; The XBIOS call `Prtblk`: prints a picture, or with <PrintJob::LINES> 0 a text of <PrintJob::COLUMNS> characters.
+;; Setting <_prt_cnt> to another value than 1 ends it, as Alt and Help do.
+;; Out: d0 = 0, or -1 when something in the call makes no sense or the printer doesn't answer
+PrintPicture = $FC3054
+
+;; Sends a byte to the printer or to the serial port, as <ToPrinterPort> says.
+;; Out: d0 = 0, or -1 when the printer didn't answer
+SendToPrinter = $FC3FFE
+
+;; Sends a text to the printer, up to <PRINTER_TEXT_END>.
+;; Out: d0 = 0, or -1 when the printer didn't answer
+SendText = $FC404A
+
+;; Asks <prv_lsto>'s routine whether the printer is ready, for <PrintPicture>.
+;; Out: d0 = -1 when it is, or 0
+GetPrinterStatus = $FC4078
+
+;; Gives a byte to <prv_lst>'s routine for the printer, for <PrintPicture>. The byte is on the stack twice: for that
+;; routine, and for the one that a program may have put before it.
+;; Out: d0 = 0 when the printer didn't answer
+PrintCharacter = $FC408A
+
+;; Asks <prv_auxo>'s routine whether the serial port can take a byte, for <PrintPicture>.
+;; Out: d0 = -1 when it can, or 0
+GetSerialStatus = $FC40A6
+
+;; Gives a byte to <prv_aux>'s routine for the serial port, for <PrintPicture>.
+SendCharacter = $FC40B8
+
+;; The VDI's function 5: the text screen, by the number in <ControlArray::SUBFUNCTION>. The functions 0 to 19 are in
+;; <EscapeRoutines>, $65 is the screen's offset, $66 is <SetTextFontOf>, and all others do nothing.
+Escape = $FC40D4
+
+;; The routines of the escape functions 0 to 19, as distances from <NoEscape>.
+EscapeRoutines = $FC40F2
+
+;; The escape functions from 20 on: $65 sets the text screen's first line, $66 its font.
+;; In: d0 = the function's number
+EscapeByNumber = $FC411A
+
+;; The BIOS's device 5: writes a character to the screen. A control character is drawn like any other.
+;; In: a7 = the stack, with the return address, the device's number and the character, words
+WriteScreenRaw = $FC4146
+
+;; The BIOS's device 2: writes a character to the screen, and acts on control characters and escape sequences.
+;; In: a7 = the stack, with the return address, the device's number and the character, words
+WriteScreenCharacter = $FC4152
+
+;; Writes a character to the screen, and acts on control characters and escape sequences: what a character does depends
+;; on the routine in <ConsoleState>.
+;; In: d1 = the character, whose high byte doesn't count
+WriteWithSequences = $FC4156
+
+;; <ConsoleState> between two sequences: a character from the blank on is drawn, a control character acts.
+;; In: d1 = the character
+TakeAnyCharacter = $FC4162
+
+;; The routines of the control characters 7 to 13, as distances from <RingScreenBell>.
+ControlRoutines = $FC4194
+
+NoLetter = $FC41A2
+
+;; Sounds the bell: Control-G.
+RingScreenBell = $FC41A4
+
+;; Moves the cursor to the next column that divides by 8. In the last eight columns that is the last one.
+GoToTab = $FC41A8
+
+;; <ConsoleState> after ESC: the letter says what to do. The sequences are over with it but for ESC Y, b and c. Letters
+;; without a meaning do nothing.
+;; In: d1 = the letter
+TakeEscape = $FC41BE
+
+;; <ConsoleState> after ESC Y: the row and a blank's code.
+;; In: d1 = the character
+TakeRow = $FC41E6
+
+;; <ConsoleState> after ESC Y and the row: the column and a blank's code.
+;; In: d1 = the character
+TakeColumn = $FC41FC
+
+;; ESC and what comes after `M`: the small letters `b` to `w`.
+;; In: d1 = the letter, counted from `A`
+TakeSmallLetter = $FC4216
+
+;; ESC and a letter from `A` to `M`.
+;; In: d1 = the letter, counted from `A`
+ActOnLetter = $FC4224
+
+;; ESC and a letter from `b` to `w`.
+;; In: d1 = the letter, counted from `b`
+ActOnSmallLetter = $FC4232
+
+;; ESC b: the next character has the color.
+AskTextColor = $FC4240
+
+;; <ConsoleState> after ESC b: the color of the characters from here on, and a blank's code.
+;; In: d1 = the character
+TakeTextColor = $FC424C
+
+;; ESC c: the next character has the background's color.
+AskBackColor = $FC4260
+
+;; <ConsoleState> after ESC c: the color of the background from here on, and a blank's code.
+;; In: d1 = the character
+TakeBackColor = $FC426C
+
+;; What ESC and `A` to `M` do, as distances from <NoLetter>.
+LetterRoutines = $FC4280
+
+;; What ESC and `b` to `w` do, as distances from <NoLetter>.
+SmallLetterRoutines = $FC429A
+
+;; The escape function 1: answers with the numbers of rows and columns.
+GetTextSize = $FC42C6
+
+NoEscape = $FC42EE
+
+;; The escape function 17: prints the screen, with the XBIOS's `Scrdmp`.
+CopyScreen = $FC42F0
+
+;; The escape function 3: clears the screen and shows the cursor, however often it was hidden.
+StartText = $FC42FA
+
+;; The escape function 2: hides the cursor and clears the screen.
+EndText = $FC4300
+
+;; ESC E: clears the screen, with the cursor in the first row and column.
+ClearScreen = $FC4304
+
+;; The escape function 4 and ESC A: moves the cursor up. In the first row it stays.
+MoveUp = $FC4308
+
+;; The escape function 5 and ESC B: moves the cursor down. In the last row it stays.
+MoveDown = $FC431C
+
+;; The escape function 6 and ESC C: moves the cursor to the right. In the last column it stays.
+MoveRight = $FC4336
+
+;; The escape function 7, ESC D and Control-H: moves the cursor to the left. In the first column it stays.
+MoveLeft = $FC4350
+
+;; The escape function 8 and ESC H: moves the cursor to the first row and column.
+MoveHome = $FC4364
+
+;; The escape function 9 and ESC J: clears from the cursor to the end of the screen.
+ClearToEnd = $FC436C
+
+;; The escape function 10 and ESC K: clears from the cursor to the end of its row. A character has the plane's byte in
+;; one half of a word, and <ClearCells> clears whole words. So an odd column is cleared with a blank before the rest.
+ClearRowToEnd = $FC4398
+
+;; The escape function 11: moves the cursor to a row and a column, which count from 1 here.
+MoveTo = $FC4402
+
+;; The escape function 12: writes characters, which are words, with <WriteWithSequences>.
+WriteWords = $FC4416
+
+;; The escape function 13 and ESC p: draws characters with the color and the background exchanged from here on.
+SetReverse = $FC443C
+
+;; The escape function 14 and ESC q: draws characters as usual again.
+ClearReverse = $FC4446
+
+;; The escape function 15: answers with the cursor's row and column, which count from 1 here.
+GetCursorPlace = $FC4450
+
+;; The escape function 16: answers that there is a mouse.
+HasMouse = $FC447A
+
+;; The escape function 18: shows the mouse's pointer, however often it was hidden. The place that the call gives doesn't
+;; count.
+ShowPointerNow = $FC4492
+
+;; The escape function 19: hides the mouse's pointer.
+HidePointerToo = $FC44A2
+
+;; ESC I: moves the cursor up. In the first row, the screen scrolls down instead.
+MoveUpOrScroll = $FC44A8
+
+;; ESC L: moves the cursor's row and those below it down, and clears it. The cursor goes to its first column.
+InsertRow = $FC44C2
+
+;; ESC M: moves the rows below the cursor's up over it, and clears the last. The cursor goes to the first column.
+DeleteRow = $FC44DE
+
+;; Sets the color of the characters from here on.
+;; In: d0 = the color, of which the low 4 bits count
+SetEscapeColor = $FC44EE
+
+;; Sets the color of the background from here on.
+;; In: d0 = the color, of which the low 4 bits count
+SetEscapeBackColor = $FC44FA
+
+;; ESC d: clears from the start of the screen up to the cursor, whose cell is cleared as well.
+ClearToCursor = $FC4506
+
+;; ESC e and `Cursconf`'s function 1: shows the cursor, however often it was hidden.
+ShowCursorNow = $FC4522
+
+;; Undoes one <HideCursor>: the cursor is back when nothing else hides it.
+ShowCursorAgain = $FC4556
+
+;; ESC f and `Cursconf`'s function 0: hides the cursor once more. It takes as many calls of <ShowCursorAgain> to have it
+;; back.
+;; Uses: d4-d6, a0-a2, a4
+HideCursor = $FC4568
+
+;; ESC j: keeps the cursor's place for ESC k. By a fault ESC d, E, J, K and o keep their own place here, so that ESC k
+;; then has none.
+SaveCursor = $FC4588
+
+;; ESC k: moves the cursor to the place that ESC j has kept, once, and without one to the first row and column.
+RestoreCursor = $FC45A4
+
+;; ESC l: clears the cursor's row, and moves the cursor to its start.
+ClearRow = $FC45BE
+
+;; ESC o: clears from the start of the cursor's row to the cursor, whose cell is cleared as well. A cursor in an even
+;; column has a blank drawn there, because <ClearCells> clears whole words.
+ClearRowToCursor = $FC45DC
+
+;; ESC v: a character after the last column goes to the next row from here on.
+SetWrap = $FC4622
+
+;; ESC w: a character after the last column takes the place of the last one from here on.
+ClearWrap = $FC462C
+
+;; Control-M: moves the cursor to the first column.
+GoToRowStart = $FC4636
+
+;; Control-J, K and L: moves the cursor down. In the last row, the screen scrolls up instead.
+GoToNextRow = $FC4642
+
+;; Runs at each vertical blanking, and changes a cursor that blinks when its time has come.
+BlinkCursor = $FC4660
+
+;; The XBIOS call `Cursconf`: hides and shows the text cursor, and sets how it blinks. A function above 5 does nothing.
+;; In: a7 = the stack, with the return address, the function's number and its value, words
+;; Out: d0 = what function 5 answers
+SetCursor = $FC4698
+
+;; `Cursconf`'s functions 0 to 5, as distances from <HideCursorNow>.
+CursorRoutines = $FC46B2
+
+;; `Cursconf`'s function 0: hides the cursor.
+HideCursorNow = $FC46BE
+
+;; `Cursconf`'s function 1: shows the cursor, however often it was hidden.
+CallShowCursorNow = $FC46C2
+
+;; `Cursconf`'s function 2: the cursor blinks from here on.
+StartBlinking = $FC46C6
+
+;; `Cursconf`'s function 3: the cursor stays from here on.
+StopBlinking = $FC46D4
+
+;; `Cursconf`'s function 4: sets how many vertical blankings lie between two changes of the cursor.
+SetBlinkPeriod = $FC46E2
+
+;; `Cursconf`'s function 5: answers what function 4 sets.
+;; Out: d0 = the vertical blankings between two changes of the cursor
+GetBlinkPeriod = $FC46EA
+
+;; Finds a character's picture in the text screen's font.
+;; In: d1 = the character
+;; Out: zero = true and d3 = 0 when the font has it, or else false and 1; a0 = the address of the picture's first byte
+;; Uses: d1
+FindCharacterPicture = $FC46F2
+
+;; Draws a character at the cursor's place, and moves the cursor on. After the last column it stays there, or with
+;; <TextFlag::WRAPS> goes to the next row, for which the screen scrolls up at its end. A character that the font hasn't
+;; got does nothing.
+;; In: d1 = the character, a word
+DrawScreenCharacter = $FC4722
+
+;; Clears a rectangle of the text screen to the background's color. It must start with an even column and end with an
+;; odd one or the screen's last.
+;; In: d1 = its first row in the high word and its first column in the low one; d2 = its last row and its last column in
+;;   the same way
+;; Uses: d0-d5, a1-a2
+ClearCells = $FC47CC
+
+;; The address of a character's cell on the screen.
+;; In: d0 = the column, which is made the last one when it is larger; d1 = the row, in the same way
+;; Out: d0 = the column; d1 = the row; a1 = the address
+;; Uses: d3, d5
+GetCellAddress = $FC486C
+
+;; Draws a character of the text screen, byte by byte in each plane.
+;; In: d7 = the background's color in the high word, and the character's in the low one; a0 = the picture's first byte;
+;;   a1 = its address on the screen
+;; Uses: d3-d7, a1-a5
+DrawCharacterPicture = $FC48B4
+
+;; Moves the cursor.
+;; In: d0 = the column, which is made the last one when it is larger; d1 = the row, in the same way
+;; Uses: d3-d6, a0-a2, a4
+PlaceCursor = $FC4920
+
+;; Inverts a character's cell on the screen, which draws the cursor or takes it away.
+;; In: a1 = the cell's address
+;; Uses: d4-d6, a1-a2, a4
+InvertCell = $FC499E
+
+;; Finds the cell behind one of the text screen.
+;; In: d0 = the column; a1 = the cell's address
+;; Out: d0, a1 = the next column and its address, or the same at the end of the row; zero = true, but false at that end
+;;   with <TextFlag::WRAPS>; d3 = 0, or 1 in that case
+FindNextCell = $FC49D8
+
+;; Moves the rows of the text screen from the one after a row on up by one, and clears the last.
+;; In: d1 = the row that goes away
+ScrollUp = $FC4A10
+
+;; Moves the rows of the text screen from a row on down by one, and clears that row.
+;; In: d1 = the row to clear
+ScrollDown = $FC4A58
+
+;; The escape function $66: takes another font for the text screen. The first long of the call's words is its header's
+;; address.
+SetTextFontOf = $FC4A90
+
+;; Has the text screen use a font, and counts the rows and columns that it then has. The characters must be 8 pixels
+;; wide.
+;; In: a0 = the font's header
+SetTextFont = $FC4A98
+
+;; Starts GEMDOS: gives it its four buffers, for the BIOS too, and sets its vectors. The current drive is the start
+;; disk's.
+StartGemdos = $FC4B00
+
+;; Multiplies two longs, for the compiler's code.
+;; In: a7 = the stack, with the return address and the two factors, longs with signs, whose signs are lost
+;; Out: d0 = the product's low long
+;; Uses: d1-d2
+MultiplyLongs = $FC4B8A
+
+;; Sets the vectors of GEMDOS's trap 1, of the trap 2 for GEM, and <etv_timer>'s, and prepares GEMDOS's records.
+InstallTraps = $FC4BDE
+
+;; Makes a BIOS call for compiled C, whose return address would be in the way.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = the call's answer
+CallBios = $FC4C2C
+
+;; The trap 2: the end of a program, as in CP/M, the VDI, or whatever had the trap before.
+;; In: d0 = 0 for the end, <VDI_CALL>, or <VDI_ADDRESS_CALL> for the VDI's address
+GemTrap = $FC4C3C
+
+;; <etv_timer>'s routine: counts the time, and goes on to the one that was there before.
+;; In: a7 = the stack, with the return address and the milliseconds, a word
+TimerRoutine = $FC4C76
+
+;; Calls the routine whose address is on the stack.
+;; In: a7 = the stack, with the return address and the routine's
+CallRoutine = $FC4C8A
+
+;; Exchanges the two bytes of a word in memory.
+;; In: a7 = the stack, with the return address and the word's address
+SwapWord = $FC4C90
+
+;; Turns the order of the four bytes of a long in memory round.
+;; In: a7 = the stack, with the return address and the long's address
+SwapLong = $FC4CA2
+
+;; Keeps the caller's place, to which <GoToReturnPoint> goes back.
+;; Out: d0 = 0, or what <GoToReturnPoint> was given when it has come back here
+SetReturnPoint = $FC4CB8
+
+;; Goes back to where <SetReturnPoint> was called, as if it returned again.
+;; Out: d0 = the value, or 1 for 0
+GoToReturnPoint = $FC4CD4
+
+;; GEMDOS's calls, `trap #1`.
+;; In: a7 = the trap's frame, after the call's number and arguments, which are on the caller's own stack
+;; Out: d0 = the call's answer
+GemdosTrap = $FC4CEE
+
+;; Goes on with the program that is <CurrentProgram>, with the registers that its last call has saved.
+;; In: d0 = the call's answer
+ResumeProgram = $FC4D68
+
+;; `Super` from user mode: to supervisor mode, with 0 on the user's own stack, or else on the stack that is given. With
+;; 1 it only asks.
+;; In: a0 = the user's stack, with the call's number and the stack's address; a7 = the trap's frame
+;; Out: d0 = the old supervisor's stack; or 0 for user mode
+SuperFromUser = $FC4D9C
+
+;; `Super` from supervisor mode: to user mode, with the supervisor's stack that is given, or with the present one for
+;; the user. With 1 it only asks.
+;; In: a7 = the trap's frame, after the call's number and the stack's address
+;; Out: d0 = -1 for supervisor mode, when that was the question
+SuperFromSupervisor = $FC4DBA
+
+;; `Super` with 1: which mode the caller is in.
+;; In: a7 = the trap's frame
+;; Out: d0 = 0 in user mode, and -1 in supervisor mode
+TellMode = $FC4DEA
+
+;; Makes a GEMDOS call from within GEMDOS, without the trap.
+;; In: a7 = the stack, with the return address and the call's number and arguments
+;; Out: d0 = the call's answer
+CallGemdos = $FC4DF8
+
+;; Makes a small letter a capital.
+;; In: a7 = the stack, with the return address and the letter, a word whose high byte doesn't count
+;; Out: d0 = the letter
+MakeCapital = $FC4E12
+
+;; Makes the records of a disk, its root directory and the two files for the root directory and the table.
+;; Out: d0 = the address of the `Disk`, or 0 without memory for it
+MakeDisk = $FC4E42
+
+;; Finds what a handle stands for.
+;; Out: d0 = the number in <Handles>, or a negative number for a character device
+GetHandleIndex = $FC4ECE
+
+;; Finds a handle's file.
+;; Out: d0 = the address of the `OpenFile`, 0, or a character device's negative number for a handle that `Fdup` made
+GetOpenFile = $FC4F08
+
+;; Gives a new program its parent's current directory on a drive.
+InheritDirectory = $FC4F26
+
+;; The GEMDOS call `Fdup`: makes another handle for what a standard handle stands for.
+;; Out: d0 = the handle, or an error
+CopyHandle = $FC4F5E
+
+;; The GEMDOS call `Fforce`: makes a standard handle stand for what another handle does.
+;; Out: d0 = 0, or <ERROR_BAD_HANDLE>
+RedirectHandle = $FC5026
+
+;; Makes a program's standard handle stand for what another handle does.
+;; Out: d0 = 0, or <ERROR_BAD_HANDLE>
+SetStandardHandle = $FC5040
+
+;; Finds the number of the highest bit of a number that is a power of two, up to $4000. With $8000 it never ends, as the
+;; shift keeps the sign.
+;; Out: d0 = the bit's number, or -1 for 0
+GetLogarithm = $FC50E2
+
+;; Makes the records of a disk with the parameters that the BIOS has read from it.
+;; Out: d0 = 0, or <ERROR_NO_MEMORY>
+AddDisk = $FC5108
+
+;; Turns a cluster into the number of its first sector, less <Disk::FILE_OFFSET>.
+;; In: a7 = the stack, with the return address, the cluster, a word, and the `Disk`
+;; Out: d0 = the sector's number, a word
+;; Uses: a0
+GetClusterStart = $FC532E
+
+;; Copies the bytes of a buffer to a program's memory, one by one. <TransferBytes> gets its address for reading.
+;; In: a7 = the stack, with the return address, the number of bytes, a word, the address in the buffer and that in
+;;   memory
+;; Out: d0 = 0, a word
+;; Uses: a0-a1
+CopyFromBuffer = $FC5342
+
+;; Copies bytes from a program's memory to a buffer, one by one. <TransferBytes> gets its address for writing.
+;; In: a7 = the stack, with the return address, the number of bytes, a word, the address in the buffer and that in
+;;   memory
+;; Out: d0 = 0, a word
+;; Uses: a0-a1
+CopyToBuffer = $FC536A
+
+;; Copies bytes, one by one.
+MoveBytes = $FC5392
+
+;; Compares two names, large and small letters alike.
+;; Out: d0 = 1 when they are equal, or else 0
+AreNamesEqual = $FC53BA
+
+;; The GEMDOS call `Fclose`: closes a handle. A standard handle doesn't get its device back: it becomes 0, which stands
+;; for nothing. The file's entry is written, and its record goes when the handle's <Handle::USES> are over: also when a
+;; handle that `Fdup` made still stands for it, a fault.
+;; Out: d0 = 0, or an error
+CloseHandle = $FC540E
+
+;; Writes a file's entry in its directory, when the file has changed. With <CLOSE_FOR_GOOD>, and with bit 2 of the kind,
+;; the file also leaves the list of its directory's open files. Then all buffers of all drives are written, and those
+;; that weren't changed become empty.
+;; Out: d0 = 0, or <ERROR_INTERNAL>
+CloseFile = $FC5536
+
+;; Writes a buffer that was changed. A sector of the table goes to the second table first and then to the first one. A
+;; buffer that wasn't changed becomes empty instead.
+;; In: a7 = the stack, with the return address and the buffer
+WriteBuffer = $FC5652
+
+;; Reads or writes a file's sectors without the buffers. Buffers that have any of these sectors are written before if
+;; they were changed, or else become empty. A fault: a written one stays valid, with its old bytes after a write.
+TransferDirectly = $FC573A
+
+;; Finds a disk's sector in the buffers, or reads it into the one that has been unused longest.
+;; Out: d0 = the address of the sector's bytes
+GetSector = $FC57E0
+
+;; Makes the record of a directory's file, which has no end but that of its clusters.
+;; Out: d0 = the address of the `OpenFile`, or 0 without memory for it
+OpenDirectory = $FC5984
+
+;; Sees whether a directory's entry matches a pattern, and whether it has one of the attributes after it. An entry
+;; without attributes matches all, except when only a volume's name is wanted.
+;; Out: d0 = 1 when it does, or else 0
+MatchesPattern = $FC59E2
+
+;; Makes a name as a directory has it from a path's text. A star becomes question marks.
+PackName = $FC5A70
+
+;; Reads a directory's name from a path. The last name isn't one, unless the caller wants it.
+;; Out: d0 = its length, 0 for the last name or an empty one, -1 for `.` or -2 for `..`
+ReadPathName = $FC5B50
+
+;; The GEMDOS call `Fread`: reads from a file.
+;; Out: d0 = the number of bytes, or an error
+Read = $FC5BB2
+
+;; Reads from a file, but not beyond its end.
+;; Out: d0 = the number of bytes, or with `Frame::MEMORY` 0 the address of the bytes in the buffer, or 0 when there are
+;;   none
+ReadFile = $FC5BE4
+
+;; The GEMDOS call `Fwrite`: writes to a file.
+;; Out: d0 = the number of bytes, or an error
+Write = $FC5C32
+
+;; Writes to a file.
+;; Out: d0 = the number of bytes
+WriteFile = $FC5C64
+
+;; Changes a cluster's entry in the file allocation table.
+SetNextCluster = $FC5C8C
+
+;; Reads a cluster's entry in the file allocation table. After a cluster of a root directory comes simply the next one.
+;;
+;; A fault: only $FFF, or $FFFF with 16 bits for a cluster, is the end of a file. The other marks for it, from $FF8 or
+;; $FFF8 on, are taken for numbers of clusters.
+;; Out: d0 = the file's next cluster, 0 for a free cluster, or <LAST_CLUSTER> after the last
+GetNextCluster = $FC5D82
+
+;; Moves a file's place to the start of its next cluster, and gives the file one more when it has none.
+;; Out: d0 = 0, or -1 when there is no next cluster
+GoToNextCluster = $FC5E3C
+
+;; Moves a file's place on, and the file's end with it.
+MovePlace = $FC5F20
+
+;; Reads or writes a file from its place on. What doesn't fill a sector goes through a buffer, and whole sectors
+;; directly: first those up to the end of the place's cluster, then all clusters, those that follow each other on the
+;; disk with one call of the BIOS, and then the sectors of the last cluster. A fault: the first part takes as many
+;; sectors as the cluster has before the place, which is always right only with two sectors in a cluster.
+;; Out: d0 = the number of bytes, or with `Frame::MEMORY` 0 the address of the bytes in the buffer, or 0 when there are
+;;   none
+TransferBytes = $FC5F62
+
+;; Makes the record of a directory from its entry, and puts it first among those known in its parent.
+;; Out: d0 = the address of the record, or 0 without memory for it
+KnowDirectory = $FC62EC
+
+;; Looks for a name in a directory, from an entry on. Each directory that is passed beyond <Directory::SEARCHED> gets a
+;; record, until a search has failed once. A fault: only a search for a directory moves that on, so others can make a
+;; second record of the same directory. With the long -1 at `Frame::PLACE` it is a directory that is looked for: from
+;; where the search for directories has got to, <Directory::SEARCHED>.
+;; Out: d0 = the address of the entry, or of the directory's record, or 0. A free entry at the directory's end counts as
+;;   found when an erased one is looked for. The place after the entry is where `Frame::PLACE` says, unless -1 is there.
+FindEntry = $FC6386
+
+;; Sees that a drive's disk has been read, and that the program has a current directory on it.
+;; Out: d0 = the drive, or an error
+UseDrive = $FC6528
+
+;; Finds the directory that a path starts from: a drive before it, and the root for a backslash or else the current
+;; directory.
+;; Out: d0 = the address of the directory, or 0 for a bad drive. The long that `Frame::PATH` points to, the path's
+;;   address, goes on to its rest, but not for a bad drive.
+GetPathStart = $FC6626
+
+;; Goes along a path, from directory to directory.
+;; Out: d0 = the address of the last directory, or 0. `Frame::REST` gets the address of what is left of the path,
+;;   without `Frame::TO_END` the file's name; but nothing for a bad drive.
+FindDirectory = $FC66B6
+
+;; The GEMDOS call `Dsetpath`: changes the program's current directory on a drive. A fault: a drive in the path is taken
+;; off before the directory is looked for, which so happens on the current drive, but is then the named drive's.
+;; Out: d0 = 0, or an error
+SetDirectory = $FC67C8
+
+;; Writes a directory's name of a file as text, with a period before the extension.
+;; Out: d0 = the address of the text's end, a 0
+UnpackName = $FC68B0
+
+;; Writes a directory's path as text, those that it is in first, each with a backslash after it.
+;; Out: d0 = the address after the text
+WritePath = $FC691C
+
+;; The GEMDOS call `Dgetpath`: writes the program's current directory on a drive as text.
+;; Out: d0 = 0, or an error
+GetDirectory = $FC6964
+
+;; The GEMDOS call `Fgetdta`.
+;; Out: d0 = the address of the program's `FileMatch`
+GetMatchAddress = $FC69E4
+
+;; The GEMDOS call `Fsetdta`: changes the address of the program's `FileMatch`.
+SetMatchAddress = $FC69F6
+
+;; The GEMDOS call `Dsetdrv`: changes the program's current drive.
+;; Out: d0 = the drives that there are, as bits
+SetDrive = $FC6A0A
+
+;; The GEMDOS call `Dgetdrv`.
+;; Out: d0 = the program's current drive
+GetDrive = $FC6A2A
+
+;; The GEMDOS call `Fsfirst`: finds the first file that matches a pattern and the attributes (<MatchesPattern>).
+;; Out: d0 = 0, or an error
+FindFirstFile = $FC6A40
+
+;; Looks for a file, and fills in what `Fsfirst` has to say of it.
+;; Out: d0 = 0, or an error
+FindFile = $FC6A5E
+
+;; The GEMDOS call `Fsnext`: finds the next file for `Fsfirst`'s pattern.
+;; Out: d0 = 0, or <ERROR_NO_MORE_FILES>
+FindNextFile = $FC6B3E
+
+;; Copies an entry's attributes, time, date, size and name for `Fsfirst` and `Fsnext`.
+;; In: a7 = the stack, with the return address, the entry and the `FileMatch` to fill in, whose words get the
+;;   processor's order of bytes
+FillMatch = $FC6C06
+
+;; Makes a handle for a directory's entry.
+;; Out: d0 = the handle, <ERROR_NO_HANDLE_LEFT> or <ERROR_NO_MEMORY>
+MakeHandle = $FC6CA6
+
+;; Makes the record of an open file, for a handle. If the file is open already, the new record gets the time, date,
+;; first cluster and size of the other. Later changes of the cluster and the size stay in one of them.
+;; Out: d0 = the handle, or <ERROR_NO_MEMORY>
+AddOpenFile = $FC6D26
+
+;; Clears the cluster that a directory has just got.
+;; Out: d0 = the address of its first sector's bytes
+ClearCluster = $FC6E40
+
+;; The GEMDOS call `Fcreate`: makes a file and opens it.
+;; Out: d0 = the handle, or an error
+CreateAndOpen = $FC6EE4
+
+;; Makes a file or a directory, and opens it. A file of the same name goes before.
+;; Out: d0 = the handle, or an error
+CreateFile = $FC6F00
+
+;; The GEMDOS call `Dcreate`: makes a directory, with the entries `.` and `..`.
+;; Out: d0 = 0, or an error
+MakeDirectory = $FC7118
+
+;; The GEMDOS call `Fopen`: opens a file.
+;; Out: d0 = the handle, or an error
+Open = $FC733C
+
+;; Opens a file.
+;; Out: d0 = the handle, or an error
+OpenByName = $FC7350
+
+;; The GEMDOS call `Fattrib`: reads or changes a file's attributes. Any bits can be given.
+;; Out: d0 = the attributes, or an error
+GetOrSetAttributes = $FC73C2
+
+;; The GEMDOS call `Fdatime`: reads or changes an open file's time and date.
+;;
+;; There are faults. A bad handle isn't refused. When the time is changed, the caller's own words keep the disk's order
+;; of bytes. And the record of the open file keeps the old time, which it gives the entry again when the file is
+;; written.
+;; Out: d0 = 0 or <ERROR_INTERNAL> after a change; after reading, nothing of use: its low word is the date
+GetOrSetTime = $FC7478
+
+;; The GEMDOS call `Fdelete`: deletes a file.
+;; Out: d0 = 0, or an error
+DeleteFile = $FC74FC
+
+;; Frees a file's clusters and erases its entry. The program's own open files on it are closed for that.
+;; Out: d0 = 0, or <ERROR_NO_ACCESS> when another program has the file open
+RemoveEntry = $FC756E
+
+;; The GEMDOS call `Ddelete`: removes a directory, which must be empty.
+;; Out: d0 = 0, or an error
+DeleteDirectory = $FC7674
+
+;; The GEMDOS call `Dfree`: how much of a disk is free.
+;; Out: d0 = 0, or -1 when there is no such drive
+GetFreeSpace = $FC77B2
+
+;; The GEMDOS call `Frename`: gives a file another name, and possibly another directory of the drive. A directory can't
+;; be renamed, as it can't be opened.
+;; Out: d0 = 0, or an error
+RenameFile = $FC783A
+
+;; The GEMDOS call `Fseek`: changes a file's place, from its start, its place or its end on.
+;; Out: d0 = the place, or an error
+Seek = $FC7A18
+
+;; Sets a file's place, and finds its cluster.
+;; Out: d0 = the place, or an error
+GoToPlace = $FC7A74
+
+;; Divides a place by a power of 2, with the remainder: into a cluster and the byte in it, or a sector and the byte.
+;; In: a7 = the stack, with the return address, the address for the remainder, a word, the place, a long, and the
+;;   logarithm of the divisor, a word
+;; Out: d0 = the quotient
+;; Uses: d1, a0-a1
+SplitPlace = $FC7B6E
+
+;; Sees whether a path's name is `.` or `..`.
+;; Out: d0 = -1 for `.`, -2 for `..`, 1 when the text is at its end, or else 0
+CountDots = $FC7B9C
+
+;; Compares bytes.
+;; Out: d0 = 1 when all are equal, or else 0
+AreBytesEqual = $FC7BDE
+
+;; Takes words from the memory that GEMDOS has for its own records. They are never given back: <FreeRecord> keeps them
+;; in its lists.
+;; In: a7 = the stack, with the return address and the number of words
+;; Out: d0 = their address, or 0 when there are too few left
+TakeOwnWords = $FC7C1A
+
+;; Gives a cleared record: one of the same size that was freed, or a new one. The word before it has its size for
+;; <FreeRecord>.
+;; In: a7 = the stack, with the return address and the size in pieces of 16 bytes, a word
+;; Out: d0 = the record's address, or 0
+;; Uses: a0-a1
+TakeRecord = $FC7C64
+
+;; Frees a record: puts it first in the list of the free ones of its size, which the word before it has. One that is
+;; free already isn't noticed.
+FreeRecord = $FC7CE6
+
+;; The GEMDOS call `Ptermres`: ends the program, whose memory stays its own but for what is beyond the size given.
+;; In: a7 = the stack, with the return address, the size, a long, and what the program returns, a word
+TerminateAndStay = $FC7D22
+
+;; The GEMDOS call `Pterm`: ends the program, after a call of its own routine for that, and goes back to the one that
+;; started it.
+;; In: a7 = the stack, with the return address and what the program returns, a word
+Terminate = $FC7D72
+
+;; The GEMDOS call `Pterm0`: ends the program, which returns 0.
+TerminateWithout = $FC7DCA
+
+;; Closes a program's files, gives up its current directories and frees its memory.
+;; In: a7 = the stack, with the return address and the base page
+ReleaseProgram = $FC7DD6
+
+;; Ends a text at its first space, and keeps the character that was there. Nothing calls it.
+;; In: a7 = the stack, with the return address, the text, and the address for the character
+;; Out: d0 = the text's length up to there
+;; Uses: a0-a1
+CutAtSpace = $FC7E7E
+
+;; The GEMDOS call `Pexec`: loads a program, runs it, or makes a base page for one, as the mode says. The program that
+;; is started runs from the end of this call on, and the caller goes on when that ends.
+;; Out: d0 = with modes 0 and 4 what the program returns, and with 3 and 5 the base page's address; or an error
+Execute = $FC7EBE
+
+;; Puts a long below an address, as on a stack. Nothing calls it, and the lower address isn't given back.
+;; In: a7 = the stack, with the return address, the address, and the long
+;; Uses: a0
+PushLong = $FC831A
+
+;; Loads a program's file after a base page, and changes the addresses in it to where it is.
+;; Out: d0 = 0, or an error
+LoadProgram = $FC832E
+
+;; Takes memory from a pool: the first free block that is large enough, from the one after the last place on, or its
+;; start. With the size -1 it only looks for the largest.
+;; Out: d0 = the address of the `MemoryBlock`, or 0; or the largest free block's size
+TakeBlock = $FC85B2
+
+;; The GEMDOS call `Mshrink`: makes a program's block smaller. With the size 0 all its memory becomes free, but its
+;; record stays in the list of the used ones, with 0 bytes.
+;; Out: d0 = 0, or an error
+ShrinkBlock = $FC86A2
+
+;; Puts a block into a pool's list of the free ones, in the order of the addresses, and joins it with the free ones next
+;; to it.
+FreeBlock = $FC8724
+
+;; The GEMDOS call `Malloc`: gives the program memory, or with -1 tells the size of the largest free block.
+;; Out: d0 = the block's address, or 0; or the size
+Allocate = $FC87F6
+
+;; The GEMDOS call `Mfree`: frees memory that `Malloc` has given.
+;; Out: d0 = 0, or <ERROR_BAD_BLOCK>
+Free = $FC8844
+
+;; Whether a device has something to read, typed ahead or not.
+;; Out: d0 = -1 when it has, or else 0
+HasInput = $FC888C
+
+;; The GEMDOS call `Cconis`: whether the standard input has a character.
+;; Out: d0 = -1 when it has, or else 0
+HasStandardInput = $FC88B8
+
+;; The GEMDOS call `Cconos`: whether the standard output can take a character.
+;; Out: d0 = -1 when it can, or else 0
+CanWriteOutput = $FC88D2
+
+;; The GEMDOS call `Cprnos`: whether the printer can take a character.
+;; Out: d0 = -1 when it can, or else 0
+CanPrint = $FC88F6
+
+;; The GEMDOS call `Cauxis`: whether the serial port has a character.
+;; Out: d0 = -1 when it has, or else 0
+HasSerialInput = $FC891A
+
+;; The GEMDOS call `Cauxos`: whether the serial port can take a character.
+;; Out: d0 = -1 when it can, or else 0
+CanWriteSerial = $FC8936
+
+;; Takes a character that has come from a device, if there is one, and acts on the control characters: Control-C ends
+;; the program, Control-S holds the output until Control-Q, and Control-X forgets what was typed ahead. Control-C,
+;; Control-S and Control-Q aren't kept for the program, but Control-X and all others are, up to <TYPED_LONGS> of them;
+;; for more the bell sounds. While the output is held, more characters are waited for.
+WatchKeys = $FC895A
+
+;; Forgets the characters typed ahead at a device.
+ForgetKeys = $FC8A96
+
+;; Writes a character to a device, and keeps track of the cursor's column.
+WriteCharacter = $FC8ADE
+
+;; The GEMDOS call `Cconout`: writes a character to the standard output.
+WriteOutput = $FC8B64
+
+;; Writes a character to a device, and a tabulator as the blanks up to the next column that divides by eight.
+WriteExpanded = $FC8B84
+
+;; Writes a character that was typed: a control character as `^` and a letter.
+EchoCharacter = $FC8BD0
+
+;; The GEMDOS call `Cauxout`: writes a character to the serial port.
+WriteSerial = $FC8C1A
+
+;; The GEMDOS call `Cprnout`: writes a character to the printer.
+;; Out: d0 = 0 when the printer didn't take it
+WritePrinter = $FC8C42
+
+;; Reads a character from a device: the first typed ahead, or the next from the BIOS.
+;; Out: d0 = the character, with the key's number in the upper word
+TakeCharacter = $FC8C6A
+
+;; The GEMDOS call `Crawcin`: reads a character from the standard input, and neither shows it nor acts on it.
+;; Out: d0 = the character, with the key's number in the upper word
+ReadRaw = $FC8CF2
+
+;; Reads a character from a device and writes it there too.
+;; Out: d0 = the character, with the key's number in the upper word
+ReadAndShow = $FC8D0E
+
+;; The GEMDOS call `Cconin`: reads a character from the standard input and shows it.
+;; Out: d0 = the character, with the key's number in the upper word
+ReadInput = $FC8D3A
+
+;; The GEMDOS call `Cnecin`: reads a character from the standard input and doesn't show it. A fault: it acts on the
+;; control characters only after that, so on the next key and not on the one that it returns.
+;; Out: d0 = the character, with the key's number in the upper word
+ReadUnseen = $FC8D54
+
+;; The GEMDOS call `Cauxin`: reads a character from the serial port.
+;; Out: d0 = the character
+ReadSerial = $FC8D86
+
+;; The GEMDOS call `Crawio`: with <RAW_INPUT> reads a character that is there, or else writes the character.
+;; Out: d0 = with <RAW_INPUT> the character, or 0 when there was none
+ReadOrWriteRaw = $FC8DAA
+
+;; The GEMDOS call `Cconws`: writes a text to the standard output.
+WriteLine = $FC8E0A
+
+;; Writes a text to a device, up to its 0.
+WriteText = $FC8E2A
+
+;; Goes to a new line, and to the column that the input started in.
+StartLineAgain = $FC8E54
+
+;; Takes back the last character of the line, and wipes it from the screen: a tabulator or a control character is more
+;; than one column wide, so the rest of the line gives the column to go back to.
+;; Out: d0 = the characters that are left
+RemoveCharacter = $FC8E9A
+
+;; The GEMDOS call `Cconrs`: reads a line from the standard input, which can be corrected while it is typed.
+ReadLine = $FC8F32
+
+;; Reads a line from a device, up to Return or to as many characters as there is room for.
+;; Out: d0 = the number of characters
+EditLine = $FC8F6E
+
+;; The routine of the numbers that are no GEMDOS call.
+;; Out: d0 = <ERROR_NOT_A_CALL>
+RefuseCall = $FC9086
+
+;; The GEMDOS call `Sversion`.
+;; Out: d0 = <VERSION>
+GetVersion = $FC9090
+
+;; Prepares GEMDOS's memory, the lists of the memory for programs, the first base page, and the characters typed ahead.
+PrepareGemdos = $FC909E
+
+;; Frees the records of a directory, of all in it and of all after it.
+ForgetDirectories = $FC913C
+
+;; Is to forget the open files of a disk that was changed.
+;;
+;; A fault: it compares the files' disks with register A4, which nothing has set to its argument. So it finds none as a
+;; rule, and the files stay open.
+;; In: a7 = the stack, with the return address and the `Disk`
+ForgetDisk = $FC91B0
+
+;; Runs a GEMDOS call: a call for a character device whose standard handle stands for a file goes to its part from
+;; <HandleCalls>, a call with a device's handle to the device, and all others to their routines from <GemdosCalls>, with
+;; their arguments.
+;; Out: d0 = the call's answer
+RunGemdosCall = $FC922C
+
+;; Counts <CurrentTime> on, and at midnight <CurrentDate>.
+CountTime = $FC9A08
+
+;; The GEMDOS call `Tgetdate`.
+;; Out: d0 = <CurrentDate>
+GetSystemDate = $FC9B62
+
+;; The GEMDOS call `Tsetdate`: sets the date, and from TOS 1.02 on the clock chip's or the keyboard's too.
+;; Out: d0 = 0, or -1 for a month or a day that is too high. A day 0 is taken
+SetSystemDate = $FC9B72
+
+;; The GEMDOS call `Tgettime`.
+;; Out: d0 = <CurrentTime>
+GetSystemTime = $FC9BE4
+
+;; The GEMDOS call `Tsettime`: sets the time, and from TOS 1.02 on the clock chip's or the keyboard's too.
+;; Out: d0 = 0, or -1 for no time
+SetSystemTime = $FC9BF4
+
+;; The line-A routines: the processor comes here for an instruction whose first hexadecimal digit is $A. The last three
+;; digits are the routine's number, and one above 15 does nothing.
+;; In: a7 = the exception's stack: the status register, and the address of the instruction
+;; Out: d0-d2, a0-a2 = as the routine leaves them
+LineATrap = $FC9C48
+
+;; The line-A routine 0: answers with the addresses of the variables, fonts and routines.
+;; Out: d0 = the address of <ScreenPlanes>, from which the documents count the variables; a0 = the same; a1 =
+;;   <LineAFonts>; a2 = <LineARoutines>
+GetLineA = $FC9C70
+
+;; The line-A routines 0 to 15.
+LineARoutines = $FC9C86
+
+;; The headers of the three fonts, and 0 after them.
+LineAFonts = $FC9CC6
+
+;; <FillAbort> for the VDI's own contour fill: goes on.
+;; Out: d0 = 0
+NeverAbort = $FC9CD6
+
+;; The VDI, which GEMDOS's trap #2 comes to. It keeps the addresses of the call's five arrays, copies the points, as the
+;; call changes them, and runs the call.
+;; In: d1 = the address of five longs: the addresses of the control array, the words given, the points given, the words
+;;   answered and the points answered
+;; Out: d0 = <AnswersSizes>
+VdiTrap = $FC9CDA
+
+;; The root of the sum of two squares, rounded down: the length of a line by what it spans across and down. The root
+;; lies between a power of 2 and its double, and halving the space between the two finds it.
+;; In: a7 = the stack, with the return address and the two numbers, words
+;; Out: d0 = the length in its low word
+;; Uses: d1-d4
+GetDistance = $FC9D48
+
+;; The line-A routine 6: fills one line of a polygon. It finds the columns where the polygon's edges cross the line,
+;; sorts them, and fills between the first and the second, the third and the fourth, and so on. An edge counts from its
+;; upper end on, but not at its lower end.
+;; In: CallControl, PointInput = the number of edges, and the corners, of which the last is the first one again; Y1 =
+;;   the line; Clips = whether to draw only from <ClipLeft> to <ClipRight>. How to draw is as for <DrawRow>
+;; Uses: d0-d7, a0-a5
+DrawPolygonRow = $FC9DAC
+
+;; Sorts numbers, with their sign, from the smallest to the largest.
+;; In: d0 = how many; a0 = their address
+;; Out: a1 = their address, when there are at least two
+;; Uses: d0-d2, a0
+SortWords = $FC9EB8
+
+;; Multiplies two numbers and divides the product by a third, rounded to the nearest whole number. With a negative
+;; product the result may come out 1 too near to 0: unless its whole part is 0, its rest is taken 1 too small, so that
+;; one of just half the divisor or a bit more isn't rounded.
+;; In: a7 = the stack, with the return address and the three numbers, words
+;; Out: d0 = the result in its low word
+;; Uses: d1-d2
+Scale = $FC9EE0
+
+;; The place of a pixel on the screen.
+;; In: d0 = its column; d1 = its line
+;; Out: d0 = its number in the word, from the left; d1 = the distance of its word in plane 0 from the screen's start, in
+;;   bytes
+GetPixelPlace = $FC9F14
+
+;; For 1 to 4 planes and on: how many bits to the right the column of a word goes to give its distance, 1 byte for 8
+;; pixels in each plane. Three planes are not meant to be.
+ColumnShifts = $FC9F3C
+
+;; The line-A routine 3: draws a line with the pattern in <LineMask>, which is then turned so that the next line goes on
+;; with it. Horizontal lines go to <DrawMaskedRow>, and all others to <DrawSlope>.
+;; In: X1, Y1, X2, Y2 = the line's ends; LineMask = the pattern; IsLastLine = 0 to leave out the last pixel with
+;;   <WriteModes::INVERT>, or by a fault the first one of a sloping line to the left; WriteMode = how to draw, in the
+;;   color from <ColorBit0> on
+;; Uses: d0-d7, a0-a5
+DrawLine = $FC9F40
+
+;; Draws a line that is not horizontal, pixel by pixel. One of eight loops does it for each plane, by <WriteMode> and by
+;; whether the line goes further across or down.
+;; In: d0 = the left end's number in its word; d3 = the planes less 1; d4 = how far the line goes down, and the flags
+;;   for it; d5 = how far it goes across; d6 = the bytes from a word to the plane's next one; d7 = those from a line to
+;;   the next; a4 = <ColorBit0>; a5 = the left end's word in plane 0
+;; Uses: d0-d5, d7, a1-a5
+DrawSlope = $FCA028
+
+;; For each pixel of a word, its bit.
+PixelBits = $FCA05E
+
+;; For each of `WriteModes`, the loop for a line that goes further across.
+FlatLoops = $FCA07E
+
+;; Draws a line that goes further across, with the pattern's set bits in the color and the others in the background's.
+;; In: d0 = the pixel's bit; d1 = the pattern; d2 = the pixels less 1; d3 = the planes less 1; d4 = what decides on a
+;;   step down; d5 = all bits but the pixel's; d6 = the bytes to the plane's next word; d7 = the bytes to the next line;
+;;   a2, a3 = what is added to D4 after a step and without one; a4 = the plane's bit of the color, a word; a5 = the
+;;   pixel's word
+;; Uses: d0-d5, a4-a5
+FlatReplace = $FCA08E
+
+;; Draws a line that goes further across, with the pattern's set bits in the color, where the others change nothing. It
+;; is given what <FlatReplace> is.
+;; Uses: d0-d5, a4-a5
+FlatTransparent = $FCA0D0
+
+;; Draws a line that goes further across, where the pattern's set bits invert all planes. It is given what <FlatReplace>
+;; is.
+;; Uses: d0-d4, a5
+FlatInvert = $FCA12A
+
+;; As <FlatTransparent>, with the pattern's clear bits in the color.
+FlatReverse = $FCA17A
+
+;; Goes on for <DrawSlope> with a line that goes further down.
+;; In: d0 = the left end's bit; d4 = how far it goes down; d5 = how far it goes across; the rest as for <DrawSlope>
+DrawSteepSlope = $FCA188
+
+;; For each of `WriteModes`, the loop for a line that goes further down.
+SteepLoops = $FCA1AE
+
+;; Draws a line that goes further down, with the pattern's set bits in the color and the others in the background's. It
+;; is given what <FlatReplace> is, but D4 decides on a step across.
+;; Uses: d0-d5, a4-a5
+SteepReplace = $FCA1BE
+
+;; Draws a line that goes further down, with the pattern's set bits in the color, where the others change nothing. It is
+;; given what <SteepReplace> is.
+;; Uses: d0-d5, a4-a5
+SteepTransparent = $FCA200
+
+;; Draws a line that goes further down, where the pattern's set bits invert all planes. It is given what <SteepReplace>
+;; is.
+;; Uses: d0-d4, a5
+SteepInvert = $FCA25C
+
+;; As <SteepTransparent>, with the pattern's clear bits in the color.
+SteepReverse = $FCA2A0
+
+;; Draws a horizontal line from <X1> to <X2> with <LineMask>, which starts with its first pixel at a word's start, and
+;; not at the line's.
+;; In: d0 = the left end's number in its word; d3 = the planes less 1; d6 = the bytes from a word to the plane's next
+;;   one; a4 = <ColorBit0>; a5 = the left end's word in plane 0
+;; Uses: d0-d5, d7, a0-a5
+DrawMaskedRow = $FCA2AE
+
+;; <DrawMaskedRow> from <X2> to <X1>, for a line that goes to the left.
+;; Uses: d0-d5, d7, a0-a5
+DrawMaskedRowBack = $FCA2C6
+
+;; The line-A routine 4: draws a horizontal line with the pattern at <PatternPlace>.
+;; In: X1, Y1, X2 = the line, from left to right; PatternMask = the bits of the line's number that choose the pattern's
+;;   word; PatternPlanes = whether each plane has words of its own; WriteMode = how to draw, in the color from
+;;   <ColorBit0> on
+;; Uses: d0-d5, d7, a0-a5
+DrawRow = $FCA2DE
+
+;; <DrawRow> with a pattern word's address.
+;; In: d0 = the first pixel's number in its word; d2 = the last column; d3 = the planes less 1; d4 = the first column;
+;;   a0 = the pattern word's address; a1 = the bytes from there to the next plane's word, or 0; a3 = the bytes from a
+;;   word on the screen to the plane's next one; a4 = <ColorBit0>; a5 = the first pixel's word in plane 0
+;; Uses: d0-d5, d7, a0, a2, a4-a5
+DrawPatternRow = $FCA330
+
+;; For each pixel of a word, the bits from it to the word's right end, and at last none. The word after a pixel's, at
+;; `PixelsFrom + 2`, has the bits to its right.
+PixelsFrom = $FCA366
+
+;; For each of `WriteModes`, the routine that draws a horizontal line.
+RowRoutines = $FCA388
+
+;; Draws a horizontal line, with the pattern's set bits in the color and the others in the background's.
+;; In: d0 = the bits to keep in the first word; d2 = the words between it and the last, 0 also when there is no other,
+;;   and then D7 keeps all of the word behind it; d3 = the planes less 1; d7 = the bits to keep in the last word; a0 =
+;;   the pattern's word; a1 = the bytes to the next plane's one; a3 = the bytes to the plane's next word; a4 = the
+;;   plane's bit of the color, a word; a5 = the first word
+;; Uses: d1, d3-d5, a0, a4-a5
+ReplaceRow = $FCA398
+
+;; Draws a horizontal line, with the pattern's set bits in the color, where the others change nothing. It is given what
+;; <ReplaceRow> is.
+;; Uses: d1, d3-d5, a0, a4-a5
+TransparentRow = $FCA3D2
+
+;; Draws a horizontal line, with the pattern's clear bits in the color, where the others change nothing. It is given
+;; what <ReplaceRow> is.
+;; Uses: d1, d3-d5, a0, a4-a5
+ReverseRow = $FCA3DC
+
+;; Draws the pattern's set bits in one plane.
+;; In: d1 = the pattern's word; the rest as for <ReplaceRow>
+;; Out: a0 = the next plane's word of the pattern; a4 = its bit of the color; a5 = its first word
+;; Uses: d1, d4-d5
+DrawPlaneOfRow = $FCA3E8
+
+;; Draws a horizontal line, where the pattern's set bits invert all planes. It is given what <ReplaceRow> is.
+;; Uses: d1, d3-d5, a0, a5
+InvertRow = $FCA446
+
+;; Tells which of the keyboard's shift keys are down.
+;; Out: d0 = the lowest four bits of <ShiftKeys> in its low word
+AskShiftKeys = $FCA482
+
+;; The VDI's function 3: clears the screen. From TOS 1.04 on it keeps D0.
+;; Uses: d0-d2, a0-a2
+ClearPicture = $FCA48E
+
+;; Takes the timer and the mouse for the VDI, hides the text cursor and clears the screen.
+TakeScreen = $FCA4A2
+
+;; The VDI's function 118: takes a program's routine for each tick of the timer, and answers with the one before it and
+;; with the milliseconds from a tick to the next.
+ExchangeTimerRoutine = $FCA4D6
+
+;; Gives the screen the resolution that a program opens its workstation with, and the colors that go with it. A
+;; monochrome monitor keeps its own resolution.
+;; In: IntegerInput = the device's number: 1 for the resolution as it is, 3 for the middle one, and any other for the
+;;   low one
+;; Out: d0 = the resolution that the screen has now, from 1 on
+;; Uses: d1-d2, a0-a2
+SetScreenMode = $FCA506
+
+;; The colors of the middle resolution, which the high one gets too: white, red, green and black.
+FourColors = $FCA5A8
+
+;; The colors of the low resolution.
+SixteenColors = $FCA5B0
+
+;; The timer's routine: calls <UserTimer>, and goes on to the routine that was there before.
+VdiTimer = $FCA5D0
+
+;; Gives back the timer and the mouse, clears the screen and shows the text cursor.
+GiveBackScreen = $FCA5E8
+
+;; What the VDI asks for the valuator, which there isn't one of: always answers the same. A fault of TOS 1.02: D0 stays
+;; as it was.
+;; Out: d0 = 1, but not in TOS 1.02; InputCharacter = 1
+AskValuator = $FCA608
+
+;; Asks whether a key was pressed.
+;; Out: d0 = 0 for none, or 1; InputCharacter = the key: its number in the high byte, and its character
+;; Uses: d1-d2, a0-a2
+AskKeyboard = $FCA612
+
+;; Has the mouse move the pointer: sets the routines that programs can exchange, the pointer's form,
+;; <DrawPointerAtBlanking> as the first routine of the vertical blankings, and <FollowMouse> with <PointerParameters> as
+;; the mouse's routine.
+;; Uses: d0-d2, a0-a2
+StartMouse = $FCA640
+
+;; Takes the pointer out of the vertical blankings, and switches the mouse off.
+;; Uses: d0-d2, a0-a2
+StopMouse = $FCA6BE
+
+;; Asks whether a button of the mouse has changed, pressed or let go, a key was pressed, or the mouse has moved, and
+;; tells only the first of these. A button's answer is $20 for the left one and $21 for the right one.
+;; Out: d0 = 0 for nothing, 1 for a button's change or a key, and 2 for a movement; <X1> and <Y1> = the pointer's place,
+;;   after a movement; InputCharacter = the button or key
+;; Uses: d1-d2, a0-a2
+AskLocator = $FCA6DE
+
+;; Prepares the screen for text in the resolution that it has, and clears it. The high resolution gets the font of 16
+;; lines, and the others that of 8.
+;; Uses: d0-d7, a0-a5
+StartScreenText = $FCA76A
+
+;; Sets the variables about the screen by its resolution.
+;; In: d0 = the resolution, 0 to 2
+;; Uses: d0, d1, a0
+SetScreenShape = $FCA800
+
+;; For each resolution its planes.
+ScreenPlaneCounts = $FCA834
+
+;; For each resolution the bytes of a line.
+ScreenLineBytes = $FCA837
+
+;; For each resolution its lines.
+ScreenHeights = $FCA83A
+
+;; For each resolution the pixels of a line.
+ScreenWidths = $FCA840
+
+;; Runs a VDI call: finds the workstation, copies its settings to the line-A variables, and calls the function. A handle
+;; or a function that doesn't exist does nothing, but for the numbers of answers, which are 0.
+RunVdi = $FCA846
+
+;; The sine of an angle, times <WHOLE>, from a table for each degree from 0 to 90. Between two degrees it is as far
+;; between their sines.
+;; In: a7 = the stack, with the return address and the angle in tenths of a degree, from 0 on, a word
+;; Out: d0 = the sine
+GetSine = $FCA9B8
+
+;; The cosine of an angle, times <WHOLE>: the sine of the angle and 90 degrees.
+;; In: a7 = the stack, with the return address and the angle in tenths of a degree, from 0 to <ANGLE_360>, a word
+;; Out: d0 = the cosine
+GetCosine = $FCAA9C
+
+;; The VDI's function 15, `vsl_type`: sets the pattern of lines, 1 to 6 for one of the VDI's and 7 for the program's
+;; own.
+SetLineStyle = $FCAAC6
+
+;; The VDI's function 16, `vsl_width`: sets how wide lines are, which is an odd number of pixels up to <ThickestLine>.
+SetLineWidth = $FCAB10
+
+;; The VDI's function 108, `vsl_ends`: sets how lines start and end, `LineEnd`.
+SetLineEnds = $FCAB70
+
+;; The VDI's function 17, `vsl_color`: sets the color of lines.
+SetLineColor = $FCABCC
+
+;; The VDI's function 19, `vsm_height`: sets how high markers are, which is a multiple of the smallest one's height. It
+;; keeps the height that was asked for, within the limits, and answers with the size that markers get.
+SetMarkerHeight = $FCAC1C
+
+;; The VDI's function 18, `vsm_type`: sets the marker, 1 to 6: a point, a plus sign, a star, a square, a cross or a
+;; diamond. Others get the star.
+SetMarkerKind = $FCACA8
+
+;; The VDI's function 20, `vsm_color`: sets the color of markers.
+SetMarkerColor = $FCACF8
+
+;; The VDI's function 23, `vsf_interior`: sets what to fill with, `FillKind`.
+SetFillKind = $FCAD4E
+
+;; The VDI's function 24, `vsf_style`: sets the number of the pattern, 1 to 24, or of the hatching, 1 to 12.
+SetFillPattern = $FCAD9A
+
+;; The VDI's function 25, `vsf_color`: sets the color to fill with.
+SetFillColor = $FCAE02
+
+;; The VDI's function 28, `vrq_locator` and `vsm_locator`: puts the pointer at a place, and asks for its place. When
+;; asked to wait, it shows the pointer and waits for a button's change or a key. Otherwise it answers with whatever is
+;; there: the number of points answered says whether the mouse has moved, and that of words whether a button has changed
+;; or a key was pressed.
+GetLocator = $FCAE52
+
+;; The VDI's function 122, `v_show_c`: shows the mouse's pointer. When asked to by a word of 0, it does so however often
+;; the pointer was hidden.
+ShowPointerCall = $FCAF70
+
+;; The VDI's function 123, `v_hide_c`: hides the mouse's pointer.
+HidePointerCall = $FCAF98
+
+;; The VDI's function 124, `vq_mouse`: answers with the mouse's buttons and the pointer's place.
+;; Uses: d0, a0-a1
+SampleMouse = $FCAFA6
+
+;; The VDI's function 29, `vrq_valuator` and `vsm_valuator`: does nothing, as there is no valuator.
+GetValuator = $FCAFE8
+
+;; The VDI's function 30, `vrq_choice` and `vsm_choice`: asks for the choice device, which there isn't one of. Because
+;; of <AskValuator>, the answer is always 1. In TOS 1.02 <AskValuator> doesn't set D0, so the call may wait for ever or
+;; answer what D0 had.
+GetChoice = $FCAFF0
+
+;; The VDI's function 31, `vrq_string` and `vsm_string`: reads characters from the keyboard. When asked to wait, it does
+;; so up to Control-M or as many characters as the call allows, and otherwise it takes the ones that are there. With a
+;; number below 0, the answer has the keys' numbers in the words' high bytes, and Control-M doesn't end the wait, as its
+;; word is compared whole.
+GetText = $FCB07A
+
+;; The VDI's function 128, `vq_key_s`: tells which of the keyboard's shift keys are down.
+GetShiftKeysCall = $FCB15A
+
+;; The VDI's function 32, `vswr_mode`: sets how to draw, `WriteModes` and 1.
+SetWriteMode = $FCB17E
+
+;; The VDI's function 33, `vsin_mode`: sets how an input device answers, `InputMode` and 1. The device is 1 for the
+;; locator, 2 for the valuator, 3 for the choice device and 4 for the keyboard.
+SetInputMode = $FCB1D8
+
+;; The VDI's function 115, `vqin_mode`: tells how an input device answers. The answer is `InputMode`, one less than what
+;; `vsin_mode` was given.
+GetInputMode = $FCB246
+
+;; The VDI's function 104, `vsf_perimeter`: sets whether filled shapes get an outline.
+SetFillOutline = $FCB2AC
+
+;; The VDI's function 113, `vsl_udsty`: sets the program's own pattern for lines.
+SetOwnLineStyle = $FCB2F2
+
+;; The VDI's function 129, `vs_clip`: sets the rectangle to draw in, cut to the screen, or that there is none.
+SetClip = $FCB30A
+
+;; Changes two corners of a rectangle, so that they are the left one and the right one, and orders their lines.
+;; In: a7 = the stack, with the return address, the corners' address, a long, and 1 to have the upper line first or 0 to
+;;   have the lower one first, a word
+OrderCorners = $FCB3AE
+
+;; The VDI's function 109, `vro_cpyfm`: copies a rectangle of a form to another one, with a rule for each pair of
+;; pixels.
+CopyForm = $FCB3FA
+
+;; The VDI's function 121, `vrt_cpyfm`: copies a rectangle of a form of one plane to one with more, with colors for its
+;; pixels.
+CopyFormInColors = $FCB42C
+
+;; The VDI's function 114, `vr_recfl`: fills a rectangle.
+FillRectangle = $FCB464
+
+;; The VDI's function 1, `v_opnwk`: prepares the screen and the tables about it for the resolution, and opens the first
+;; workstation. The number of the device says the resolution, see <SetScreenMode>.
+OpenScreen = $FCB4E4
+
+;; The VDI's function 102, `vq_extnd`: answers what `v_opnwk` does, or when asked with a word that isn't 0, what else
+;; there is to know about the screen.
+GetDetails = $FCB720
+
+;; The VDI's function 2, `v_clswk`: closes the screen, and all workstations but the first.
+CloseScreen = $FCB7B8
+
+;; The VDI's function 6, `v_pline`: draws lines from each point to the next. Lines of one pixel can have a pattern, and
+;; wider ones are filled shapes.
+DrawLines = $FCB800
+
+;; The VDI's function 7, `v_pmarker`: draws a marker at each point, with the lines from <MarkerLists>. The settings for
+;; lines are changed meanwhile.
+DrawMarkers = $FCB89A
+
+;; The VDI's function 9, `v_fillarea`: fills a polygon.
+FillPolygonCall = $FCB9E0
+
+;; The VDI's function 11: draws one of ten shapes, by the number in <ControlArray::SUBFUNCTION>.
+DrawShape = $FCB9EC
+
+;; The VDI's function 35, `vql_attributes`: tells the style, the color and how to draw, and as a point the width.
+GetLineSettings = $FCBB9E
+
+;; The VDI's function 36, `vqm_attributes`: tells the kind, the color and how to draw, and as a point the height. The
+;; kind is 1 less than what `vsm_type` was given.
+GetMarkerSettings = $FCBBFA
+
+;; The VDI's function 37, `vqf_attributes`: tells the kind, the color, the pattern, how to draw and whether there is an
+;; outline.
+GetFillSettings = $FCBC5A
+
+;; Draws lines of one pixel from each point to the next, with <LineMask> and the color in <ColorBit0> and on.
+;; In: CallControl, PointInput = the number of points and the points
+DrawPolyline = $FCBCAC
+
+;; Cuts a line to the rectangle to draw in. As long as an end is outside, it goes to where the line crosses one of the
+;; edges that it is beyond.
+;; In: X1, Y1, X2, Y2 = the line's ends
+;; Out: d0 = 1, or 0 when no part of the line is inside; X1, Y1, X2, Y2 = the ends of the part
+ClipLine = $FCBD36
+
+;; Tells beyond which edges of the rectangle to draw in a point is.
+;; In: a7 = the stack, with the return address, the column and the line, words
+;; Out: d0 = bit 0 for the left edge, bit 1 for the right one, bit 2 for the upper one and bit 3 for the lower one, set
+;;   when the point is beyond it
+FindSides = $FCBEB2
+
+;; Fills a polygon, line by line from its lowest one up, but for its uppermost line, and draws its outline if that is
+;; set. The room for the points must have a place for one more, the first again.
+;; In: CallControl, PointInput = the number of points and the points
+FillPolygon = $FCBF0A
+
+;; Draws a rectangle with round corners as a polygon of 20 points, filled or not. Each corner has five points, at 0,
+;; 22.5, 45, 67.5 and 90 degrees of an ellipse.
+;; In: a5 = the address in <PointInput>, of two corners of the rectangle
+DrawRoundedBox = $FCC0A4
+
+;; `v_arc` and `v_pieslice`: draws an arc of a circle, or fills it with the two lines to the center. The radius is in
+;; the fourth point, and the angles are the words given, counterclockwise from the right.
+DrawCircleArc = $FCC44E
+
+;; Chooses the number of straight pieces for an arc: a quarter of the larger radius, from 32 to 128. Its angle doesn't
+;; count.
+;; In: RadiusX, RadiusY = the radii
+;; Out: ArcSteps = the number
+SetArcSteps = $FCC4FA
+
+;; `v_ellarc` and `v_ellpie`: draws an arc of an ellipse, or fills it with the two lines to the center. The radii are
+;; the second point.
+DrawEllipseArc = $FCC55A
+
+;; Draws an arc's line, or fills it: an arc on its own, a slice with its center as another corner, or a whole circle or
+;; ellipse. One that is outside the rectangle to draw in is left out.
+;; In: CenterX, CenterY, RadiusX, RadiusY, ArcStart, ArcSpan, ArcEnd, ArcSteps = the arc
+DrawArc = $FCC60A
+
+;; Writes a point of an arc among the points.
+;; In: a7 = the stack, with the return address and the point's place as the number of its first word, a word; ArcAngle =
+;;   its angle
+MakeArcPoint = $FCC780
+
+;; Sets the workstation's pattern to fill with, by <Workstation::FILL_KIND> and <Workstation::FILL_INDEX>. The patterns
+;; and hatchings are in two tables each, with the mask for a line's number before the first pattern.
+ChoosePattern = $FCC812
+
+;; Prepares <RoundHalves> for a wide line: how far a circle as wide as the line reaches to the side on each line from
+;; its middle on.
+MakeRoundEnd = $FCC8F2
+
+;; Draws lines of more than one pixel from each point to the next: each is a filled rectangle, with a circle at the
+;; points between two lines, and at the first and last point when the end isn't <LineEnd::SQUARE>.
+;; In: CallControl, PointInput = the number of points and the points
+DrawWideLines = $FCCA0C
+
+;; Finds the point of a wide line's round end that is in a direction from its middle. The two words of the direction
+;; become the point's distance from the middle.
+;; In: a7 = the stack, with the return address, and the addresses of the direction's two parts, across and down, longs
+FitToRoundEnd = $FCCBFE
+
+;; Gives a distance the signs that it has in a quarter of the circle. As it changes each sign or leaves it, it also
+;; takes them away.
+;; In: a7 = the stack, with the return address, the quarter from 1 to 4, the parts across and down, words, and the
+;;   addresses for the two answers, longs
+TurnToQuarter = $FCCD42
+
+;; Draws a circle as wide as a wide line, with horizontal lines from the middle on up and down.
+;; In: a7 = the stack, with the return address, the column and the line of the middle, words
+DrawRoundEnd = $FCCDBA
+
+;; Has shapes filled for a wide line or an arrow: solid, with the lines' color, and with an outline, whose lines have no
+;; special ends. <RestoreFillSettings> undoes it, but for <PatternPlace>, <PatternMask>, <PatternPlanes> and <LineMask>,
+;; which the next call sets anyway.
+KeepFillSettings = $FCCEC2
+
+;; Undoes <KeepFillSettings>.
+RestoreFillSettings = $FCCF2E
+
+;; Draws the arrows at the first and the last point of a line, and moves these points to where the arrows start.
+;; In: CallControl, PointInput = the number of points and the points
+DrawArrows = $FCCF66
+
+;; Draws an arrow whose point is an end of a line. It is 8 pixels long for a thin line, and else three times as long as
+;; the line is wide, less 1, and as wide as it is long. When no point of the line is that far away, it isn't drawn.
+;; In: a7 = the stack, with the return address, the address of the end's point, a long, and the words from there to the
+;;   next point, 2 or -2, a word
+DrawArrow = $FCD002
+
+;; Sets the settings of <CurrentWorkstation> as the call that opens it asks for, and answers with <DeviceTable> and
+;; <DeviceSizes>. The words are the device's number, the lines' style and color, the marker and its color, the typeface,
+;; which doesn't count here, the text's color, what to fill with, its pattern and color, and which way the coordinates
+;; count.
+SetDefaults = $FCD26E
+
+;; The VDI's function 100, `v_opnvwk`: opens a workstation on the screen that the first one has. The handle is 0 when
+;; there isn't enough memory.
+OpenWorkstation = $FCD47E
+
+;; The VDI's function 101, `v_clsvwk`: closes a workstation and gives back its memory. The first one stays.
+CloseWorkstation = $FCD510
+
+;; The VDI's function 112, `vsf_udpat`: sets the program's own pattern to fill with: 16 words for all planes, or 16 for
+;; each plane. With another number of words it does nothing.
+SetOwnPattern = $FCD566
+
+;; The VDI's function 8, `v_gtext`: draws text. <DrawFastText> does it when the font's characters are 8 pixels wide and
+;; the text has no effects, isn't turned or scaled and starts at its place, and otherwise each character goes through
+;; <DrawCharacter>. <DrawJustified> comes here too, with its text's room for blanks and letters set.
+DrawTextCall = $FCD5C2
+
+;; Goes through the fonts in <FontLists>: finds the one to start with, the smallest and the largest size, and the number
+;; of sizes and typefaces, and brings each font's words into the processor's order.
+StartFonts = $FCDD08
+
+;; The VDI's function 12, `vst_height`: sets the height of the text, from the base line to the top of the cell. It takes
+;; the largest font of the typeface that isn't higher, or the first one, and makes the size that was asked for from it.
+SetTextHeight = $FCDE3C
+
+;; Copies a typeface's name.
+;; In: a7 = the stack, with the return address, and the addresses to copy from and to, longs
+CopyName = $FCDF5A
+
+;; Makes <Workstation::SCALED_FONT> from the workstation's font and <ScaleStep>, and has the workstation use it. The
+;; size in points is always written as twice the font's, which is only right when the text's size is doubled.
+;; Out: CurrentFont = the new header
+MakeScaledHeader = $FCDF82
+
+;; The VDI's function 107, `vst_point`: sets the size of the text in points. It takes the largest font of the typeface
+;; that isn't larger, or the first one, or one at twice its size when that comes nearer.
+SetTextPoints = $FCE0D8
+
+;; The VDI's function 106, `vst_effects`: sets the effects of the text, `TextEffect`.
+SetTextEffects = $FCE21E
+
+;; The VDI's function 39, `vst_alignment`: sets where a text's place is on it: across it `TextAlign`, and down it 0 for
+;; the base line, 1 for the top of the small letters, 2 for that of the high ones, 3 for the bottom of the cell, 4 for
+;; the lowest part of a letter, and 5 for the top of the cell.
+SetTextAlignment = $FCE252
+
+;; The VDI's function 13, `vst_rotation`: sets the angle of the text, rounded to a multiple of 90 degrees. From 315
+;; degrees on it becomes 360 and not 0, which <DrawTextCall> has no place for: the text comes out where the last one
+;; ended.
+SetTextAngle = $FCE2AE
+
+;; The VDI's function 21, `vst_font`: sets the typeface, and with it the size as before. One that there isn't becomes
+;; the VDI's own. With coordinates that count from the bottom, <SetTextHeight> takes the size as a line of the screen,
+;; and a wrong one comes out.
+SetTypeface = $FCE2E8
+
+;; The VDI's function 22, `vst_color`: sets the color of text.
+SetTextColor = $FCE3CC
+
+;; The VDI's function 38, `vqt_attributes`: tells the typeface, the color, the angle, the alignment and how to draw, and
+;; as points the sizes of characters and cells. The last word is `WriteModes`, one less than what `vswr_mode` was given,
+;; unlike in the functions 35 to 37.
+GetTextSettings = $FCE41C
+
+;; The VDI's function 116, `vqt_extent`: tells the four corners of the box that a text needs, counterclockwise from the
+;; left lower one of the text, with the coordinates counted from the box's corner upwards.
+;; Out: TextLength, TextLines = the text's length and its lines
+GetTextExtent = $FCE496
+
+;; The VDI's function 117, `vqt_width`: tells the width of a character's cell, and how far it moves to the left and to
+;; the right. A character that the font hasn't got is answered with -1.
+GetCharacterWidth = $FCE65C
+
+;; The VDI's function 130, `vqt_name`: tells the number of the typeface at a place in <FontLists>, from 1 on, and its
+;; name, a word for each character. Past the last one it is the VDI's own.
+GetTypefaceName = $FCE736
+
+;; The VDI's function 131, `vqt_fontinfo`: tells the font's first and last character, the widest cell, the distances of
+;; the lines from the base line, and what the effects add.
+GetFontDistances = $FCE7C6
+
+;; `v_justified`: draws a text that is as long as asked for. The words say whether the blanks and whether the characters
+;; may be made wider or narrower, and the text follows them.
+DrawJustified = $FCE854
+
+;; The VDI's function 119, `vst_load_fonts`: takes the fonts that GDOS or the program has loaded, with the room for
+;; effects that they need, and answers with the number of typefaces. The workstation keeps the first ones that it gets:
+;; another call does nothing, and answers 0.
+LoadFonts = $FCEB72
+
+;; The VDI's function 120, `vst_unload_fonts`: forgets the fonts that were loaded, and goes back to the VDI's own room
+;; for effects.
+UnloadFonts = $FCEC06
+
+;; How far the second buffer is from the start of <TextRoom>, in bytes.
+SecondTextRoom = $FCEC3A
+
+;; <ScaleStep> for a change of size, and <ScalesUp>. For a larger size it is what is added as a fraction of the size
+;; from which it is made, and for a smaller one the new size as such a fraction, in 65536ths.
+;; In: a7 = the stack, with the return address, the size that there is and the size that is wanted, words
+;; Out: d0 = the step, or <DOUBLE_SIZE> for twice the size or more; ScalesUp = whether text is made larger
+GetScaleStep = $FCEC3C
+
+;; Scales a length by <ScaleStep>. It becomes at least 1, unless it is 0.
+;; In: a7 = the stack, with the return address and the length, a word
+;; Out: d0 = the length
+ScaleLength = $FCEC6E
+
+;; Draws a character, the one at <SourceX> and <SourceY> in the font's picture. The line-A routine 8 is this one too.
+;; In: SourceX and the variables after it, WriteMode, Clips and the four after it, ScreenPlanes = the character, how to
+;;   draw it, and where; ScaleSum = $8000 before the first character of scaled text
+;; Out: TextX, TextY = the next character's place; ScaleSum = the next character's
+;; Uses: d0-d7, a0-a5
+DrawCharacter = $FCECC0
+
+;; <DrawCharacter>'s work.
+DrawText = $FCECC0
+
+;; By <ScreenPlanes>, the bytes from a word of a plane to the next word of the same plane.
+TextPlaneSteps = $FCF0E0
+
+;; The last run of <DrawText>, onto the screen, and the next character's place.
+;; In: a6 = <DrawText>'s frame, `PlainTextJob`; a7 = the stack, as <DrawText> has it
+DrawTextToScreen = $FCF0E4
+
+;; Copies a rectangle of pixels from a character's picture or a buffer, from the last line up, with the thick, light and
+;; slanted effects.
+;; In: a0 = the source's word with the start of the last line; a1 = the target's; a6 = `PlainTextJob`, with the size,
+;;   the bits, the distances, the planes and the colors. How to draw is in <WriteMode>,
+;;   <TextEffects>, <LightMask> and <SkewMask>
+;; Uses: d0-d7, a0-a4
+DrawPlanes = $FCF228
+
+;; For each of `LogicRules`, the routine that writes some of a word's bits, as the distance from <DrawOneWord>.
+MaskedRules = $FCF336
+
+;; For each of `LogicRules`, the routine that writes a whole word, as the distance from <DrawOneWord>.
+WholeRules = $FCF356
+
+;; By the way to draw, what a character's word is combined with the screen by: a `LogicRules`, doubled.
+PlainTextRules = $FCF376
+
+;; Puts the effects in front of the rule's routines, and draws the plane.
+;; In: d0 = <TextEffects>; the rest as for <DrawPlanes>
+ChainEffects = $FCF3E8
+
+;; Draws the lines of a character that is in one word a line. It starts at `DrawOneWord::CountLine`. The other routines'
+;; distances count from here.
+;; In: a0 = the source's word; a1 = the target's; a3 = <DrawOneWord>; a6 = `PlainTextJob`; d2 = the bits to write; d3 =
+;;   the lines
+;; Uses: d0-d7, a0, a1, a4
+DrawOneWord = $FCF4D0
+
+;; Draws the lines of a character that is in two words a line. It starts at `DrawTwoWords::CountLine`. It takes what
+;; <DrawOneWord> does.
+;; Uses: d0-d7, a0, a1, a4
+DrawTwoWords = $FCF4FE
+
+;; Draws the lines of a character that is in more words a line, or needs more than a long of the source, and whose
+;; pixels move to the left. It takes what <DrawOneWord> does, but not D2.
+;; Uses: d0-d7, a0, a1, a4
+DrawWordsLeft = $FCF54A
+
+;; <DrawWordsLeft> for pixels that move to the right or stay. It takes what <DrawWordsLeft> does.
+;; Uses: d0-d7, a0, a1, a4
+DrawWordsRight = $FCF5E8
+
+;; Writes the bits of a mask by the rule <LogicRules::CLEAR>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Masked0 = $FCF686
+
+;; Writes the bits of a mask by the rule <LogicRules::AND>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked1 = $FCF690
+
+;; Writes the bits of a mask by the rule <LogicRules::AND_INVERTED_TARGET>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked2 = $FCF69A
+
+;; Writes the bits of a mask by the rule <LogicRules::COPY>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked3 = $FCF6A4
+
+;; Writes the bits of a mask by the rule <LogicRules::ERASE>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked4 = $FCF6AC
+
+;; Writes the bits of a mask by the rule <LogicRules::KEEP>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked5 = $FCF6B4
+
+;; Writes the bits of a mask by the rule <LogicRules::XOR>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked6 = $FCF6B8
+
+;; Writes the bits of a mask by the rule <LogicRules::OR>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked7 = $FCF6BE
+
+;; Writes the bits of a mask by the rule <LogicRules::NOR>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked8 = $FCF6C4
+
+;; Writes the bits of a mask by the rule <LogicRules::EQUAL>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked9 = $FCF6CC
+
+;; Writes the bits of a mask by the rule <LogicRules::INVERT>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked10 = $FCF6D4
+
+;; Writes the bits of a mask by the rule <LogicRules::OR_INVERTED_TARGET>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Masked11 = $FCF6DA
+
+;; Writes the bits of a mask by the rule <LogicRules::COPY_INVERTED>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked12 = $FCF6E2
+
+;; Writes the bits of a mask by the rule <LogicRules::OR_INVERTED>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+Masked13 = $FCF6EC
+
+;; Writes the bits of a mask by the rule <LogicRules::NAND>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Masked14 = $FCF6F4
+
+;; Writes the bits of a mask by the rule <LogicRules::SET>.
+;; In: d1 = the source; d2 = the bits to write; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Masked15 = $FCF6FE
+
+;; Writes a whole word by the rule <LogicRules::CLEAR>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole0 = $FCF704
+
+;; Writes a whole word by the rule <LogicRules::AND>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole1 = $FCF708
+
+;; Writes a whole word by the rule <LogicRules::AND_INVERTED_TARGET>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Whole2 = $FCF70C
+
+;; Writes a whole word by the rule <LogicRules::COPY>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole3 = $FCF712
+
+;; Writes a whole word by the rule <LogicRules::ERASE>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole4 = $FCF714
+
+;; Writes a whole word by the rule <LogicRules::KEEP>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole5 = $FCF71A
+
+;; Writes a whole word by the rule <LogicRules::XOR>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole6 = $FCF71E
+
+;; Writes a whole word by the rule <LogicRules::OR>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole7 = $FCF722
+
+;; Writes a whole word by the rule <LogicRules::NOR>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole8 = $FCF726
+
+;; Writes a whole word by the rule <LogicRules::EQUAL>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole9 = $FCF72C
+
+;; Writes a whole word by the rule <LogicRules::INVERT>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole10 = $FCF732
+
+;; Writes a whole word by the rule <LogicRules::OR_INVERTED_TARGET>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+;; Uses: d4
+Whole11 = $FCF738
+
+;; Writes a whole word by the rule <LogicRules::COPY_INVERTED>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole12 = $FCF73E
+
+;; Writes a whole word by the rule <LogicRules::OR_INVERTED>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole13 = $FCF742
+
+;; Writes a whole word by the rule <LogicRules::NAND>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole14 = $FCF748
+
+;; Writes a whole word by the rule <LogicRules::SET>.
+;; In: d1 = the source; d4 = the target
+;; Out: d1 = the word to write
+Whole15 = $FCF74E
+
+;; Makes text thick in a line's first word, or its only one, and in the word after it: each pixel is also drawn at the
+;; right of itself, <PlainTextJob::THICKNESS> times.
+;; In: d1 = the word's pixels; d0 = the next word's; d2 = the bits to write; d4 = the target; a3 = <DrawOneWord>; a6 =
+;;   `PlainTextJob`
+;; Out: d0, d1 = the same, thick
+;; Uses: d5-d7, a4
+ThickenFirst = $FCF752
+
+;; Makes text thick in a middle word. What leaves the word goes into <PlainTextJob::THICK_REST> for the next one.
+;; In: d1 = the word's pixels; d4 = the target; a3 = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d1 = the same, thick
+;; Uses: d5, d6, a4
+ThickenMiddle = $FCF7B8
+
+;; Makes text thick in the first or the last word of a line that <DrawWordsLeft> or <DrawWordsRight> draws.
+;; In: d1 = the word's pixels; d2 = the bits to write; d4 = the target; a3 = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d1 = the same, thick
+;; Uses: d5-d7, a4
+ThickenEdge = $FCF7EA
+
+;; Thins text by <PlainTextJob::LIGHT_MASK> in a line's first word, or its only one, and in the word after it. The
+;; pattern turns by a pixel for the next line.
+;; In: d1 = the word's pixels; d0 = the next word's; a3 = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d0, d1 = the same, thinned
+;; Uses: a4
+LightenFirst = $FCF880
+
+;; Thins text in a middle word.
+;; In: d1 = the word's pixels; a3 = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d1 = the same, thinned
+;; Uses: a4
+LightenMiddle = $FCF894
+
+;; Thins text in the first or the last word of a line that <DrawWordsLeft> or <DrawWordsRight> draws.
+;; In: d1 = the word's pixels; a3 = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d1 = the same, thinned
+;; Uses: a4
+LightenEdge = $FCF8A0
+
+;; Slants text in one or two words a line: moves the line, and all after it, by a pixel to the right when the next bit
+;; of <PlainTextJob::SKEW_MASK> is set.
+;; In: d1 = the word's pixels; d0 = the next word's; d2 = the bits to write; d4 = the target; a1 = the target's word; a3
+;;   = <DrawOneWord>; a6 = `PlainTextJob`
+;; Out: d1, d2, d4, a1 = the same for the line's new place; d0 = the next word's pixels, or nothing of use when the line
+;;   has left its first word, as <PlainTextJob::LAST_MASK> is 0 then
+;; Uses: a4
+SkewFirst = $FCF8AC
+
+;; Slants text in more than two words a line, after a line: moves the next ones by a pixel to the right when the next
+;; bit of <PlainTextJob::SKEW_MASK> is clear. That is the opposite of <SkewFirst>, but comes a line later: with a
+;; pattern whose bits take turns, the result is the same.
+;; In: a1 = the target's next line; a6 = `PlainTextJob`; the rest as for <DrawWordsLeft>
+;; Uses: d0-d2, a1
+SkewLine = $FCF912
+
+;; Turns the character by <TextAngle> into a buffer, which becomes the source.
+;; In: SourceX, SourceY, TextWidth, TextHeight = the character there; a6 = `PlainTextJob`, with the source
+;; Out: SourceX, SourceY, TextWidth, TextHeight = the turned character; a6 = the `PlainTextJob` with its source
+;; Uses: d0-d7, a0-a2
+TurnText = $FCF9A8
+
+;; Makes a buffer the source, with the character at its start.
+;; In: a1 = the buffer; a6 = `PlainTextJob`
+UseTurned = $FCFAC4
+
+;; <TurnText> for 180 degrees: the lines come out from the last up, each from its last word back, and the bits of each
+;; word are turned around.
+;; In: a0 = the source's first word; a1 = the buffer; d1 = the lines; the rest as for <TurnText>
+;; Uses: d0-d5, a0-a2
+TurnTextBack = $FCFAD6
+
+;; Scales the character into a buffer, which becomes the source.
+;; In: SourceX, SourceY, TextWidth, TextHeight = the character there; a6 = `PlainTextJob`, with the source and
+;;   <PlainTextJob::SCALED_HEIGHT>
+;; Out: SourceX, SourceY, TextWidth, TextHeight = the scaled character; a6 = the `PlainTextJob` with its source;
+;;   ScaleSum = the next character's
+;; Uses: d0-d7, a0-a3
+ScaleText = $FCFB48
+
+;; Widens a line for <ScaleText>. It takes what `ScaleRow` of the later versions does, with <PlainTextJob::COLUMNS> in
+;; place of <TextWidth>, and in A6 the `PlainTextJob`.
+;; Out: a1 = the next line's place
+;; Uses: d0, a2
+ScalePlainRow = $FCFC2A
+
+;; Gives out the two halves of <EffectBuffer> by turns.
+;; In: a6 = `PlainTextJob`
+;; Out: a1 = the half's address
+TakeBuffer = $FCFC8C
+
+;; Replaces a character by its outline: a pixel is set when it isn't set in the character, but one of its eight
+;; neighbors is. The outline replaces the character line by line, so the buffer's first line keeps what the line above
+;; was.
+;; In: a0 = the buffer: a line that is free and one for the outline, the character, and a line under it; a6 =
+;;   `PlainTextJob`; d7 = the bytes of a line; TextHeight = the lines of the outline
+;; Uses: d0-d7, a0-a2
+OutlineText = $FCFCAE
+
+;; Draws a text whose characters are 8 pixels wide and start at a byte. The caller has made sure that it has no effects,
+;; isn't turned or scaled and starts at its place.
+;; In: TextX, TextY, TextHeight = the text's left upper corner and its lines; IntegerInput = the characters, whose
+;;   number <CallControl> has. How to draw is in <FontData>, <FontBytes>, <TextFront>, <WriteMode>, <Clips> and the four
+;;   after it
+;; Out: d0 = 1, or 0 when a part of the text may be cut off or it doesn't start at a byte: then nothing is drawn
+;; Uses: d0-d7, a0-a5
+DrawFastText = $FCFD48
+
+;; The routine for a plane whose bit of the text's color is 0, for each of `WriteModes`, and then those for a bit that
+;; is 1, as distances from <CopyByte>.
+FastTextRoutines = $FCFE30
+
+;; Copies a character to a plane.
+;; In: a3 = the character in the font's picture; a1 = its first byte on the screen; d0 = the bytes to the next line in
+;;   the font; d1 = those on the screen; d3 = the lines
+;; Uses: d7, a5, a6
+CopyByte = $FCFE40
+
+;; Clears a character's place in a plane. It is given what <CopyByte> is.
+;; Uses: d7, a5
+ClearByte = $FCFE54
+
+;; Clears the character's pixels in a plane. It is given what <CopyByte> is.
+;; Uses: d7, a5, a6
+EraseByte = $FCFE64
+
+;; Sets the character's pixels in a plane. It is given what <CopyByte> is.
+;; Uses: d7, a5, a6
+OrByte = $FCFE80
+
+;; Clears the pixels in a plane that the character doesn't have. It is given what <CopyByte> is.
+;; Uses: d7, a5, a6
+AndByte = $FCFE9A
+
+;; Sets the pixels in a plane that the character doesn't have. It is given what <CopyByte> is.
+;; Uses: d7, a5, a6
+OrInvertedByte = $FCFEB4
+
+;; Inverts the character's pixels in a plane. It is given what <CopyByte> is.
+;; Uses: d7, a5, a6
+InvertByte = $FCFED0
+
+;; Calls GEMDOS for compiled code: the call's number and arguments are where they would be for the trap, and only the
+;; return address has to go.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = GEMDOS's answer
+;; Uses: d0-d2, a0-a2
+CallGemdosFromC = $FCFEEA
+
+;; Exchanges the bytes in each word of a font's picture.
+;; In: FontData = the picture's address; FontBytes = the bytes across it; TextHeight = its lines
+;; Uses: d0, d1, a0
+SwapFontBytes = $FCFEFA
+
+;; The line-A routine 1: draws a pixel.
+;; In: PointInput = the address of its place; IntegerInput = that of its color
+;; Uses: d0-d3, a0, a1
+PutPixel = $FCFF1C
+
+;; The line-A routine 2: answers with a pixel's color.
+;; In: PointInput = the address of its place
+;; Out: d0 = the color
+;; Uses: d1-d3, a0, a1
+GetPixel = $FCFF68
+
+;; <DrawPatternRow> for compiled code.
+;; In: a7 = the stack, with the return address, and the first column, the last and the line, words
+;; Uses: d0-d7, a0-a5
+FillRow = $FCFFAE
+
+;; Looks along a line from a pixel to both sides for the last pixels of the same color, for the contour fill. The search
+;; ends at the rectangle to draw in at the latest.
+;; In: a7 = the stack, with the return address, the column and the line, words, and the addresses of two words for the
+;;   first column and the last
+;; Out: d0 = 1 when the color is one to fill, by <FillsOneColor> and <FillLimit>, else 0; also 0 for a line outside of
+;;   the rectangle, for which the words aren't written; d2 = the color, but not for such a line
+;; Uses: d1-d7, a0-a5
+SeekEnds = $FD0000
+
+;; The end of <DrawRectangle> when nothing of it is to be drawn. Some of its sides may already be cut.
+DrawNoRectangle = $FD0112
+
+;; The line-A routine 5: fills a rectangle with a pattern, line by line. The part of it in the rectangle to draw in is
+;; put into <X1> and what follows.
+;; In: X1, Y1, X2, Y2 = the left upper and the right lower corner; PatternPlace = the pattern, with <PatternMask> and
+;;   <PatternPlanes>. How to draw is in <WriteMode>, <ColorBit0> and on, <Clips> and the four after it
+;; Uses: d0-d7, a0-a5
+DrawRectangle = $FD0114
+
+;; Takes a packet of the mouse from the keyboard: the routine at <MouseRoutine>. It keeps the buttons and the place, and
+;; calls <UserButton> for a change of the buttons, and <UserMotion> and <UserPointer> for a movement.
+;; In: a0 = the packet: a byte of $F8 to $FB, whose bits 0 and 1 are the right and the left button, and the movements
+;;   across and down, bytes
+FollowMouse = $FD0268
+
+;; Limits a place to the screen.
+;; In: d0 = the column; d1 = the line
+;; Out: d0, d1 = the same, or the nearest on the screen
+KeepOnScreen = $FD031C
+
+;; What <UserPointer> is at the start: has the next vertical blanking draw the pointer in its new place.
+;; In: d0 = the column; d1 = the line
+;; Uses: a0
+AskForPointer = $FD034A
+
+;; Draws the pointer in its new place, if it has moved and is shown. The first routine in the list of the vertical
+;; blanking's.
+;; Uses: d0-d7, a0-a6
+DrawPointerAtBlanking = $FD036A
+
+;; The VDI's function 125, `vex_butv`: sets <UserButton>, and answers with the address that it had. The routine gets the
+;; buttons in D0.
+;; Uses: a0
+ExchangeButtonRoutine = $FD03B4
+
+;; The VDI's function 126, `vex_motv`: sets <UserMotion>, and answers with the address that it had. The routine gets the
+;; place in D0 and D1.
+;; Uses: a0
+ExchangeMotionRoutine = $FD03CC
+
+;; The VDI's function 127, `vex_curv`: sets <UserPointer>, and answers with the address that it had. The routine gets
+;; the place in D0 and D1.
+;; Uses: a0
+ExchangePointerRoutine = $FD03E4
+
+;; The line-A routine 13: draws a form of 16 by 16 pixels, the pointer or a program's own, and saves what is under it.
+;; In: a0 = the form: words with the column and the line of its hot spot, with 1 or -1 as <PointerMode> has it, with the
+;;   mask's and the form's color, and then <PointerForm>; a2 = the room for what is saved, as from <PointerSaveLines>
+;;   on: 8 bytes and up to 64 for each plane; d0 = the hot spot's column on the screen; d1 = its line
+;; Uses: d0-d7, a0-a6
+DrawPointer = $FD03FC
+
+;; For a form on two words, on the second of them and on the first: the routine that writes a line, and the end of its
+;; loop.
+PointerWriters = $FD04C8
+
+;; Draws the pointer in each plane. It starts at `DrawPointerPlanes::Count`.
+;; In: a0 = the form's first line to draw; a1 = its place on the screen; a2 = the room for what is saved; a3 = the
+;;   routine that moves a line; a5, a6 = the entries of <PointerWriters>; a7 = the stack, with the rules' offset, the
+;;   form's color and the mask's, words that are taken away, and the return address; d1 = the lines; d2 = the planes; d3
+;;   = the bytes from the first word to the second; d4 = the bytes from a line to the next; d5 = the lines; d6 = the
+;;   pixels to move by; d7 = the same as A1
+;; Uses: d0-d2, d5, d7, a0-a2, a4
+DrawPointerPlanes = $FD04E0
+
+;; How the form is put into the screen's pixels: for the plane's bits of the form's color and the mask's 0 and 0, 0 and
+;; 1, 1 and 0, and 1 and 1; and the same four for a pointer that inverts.
+PointerRules = $FD0514
+
+;; Draws the form's lines on two words.
+;; In: d5 = the lines; a0 = the form; a1 = the place on the screen; a2 = the room for what is saved; a3, a4, a5 = the
+;;   routines that go on, the last to `DrawWideLine::Write`; d3 = the bytes to the second word; d4 = the bytes to the
+;;   next line; d6 = what the first of them moves by
+;; Uses: d0-d2, d5, a0-a2
+DrawWideLine = $FD0534
+
+;; <DrawWideLine> for a form that only has its second word on the screen. It takes what <DrawWideLine> does.
+;; Uses: d0-d2, d5, a0-a2
+DrawSecondWord = $FD0550
+
+;; <DrawWideLine> for a form that only has its first word on the screen. It takes what <DrawWideLine> does.
+;; Uses: d0-d2, d5, a0-a2
+DrawFirstWord = $FD0560
+
+;; Moves a line of the form and of its mask from the second word of two to the left.
+;; In: a0 = the line; a4 = the routine that goes on; d6 = the pixels
+;; Out: d0 = the mask; d1 = the form; a0 = the next line
+MoveLineLeft = $FD0574
+
+;; Moves a line of the form and of its mask from the first word of two to the right.
+;; In: a0 = the line; a4 = the routine that goes on; d6 = the pixels
+;; Out: d0 = the mask; d1 = the form; a0 = the next line
+MoveLineRight = $FD0582
+
+;; Clears the pixels of the mask and of the form.
+;; In: d0 = the mask; d1 = the form; d2 = the pixels; a5 = the routine that goes on
+;; Out: d2 = the pixels to write
+;; Uses: d0, d1
+ClearBoth = $FD0594
+
+;; Sets the pixels of the mask, and then clears those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+;; Uses: d1
+SetMaskClearForm = $FD059E
+
+;; Clears the pixels of the mask, and then sets those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+;; Uses: d0
+ClearMaskSetForm = $FD05A6
+
+;; Sets the pixels of the mask and of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+SetBoth = $FD05AE
+
+;; Inverts the pixels of the form, and then clears those of the mask; in TOS 1.00 it inverts those of the mask and
+;; clears those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+;; Uses: d0, d1
+InvertFormClearMask = $FD05B4
+
+;; Sets the pixels of the mask, and then inverts those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+SetMaskInvertForm = $FD05BC
+
+;; Clears the pixels of the mask, and then inverts those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+;; Uses: d0
+ClearMaskInvertForm = $FD05C2
+
+;; Inverts the pixels of the mask, and then sets those of the form. It takes what <ClearBoth> does.
+;; Out: d2 = the pixels to write
+InvertMaskSetForm = $FD05CA
+
+;; The line-A routine 12: puts back what was saved from under a form, if anything is.
+;; In: a2 = the room with it, as from <PointerSaveLines> on
+;; Uses: d2-d5, a0-a5
+UndrawPointer = $FD05D0
+
+;; The line-A routine 10: takes the pointer from the screen when it is hidden for the first time, and counts how often.
+;; Uses: d2-d5, a0-a5
+HidePointer = $FD06A0
+
+;; The line-A routine 9: takes back one <HidePointer>, and draws the pointer when that was the last.
+;; Uses: d0-d7, a0-a5
+ShowPointer = $FD06D2
+
+;; The VDI's function 111, `vsc_form`, and the line-A routine 11: gives the pointer a form. From TOS 1.04 on the next
+;; vertical blanking draws it, and before when the pointer next moves or is shown.
+;; In: IntegerInput = the address of the form: words with the column and the line of the hot spot, with 1 or -1 as
+;;   <PointerMode> has it, with the mask's and the form's color, and then 16 words of the mask and 16 of the form
+;; Uses: d0, a0, a1
+SetPointerForm = $FD0716
+
+;; The line-A routine 14: copies a rectangle of a form to another form. With <CopiesTransparent> 0 it does what
+;; `vro_cpyfm` is for, and otherwise `vrt_cpyfm`. When the target is the screen, it keeps to the rectangle to draw in.
+;; In: CallControl = the call, with the two forms' addresses (`MemoryForm`); IntegerInput = the rule (`LogicRules`),
+;;   with 16 added when <PatternPlace>'s pattern masks the source, or 1 to 4, which is `WriteModes` with 1 added, and
+;;   then the color of the pixels that are set and that of the others; PointInput = the source's two corners and the
+;;   target's
+;; Uses: none
+CopyRaster = $FD0792
+
+;; The line-A routine 7: copies a rectangle of pixels as a program's block says. The last 24 bytes of the block are for
+;; the copy's own use. Without the blitter the block's planes, colors and pattern are changed too.
+;; In: a6 = the block: `CopyJob`'s words up to <CopyJob::PATTERN_MASK>, and room for the rest
+;; Uses: d0-d7, a0-a6
+CopyBits = $FD0A44
+
+;; Copies a rectangle of pixels, one plane after the other. When the target has the higher address, it goes from the end
+;; to the start, so that the two may overlap.
+;; In: a6 = `CopyJob`, up to <CopyJob::PATTERN_MASK>, and with the last columns and lines of the source and the target;
+;;   d0 = the first column to copy; d4 = the last; d2 = the first column to write; d6 = the last
+;; Uses: d0-d7, a0-a5
+CopyWithoutBlitter = $FD0A80
+
+;; The routines for one word that becomes one word, by the lowest two bits of the entry's number: to the left, to the
+;; right, and the same exchanged for 8 pixels or more.
+OneWordTakers = $FD0BA0
+
+;; For each way through a line, the routine for the first word and the one that follows.
+WordTakers = $FD0BB0
+
+;; Copies each plane.
+;; In: a0, a1 = the first words of the source and the target; a3, a4 = the entry of <WordTakers>; a6 = `CopyJob`; d2 =
+;;   the bytes from a word of the source to the next; d3 = the same for the target; d4 = how far to turn the source; d6
+;;   = the mask for the first word, and in the high word the last
+;; Uses: d0, d1, d5, d7, a0-a2, a4, a5
+CopyPlanesPlain = $FD0C30
+
+;; The routines of the rules (`LogicRules`), at their entries for a whole word. The one for <LogicRules::KEEP> isn't
+;; there, and its address isn't used.
+LogicRoutines = $FD0CC0
+
+;; A plane for <CopyPlanesPlain> whose rule doesn't look at the source: the lines are written without reading it.
+;; In: a1 = the target's first word; a2 = the rule's routine; d0 = the rule; d3 = the bytes to the target's next word;
+;;   d6 = the masks; d5 = the lines, in the high word, and the middle words of a line, or -1; a6 = `CopyJob`
+WritePlane = $FD0D00
+
+;; Gets the masks for a line's ends.
+;; In: a6 = `CopyJob`
+;; Out: d6 = the bits to write of the first word, and in the high word those of the last
+;; Uses: d0
+GetMasks = $FD0D2A
+
+;; `FirstPixels` of the VDI again: for 0 to 16 pixels, a word with so many bits set, from the left.
+PlainFirstPixels = $FD0D4C
+
+;; Gets the address of a source's word.
+;; In: a6 = `CopyJob`; d0 = the column; d1 = the line
+;; Out: a0 = the address; d3 = the bytes from a line to the next
+;; Uses: d0, d1
+GetSourcePlace = $FD0D6E
+
+;; Gets the address of a target's word.
+;; In: a6 = `CopyJob`; d0 = the column; d1 = the line
+;; Out: a1 = the address; d3 = the bytes from a line to the next
+;; Uses: d0, d1
+GetTargetPlace = $FD0D84
+
+;; <CopyWithoutBlitter> for pixels that stay in their places in the words and aren't changed.
+;; In: a6 = `CopyJob`; d4, d6 = the words of a line less 1, at least 2
+;; Uses: d0-d7, a0, a1, a4, a5
+CopyWords = $FD0D9A
+
+;; Gets the line's word of the pattern, and goes on.
+;; In: a5 = the routine that gets the source; a6 = `CopyJob`; d7 = the place in the pattern, in the high word
+;; Out: d7 = the next line's place, in the high word, and the pattern's word
+;; Uses: d0, d1
+TakePattern = $FD0E66
+
+;; Gets a line's only word, turned to the left.
+;; In: a0 = the word; a2 = the rule's routine; d4 = how far to turn
+;; Out: d0 = the word
+TakeWordRol = $FD0E82
+
+;; Gets a line's only word, turned to the right.
+;; In: a0 = the word; a2 = the rule's routine; d4 = how far to turn
+;; Out: d0 = the word
+TakeWordRor = $FD0E8A
+
+;; Gets what a line's first word at the target needs, from the end to the start, for pixels that move to the right, or 8
+;; or more to the left: two words of the source, or at `TakeFirstBackRor::TakeOne` one.
+;; In: a0 = the source; a2 = the rule's routine; d2 = the bytes to its next word; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word, in the half where the next one goes with it; a0 = the last word
+TakeFirstBackRor = $FD0E92
+
+;; Gets what a line's first word at the target needs, from the end to the start, for pixels that move to the left, or 8
+;; or more to the right: two words of the source, or at `TakeFirstBackRol::TakeOne` one.
+;; In: a0 = the source; a2 = the rule's routine; d2 = the bytes to its next word; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word, in the half where the next one goes with it; a0 = the last word
+TakeFirstBackRol = $FD0EA4
+
+;; Gets what a line's first word at the target needs, for pixels that move to the right, or 8 or more to the left: two
+;; words of the source, or at `TakeFirstRor::TakeOne` one.
+;; In: a0 = the source; a2 = the rule's routine; d2 = the bytes to its next word; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word, in the half where the next one goes with it; a0 = the last word
+TakeFirstRor = $FD0EB6
+
+;; Gets what a line's first word at the target needs, for pixels that move to the left, or 8 or more to the right: two
+;; words of the source, or at `TakeFirstRol::TakeOne` one.
+;; In: a0 = the source; a2 = the rule's routine; d2 = the bytes to its next word; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word, in the half where the next one goes with it; a0 = the last word
+TakeFirstRol = $FD0EC8
+
+;; Gets the next middle word, in the way of <TakeFirstBackRor>, and has it written.
+;; In: a0, a1 = the words before; a2 = the rule's routine; d1 = the source's last word; d2, d3 = the bytes to the next
+;;   words; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word; a0, a1 = the source's and the target's word
+CopyMiddleBackRor = $FD0EDA
+
+;; Gets the next middle word, in the way of <TakeFirstBackRol>, and has it written.
+;; In: a0, a1 = the words before; a2 = the rule's routine; d1 = the source's last word; d2, d3 = the bytes to the next
+;;   words; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word; a0, a1 = the source's and the target's word
+CopyMiddleBackRol = $FD0EEA
+
+;; Gets the next middle word, in the way of <TakeFirstRor>, and has it written.
+;; In: a0, a1 = the words before; a2 = the rule's routine; d1 = the source's last word; d2, d3 = the bytes to the next
+;;   words; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word; a0, a1 = the source's and the target's word
+CopyMiddleRor = $FD0EFA
+
+;; Gets the next middle word, in the way of <TakeFirstRol>, and has it written.
+;; In: a0, a1 = the words before; a2 = the rule's routine; d1 = the source's last word; d2, d3 = the bytes to the next
+;;   words; d4 = how far to turn
+;; Out: d0 = the word; d1 = the source's last word; a0, a1 = the source's and the target's word
+CopyMiddleRol = $FD0F0A
+
+;; What comes after a line's first word and its middle words, in the way of <TakeFirstBackRor>: the next one, or the
+;; last, for which another word of the source is read.
+;; In: d5 = the middle words that are left; the rest as for <CopyMiddleBackRor>
+;; Uses: d0, d5, a0
+GoOnBackRor = $FD0F1A
+
+;; What comes after a line's first word and its middle words, in the way of <TakeFirstBackRol>: the next one, or the
+;; last, for which another word of the source is read.
+;; In: d5 = the middle words that are left; the rest as for <CopyMiddleBackRol>
+;; Uses: d0, d5, a0
+GoOnBackRol = $FD0F28
+
+;; What comes after a line's first word and its middle words, in the way of <TakeFirstRor>: the next one, or the last,
+;; for which another word of the source is read.
+;; In: d5 = the middle words that are left; the rest as for <CopyMiddleRor>
+;; Uses: d0, d5, a0
+GoOnRor = $FD0F36
+
+;; What comes after a line's first word and its middle words, in the way of <TakeFirstRol>: the next one, or the last,
+;; for which another word of the source is read.
+;; In: d5 = the middle words that are left; the rest as for <CopyMiddleRol>
+;; Uses: d0, d5, a0
+GoOnRol = $FD0F44
+
+;; <GoOnBackRor> when all of the last word has been read already. It takes what <GoOnBackRor> does.
+;; Uses: d5
+GoOnReadBackRor = $FD0F52
+
+;; <GoOnBackRol> when all of the last word has been read already. It takes what <GoOnBackRol> does.
+;; Uses: d5
+GoOnReadBackRol = $FD0F58
+
+;; <GoOnRor> when all of the last word has been read already. It takes what <GoOnRor> does.
+;; Uses: d5
+GoOnReadRor = $FD0F5E
+
+;; <GoOnRol> when all of the last word has been read already. It takes what <GoOnRol> does.
+;; Uses: d5
+GoOnReadRol = $FD0F64
+
+;; Has a line's last word written.
+;; In: a2 = the rule's routine; d0 = what the last turn gave, whose high word is the one to write; at `WriteLast::Write`
+;;   the low word is; d3 = the bytes to the target's next word; d6 = the masks
+;; Uses: d0, d6, a1
+WriteLast = $FD0F68
+
+;; Where a line's last word leads to.
+;; In: d6 = the masks, exchanged; the rest as for <EndLine>
+;; Out: d6 = the masks; d5 = the number of middle words again
+EndLongLine = $FD0F72
+
+;; Goes on with the next line, or returns when that was the last.
+;; In: a0, a1 = the last words; a4 = the routine that starts a line; a6 = `CopyJob`; d5 = the lines that are left, in
+;;   the high word
+EndLine = $FD0F78
+
+;; Starts a line for a rule that doesn't look at the source.
+;; In: a2 = the rule's routine
+WriteFirst = $FD0F8C
+
+;; Has the next middle word written, without a source.
+;; In: a1 = the word before; a2 = the rule's routine; d3 = the bytes to the next
+WriteMiddle = $FD0F90
+
+;; What comes after a line's first word and its middle words, without a source.
+;; In: d5 = the middle words that are left; the rest as for <WriteLast>
+GoOnWriting = $FD0F94
+
+;; <EndLongLine> without a source.
+EndLongWrittenLine = $FD0FA0
+
+;; <EndLine> without a source.
+EndWrittenLine = $FD0FA6
+
+;; Writes a word with the rule <LogicRules::CLEAR>: clears the bits. The three entries are as `LogicRoutine` says, and
+;; each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic0 = $FD0FB4
+
+;; Writes a word with the rule <LogicRules::AND>: keeps the target's bits that are set in the source. The three entries
+;; are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic1 = $FD0FD4
+
+;; Writes a word with the rule <LogicRules::AND_INVERTED_TARGET>: takes the source without what is set in the target.
+;; The three entries are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic2 = $FD0FF8
+
+;; Writes a word with the rule <LogicRules::COPY>: takes the source. The three entries are as `LogicRoutine` says, and
+;; each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0, d1
+Logic3 = $FD101C
+
+;; Writes a word with the rule <LogicRules::ERASE>: clears the target's bits that are set in the source. The three
+;; entries are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic4 = $FD1042
+
+;; Writes a word with the rule <LogicRules::XOR>: inverts the target's bits that are set in the source. The three
+;; entries are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic6 = $FD1064
+
+;; Writes a word with the rule <LogicRules::OR>: sets the bits of the source. The three entries are as `LogicRoutine`
+;; says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic7 = $FD1084
+
+;; Writes a word with the rule <LogicRules::NOR>: sets the bits that are set in neither. The three entries are as
+;; `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic8 = $FD10A4
+
+;; Writes a word with the rule <LogicRules::EQUAL>: sets the bits that are equal in both. The three entries are as
+;; `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic9 = $FD10C6
+
+;; Writes a word with the rule <LogicRules::INVERT>: inverts the target. The three entries are as `LogicRoutine` says,
+;; and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic10 = $FD10E8
+
+;; Writes a word with the rule <LogicRules::OR_INVERTED_TARGET>: inverts the target and sets the bits of the source. The
+;; three entries are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic11 = $FD1106
+
+;; Writes a word with the rule <LogicRules::COPY_INVERTED>: takes the inverted source. The three entries are as
+;; `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic12 = $FD1128
+
+;; Writes a word with the rule <LogicRules::OR_INVERTED>: sets the bits that are clear in the source. The three entries
+;; are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic13 = $FD114A
+
+;; Writes a word with the rule <LogicRules::NAND>: clears the bits that are set in both, and sets the others. The three
+;; entries are as `LogicRoutine` says, and each starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic14 = $FD116C
+
+;; Writes a word with the rule <LogicRules::SET>: sets the bits. The three entries are as `LogicRoutine` says, and each
+;; starts one instruction later when there is no pattern.
+;; In: a1 = the word; d0 = the source; d6 = the mask for a first or last word, d7 = the pattern's word; a3 = the routine
+;;   that goes on from a whole or first word
+;; Uses: d0
+Logic15 = $FD1190
+
+;; The VDI's function 103, `v_contourfill`: <FillContour>, which nothing ends early.
+FillContourCall = $FD11AE
+
+;; The line-A routine 15: fills an area with the pattern, from a pixel on.
+;; In: PointInput = the address of the pixel's place; IntegerInput = that of the color of the area's border, or of a
+;;   negative word to fill what has the pixel's own color; CurrentWorkstation = the color to fill with; WriteMode = how
+;;   to draw, with the pattern from <PatternPlace> on; ClipLeft = the rectangle to draw in, with <ClipTop>, <ClipRight>
+;;   and <ClipBottom>, which is always kept to; FillAbort = a routine that is called now and then, and ends the fill
+;;   when it answers with anything but 0
+;; Uses: d0-d6, a0-a5
+FillContour = $FD11C2
+
+;; Takes the free places from the queue's end, and goes back to its start when <FillNext> is at the end. Then it asks
+;; <FillAbort> whether to go on.
+;; Uses: d0, a0
+TrimQueue = $FD1696
+
+;; Finds the piece at a pixel and puts it into the queue, unless it is waiting there for the way back: then nothing is
+;; left to do from either side, and it is drawn and taken out.
+;; In: a7 = the stack, with the return address, the pixel's column and its line with <COMES_FROM_ABOVE> or without it,
+;;   words, and the addresses of words for the piece's first column, its last, and whether it was in the queue
+;; Out: d0 = 1 when the piece is new in the queue, or else 0
+;; Uses: d1-d7, a0-a5
+LookAt = $FD16F0
+
+;; The VDI's function 105, `v_get_pixel`: answers with a pixel's bits on the screen, and with the number of its color.
+AskPixel = $FD18AC
+
+;; The VDI's function 110, `vr_trnfm`: turns a form whose planes follow each other into one with the screen's order of
+;; words, or back.
+TransformForm = $FD1906
+
+;; <TurnForm> within the same memory. Each word is taken out and put where it belongs, and all words between move on by
+;; one.
+;; In: a0 = the form; d0, d1 = as for <TurnForm>
+;; Uses: d0-d4, d7, a0-a2
+TurnInPlace = $FD1954
+
+;; Copies groups of words, so that the first words of all groups come first, then the second ones, and so on.
+;; In: a0 = the form; a1 = the room for the other; d0 = the words of a group; d1 = the groups
+;; Uses: d1, d3, d4, a0-a2
+TurnForm = $FD1988
+
+;; The VDI's function 14, `vs_color`: sets a color of the palette, by its red, green and blue from 0 to 1000. What was
+;; asked for is kept in <RequestedColors>.
+SetPaletteColor = $FD19A6
+
+;; For 1 to 4 planes: the number of the last color. There is no screen with 3.
+LastColors = $FD1A14
+
+;; <SetPaletteColor> for a screen with one plane, which can only exchange black and white: it does when a color is asked
+;; for that is one of the two, and leaves the palette as it is for any other.
+;; In: a0 = the red, green and blue that are asked for, words; a1 = the color's place in <RequestedColors>; d0 = the
+;;   color's number, 0 or 1; from TOS 1.06 on, a7 = the stack, with the low words of D3 and D4, in TOS 2.06 of D5 too,
+;;   that <SetPaletteColor> has kept; in TOS 2.06, d5 = 0 for an ST's palette
+;; Uses: d0-d2, a0, a1
+SetMonochrome = $FD1A18
+
+;; Makes a part of a color 0 when it is under the palette's first level, and 1000 when it is above the last but one.
+;; In: d1 = the part
+;; Out: d1 = the same, or 0 or 1000
+RoundColor = $FD1A42
+
+;; The VDI's function 26, `vq_color`: answers with a color's number and its red, green and blue, as they were asked for
+;; or, when asked with a word that isn't 0, as the palette has them. The number is -1 for a color that isn't there.
+AskColor = $FD1A58
+
+;; What the palette's eight levels are of 1000, or the STE's 16.
+PaletteLevels = $FD1AF6
+
+;; The disks' parameters that `Protobt` puts into a boot sector, by its kinds of disks.
+BootSectorPrototypes = $FD1B06
+
+;; The half-tones that a hard copy uses unless the call has its own: nine pairs of bytes, from black to white.
+PrinterMasks = $FD1B52
+
+;; Has a color printer use the first of its ribbons. Like all of the printer's texts, it ends with $FF, and a 0 that
+;; nothing needs.
+FirstRibbon = $FD1B64
+
+;; The second ribbon.
+SecondRibbon = $FD1B69
+
+;; The third ribbon.
+ThirdRibbon = $FD1B6E
+
+;; Starts an Epson's graphics. The number of dots follows.
+EpsonGraphics = $FD1B73
+
+;; Starts an Atari printer's graphics.
+AtariGraphics = $FD1B77
+
+;; Sets the paper's step to its smallest, for the step after each pass.
+SmallStep = $FD1B7B
+
+;; The same, for a draft: the step in place of the second pass, and one more on an Epson.
+SmallStep2 = $FD1B80
+
+;; Sets the paper's step to what is left of a band after the small steps.
+BandStep = $FD1B85
+
+;; The smallest step again, for a band that isn't full.
+SmallStep3 = $FD1B89
+
+;; Sets the paper's step to that of a line of text.
+NormalStep = $FD1B8E
+
+;; Has a color printer use its black ribbon again.
+BlackRibbon = $FD1B92
+
+;; The address <GemdosStackEnd>, a long.
+GemdosStack = $FD1B98
+
+;; For each number of bits from 0 to 15, a word with so many low bits set.
+BitMasks = $FD1B9C
+
+;; The long -1, for <FindEntry>.
+FromSearched = $FD1BBC
+
+;; The start of a directory's entry for itself, up to the time: the name, and 0 for the rest.
+DotEntry = $FD1BC0
+
+;; The start of its entry for the directory that it is in, in the same way.
+DotDotEntry = $FD1BD6
+
+;; The keys that <EditLine> has a routine for: nine longs, the last 0.
+LineKeys = $FD1BEC
+
+;; The addresses of the routines, the last for all other keys.
+LineKeyRoutines = $FD1C10
+
+;; The days of each month from January's word on, with one before it. February has 28.
+MonthDays = $FD1C34
+
+;; GEMDOS's calls (`GemdosCall`), by their numbers.
+GemdosCalls = $FD1C4E
+
+;; The parts of <RunGemdosCall> for the calls 1 to 19 when a standard handle stands for a file: longs.
+HandleCalls = $FD1E5E
+
+;; `CON:`.
+ConsoleName = $FD1EAA
+
+;; `con:`.
+LowerConsoleName = $FD1EAF
+
+;; `AUX:`.
+SerialName = $FD1EB4
+
+;; `aux:`.
+LowerSerialName = $FD1EB9
+
+;; `PRN:`.
+PrinterName = $FD1EBE
+
+;; `prn:`.
+LowerPrinterName = $FD1EC3
+
+;; The most points in a call, a word: 512, or 128 in TOS 1.00. It is copied to <DeviceMostPoints>.
+MostPoints = $FD1EC8
+
+;; The patterns of the six line styles, the first of them solid, and a seventh that nothing uses. Words, the first dot
+;; in bit 15.
+LineStyles = $FD1ECA
+
+;; What a workstation has as its own fill pattern until the program sets one: 16 words.
+OwnPatternAtFirst = $FD1ED8
+
+;; The number of lines less 1 of each of the <LaterPatterns>, a word.
+LaterPatternsMask = $FD1EF8
+
+;; The fill patterns behind the first eight, of 8 words each: <Workstation::FILL_INDEX> from 8 on.
+LaterPatterns = $FD1EFA
+
+;; The number of lines less 1 of each of the <FirstPatterns>, a word.
+FirstPatternsMask = $FD1FFA
+
+;; The eight shades that come first among the fill patterns, of 4 words each.
+FirstPatterns = $FD1FFC
+
+;; The number of lines less 1 of each of the <FirstHatches>, a word.
+FirstHatchesMask = $FD203C
+
+;; The first six hatches, of 8 words each.
+FirstHatches = $FD203E
+
+;; The number of lines less 1 of each of the <LaterHatches>, a word.
+LaterHatchesMask = $FD209E
+
+;; The other six hatches, of 16 words each.
+LaterHatches = $FD20A0
+
+;; The pattern of a hollow shape, a word of 0.
+HollowPattern = $FD2160
+
+;; The pattern of a solid one, a word of ones.
+SolidPattern = $FD2162
+
+;; For 1 to 4 planes, the bits of a color's number. Words.
+PlaneMasks = $FD2164
+
+;; What <DeviceTable> starts out with: 45 words, for the low resolution.
+DeviceTableAtFirst = $FD216C
+
+;; What <DeviceSizes> starts out with: 12 words.
+DeviceSizesAtFirst = $FD21C6
+
+;; What <DeviceDetails> starts out with: 45 words.
+DeviceDetailsAtFirst = $FD21DE
+
+;; A point: a line from a place to itself. First the number of lines, and for each line the number of its points and
+;; their distances from the marker's place, across and down.
+PointMarker = $FD2238
+
+;; A plus sign.
+PlusMarker = $FD2244
+
+;; A star.
+StarMarker = $FD225A
+
+;; A square.
+SquareMarker = $FD227A
+
+;; A diagonal cross.
+CrossMarker = $FD2292
+
+;; A diamond.
+DiamondMarker = $FD22A8
+
+;; For each color of a program, its number on the screen, whose bits are the planes'. Words.
+ColorNumbers = $FD22C0
+
+;; The way back: for each number on the screen, the program's color. Words.
+ProgramColors = $FD22E0
+
+;; The routines of the VDI's functions from 1 on: longs.
+LowVdiCalls = $FD2300
+
+;; The routines of the functions from 100 on: longs.
+HighVdiCalls = $FD239C
+
+;; The sine of each degree from 0 to 90 and one more, 32,767 standing for 1: words.
+SineTable = $FD241C
+
+;; The parts of <GetSine> for the quarters of the circle: longs.
+AngleParts = $FD24D4
+
+;; The parts of <SetInputMode> for the devices 0 to 4: longs.
+InputModeParts = $FD24E8
+
+;; The parts of <GetInputMode> for them.
+InputModeAnswers = $FD24FC
+
+;; For each kind of marker, the address of its lines: longs. A list starts with the number of lines, and each line with
+;; the number of its points.
+MarkerLists = $FD2510
+
+;; The parts of <DrawShape> for the shapes 1 to 10: longs.
+ShapeParts = $FD2528
+
+;; The parts of <ChoosePattern> for each `FillKind`: longs.
+PatternParts = $FD2550
+
+;; The parts of <DrawTextCall> for the places of the line in the characters, 0 to 5: longs.
+LineParts = $FD2564
+
+;; What `Initmous` is given for the VDI's mouse (`MouseSettings`): lines from the top, no special use of the buttons,
+;; and every step counts.
+PointerParameters = $FD257C
+
+;; The pointer to start with, an arrow, as <SetPointerForm> gets it: its hot spot, the 1, the colors of the mask and the
+;; form, and then the mask and the form.
+ArrowForm = $FD2580
+
+;; The smallest of the VDI's three fonts, with characters of 6 by 6 dots: its header (`FontHeader`).
+Font6x6 = $FD25CA
+
+;; The column in <Picture6x6> of each character's left side, and of the end: words.
+Places6x6 = $FD2624
+
+;; The picture of the font of 6 by 6 dots: a line of all the characters' first lines, one of their second lines, and so
+;; on.
+Picture6x6 = $FD2826
+
+;; The header of the font for 200 lines, with characters of 8 by 8 dots.
+Font8x8 = $FD2CA6
+
+;; The column of each character's left side in <Picture8x8> and in <Picture8x16>, and of the end: words.
+Places8 = $FD2D00
+
+;; The picture of the font of 8 by 8 dots, in the same way.
+Picture8x8 = $FD2F02
+
+;; The header of the font for 400 lines, with characters of 8 by 16 dots.
+Font8x16 = $FD3702
+
+;; The same words as in <Places8>.
+Places8x16 = $FD375C
+
+;; The picture of the font of 8 by 16 dots.
+Picture8x16 = $FD395E
+
+;; The path of the file that `RenewDisk` opens, `A:\\X` for drive A, or in TOS 2.06 `A:\X`.
+RenewedPath = $FD495E
+
+;; The words that <CopyResources> reads, and the parts.
+RomResourceData = $FD495E
+
+.scope AesParts
+
+Start = $FD4968
+
+.endscope
+
+
+;; The AES's resource: the file selector, the alerts' box, and its texts.
+AesResourceData = $FD4968
+
+.scope AesParts continued
+
+Trees = $FD498C
+
+;; The file selector.
+FileSelectorTree = $FD4998
+
+Objects = $FD4998
+
+;; An alert: the box, the picture, five lines of text and three buttons. <ParseAlert> fills in the texts, and
+;; <LayOutAlert> gives the objects their places.
+AlertTree = $FD4BF0
+
+;; The line at the top with a program's name: what is behind the windows, the line's box, and the name.
+TitleLineTree = $FD4CE0
+
+EditedTexts = $FD4D28
+
+SelectorPathField = $FD4D28
+
+SelectorNameField = $FD4D44
+
+SelectorPatternField = $FD4D60
+
+SelectorLine1Field = $FD4D7C
+
+SelectorLine2Field = $FD4D98
+
+SelectorLine3Field = $FD4DB4
+
+SelectorLine4Field = $FD4DD0
+
+SelectorLine5Field = $FD4DEC
+
+SelectorLine6Field = $FD4E08
+
+SelectorLine7Field = $FD4E24
+
+SelectorLine8Field = $FD4E40
+
+SelectorLine9Field = $FD4E5C
+
+TitleLineTextField = $FD4E78
+
+Icons = $FD4E94
+
+Emblem = $FD4EB6
+
+Pictures = $FD4EB6
+
+TextPlaces = $FD4F50
+
+PicturePlaces = $FD4FC8
+
+Characters = $FD5036
+
+SelectorItemSelectorLabel = $FD5036
+
+SelectorPath = $FD5044
+
+SelectorPathTemplate = $FD506B
+
+SelectorPathLetters = $FD5092
+
+SelectorName = $FD5094
+
+SelectorNameTemplate = $FD50A0
+
+SelectorNameLetters = $FD50AD
+
+SelectorPattern = $FD50AF
+
+SelectorPatternTemplate = $FD50BB
+
+SelectorPatternLetters = $FD50C8
+
+SelectorLine1 = $FD50CA
+
+SelectorLine1Template = $FD50D7
+
+SelectorLine1Letters = $FD50E7
+
+SelectorLine2 = $FD50EA
+
+SelectorLine2Template = $FD50F7
+
+SelectorLine2Letters = $FD5107
+
+SelectorLine3 = $FD510A
+
+SelectorLine3Template = $FD5117
+
+SelectorLine3Letters = $FD5127
+
+SelectorLine4 = $FD512A
+
+SelectorLine4Template = $FD5137
+
+SelectorLine4Letters = $FD5147
+
+SelectorLine5 = $FD514A
+
+SelectorLine5Template = $FD5157
+
+SelectorLine5Letters = $FD5167
+
+SelectorLine6 = $FD516A
+
+SelectorLine6Template = $FD5177
+
+SelectorLine6Letters = $FD5187
+
+SelectorLine7 = $FD518A
+
+SelectorLine7Template = $FD5197
+
+SelectorLine7Letters = $FD51A7
+
+SelectorLine8 = $FD51AA
+
+SelectorLine8Template = $FD51B7
+
+SelectorLine8Letters = $FD51C7
+
+SelectorLine9 = $FD51CA
+
+SelectorLine9Template = $FD51D7
+
+SelectorLine9Letters = $FD51E7
+
+SelectorOk = $FD51EA
+
+SelectorCancel = $FD51ED
+
+SelectorDirectoryLabel = $FD51F4
+
+SelectorSelectionLabel = $FD51FF
+
+AlertText = $FD520A
+
+AlertText2 = $FD5229
+
+AlertText3 = $FD5248
+
+AlertText4 = $FD5267
+
+AlertText5 = $FD5286
+
+AlertButton = $FD52A5
+
+AlertButton2 = $FD52B0
+
+AlertButton3 = $FD52BB
+
+PathVariable = $FD52C6
+
+DesktopProgram = $FD52CC
+
+ProgramEnding = $FD52D8
+
+FirstAccessory = $FD52DD
+
+Digits = $FD52E7
+
+Capitals = $FD52EC
+
+CapitalsAndDigits = $FD5303
+
+PathCharacters = $FD531E
+
+FolderCharacters = $FD5334
+
+PatternCharacters = $FD5347
+
+NameCharacters = $FD535C
+
+Letters = $FD536E
+
+LettersAndDigits = $FD537C
+
+WriteProtected = $FD538E
+
+NotResponding = $FD541E
+
+DamagedDisk = $FD54AB
+
+UnreadableDisk = $FD5542
+
+DeafDevice = $FD55EA
+
+GemError = $FD5680
+
+NotFound = $FD5698
+
+Nothing = $FD56EE
+
+NoRoom = $FD56EF
+
+NameExists = $FD576F
+
+NoSuchDrive = $FD57DD
+
+WorkingFolder = $FD586E
+
+NoProgramMemory = $FD58B2
+
+TosError = $FD5915
+
+IllegalCall = $FD5931
+
+Nothing3 = $FD594D
+
+InsertDisk = $FD594E
+
+KeptPlaces = $FD5980
+
+NotePicture = $FD5AC4
+
+PictureData = $FD5AC4
+
+QuestionPicture = $FD5B44
+
+StopPicture = $FD5BC4
+
+Arrow = $FD5C44
+
+TextCursor = $FD5C8E
+
+Bee = $FD5CD8
+
+PointingHand = $FD5D22
+
+FlatHand = $FD5D6C
+
+ThinCross = $FD5DB6
+
+ThickCross = $FD5E00
+
+OutlinedCross = $FD5E4A
+
+End = $FD5E98
+
+.endscope
+
+.scope DesktopParts
+
+Start = $FD5E9A
+
+.endscope
+
+
+;; The Desktop's resource: its menu, its dialogs and its texts.
+DesktopResourceData = $FD5E9A
+
+.scope DesktopParts continued
+
+Trees = $FD5EBE
+
+;; <DesktopDialog::MENU>.
+MenuTree = $FD5EF6
+
+Objects = $FD5EF6
+
+;; <DesktopDialog::FILE>.
+FileTree = $FD62FE
+
+;; <DesktopDialog::DISK>.
+DiskTree = $FD641E
+
+;; <DesktopDialog::FOLDER_INFO>.
+FolderInfoTree = $FD64F6
+
+;; <DesktopDialog::ABOUT>.
+AboutTree = $FD65CE
+
+;; <DesktopDialog::TRASH>.
+TrashTree = $FD66EE
+
+;; <DesktopDialog::OPEN>.
+OpenTree = $FD67AE
+
+;; <DesktopDialog::INSTALL_DRIVE>.
+InstallDriveTree = $FD6856
+
+;; <DesktopDialog::INSTALL_PROGRAM>.
+InstallProgramTree = $FD695E
+
+;; <DesktopDialog::COPY>.
+CopyTree = $FD6A7E
+
+;; <DesktopDialog::DELETE>.
+DeleteTree = $FD6B0E
+
+;; <DesktopDialog::CONFLICT>.
+ConflictTree = $FD6B9E
+
+;; <DesktopDialog::NEW_FOLDER>.
+NewFolderTree = $FD6C2E
+
+;; <DesktopDialog::PREFERENCES>.
+PreferencesTree = $FD6CA6
+
+EditedTexts = $FD6EE6
+
+FileNameField = $FD6EE6
+
+FileBytesField = $FD6F02
+
+FileDateField = $FD6F1E
+
+FileTimeField = $FD6F3A
+
+DiskDriveField = $FD6F56
+
+DiskLabelField = $FD6F72
+
+DiskFoldersField = $FD6F8E
+
+DiskFilesField = $FD6FAA
+
+DiskUsedField = $FD6FC6
+
+DiskFreeField = $FD6FE2
+
+FolderInfoNameField = $FD6FFE
+
+FolderInfoDateField = $FD701A
+
+FolderInfoTimeField = $FD7036
+
+OpenNameField = $FD7052
+
+OpenParametersField = $FD706E
+
+DriveLetterField = $FD708A
+
+DriveNameField = $FD70A6
+
+ProgramNameField = $FD70C2
+
+ProgramDocumentsField = $FD70DE
+
+CopyFoldersField = $FD70FA
+
+CopyFilesField = $FD7116
+
+DeleteFoldersToDeleteField = $FD7132
+
+DeleteItemsToDeleteField = $FD714E
+
+ConflictNameField = $FD716A
+
+ConflictNewNameField = $FD7186
+
+NewFolderNameField = $FD71A2
+
+KeptPlaces = $FD71BE
+
+Icons = $FD7572
+
+PicturePlaces = $FD7594
+
+TextPlaces = $FD7598
+
+Emblem = $FD760C
+
+Pictures = $FD760C
+
+EmblemPicture = $FD761A
+
+PictureData = $FD761A
+
+Characters = $FD76DE
+
+MenuDesk = $FD76DE
+
+MenuFile = $FD76E5
+
+MenuView = $FD76EC
+
+MenuOptions = $FD76F3
+
+MenuDesktopInfo = $FD76FD
+
+MenuLine = $FD770F
+
+MenuAccessory1 = $FD7724
+
+MenuAccessory2 = $FD7726
+
+MenuAccessory3 = $FD7728
+
+MenuAccessory4 = $FD772A
+
+MenuAccessory5 = $FD772C
+
+MenuAccessory6 = $FD772E
+
+MenuOpen = $FD7730
+
+MenuShowInfo = $FD7737
+
+MenuLine2 = $FD7746
+
+MenuNewFolder = $FD7757
+
+MenuClose = $FD7767
+
+MenuCloseWindow = $FD776F
+
+MenuLine3 = $FD777E
+
+MenuFormat = $FD778F
+
+MenuUnused = $FD779B
+
+MenuLine4 = $FD779C
+
+MenuIcons = $FD779D
+
+MenuText = $FD77AD
+
+MenuLine5 = $FD77BC
+
+MenuByName = $FD77CD
+
+MenuByDate = $FD77DC
+
+MenuBySize = $FD77EB
+
+MenuByKind = $FD77FA
+
+MenuInstallDrive = $FD7809
+
+MenuInstallProgram = $FD7821
+
+MenuLine6 = $FD783A
+
+MenuPreferences = $FD7854
+
+MenuSaveDesktop = $FD7869
+
+MenuPrintScreen = $FD7878
+
+FileItemInformationLabel = $FD7887
+
+FileName = $FD7898
+
+FileNameTemplate = $FD78A4
+
+FileNameLetters = $FD78B8
+
+FileBytes = $FD78BA
+
+FileBytesTemplate = $FD78C3
+
+FileBytesLetters = $FD78DC
+
+FileDate = $FD78DE
+
+FileDateTemplate = $FD78E5
+
+FileDateLetters = $FD78FE
+
+FileTime = $FD7900
+
+FileTimeTemplate = $FD7907
+
+FileTimeLetters = $FD7910
+
+FileAttributesLabel = $FD7917
+
+FileReadWrite = $FD7923
+
+FileReadOnly = $FD792E
+
+FileOk = $FD7938
+
+FileCancel = $FD793B
+
+DiskInformationLabel = $FD7942
+
+DiskDrive = $FD7953
+
+DiskDriveTemplate = $FD7955
+
+DiskDriveLetters = $FD796B
+
+DiskLabel = $FD796D
+
+DiskLabelTemplate = $FD7979
+
+DiskLabelLetters = $FD7992
+
+DiskFolders = $FD7994
+
+DiskFoldersTemplate = $FD799A
+
+DiskFoldersLetters = $FD79B7
+
+DiskFiles = $FD79B9
+
+DiskFilesTemplate = $FD79BF
+
+DiskFilesLetters = $FD79DA
+
+DiskUsed = $FD79DC
+
+DiskUsedTemplate = $FD79E5
+
+DiskUsedLetters = $FD79FB
+
+DiskFree = $FD79FD
+
+DiskFreeTemplate = $FD7A06
+
+DiskFreeLetters = $FD7A21
+
+FolderInformationLabel = $FD7A24
+
+FolderInfoName = $FD7A37
+
+FolderInfoNameTemplate = $FD7A43
+
+FolderInfoNameLetters = $FD7A5D
+
+FolderInfoDate = $FD7A5F
+
+FolderInfoDateTemplate = $FD7A66
+
+FolderInfoDateLetters = $FD7A7A
+
+FolderInfoTime = $FD7A7C
+
+FolderInfoTimeTemplate = $FD7A83
+
+FolderInfoTimeLetters = $FD7A8C
+
+AboutGemGraphicsEnvironmentManagerLabel = $FD7A9D
+
+AboutLine = $FD7ABF
+
+AboutTosLabel = $FD7ACF
+
+AboutLine2 = $FD7ADB
+
+AboutLine3 = $FD7ADC
+
+AboutAllRightsReservedLabel = $FD7ADD
+
+AboutCopyrightC1985Label = $FD7AF2
+
+AboutDigitalResearchIncLabel = $FD7B05
+
+AboutAtariCorpLabel = $FD7B1C
+
+TrashInformationLabel = $FD7B29
+
+TrashTheTrashCanIsLabel = $FD7B3B
+
+TrashDestinationToWhichYouLabel = $FD7B51
+
+TrashTheDisksFoldersDocumentsLabel = $FD7B6F
+
+TrashOrApplicationsThatYouLabel = $FD7B8E
+
+TrashToDeletePermanentlyLabel = $FD7BAC
+
+OpenApplicationLabel = $FD7BC4
+
+OpenName = $FD7BD5
+
+OpenNameTemplate = $FD7BE1
+
+OpenNameLetters = $FD7BF5
+
+OpenParameters = $FD7BF7
+
+OpenParametersTemplate = $FD7C1E
+
+OpenParametersLetters = $FD7C45
+
+OpenParametersLabel = $FD7C47
+
+DriveInstallDiskDriveLabel = $FD7C55
+
+DriveLetter = $FD7C68
+
+DriveLetterTemplate = $FD7C6A
+
+DriveLetterLetters = $FD7C7E
+
+DriveName = $FD7C80
+
+DriveNameTemplate = $FD7C8D
+
+DriveNameLetters = $FD7CA6
+
+DriveIconTypeLabel = $FD7CA8
+
+DriveFloppy = $FD7CB3
+
+DriveHard = $FD7CBA
+
+DriveInstall = $FD7CBF
+
+DriveRemove = $FD7CC7
+
+ProgramInstallApplicationLabel = $FD7CCF
+
+ProgramName = $FD7CE3
+
+ProgramNameTemplate = $FD7CEF
+
+ProgramNameLetters = $FD7D0F
+
+ProgramDocuments = $FD7D11
+
+ProgramDocumentsTemplate = $FD7D15
+
+ProgramDocumentsLetters = $FD7D29
+
+ProgramApplicationTypeLabel = $FD7D2B
+
+ProgramUsesGem = $FD7D3D
+
+ProgramTos = $FD7D41
+
+ProgramParameters = $FD7D45
+
+ProgramLine = $FD7D5A
+
+CopyFoldersItemsLabel = $FD7D6C
+
+CopyFolders = $FD7D81
+
+CopyFoldersTemplate = $FD7D86
+
+CopyFoldersLetters = $FD7D9D
+
+CopyFiles = $FD7D9F
+
+CopyFilesTemplate = $FD7DA4
+
+CopyFilesLetters = $FD7DB9
+
+DeleteFoldersItemsLabel = $FD7DBD
+
+DeleteFoldersToDelete = $FD7DD4
+
+DeleteFoldersToDeleteTemplate = $FD7DD9
+
+DeleteFoldersToDeleteLetters = $FD7DF2
+
+DeleteItemsToDelete = $FD7DF4
+
+DeleteItemsToDeleteTemplate = $FD7DF9
+
+DeleteItemsToDeleteLetters = $FD7E10
+
+ConflictNameConflictDuringCopyLabel = $FD7E14
+
+ConflictName = $FD7E2E
+
+ConflictNameTemplate = $FD7E3A
+
+ConflictNameLetters = $FD7E56
+
+ConflictNewName = $FD7E58
+
+ConflictNewNameTemplate = $FD7E64
+
+ConflictNewNameLetters = $FD7E7F
+
+NewFolderLabel = $FD7E83
+
+NewFolderName = $FD7E8E
+
+NewFolderNameTemplate = $FD7E9A
+
+NewFolderNameLetters = $FD7EAE
+
+PreferenceSetPreferencesLabel = $FD7EB2
+
+PreferenceConfirmDeletesLabel = $FD7EC2
+
+PreferenceAskToDelete = $FD7ED3
+
+PreferenceDeleteUnasked = $FD7ED7
+
+PreferenceConfirmCopiesLabel = $FD7EDA
+
+PreferenceAskToCopy = $FD7EEA
+
+PreferenceCopyUnasked = $FD7EEE
+
+PreferenceLine = $FD7EF1
+
+PreferenceLine2 = $FD7EF2
+
+PreferenceLine3 = $FD7EF3
+
+PreferenceLine4 = $FD7EF4
+
+PreferenceLine5 = $FD7EF5
+
+PreferenceLine6 = $FD7EF6
+
+PreferenceSetScreenResolutionLabel = $FD7EF9
+
+PreferenceLow = $FD7F10
+
+PreferenceMedium = $FD7F14
+
+PreferenceHigh = $FD7F1B
+
+WindowInfo = $FD7F20
+
+TypeText = $FD7F3C
+
+PrintText = $FD7F41
+
+FormatText = $FD7F47
+
+Diskcopy = $FD7F4E
+
+SpaceText = $FD7F57
+
+Document = $FD7F59
+
+NoWindow = $FD7FCB
+
+OpensTrash = $FD803B
+
+ErasesDisk = $FD80C2
+
+NoTarget = $FD8156
+
+OnIcon = $FD81AB
+
+DiskToTrash = $FD81E6
+
+CopiesDisk = $FD8267
+
+FileToDesktop = $FD8300
+
+TrashToWindow = $FD8388
+
+BadFolderName = $FD83C2
+
+DiskFull = $FD844F
+
+SameName = $FD8494
+
+TooDeep = $FD84C5
+
+ToCartridge = $FD8519
+
+OtherSpace = $FD8561
+
+BadCopy = $FD8563
+
+End = $FD8588
+
+.endscope
+
+
+;; The five icons by their `IconNumber`, and an entry with -1 behind them: `IconDetails` with the numbers of the
+;; pictures from <IconPictureData> on in place of their addresses. <LoadIconPictures> reads them.
+IconPictures = $FD858A
+
+;; Their masks and pictures, of 32 lines with 32 dots.
+IconPictureData = $FD8656
+
+;; The settings that the Desktop starts with when there is no file DESKTOP.INF, in the same form. <ReadDesktopFile>
+;; tells what the lines mean.
+SettingsText = $FD8B8C
+
+.scope DiskParts
+
+Start = $FD8D9E
+
+.endscope
+
+
+;; The resource of the program that formats and copies disks.
+DiskResourceData = $FD8D9E
+
+.scope DiskParts continued
+
+Trees = $FD8DC2
+
+;; The dialog that formats a disk.
+FormatTree = $FD8DC6
+
+Objects = $FD8DC6
+
+;; The dialog that copies a disk.
+CopyTree = $FD8ECE
+
+;; What is shown while it works.
+WorkingTree = $FD8F5E
+
+EditedTexts = $FD9036
+
+FormatDriveField = $FD9036
+
+FormatLabelField = $FD9052
+
+CopySourceDriveField = $FD906E
+
+CopyDestinationDriveField = $FD908A
+
+Characters = $FD90A6
+
+FormatTitle = $FD90A6
+
+FormatExit = $FD90AD
+
+FormatFormat = $FD90B4
+
+FormatDrive = $FD90BB
+
+FormatDriveTemplate = $FD90BE
+
+FormatDriveLetters = $FD90CB
+
+FormatDiskName = $FD90CD
+
+FormatLabelTemplate = $FD90D9
+
+FormatLabelLetters = $FD90F2
+
+FormatSidesLabel = $FD90F4
+
+FormatSingleSided = $FD90FC
+
+FormatDouble = $FD9109
+
+CopyDiskcopyLabel = $FD9116
+
+CopySourceDrive = $FD911F
+
+CopySourceDriveTemplate = $FD9122
+
+CopySourceDriveLetters = $FD9133
+
+CopyDestinationDrive = $FD9135
+
+CopyDestinationDriveTemplate = $FD9138
+
+CopyDestinationDriveLetters = $FD914E
+
+WorkingLabel = $FD9150
+
+WorkingDestinationDriveLabel = $FD915C
+
+WorkingSourceDriveLabel = $FD916E
+
+CopyCopy = $FD917B
+
+End = $FD9180
+
+.endscope
+
+
+;; The end of the resources.
+ResourcesEnd = $FD91A2
+
+;; The start of the program: gives back the memory behind it, goes to supervisor mode, prepares the calls through
+;; <GemCalls>, copies the resources to memory, and runs GEM again and again. It never ends.
+;; In: a7 = the stack of a program's start, with the address of its `BasePage`
+StartGem = $FD91AE
+
+;; Calls GEMDOS and keeps its answer in <GemdosAnswer> and <GemdosFailed>.
+;; In: a7 = the stack, with the return address, the call's number and its arguments
+;; Out: d0 = GEMDOS's answer
+AskGemdos = $FD92A4
+
+;; Sets the addresses of the parts of `GemMemory` that have variables of their own.
+;; Uses: d0-d2, a0-a2
+SetGemAddresses = $FD92DA
+
+;; Lets the other processes run once, and waits until none of them draws.
+LetOthersRun = $FD931C
+
+;; Starts GEM, runs the Desktop and the programs until the resolution is to change, and ends GEM.
+;;
+;; The first process is the program itself. The second is the screen manager, and an accessory takes the third; for more
+;; of them, <LoadAccessories> takes memory.
+RunGem = $FD9340
+
+;; Prepares a `ProcessRecord` record: its input, its queue and an empty name.
+PrepareProcess = $FD96B2
+
+;; Reads the line of DESKTOP.INF that is needed before the screen is opened, and keeps the file's text for the Desktop.
+;; It looks for the file in the current drive's root and then in that of the drive C. Without it, the text is the one in
+;; the resources.
+;;
+;; The line `#E` has the resolution in its second byte. When the resolution was changed from the Desktop, that one goes
+;; into the text, and otherwise the text's is taken. In TOS 1.02 the byte's high digit is the blitter's use, which stays
+;; as it is.
+;; Out: d0 = 0 without a file, or when its line `#E` is taken and asks for the current resolution, and otherwise 1.
+;;   Nothing uses it.
+;; Uses: d1-d2, a0-a2
+ReadStartSettings = $FD96E6
+
+;; Moves the four sides of a rectangle inwards, or with a number below 0 outwards.
+ShrinkRectangle = $FD9840
+
+;; Fills a rectangle with a color and a pattern, which replace what was there.
+;; In: a7 = the stack, with the return address, the color and the pattern, 0 to 7, which are words, and the address of a
+;;   `Rectangle`
+FillArea = $FD9868
+
+;; Finds where a text goes in a rectangle, and cuts it to the rectangle's width. It leaves the text's words in
+;; <VdiWords> for <DrawLettersAt>.
+;; In: a7 = the stack, with the return address; how the text lies, as <EditedText::ALIGN>, and the font, which are
+;;   words; the address of the text; the width and the height of the room; and the address of a `Rectangle`, which has
+;;   the room's place and size
+;; Out: d0 = the characters that fit, 0 for none or another font; the `Rectangle` has the text's place and size
+PlaceText = $FD98B6
+
+;; Draws a text in a rectangle.
+;; In: a7 = the stack, with the return address; how the text lies, as <EditedText::ALIGN>, and the font, which are
+;;   words; the address of the text; and that of a `Rectangle`
+DrawTextIn = $FD992E
+
+;; Takes the word with the colors of an object apart. From the highest bits down it has the border's color, 4 bits, the
+;; text's, 4 bits, a bit for text that replaces its background, the pattern, 3 bits, and the color inside, 4 bits.
+SplitColors = $FD9986
+
+;; Draws an icon: its mask in the color of the background, its picture in the other color, its letter, and its name in a
+;; box of the background's color. For a selected icon the two colors are exchanged.
+;;
+;; With <ObjectState::WITHOUT_MASK> in the state, when the background's color is 0, the mask and the box are left out.
+;; In: a7 = the stack, with the return address; the state, `ObjectState`, a word; the addresses of the mask, the picture
+;;   and the name; <IconDetails::LETTER>, <IconDetails::LETTER_X> and <IconDetails::LETTER_Y>; and the addresses of two
+;;   rectangles, those of the picture and of the name
+DrawIcon = $FD99F6
+
+;; Draws the frame of a rectangle, as many pixels thick as it is told: to the inside, or for a number below 0 to the
+;; outside, and then with one more on the rectangle's edge. 0 draws nothing.
+;; In: a7 = the stack, with the return address, a `Rectangle`, and the thickness, a word
+DrawFrame = $FD9B1C
+
+;; Has drawing keep to a rectangle, or with a width or a height of 0 draw everywhere.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+;; Out: d0 = 1
+SetDrawingArea = $FD9B8C
+
+;; Tells the rectangle that drawing keeps to.
+;; In: a7 = the stack, with the return address and the address for a `Rectangle`
+GetDrawingArea = $FD9C18
+
+;; Whether some of a rectangle can be seen in the one of <SetDrawingArea>. One that ends just before its left or its top
+;; edge counts as well.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+;; Out: d0 = 1 when some of it can be seen or drawing goes everywhere, and otherwise 0
+IsInClip = $FD9C42
+
+;; Draws dotted lines from point to point, as the outline of an icon that is dragged.
+;; In: a7 = the stack, with the return address; the column and the line that are added to each point, and the number of
+;;   the points, which are words; and the address of the points
+DrawOutline = $FD9CB2
+
+;; Draws a line.
+;; In: a7 = the stack, with the return address and the line's two ends, four words
+DrawStraightLine = $FD9D12
+
+;; Sets the write mode, and the color for text or for lines, unless they are the ones that were set last.
+;; In: a7 = the stack, with the return address; 1 for the color of text or 0 for that of lines; the write mode, and the
+;;   color, all words
+;; Uses: d0-d2, a0-a2
+SetColors = $FD9D28
+
+;; Puts the corners of a rectangle into <VdiPoints>, as the five points of a line around it.
+;; In: a7 = the stack, with the return address and the address of the `Rectangle`
+;; Uses: d0-d2, a0-a2
+SetOutlinePoints = $FD9DBC
+
+;; Draws the outline of a rectangle, one pixel thick.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+DrawEdge = $FD9E20
+
+;; Draws the outline of a rectangle with dotted lines.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+;; Uses: d0-d2, a0-a2
+DrawDottedBox = $FD9E3A
+
+;; Draws the four corners of a rectangle with dotted lines, each two boxes wide and high.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+DrawDottedCorners = $FD9E54
+
+;; Describes a picture in memory of one plane, or the screen.
+;; In: a7 = the stack, with the return address; the address of a `MemoryForm`; the picture's address, or 0 for the
+;;   screen; the bytes of its lines, and the number of the lines, which are words
+SetForm = $FD9F80
+
+;; Copies pixels between a picture and the screen, or on the screen.
+;; In: a7 = the stack, with the return address; the source: its address, or 0 for the screen, the first column and line,
+;;   and the bytes of its lines; the target in the same way; the width and the height; the way to combine them; and two
+;;   words of colors, for the bits that are set and those that are 0. When the first color is -1, all planes are copied,
+;;   and otherwise one plane is drawn in these colors.
+CopyPixels = $FD9FF0
+
+;; Copies a part of the screen to another place on the screen.
+;; In: a7 = the stack, with the return address; the way to combine the two, a word; and three pairs of words: the first
+;;   column and line of the source, those of the target, and the width and the height
+CopyOnScreen = $FDA0CE
+
+;; Converts a picture of one plane from the VDI's standard form to that of the screen.
+;; In: a7 = the stack, with the return address; the address of the picture and the bytes of its lines; the address for
+;;   the converted one and the bytes of its lines, which can be the same; and the number of the lines
+;; Uses: d0-d2, a0-a2
+ConvertPicture = $FDA108
+
+;; Works out the AES's measures from what the VDI has told about the screen, and sets the drawing to known values.
+;; Uses: d0-d2, a0-a2
+MeasureScreen = $FDA166
+
+;; Fills a rectangle with a pattern in the color that was set last.
+;; In: a7 = the stack, with the return address; how to combine it with the screen; the kind of the fill, `FillKind`; the
+;;   pattern's number; and the column, the line, the width and the height of the rectangle: words
+FillWithPattern = $FDA3A8
+
+;; Tells how wide a letter's room is in one of the AES's fonts.
+;; In: a7 = the stack, with the return address and the font, a word
+;; Out: d0 = the width, or 0 when there is no such font, a word
+;; Uses: d1-d2, a0-a2
+GetFontWidth = $FDA450
+
+;; Tells how high a letter's room is in one of the AES's fonts.
+;; In: a7 = the stack, with the return address and the font, a word
+;; Out: d0 = the height, or 0 when there is no such font, a word
+;; Uses: d1-d2, a0-a2
+GetFontHeight = $FDA47C
+
+;; Makes words of a text in <VdiWords>, and tells how many of its characters fit into a width.
+;; In: a7 = the stack, with the return address; the font, a word; the address of the text; and three addresses of words:
+;;   the room's width, the room's height, and one for the answer
+;; Out: d0 = the characters that fit, 0 when the font is another or higher than the room; the width and the height are
+;;   those of the text, but are left as they are when they are smaller, and 0 for another font
+FitText = $FDA4A8
+
+;; Draws the characters in <VdiWords>.
+;; In: a7 = the stack, with the return address; the font; the column and the line of the place; and the number of the
+;;   characters: words. With another font than <NORMAL_FONT> or <SMALL_FONT>, the one from before is used, and the line
+;;   is that of the characters' foot.
+DrawLettersAt = $FDA512
+
+;; Draws dotted lines from point to point. The pattern's start depends on the line's place, so that two lines at the
+;; same place cancel each other when they are drawn by inverting.
+;; In: a7 = the stack, with the return address, the number of the points, a word, and their address
+DrawDottedLines = $FDA5DC
+
+;; Takes a free `InstalledItem` record and puts it into the list, at its start or at its end.
+;; Out: d0 = the record, or 0 when all are used
+TakeItemRecord = $FDA666
+
+;; Takes an `InstalledItem` out of the list and makes it a free one.
+FreeItemRecord = $FDA6B2
+
+;; The value of a hexadecimal digit. The letters have to be capitals, and anything else counts as 0.
+ReadHexDigit = $FDA6F0
+
+;; The hexadecimal digit of a number from 0 to 15, or a space for another number.
+MakeHexDigit = $FDA72C
+
+;; Reads two hexadecimal digits. The number $FF becomes -1.
+;; Out: d0 = the place after the digits and the character that follows them
+ReadHexNumber = $FDA762
+
+;; Writes a number's low byte as two hexadecimal digits and a space.
+;; Out: d0 = the place after them
+WriteHexNumber = $FDA79A
+
+;; Copies a name of `DESKTOP.INF`, up to its `@`, to the free place in <DesktopData::NAMES>.
+;; In: a7 = the stack, with the return address, the address of the line's text, and that of the long that gets the
+;;   copy's address
+;; Out: d0 = the place after the `@`
+ReadNameAt = $FDA7E4
+
+;; Writes a name with its end, an `@` and a space.
+;; Out: d0 = the place after them
+WriteName = $FDA82A
+
+;; Reads a line of DESKTOP.INF about an icon, a program or a document, and fills in the record. The letter says what it
+;; is:
+;;
+;; - `T`, `M` and `C`: the trash can, a drive and the cartridge, with their places on the desktop.
+;; - `D`: folders.
+;; - `F`: a file or a program that runs without GEM, `P` the same with parameters, and `G` a program for GEM.
+;;
+;; What follows is, for the icons on the desktop, the column and the row in the grid, and for all of them the numbers of
+;; the icons for the program and for its documents, the drive's letter or a space, and the two names.
+;; Out: d0 = the place after the second name
+ReadInstalledItem = $FDA84E
+
+;; Changes a picture of the resource into the form for the screen, in its place.
+;; In: a7 = the stack, with the return address and the picture's number, a word
+;; Uses: d0-d2, a0-a2
+ConvertStoredPicture = $FDA952
+
+;; Opens a file of the current drive and folder to read or write it, or makes it.
+;; In: a7 = the stack, with the return address, a word, 1 for a file that is there or 0 to make it, the address of its
+;;   name, and a word that isn't used
+;; Out: d0 = the handle, or 0 after an error
+;; Uses: d1-d2, a0-a2
+OpenSettingsFile = $FDA998
+
+;; Copies the pictures of the icons from the resource to memory and changes them into the form for the screen. There are
+;; two descriptions of each icon: that at <DesktopData::PICTURES> has all pictures as they are in the resource's order,
+;; and that at <DesktopData::FILE_PICTURES> has a copy of the mask of its own.
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+LoadIconPictures = $FDA9F0
+
+;; Finds the place in the grid of the desktop's icons that is nearest to a point. In the right half and in the lower
+;; half of the desktop the grid is moved, so that the last icons are at the edge.
+PlaceInGrid = $FDACD8
+
+;; Reads the text of DESKTOP.INF into the Desktop's records, and works out the desktop's grid and the outlines for
+;; dragging. The text is the one that the AES keeps, if there is one, or else the file in the current folder, or the
+;; ROM's text.
+;; Out: d0 = 1
+ReadDesktopFile = $FDADCC
+
+;; Has GEM start again in another resolution once the Desktop ends, if it isn't the current one.
+;; Out: d0 = 1 when the resolution changes, and otherwise 0
+SetNextResolution = $FDB2D6
+
+;; Turns the list of the `InstalledItem` records around. <ReadDesktopFile> puts each at the start, so that the last line
+;; of the file is the first record.
+ReverseItems = $FDB300
+
+;; Makes the text of DESKTOP.INF from the Desktop's records, and gives it to the AES to keep. When its argument isn't 0,
+;; it also writes it to the root of the drive C, or without one of the drive A.
+;;
+;; Of the first <OTHERS_BYTES>, the AES has the latest text. A fault: nothing says so when the disk is full.
+;; In: a7 = the stack, with the return address and a word, not 0 to write the file
+;; Out: d0 = what the last call has answered, or 1 when the file can't be opened
+;; Uses: d1-d2, a0-a2
+WriteDesktopFile = $FDB32A
+
+;; Remembers the current drive and folder, and goes to the root of the drive that DESKTOP.INF is on: C, or without it A.
+;; <GoBackToFolder> goes back.
+;; Uses: d0-d2, a0-a2
+GoToStartFolder = $FDB672
+
+;; Goes back to the drive and the folder that <GoToStartFolder> has remembered.
+;; Uses: d0-d2, a0-a2
+GoBackToFolder = $FDB6BA
+
+;; Makes the drive C the current one, or without it the drive A.
+SetStartDrive = $FDB6D0
+
+;; Makes the objects of the desktop: its background, and an icon for each `InstalledItem` that has a place there.
+PlaceDesktopIcons = $FDB6F0
+
+;; Finds the `InstalledItem` record of an object on the desktop or of a file. A file belongs to the first record of its
+;; kind without a place on the desktop whose <InstalledItem::DOCUMENT> its name fits, or whose <InstalledItem::NAME> it
+;; fits.
+;; Out: d0 = the record, or 0 when there is none; the word at the last argument's address = 0 for a document and 1 for a
+;;   program, only for files
+FindInstalledItem = $FDB87C
+
+;; Finds the icon or the line of text at a place.
+;; Out: d0 = its object, or that of the desktop or the window when there is none there, or -1 outside of it
+FindIconAt = $FDB8F6
+
+;; Waits until the mouse's button goes up or the mouse comes into a rectangle or leaves it.
+;; In: a7 = the stack, with the return address, a word, 1 to wait for the mouse to leave the rectangle or 0 for it to
+;;   come in, the rectangle's four words, and the addresses for the mouse's place, x and y, its buttons, and the keys of
+;;   `Kbshift`
+;; Out: d0 = 0 when the button went up, and otherwise 1
+;; Uses: d1-d2, a0-a2
+IsButtonHeld = $FDB94E
+
+;; Collects the places of the selected objects of a window or the desktop, at most <DRAGGED_COUNT>.
+;; In: a7 = the stack, with the return address, the tree, the parent of the objects, a word, the address for their
+;;   number, and that for their places, two words each
+;; Uses: d0-d2, a0-a2
+CollectIconPlaces = $FDB9C6
+
+;; Moves the selected icons to where they were dragged, to the nearest places of the grid, and draws the old and the new
+;; places.
+MoveDesktopIcons = $FDBA74
+
+;; Finds the smallest rectangle that has all points in it.
+FindAreaOfPoints = $FDBBA4
+
+;; Makes places on the screen distances from a point.
+;; In: a7 = the stack, with the return address, the number of the places, the point's x and y, three words, and the
+;;   address of the places, two words each
+;; Uses: d0-d2, a0-a2
+MakePlacesRelative = $FDBC64
+
+;; Draws the same outline at each of some places.
+DrawOutlines = $FDBCA6
+
+;; Draws the outlines of the dragged icons, waits until the mouse moves or its button goes up, and takes the outlines
+;; away again.
+;; Out: d0 = 1 while the button is down, and 0 when it went up
+HoldOutlines = $FDBD0A
+
+;; Moves the outlines of icons with the mouse until its button goes up. A folder, a drive, the cartridge or the trash
+;; can under the mouse becomes selected, to show that it takes the icons.
+DragOutlines = $FDBD90
+
+;; Whether a rectangle touches an icon's picture or its name, or in a window with text the line. For a point its size is
+;; 1 by 1.
+;; Out: d0 = the object, or the one that contains it when not
+IsOnIcon = $FDC092
+
+;; Sets or takes back a bit of an object's state, and draws it.
+;; Out: d0 = 1, or 0 when the object is disabled and that counts
+SetIconState = $FDC21A
+
+;; Sets or takes back a bit of the state of all icons in a rectangle but one, and draws the part of the screen that has
+;; the changed ones.
+SetIconsInArea = $FDC2FE
+
+;; Selects what is clicked. With a key Shift it changes only this icon. Without it, it takes the selection from all
+;; others, but leaves them as they are when this icon is selected already and the last argument is 0. A click on nothing
+;; takes the selection from all, with Shift too.
+;; Out: d0 = nothing of use: what the last call has left
+ClickIcon = $FDC478
+
+;; What follows when the mouse's button stays down. On an icon it drags the selected ones, and otherwise a rubber box,
+;; which selects what it touches. Icons that are dragged on the desktop itself get new places here.
+;; In: a7 = the stack, with the return address, the window, a word, the tree, the parent of the icons, a word, the
+;;   mouse's place, x and y, the keys, a word, the address of the rectangle to draw in, and the address for the object
+;; Out: d0 = the window that icons were dropped on, 0 for the desktop, or -1 when there is nothing more to do; the word
+;;   at the last argument's address = the object there
+;; Uses: d1-d2, a0-a2
+DragIcons = $FDC582
+
+;; Draws a dialog in the middle of the screen where one was shown already.
+;; In: a7 = the stack, with the return address and the dialog's tree
+;; Uses: d0-d2, a0-a2
+RedrawDialog = $FDC764
+
+;; Shows <DesktopDialog::CONFLICT> and waits for a button. When there is a dialog with the numbers of the files, it is
+;; drawn again after it, with its button `OK` pressed as it was.
+;; Uses: d0-d2, a0-a2
+ShowNameConflict = $FDC7A8
+
+;; Ends a dialog: the place it was at will be drawn again.
+HideDialog = $FDC80E
+
+;; Puts a dialog into the middle of the screen and draws it.
+ShowDialog = $FDC854
+
+;; Draws one object of a dialog again.
+ShowDialogObject = $FDC8BA
+
+;; Replaces a path's pattern by a folder's name, a backslash and the pattern `*.*`.
+PutFolderIntoPath = $FDC91A
+
+;; Takes the last folder out of a path, so that its pattern is that of the folder above.
+LeaveFolder = $FDC948
+
+;; Replaces a path's pattern, from its first `*` on, by a name.
+PutNameIntoPath = $FDC980
+
+;; Replaces the name at the end of a path by the pattern `*.*`.
+PutPatternIntoPath = $FDC9A2
+
+;; Takes the last name of a path and spreads it to the 8 and 3 places of a dialog.
+GetFormName = $FDC9CE
+
+;; Shows an alert when the last GEMDOS call has failed. The answers from -1 to -31 show none, as <TakeErrorRoutine>'s
+;; alerts have told of them already, and those from 0 on, some of which the calls here leave for the AES, show none
+;; either.
+;; Out: d0 = 1 when the call was right, and 0 when it has failed
+CheckGemdosAnswer = $FDCA16
+
+;; Deletes a file, and shows an alert for an error as <CheckGemdosAnswer>.
+;; In: a7 = the stack, with the return address and the file's path
+;; Out: d0 = 1 when it was deleted, and otherwise 0
+;; Uses: d1-d2, a0-a2
+DeleteOneFile = $FDCA44
+
+;; Copies a file. When there is one of its name, <DesktopDialog::CONFLICT> asks for another name; with the same one,
+;; that file is replaced, and `Cancel` leaves out only this file.
+;;
+;; Two faults: the source stays open when the name was made empty, or when an alert has told of an error in the copy
+;; other than a full disk, and then so does the target.
+;; In: a7 = the stack, with the return address, the file's path, that of the copy, which changes with the name, and the
+;;   file's time, date and attributes, three words
+;; Out: d0 = 1, or 0 after an error
+;; Uses: d1-d2, a0-a2
+CopyFile = $FDCA52
+
+;; Does the work for a folder with all that is in it. It goes down into a folder as it comes to it, and deletes a folder
+;; after its files. A search for each depth is kept in <DesktopData::SEARCHES>.
+;;
+;; Three faults: a folder deeper than <FOLDER_DEPTH> is left out without a word, and so is one whose name starts with a
+;; point. When a folder of the name is already where one is copied to, the work ends there.
+;; In: a7 = the stack, with the return address, the work, <FileWork::COUNT>, <FileWork::DELETE> or <FileWork::COPY>, a
+;;   word, the tree of the dialog with the numbers, or 0, the folder's path and that for the copy, both with the pattern
+;;   `*.*`, and the addresses of the words with the files and the folders that are left
+;; Out: d0 = 1 when all was done, and 0 after an error; <FolderDepth> = how many folders were in each other at most
+;; Uses: d1-d2, a0-a2
+WorkOnFolder = $FDCC6E
+
+;; Finds the next part of a path, and ends the path behind it.
+;; In: a7 = the stack, with the return address, the address in the path from which to look for a backslash, and that of
+;;   the whole path
+;; Out: d0 = the address of the part, behind the backslash
+;; Uses: d1-d2, a0-a2
+CutNextPart = $FDCF7C
+
+;; Whether a selected folder would be copied into itself, which an alert then tells.
+;;
+;; Two faults: only the last of the selected folders is looked at. And only the last pair of names at the same depth is
+;; compared, so that a folder can't go to another branch that has a folder of its name at its place, nor to the folder
+;; it is in or one above, but for the root.
+;; In: a7 = the stack, with the return address, the path of the files, the first `ListedFile`, and the path to copy to
+;; Out: d0 = 1 when files can be copied, and 0 when not
+;; Uses: d1-d2, a0-a2
+CanCopyTo = $FDCFC0
+
+;; Counts, deletes or copies the selected files and folders of a list. To delete or copy, a dialog can show how many
+;; are left, and it starts with a question.
+;;
+;; A fault: `Cancel` in the dialog for a folder whose name is taken ends all the work, while for a file it leaves out
+;; only this one.
+;; In: a7 = the stack, with the return address, the work, <FileWork::COUNT>, <FileWork::DELETE> or <FileWork::COPY>, a
+;;   word, the path of the files, the first `ListedFile`, the path to copy to, and three addresses: of the words with
+;;   the files and the folders, which are told or, to delete or copy, given to count down, and for the bytes, a long
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+WorkOnFiles = $FDD134
+
+;; Fills in the `GlobalArray` of the Desktop, as `appl_init` does for a program. From TOS 1.02 up to 1.62 the two first
+;; words are exchanged: the version gets 1, and the number of programs <AES_VERSION>. TOS 1.00 gives the version, and
+;; only the low word of the memory's address. A fault there: all but the version go twice as far from the start as their
+;; places are, some of them behind the array.
+;; Out: d0 = 1
+StartDesktopGlobals = $FDD62C
+
+;; Keeps the drives that have icons on the desktop.
+;; In: a7 = the stack, with the return address and two words, for <IconDrives> and <NoDrives>
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+KeepDriveBits = $FDD682
+
+;; Ends the Desktop as a program for the AES, as `appl_exit` does: takes the messages that are left out of its queue,
+;; and waits until nobody draws.
+;; Out: d0 = 1
+LeaveGem = $FDD69A
+
+;; Sends a message to a program: `appl_write`.
+;; In: a7 = the stack, with the return address, the program's number and the message's bytes, which are words, and its
+;;   address
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+SendMessageAndYield = $FDD6D4
+
+;; Calls the routine of an `OwnDrawing` with the address of its `DrawingRequest`.
+;; In: a7 = the stack, with the return address, the routine's address, and that of the request
+;; Uses: d0-d2, a0-a2
+CallWithRequest = $FDD6F8
+
+;; Waits for events: `evnt_multi`.
+;; In: a7 = the stack, with the return address, what to wait for, `GemEvent`, how many clicks, the buttons, their state,
+;;   four words, for each of two rectangles a word that is 1 to wait for the mouse to leave it, and its four words, the
+;;   address for a message, the time, two words, the low one first, and the addresses for the mouse's place, its
+;;   buttons, the keys as `Kbshift` tells them, the key and the number of the clicks, words
+;; Out: d0 = the events, `GemEvent`
+;; Uses: d1-d2, a0-a2
+WaitForEventsAndYield = $FDD70A
+
+;; Waits for the mouse's button: `evnt_button`.
+;; In: a7 = the stack, with the return address, how many clicks to wait for, the buttons, their state, three words,
+;;   and the addresses for the mouse's place, its buttons and the keys as `Kbshift` tells them, words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+WaitForButtonAndYield = $FDD7B4
+
+;; Sets the time for a double click: `evnt_dclick`.
+;; In: a7 = the stack, with the return address, the speed, 0 for the slowest to 4, and 1 to set it or 0 only to read
+;;   it
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+SetClickSpeedAndYield = $FDD7F8
+
+;; Runs a dialog: `form_do`.
+;; In: a7 = the stack, with the return address, the tree, and the first field to type into, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+RunDialogAndYield = $FDD814
+
+;; Prepares the screen for a dialog or ends it: `form_dial`.
+;; In: a7 = the stack, with the return address, what to do, a word, and two rectangles, a small one and that of the
+;;   dialog
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+PrepareDialogAndYield = $FDD830
+
+;; Shows an alert: `form_alert`.
+;; In: a7 = the stack, with the return address, the button for `Return`, a word, and the address of the text
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ShowAlertAndYield = $FDD858
+
+;; Shows an alert for a GEMDOS error: `form_error`.
+;; In: a7 = the stack, with the return address, the error's number as PC-DOS has it, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ShowGemdosErrorAndYield = $FDD874
+
+;; Puts a dialog into the middle of the screen: `form_center`.
+;; In: a7 = the stack, with the return address, the tree, and four addresses for its rectangle, words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+CenterDialogAndYield = $FDD88A
+
+;; Sets the mouse pointer's shape, or hides or shows it: `graf_mouse`.
+SetMouseShapeAndYield = $FDD8CA
+
+;; Tells the VDI's handle and the measures of the text and the boxes: `graf_handle`. Nothing in the ROM calls it.
+;; In: a7 = the stack, with the return address, four addresses for words
+;; Out: d0 = the handle; the words at the four arguments' addresses = the width and the height of a character and of a
+;;   box
+;; Uses: d1-d2, a0-a2
+GetTextMeasures = $FDD924
+
+;; Draws a box that follows the mouse: `graf_rubberbox`.
+;; In: a7 = the stack, with the return address, the place of the corner, the least width and height, four words, and
+;;   the addresses for the width and the height
+;; Uses: d0-d2, a0-a2
+DragRubberBoxAndYield = $FDD958
+
+;; Tells where the mouse is and which buttons and keys are down: `graf_mkstate`.
+;; In: a7 = the stack, with the return address, the addresses for the mouse's place, its buttons and the keys as
+;;   `Kbshift` tells them, words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ReadMouseStateAndYield = $FDD980
+
+;; Draws a box that grows: `graf_growbox`.
+;; In: a7 = the stack, with the return address, and two rectangles, the small one and the large one
+;; Uses: d0-d2, a0-a2
+GrowBoxAndYield = $FDD9A8
+
+;; Draws a box that shrinks: `graf_shrinkbox`.
+;; In: a7 = the stack, with the return address, and two rectangles, the small one and the large one
+;; Uses: d0-d2, a0-a2
+ShrinkBoxAndYield = $FDD9C0
+
+;; Shows a menu's title as selected or as normal: `menu_tnormal`, with 1 for normal.
+;; In: a7 = the stack, with the return address, the menu's tree, the title, and 1 for normal or 0 for selected, two
+;;   words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+SetMenuTitleAndYield = $FDD9D8
+
+;; Shows a menu bar or takes it away: `menu_bar`.
+;; In: a7 = the stack, with the return address, the menu's tree, and 1 to show it or 0 to take it away, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ShowMenuBarAndYield = $FDDA12
+
+;; Sets or takes back the check mark before a menu's line: `menu_icheck`.
+;; In: a7 = the stack, with the return address, the menu's tree, the line, and 1 to set the mark or 0 to take it back,
+;;   two words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+CheckMenuItemAndYield = $FDDA2E
+
+;; Makes a menu's line one that can be chosen, or not: `menu_ienable`. When bit 15 of the object's number is set, the
+;; line is drawn at once.
+;; In: a7 = the stack, with the return address, the menu's tree, the line, and 1 when it can be chosen and otherwise
+;;   0, two words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+EnableMenuItemAndYield = $FDDA5A
+
+;; Tells an object's place on the screen: `objc_offset`.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the addresses for its place, two
+;;   words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+FindObjectPlaceAndYield = $FDDAA4
+
+;; Moves an object among those with the same parent: `objc_order`.
+;; In: a7 = the stack, with the return address, the tree, the object, and its new place, 0 for the lowest or -1 for
+;;   the highest, two words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ReorderObjectAndYield = $FDDACC
+
+;; Finds the object at a place: `objc_find`.
+;; In: a7 = the stack, with the return address, the tree, the object to start with, how many levels to look below it,
+;;   and the place, four words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+FindObjectAndYield = $FDDAEC
+
+;; Adds an object to another one: `objc_add`.
+;; In: a7 = the stack, with the return address, the tree, the object that gets another one, and this other one, two
+;;   words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+AddObjectAndYield = $FDDB18
+
+;; Draws the objects of a tree: `objc_draw`.
+;; In: a7 = the stack, with the return address, the tree's address, the first object's number, how many levels to draw
+;;   below it, and the rectangle to draw in, four words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+DrawObjectsAndYield = $FDDB38
+
+;; Changes an object's state and draws it: `objc_change`.
+;; In: a7 = the stack, with the return address, the tree, the object, a word that isn't used, the rectangle to draw
+;;   in, four words, the new state, and 1 to draw it or 0 not to, two words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+ChangeObjectAndYield = $FDDB62
+
+;; Gives back the memory of the Desktop's resource: `rsrc_free`.
+FreeResourceAndYield = $FDDB90
+
+;; Tells the address of a part of the Desktop's resource: `rsrc_gaddr`.
+;; In: a7 = the stack, with the return address, the kind, <TREE_RESOURCE> and the ones behind it, the number, two
+;;   words, and the address for that of the part
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+FindResourceAndYield = $FDDBA8
+
+;; Sets the program that runs next: `shel_write`.
+;; In: a7 = the stack, with the return address, not 0 to run it or 0 to return to the Desktop, not 0 when it uses GEM,
+;;   and a word that is 0 in TOS 1.00 to run it at once and that TOS 1.02 doesn't use, three words, and the addresses of
+;;   its path and its command line
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+SetProgramToRunAndYield = $FDDBCE
+
+;; Reads the text of DESKTOP.INF that the AES keeps: `shel_get`.
+;; In: a7 = the stack, with the return address, the address for the text, and how many bytes, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+GetDesktopTextAndYield = $FDDBFA
+
+;; Gives the text of DESKTOP.INF to the AES: `shel_put`.
+;; In: a7 = the stack, with the return address, the address of the text, and how many bytes, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+PutDesktopTextAndYield = $FDDC16
+
+;; Takes a window from the screen: `wind_close`.
+;; In: a7 = the stack, with the return address, the window, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+CloseWindowAndYield = $FDDC32
+
+;; Gives a window's number back: `wind_delete`.
+;; In: a7 = the stack, with the return address, the window, a word
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+DeleteWindowAndYield = $FDDC48
+
+;; Tells which window is at a place: `wind_find`.
+;; In: a7 = the stack, with the return address, the place, two words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+FindWindowAtAndYield = $FDDC5E
+
+;; Keeps the screen or the mouse for the Desktop, or gives them free: `wind_update`.
+;; In: a7 = the stack, with the return address, what to do, a word: 0 or 1 for the screen, 2 or 3 for the mouse, odd
+;;   to keep it
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+LockScreenAndYield = $FDDC7A
+
+;; Gets a new window: `wind_create`.
+;; In: a7 = the stack, with the return address, the parts of its frame, a word, and the largest rectangle for it, four
+;;   words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+CreateWindowAndYield = $FDDC90
+
+;; Shows a window: `wind_open`.
+;; In: a7 = the stack, with the return address, the window, a word, and its rectangle, four words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+OpenWindowAndYield = $FDDCB0
+
+;; Reads one of a window's rectangles.
+;; In: a7 = the stack, with the return address, the window, the rectangle, `WindowField`, two words, and four
+;;   addresses for it, words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+GetWindowArea = $FDDCD0
+
+;; Changes something about a window: `wind_set`.
+;; In: a7 = the stack, with the return address, the window, what to change, `WindowField`, and its new values, up to
+;;   six words in all
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+SetWindowFieldAndYield = $FDDD10
+
+;; Works out a window's size from that of its inside, or the other way: `wind_calc`.
+;; In: a7 = the stack, with the return address, 0 for the size of the window or 1 for that of its inside, the parts of
+;;   its frame, the rectangle that is known, six words, and four addresses for the other one, words
+;; Out: d0 = what the AES's call returns
+;; Uses: d1-d2, a0-a2
+FindWindowSizeAndYield = $FDDD34
+
+;; Writes a number below 100 with two digits.
+PutTwoDigits = $FDDD74
+
+;; Writes a file's time as six characters: the hour from 1 to 12 and the minute with two digits each, and `am` or `pm`.
+PutTime = $FDDDBA
+
+;; Writes a file's date as six digits: the month, the day, and the year without its century.
+PutDate = $FDDE2E
+
+;; Writes the line that a window shows for a file as text: a mark for a folder, the name, the size, the date and the
+;; time. The low resolution leaves some spaces out.
+;; Out: d0 = its length with the 0 at its end
+WriteFileLine = $FDDE84
+
+;; Draws a file's line of text for <DrawFileLine>.
+;; In: a7 = the stack, with the return address and what a `DrawingRequest` has up to its rectangle, and its argument
+;; Out: d0 = the object's new state
+;; Uses: d1-d2, a0-a2
+DrawFileText = $FDE028
+
+;; Draws a file's line of text in a window, as the routine of an `OwnDrawing`.
+;; In: a7 = the stack, with the return address and the address of the `DrawingRequest`
+;; Out: d0 = the object's new state
+;; Uses: d1-d2, a0-a2
+DrawFileLine = $FDE0C8
+
+;; Shows a dialog until one of its buttons ends it, and takes it away.
+;; In: a7 = the stack, with the return address, the dialog's tree, and the first field to type into, a word
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+RunDialogBox = $FDE136
+
+;; Shows a dialog that has only one button, and makes this button normal again.
+RunDialogWithOneButton = $FDE1CE
+
+;; Counts what is in a folder or on a disk, and puts the numbers of the files and the folders into a dialog.
+;; Out: d0 = 1, or 0 when it has failed
+CountForDialog = $FDE1F4
+
+;; Puts a number or a file's name into a text of a dialog.
+PutIntoDialog = $FDE284
+
+;; Puts a file's date, time and size into a dialog.
+PutFileDetails = $FDE2C0
+
+;; Shows what is known of a file, and lets its name be changed and whether it is protected.
+;; In: a7 = the stack, with the return address, the path of the files and the file's `ListedFile`
+;; Out: d0 = 1 for `OK`, also when nothing had to be changed or the name was taken, and 0 for `Cancel` or after another
+;;   error
+;; Uses: d1-d2, a0-a2
+ShowFileInfo = $FDE336
+
+;; Shows what is known of a folder: its name, its date and time, and what is in it. Nothing is shown after an error.
+;; In: a7 = the stack, with the return address, the path of the files and the folder's `ListedFile`
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+ShowFolderInfo = $FDE542
+
+;; Shows what is known of a disk: its name, what is on it, and how much is free. Nothing is shown after an error.
+;; In: a7 = the stack, with the return address and the drive's letter, a word
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+ShowDiskInfo = $FDE620
+
+;; Shows the dialog with the preferences, and keeps what is chosen.
+;; Out: d0 = 1 when the screen's resolution has to change, else 0
+;; Uses: d1-d2, a0-a2
+ChoosePreferences = $FDE744
+
+;; Shows the dialog to open a program, for its name and its parameters.
+;; In: a7 = the stack, with the return address, the program's name, its parameters, and the addresses for the name and
+;;   the parameters from the dialog
+;; Out: d0 = 1 for `OK`, and 0 for `Cancel`, which leaves both addresses alone
+;; Uses: d1-d2, a0-a2
+AskForParameters = $FDE8B4
+
+;; Shows the dialog for a drive's icon. `Install` with another letter makes a new icon next to this one, also when the
+;; letter has an icon already, and with the same letter it gives this one the name.
+;;
+;; Two faults: it isn't tested whether there is a record left for the new icon. The new one takes the place in memory of
+;; this one's name with it, so that a name for the new one is also that of this one.
+;; In: a7 = the stack, with the return address and the drive's `InstalledItem`
+;; Out: d0 = 1 when the desktop's icons have changed, else 0
+;; Uses: d1-d2, a0-a2
+InstallDrive = $FDE94C
+
+;; Shows the dialog for a program: how it is started, and which documents it opens.
+;; In: a7 = the stack, with the return address, the program's name, and its `InstalledItem`, which can be the general
+;;   one whose pattern its name fits
+;; Out: d0 = 1 when something was changed, and otherwise 0
+;; Uses: d1-d2, a0-a2
+InstallProgram = $FDEBFE
+
+;; Makes all 400 `ListedFile` records free.
+;; Uses: d0-d2, a0-a2
+StartFileRecords = $FDEEF8
+
+;; Makes all 5 `FolderRecord` records free.
+;; Uses: d0-d2, a0-a2
+StartFolderRecords = $FDEF34
+
+;; Makes all `FolderRecord` and `ListedFile` records free, and sets the address for what `Fsfirst` finds.
+StartFolders = $FDEF7E
+
+;; Makes a path of its parts: `C:\`, the folders, the name, a point, and what follows it.
+;; Out: d0 = 1, or 0 when the folders have 108 characters or more. The test adds 13 for the rest. With the pattern `*.*`
+;;   the rest has 7.
+MakePath = $FDEFA2
+
+;; Takes a path apart: the drive's letter, the folders, the name, and what follows its point. Without a letter it is the
+;; current drive.
+TakePathApart = $FDF01C
+
+;; Finds the file that an object of a window shows.
+;; In: a7 = the stack, with the return address, the first `ListedFile`, and the object, a word
+;; Out: d0 = the `ListedFile`, or 0 when there is none
+;; Uses: d1-d2, a0-a2
+FindFileOfObject = $FDF0EE
+
+;; Finds the record in a list that comes before another one, which must be in it, or with 0 the last record.
+;; In: a7 = the stack, with the return address, the address of the first record's address, or for the last one the first
+;;   record, and the other record or 0
+;; Out: d0 = the record, or for the first one the first argument
+;; Uses: d1-d2, a0-a2
+FindRecordBefore = $FDF114
+
+;; Puts a `ListedFile` record back among the free ones.
+;; In: a7 = the stack, with the return address and the record
+;; Uses: d0-d2, a0-a2
+FreeFileRecord = $FDF130
+
+;; Puts the `ListedFile` records of a folder, from the first one on, back among the free ones.
+FreeFiles = $FDF152
+
+;; Takes a `ListedFile` from the free ones.
+;; Out: d0 = its address, or 0 when there is none left
+TakeFileRecord = $FDF182
+
+;; Takes a `FolderRecord`.
+;; Out: d0 = its address, or 0 when there is none left
+TakeFolderRecord = $FDF1AA
+
+;; Gives a `FolderRecord` and the records of its files back.
+FreeFolderRecord = $FDF1E2
+
+;; Takes a `FolderRecord` for a path. When the path is too long, the record isn't given back: it stays taken until the
+;; Desktop starts again.
+;; Out: d0 = its address, or 0 when there is none left or the path is too long
+MakeFolderRecord = $FDF212
+
+;; Gives back a `FolderRecord`: <FreeFolderRecord> does it.
+;; In: a7 = the stack, with the return address and the record
+;; Uses: d0-d2, a0-a2
+FreeFolder = $FDF258
+
+;; Tells in which order two files come.
+;; Out: d0 = above 0 when the second one comes first, below 0 when the first does, and 0 when they are equal
+CompareFiles = $FDF264
+
+;; Compares two files for their order in a window: folders come before files, and the others are compared by
+;; <CompareFiles>.
+;; In: a7 = the stack, with the return address and the two `ListedFile` records
+;; Out: d0 = less than 0 when the first one comes first, and more than 0 when the second one does
+;; Uses: d1-d2, a0-a2
+CompareFoldersFirst = $FDF326
+
+;; Sorts the files of a directory, folders first, and links them in this order.
+;; Out: d0 = the first `ListedFile`
+SortFiles = $FDF370
+
+;; Reads the files and folders of a directory and sorts them. The entries whose name starts with two points, and the one
+;; that is only a point, are left out.
+;; In: a7 = the stack, with the return address and the `FolderRecord`. A path that starts with a small `c` is the
+;;   cartridge.
+;; Out: d0 = <GemdosAnswer>: <NO_MORE_FILES_ERROR> when all was read, another error, or <NO_RECORDS_LEFT> when there are
+;;   more files than records
+;; Uses: d1-d2, a0-a2
+ReadFolder = $FDF474
+
+;; Shows one of the Desktop's alerts.
+;; Out: d0 = the number of the button
+ShowDesktopAlert = $FDF590
+
+;; Sends a message about a window's rectangle.
+SendWindowMessage = $FDF5DE
+
+;; Reads the folder of a window anew, in all windows that show it.
+;; In: a7 = the stack, with the return address and the `DesktopWindow`
+;; Uses: d0-d2, a0-a2
+RefreshSameFolder = $FDF62A
+
+;; Asks for a name and makes a folder in a window's folder.
+;; In: a7 = the stack, with the return address and the `DesktopWindow`
+;; Out: d0 = 1, or 0 when the window's folder is too deep
+;; Uses: d1-d2, a0-a2
+MakeNewFolder = $FDF6F6
+
+;; Counts the selected files, and then deletes or copies them.
+;; In: a7 = the stack, with the return address, <FileWork::DELETE>, <FileWork::COPY> or -1 for nothing, a word, and the
+;;   `FolderRecord` of the files. To copy, <DesktopData::TEXT> has the path to copy to.
+;; Out: d0 = 1 when that was done or tried, and 0 when it wasn't
+;; Uses: d1-d2, a0-a2
+DoFileWork = $FDF876
+
+;; Does what dropping a folder's selected files on an icon means: a drive gets copies, and the trash can deletes them.
+;; In: a7 = the stack, with the return address, the `FolderRecord`, the `InstalledItem`, and the icon's object, a word
+;; Out: d0 = 1 when that was done or tried, else 0
+;; Uses: d1-d2, a0-a2
+DropOnItem = $FDF97E
+
+;; Copies the selected files into a folder that a window shows, or into one in it.
+;; In: a7 = the stack, with the return address, the `FolderRecord` of the files, the path of the window with its
+;;   pattern, the `InstalledItem` of the icon that they were dropped on, or 0, and the `ListedFile` of that icon
+;; Out: d0 = 1 when that was done or tried, else 0
+;; Uses: d1-d2, a0-a2
+CopyIntoPath = $FDFA16
+
+;; Handles files that were dragged from a window into a window, which can be the same one, or onto a folder there. From
+;; TOS 1.02 on it refuses that when one of them shows the cartridge.
+;; In: a7 = the stack, with the return address, the window of the files, that where they were dropped, and the object
+;;   there, three words
+;; Uses: d0-d2, a0-a2
+DropFilesOnWindow = $FDFA98
+
+;; Handles files that were dragged from a window to an icon on the desktop.
+;; In: a7 = the stack, with the return address, the window and the icon's object, two words
+;; Uses: d0-d2, a0-a2
+DropFilesOnIcon = $FDFAF8
+
+;; Handles a drive's icon that was dragged into a window: copies all that is in its root.
+;; In: a7 = the stack, with the return address, the drive's object, a word, the `DesktopWindow`, the `InstalledItem` of
+;;   the icon that it was dropped on in the window, the `ListedFile` of that icon, and its object, a word
+;; Out: d0 = 1 when that was done or tried, else 0, but the caller's D7 when there is no `FolderRecord` left
+;; Uses: d1-d2, a0-a2
+DropDriveOnto = $FDFB46
+
+;; Handles icons that were dragged from the desktop into a window.
+;; In: a7 = the stack, with the return address, the window, and the object there, two words
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+DropIconsIntoWindow = $FDFC0E
+
+;; Handles icons that were dragged from the desktop to another icon there. A drive on another drive copies the whole
+;; disk, for which the Desktop ends.
+;;
+;; A fault: after an alert about the trash can or the cartridge, the other icons are left out.
+;; In: a7 = the stack, with the return address and the object that they were dropped on, a word
+;; Out: d0 = 1 when a disk is to be copied, and otherwise 0; also 0 when an alert for a later icon comes after that
+;; Uses: d1-d2, a0-a2
+DropIconsOnIcon = $FDFCC0
+
+;; Handles icons that were dragged to somewhere else.
+;; In: a7 = the stack, with the return address, the window they come from and the one they were dropped on, 0 for the
+;;   desktop, the object of the latter, and the one they were dropped on, four words
+;; Out: d0 = 1 when the Desktop has to end to copy a disk, and otherwise 0
+;; Uses: d1-d2, a0-a2
+DropIcons = $FDFEEE
+
+;; Makes <DesktopData::ITEMS>: the root over the whole screen, and in it an object for the desktop and one for each
+;; window. All others are free.
+;; Uses: d0-d2, a0-a2
+StartItems = $FDFF5C
+
+;; Finds a window's object that isn't used, one without a size, and gives it a rectangle.
+;; Out: d0 = the object, 2 to 5, or 0 when all are used
+TakeWindowObject = $FE0028
+
+;; Gives a window's object a rectangle, and frees all objects that it contains.
+;; In: a7 = the stack, with the return address, the object and the rectangle, five words
+;; Uses: d0-d2, a0-a2
+SetWindowObject = $FE00A4
+
+;; Takes a free object for an icon or a line of text, and adds it to another one.
+;; Out: d0 = its number, or 0 when there is none left
+TakeItem = $FE013A
+
+;; Makes a folder the current one of its drive. For the drive 0 it does nothing. The cartridge's letter, a small c,
+;; isn't left out.
+;; In: a7 = the stack, with the return address, the drive's letter, a word, and the folders without the first `\`
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+OpenPath = $FE01CC
+
+;; Keeps the name and the command line of the program that runs next.
+;; In: a7 = the stack, with the return address, the name, the command line, a word that isn't used, and one for the byte
+;;   that comes before the command line: <SHOW_A_FILE>, <PRINT_A_FILE> or <COPY_A_DISK> for a routine of the system
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+KeepProgramToRun = $FE021C
+
+;; Has a program run after the Desktop, which <DesktopData::PROGRAM> and <DesktopData::COMMAND> name, and draws a box
+;; that grows from its icon.
+;; In: a7 = the stack, with the return address, not 0 when it uses GEM, a word that is 0 in TOS 1.00 to run it at once
+;;   and that TOS 1.02 doesn't use, the window with the icon, 0 for the desktop or -1 for none, and the icon's object,
+;;   four words
+;; Out: d0 = what `shel_write` returns
+;; Uses: d1-d2, a0-a2
+SetProgram = $FE0256
+
+;; Shows the bee and sets the program that runs next.
+;; In: a7 = the stack, with the return address, not 0 when it uses GEM, a word that is 0 in TOS 1.00 to run it at once
+;;   and that TOS 1.02 doesn't use, and the addresses of its path and its command line
+;; Out: d0 = what `shel_write` returns
+;; Uses: d1-d2, a0-a2
+SetProgramWithBusyShape = $FE02D6
+
+;; Goes back to the Desktop's resource.
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+UseDesktopResource = $FE030A
+
+;; Finds one of the Desktop's dialogs.
+;; In: a7 = the stack, with the return address, the address for that of its tree, and its number, `DesktopDialog`, a
+;;   word
+;; Out: d0 = what `rsrc_gaddr` returns: 1, or 0 when there is none
+;; Uses: d1-d2, a0-a2
+GetDesktopResource = $FE0322
+
+;; Copies one of the Desktop's texts to memory, for the names of the system's routines that run as programs.
+;; In: a7 = the stack, with the return address and the text's number, `DesktopText`, a word
+;; Out: d0 = the address of the copy
+;; Uses: d1-d2, a0-a2
+GetProgramName = $FE033A
+
+;; Makes all icons of a window, or of the desktop for 0, normal.
+ClearSelection = $FE0370
+
+;; Makes a window, or the desktop for 0, the one whose icons count as selected.
+;; In: a7 = the stack, with the return address, the window, a word, and one that isn't 0 to place the window's files
+;;   anew
+;; Uses: d0-d2, a0-a2
+SelectWindow = $FE03DE
+
+;; Draws what is visible of a rectangle of a window, or of the desktop for 0.
+RedrawPlace = $FE044E
+
+;; Tells an object's rectangle, as it is in the tree.
+GetPlaceInTree = $FE0516
+
+;; Tells an object's <ScreenObject::DETAILS>.
+;; Out: d0 = the details
+GetObjectDetails = $FE0574
+
+;; Moves a place to the nearest column that is a multiple of 16, and below the menu bar.
+;; In: a7 = the stack, with the return address and the addresses of the column and the line, words
+;; Uses: d0-d2, a0-a2
+AlignPlace = $FE058A
+
+;; Draws a box that grows from a selected icon to a rectangle, makes the icon normal, and opens the window, if that is
+;; wanted.
+;; In: a7 = the stack, with the return address, not 0 to open the window, the window, the icon's object, three words,
+;;   and the rectangle, whose place is moved by <AlignPlace>
+;; Uses: d0-d2, a0-a2
+GrowFromIcon = $FE05F4
+
+;; Closes a window, if that is wanted, and draws a box that shrinks from it to an icon's place.
+;; In: a7 = the stack, with the return address, not 0 to close the window, the window, and the column and the line of
+;;   the place, four words
+;; Uses: d0-d2, a0-a2
+ShrinkWindow = $FE06FE
+
+;; Gives a window its full size, or when it has that its last one.
+ChangeWindowSize = $FE0768
+
+;; Reads a folder and shows it in a window.
+;; Out: d0 = 1
+ShowFolder = $FE0864
+
+;; Opens a file: has a program run or the program that belongs to a document, or one of the system's own routines to
+;; show or print a document without one. The Desktop ends for each of them.
+;; In: a7 = the stack, with the return address, the `InstalledItem` that the file's name fits, a word that isn't 0 for a
+;;   program, the file's object and the drive's letter, words, and the addresses of its folders and its name
+;; Out: d0 = 1 when the Desktop has to end, else 0
+;; Uses: d1-d2, a0-a2
+OpenListedFile = $FE09B0
+
+;; Opens a window for a drive or the cartridge.
+;; Out: d0 = 0
+OpenDrive = $FE0BE8
+
+;; Has a window show another folder.
+;; In: a7 = the stack, with the return address, the `DesktopWindow`, the object of the folder's icon, or 0, and the
+;;   drive's letter, words, and the addresses of the folders and of the name and the kind in the pattern
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+GoToFolderInWindow = $FE0CB4
+
+;; Opens an icon.
+;; In: a7 = the stack, with the return address and the object, a word
+;; Out: d0 = 1 when the Desktop has to end for a program, and otherwise 0
+;; Uses: d1-d2, a0-a2
+OpenSelected = $FE0D66
+
+;; Shows what is known of an icon.
+;; In: a7 = the stack, with the return address and the object, a word
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+ShowInfo = $FE0EC0
+
+;; Asks whether to format the disk of a drive's icon, and starts the dialog for it.
+;; Out: d0 = 1 when the Desktop has to end for it, and otherwise 0
+FormatDisk = $FE0FDA
+
+;; Closes a window for good, with a box that shrinks to the icon it was opened from.
+;; Out: d0 = 0
+CloseFolderWindow = $FE10C6
+
+;; Has a window show the folder above, with a box that shrinks to the window's middle.
+;; In: a7 = the stack, with the return address, the `DesktopWindow`, the drive's letter, a word, and the addresses of
+;;   the folders and of the name and the kind in the pattern
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+GoUpInWindow = $FE1154
+
+;; Closes a window's folder: it shows the one above, and the window closes for a root or when that is wanted.
+;; Out: d0 = 0
+CloseFolder = $FE11FA
+
+;; Whether a drive exists and has a disk that can be read. A missing drive gets an alert, and so does a disk in the
+;; drives A and B that can't be read, which can be tried again. Other drives aren't read.
+;; In: a7 = the stack, with the return address and the drive's letter, a word
+;; Out: GemdosFailed = 1 when it can't be used, else 0; without memory to read a sector there is an alert, but it is 0
+;; Uses: d0-d2, a0-a2
+CanUseDrive = $FE12B2
+
+;; Makes the mouse pointer the busy bee, or the arrow again.
+ShowBusy = $FE13C0
+
+;; Finds what belongs to an object on the desktop or in a window.
+;; In: a7 = the stack, with the return address, the window, 0 for the desktop, the object, two words, and the addresses
+;;   for the `ListedFile`, a long, and for whether it is a program, a word
+;; Out: d0 = the `InstalledItem`, or 0; at the last two arguments' addresses the `ListedFile`, a long that is 0 on the
+;;   desktop, and, only when a record was found for a file, a word that isn't 0 for a program's own name and is 0 for
+;;   its documents
+;; Uses: d1-d2, a0-a2
+FindItemOfObject = $FE13DA
+
+;; Makes lines of the menus ones that can be chosen, or not.
+EnableItems = $FE1472
+
+;; Makes the lines of the menus ones that can be chosen, by what is selected and which window is on top.
+UpdateMenu = $FE149C
+
+;; Does what a choice from the menu `Desk` says: its only line of the Desktop's shows <DesktopDialog::ABOUT>.
+;; In: a7 = the stack, with the return address and the menu's item, a word
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+ChooseFromDesk = $FE15F2
+
+;; Does what a line of the menu `File` says.
+;; Out: d0 = 1 when the Desktop has to end
+ChooseFromFile = $FE1626
+
+;; Does what a line of the menu `View` says.
+;; Out: d0 = 0
+ChooseFromView = $FE16D0
+
+;; Does what a line of the menu `Options` says.
+;; Out: d0 = 1 when the Desktop has to end for another resolution
+ChooseFromOptions = $FE1784
+
+;; Handles a click on the desktop or in a window: selects, drags or opens icons.
+;; Out: d0 = 1 when the Desktop has to end
+HandleClick = $FE18B2
+
+;; Handles a key: `Esc` has the folder of the top window read anew.
+;; In: a7 = the stack, with the return address and the key, a word
+;; Out: d0 = 0
+;; Uses: d1-d2, a0-a2
+HandleKey = $FE19F6
+
+;; Does what a choice from the menus says.
+;; Out: d0 = 1 when the Desktop has to end
+HandleMenu = $FE1A1E
+
+;; Handles a message from the AES about a window or a menu.
+;; Out: d0 = 1 when the Desktop has to end
+HandleMessage = $FE1A94
+
+;; Notes how the Desktop looks now, for DESKTOP.INF: the menus' choices and the windows.
+;; Uses: d0-d2, a0-a2
+KeepSettings = $FE1CA2
+
+;; Makes the Desktop look as DESKTOP.INF says, with its windows.
+UseSettings = $FE1D84
+
+;; Runs the Desktop, whose memory <TakeDesktopMemory> has taken: reads its resource and DESKTOP.INF, draws the screen,
+;; and handles events until it has to end for a program or another resolution.
+;; Out: d0 = 0 when GEM starts again in another resolution, else 1
+RunDesktop = $FE1E9E
+
+;; Sets how the windows show files, and the measures that follow from it.
+SetView = $FE216E
+
+;; Prepares the tree of the objects: the root, the desktop and four windows, all others free. Then it prepares the
+;; windows' records.
+;; Uses: d0-d2, a0-a2
+StartObjects = $FE2256
+
+;; Takes a `DesktopWindow`, an object for it, and a window of the AES.
+;; Out: d0 = the record, or 0 when four windows are open or the AES has none left
+TakeWindow = $FE2296
+
+;; Gives a window with its object back. The next window gets the place in <DesktopData::SAVED_WINDOWS> that has the
+;; number of the windows left.
+FreeWindow = $FE235E
+
+;; Finds the record of a window.
+;; Out: d0 = the `DesktopWindow`, or 0
+FindDesktopWindow = $FE23BC
+
+;; Puts a window's object above those of the others. From TOS 1.02 on it also makes its folder the current one, unless
+;; it shows the cartridge.
+PutWindowOnTop = $FE23F8
+
+;; Finds the window on top. From TOS 1.02 on it also makes its folder the current one, unless it shows the cartridge.
+;; Out: d0 = the `DesktopWindow`, or 0 when there is no window
+;; Uses: d1-d2, a0-a2
+FindTopWindow = $FE2418
+
+;; Finds a window by its place among the others.
+;; In: a7 = the stack, with the return address and the place, 1 for the lowest window, a word
+;; Out: d0 = the index of its `DesktopWindow`
+;; Uses: d1-d2, a0-a2
+FindWindowObject = $FE2460
+
+;; Tells the record of a window by its place in the pile.
+;; Out: d0 = the `DesktopWindow`, for 1 the lowest one's and for 4 the top one's; those of windows that aren't open are
+;;   among them
+FindWindowByOrder = $FE2494
+
+;; Works out which files of its folder a window shows.
+PlanFiles = $FE24AA
+
+;; Notes the `InstalledItem` whose pattern a file's name has.
+FindKindOfFile = $FE25A2
+
+;; Gives the files that a window shows their objects, icons or lines of text, and sets the window's sliders.
+;;
+;; A fault: when no object is left, the root becomes that of the file.
+;; In: a7 = the stack, with the return address, the `DesktopWindow`, and the rectangle inside its frame, four words
+;; Uses: d0-d2, a0-a2
+PlaceFiles = $FE2604
+
+;; Moves what a window shows to another row or column.
+;; In: a7 = the stack, with the return address, the `DesktopWindow`, a word that isn't 0 for a row and 0 for a column,
+;;   and the row or the column, which is limited here, a word
+;; Uses: d0-d2, a0-a2
+ScrollWindow = $FE29B8
+
+;; Scrolls a window to where its slider was moved.
+MoveSlider = $FE2BB8
+
+;; Scrolls a window by a row, a column or a page.
+StepWindow = $FE2C4E
+
+;; Sorts the files of all windows anew.
+;; Uses: d0-d2, a0-a2
+SortWindows = $FE2CD6
+
+;; Places the files of all windows anew, without drawing them.
+;; Uses: d0-d2, a0-a2
+PlaceAllFiles = $FE2D38
+
+;; Has all windows drawn anew, from the top one down.
+;; Uses: d0-d2, a0-a2
+RefreshAllWindows = $FE2DAE
+
+;; Finds the next selected object in another one.
+;; Out: d0 = its number, or 0 when there is none left
+FindNextSelected = $FE2E14
+
+;; Tells the name under an icon on the desktop.
+;; Out: d0 = the address of the text
+GetIconName = $FE2E78
+
+;; Makes a window's information line: how many bytes its files take, and how many there are.
+MakeInfoLine = $FE2EA2
+
+;; Makes a window's title: its path up to the pattern, between two spaces.
+MakeTitle = $FE2F00
+
+;; Lets the other processes run, and goes on when it is this one's turn again. It does nothing while <KeepsProcess> is
+;; set.
+;;
+;; `CallGem` changes the low words of D1 and D2 before <SaveContext> keeps them.
+;; Keeps: d0, d3-d7, a0-a6
+;; Uses: d1-d2
+GiveWay = $FE2F30
+
+;; Keeps the interrupts out until <UnlockInterrupts>.
+;; Out: GemStatus = the status from before
+;; Keeps: d0-d7, a0-a6
+LockInterrupts = $FE2F44
+
+;; Lets the interrupts in as they were before <LockInterrupts>.
+;; Keeps: d0-d7, a0-a6
+UnlockInterrupts = $FE2F50
+
+;; Keeps the interrupts out until <EnableInterrupts>, without keeping the status as <LockInterrupts> does.
+;; Keeps: d0-d7, a0-a6
+DisableInterrupts = $FE2F58
+
+;; Lets all interrupts in.
+;; Keeps: d0-d7, a0-a6
+EnableInterrupts = $FE2F5E
+
+;; Where an accessory's process starts: goes to the start of its program, in user mode. With the interrupts off nothing
+;; changes the process on the way.
+StartAccessory = $FE2F64
+
+;; Keeps the registers of the process that <GiveWay> has left, and changes to the stack of the dispatcher. When
+;; <KeepsProcess> is set, it goes back to the process at once.
+;; In: a6 = the frame of <SwitchProcess>, above which are A0, the status and the return address of the process; a7 = the
+;;   stack, with the return address and the address of the `ProcessContext`
+;; Keeps: d0-d7, a1-a4, a6
+SaveContext = $FE2F88
+
+;; Goes back to a process: takes its registers and stacks, and returns to where it has called <GiveWay>, or starts it.
+;; It doesn't return to its caller.
+;; In: a7 = the stack, with the return address and the address of the `ProcessContext`
+RestoreContext = $FE2FE4
+
+;; Sets a byte's highest bit and tells whether it was set before. Nothing calls it.
+;; In: a7 = the stack, with the return address and the byte's address
+;; Out: d0 = $FF when the bit was already set, else 0
+;; Uses: a0
+TestAndSet = $FE3010
+
+;; Marks a process as being in a call of the AES, <ProcessContext::IS_CALLING>, which it counts as from its start until
+;; its first call ends.
+;; In: a7 = the stack, with the return address and the address of the `ProcessContext`
+;; Uses: a1
+MarkContext = $FE3024
+
+;; Prepares the start of a process: puts an exception's return onto its stack, to a routine in supervisor mode.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, and the routine's address
+;; Uses: d0, a0-a2
+PushStart = $FE302E
+
+;; Tells the drives that exist, by setting the current drive to what it is.
+;; Out: d0 = the drives as bits, bit 0 for A
+ReadDrives = $FE305A
+
+;; Loads a program without starting it, and gives back the memory that it doesn't need.
+;; In: a7 = the stack, with the return address, a word that isn't used (the file's handle), the address of its path, and
+;;   the address for that of its `BasePage`
+;; Out: d0 = 1, or -1 when it can't be loaded or its memory can't be made smaller
+LoadProgramFile = $FE3066
+
+;; Shows a character on the console: GEMDOS's `Cconout`.
+;; In: a7 = the stack, with the return address and the character, a word
+;; Uses: d0-d2, a0-a2
+CallCconout = $FE30F0
+
+;; Sounds the bell.
+;; Uses: d0-d2, a0-a2
+SoundBell = $FE3102
+
+;; Reads a key without waiting, or shows a character: GEMDOS's `Crawio`.
+;; In: a7 = the stack, with the return address and $FF to read, or the character, a word
+;; Out: d0 = the key, or 0
+CallCrawio = $FE3118
+
+;; Prints a character: GEMDOS's `Cprnout`.
+;; In: a7 = the stack, with the return address and the character, a word
+;; Out: d0 = 0 when the printer doesn't answer, and otherwise -1
+CallCprnout = $FE312C
+
+;; Tells the current drive: GEMDOS's `Dgetdrv`.
+;; Out: d0 = the drive, 0 for A
+CallDgetdrv = $FE313E
+
+;; Sets where <CallFsfirst> puts what it finds: GEMDOS's `Fsetdta`.
+;; In: a7 = the stack, with the return address and the address of a `FileMatch`
+CallFsetdta = $FE314A
+
+;; Finds the first file that matches a pattern: GEMDOS's `Fsfirst`.
+;; In: a7 = the stack, with the return address, the path's address, and the attributes, a word
+;; Out: d0 = 1 when there is one, else 0. When it is only that there is none, <GemdosAnswer> is <NO_MORE_FILES_ERROR>.
+CallFsfirst = $FE315C
+
+;; Finds the next file that matches the pattern: GEMDOS's `Fsnext`.
+;; Out: d0 = 1 when there is one, else 0, as <CallFsfirst> tells it
+CallFsnext = $FE31A0
+
+;; Opens a file: GEMDOS's `Fopen`.
+;; In: a7 = the stack, with the return address, the path's address, and how to open it, a word
+;; Out: d0 = the handle, or 0 with <GemdosFailed> set. <GemdosAnswer> is <GEM_NO_FILE> when there is no such file.
+CallFopen = $FE31DA
+
+;; Closes a file: GEMDOS's `Fclose`.
+;; In: a7 = the stack, with the return address and the handle, a word
+;; Out: d0 = GEMDOS's answer
+CallFclose = $FE3218
+
+;; Reads from a file: GEMDOS's `Fread`.
+;; In: a7 = the stack, with the return address, the handle, the count of the bytes, which are words, and the address for
+;;   them
+;; Out: d0 = how many it has read, or GEMDOS's error
+CallFread = $FE322A
+
+;; Writes to a file: GEMDOS's `Fwrite`.
+;; In: a7 = the stack, with the return address, the handle, the count of the bytes, which are words, and their address
+;; Out: d0 = how many it has written, or GEMDOS's error
+CallFwrite = $FE3250
+
+;; Changes the place in a file: GEMDOS's `Fseek`.
+;; In: a7 = the stack, with the return address, the handle, from where it is counted, two words, and the distance, a
+;;   long
+;; Out: d0 = the new place, or GEMDOS's error
+CallFseek = $FE3276
+
+;; Changes the current folder: GEMDOS's `Dsetpath`.
+;; In: a7 = the stack, with the return address and the path's address
+;; Out: d0 = GEMDOS's answer
+CallDsetpath = $FE3290
+
+;; Tells a drive's current folder: GEMDOS's `Dgetpath`.
+;; In: a7 = the stack, with the return address, the drive, a word, 1 for A, and the address for the path
+;; Out: d0 = GEMDOS's answer
+CallDgetpath = $FE32AA
+
+;; Changes the current drive: GEMDOS's `Dsetdrv`.
+;; In: a7 = the stack, with the return address and the drive, a word, 0 for A
+;; Out: d0 = the drives that exist as bits, bit 0 for A
+CallDsetdrv = $FE32C0
+
+;; Makes a file: GEMDOS's `Fcreate`.
+;; In: a7 = the stack, with the return address, the path's address, and the attributes, a word
+;; Out: d0 = the handle, or GEMDOS's error
+CallFcreate = $FE32D2
+
+;; Makes a folder: GEMDOS's `Dcreate`.
+;; In: a7 = the stack, with the return address and the path's address
+;; Out: d0 = 1 when it was made, else 0. When GEMDOS refuses it with the error -36, <GemdosAnswer> is <GEM_NO_ACCESS>.
+CallDcreate = $FE32F0
+
+;; Tells or changes a file's attributes: GEMDOS's `Fattrib`.
+;; In: a7 = the stack, with the return address, the path's address, 1 to change them, and the attributes, which are
+;;   words
+;; Out: d0 = GEMDOS's answer
+CallFattrib = $FE3326
+
+;; Sets a file's time and date: GEMDOS's `Fdatime`.
+;; In: a7 = the stack, with the return address, the handle, the time and the date, three words
+;; Out: d0 = GEMDOS's answer
+CallFdatime = $FE3340
+
+;; Finds a disk's label.
+;; In: a7 = the stack, with the return address, the drive, a word, 1 for A, and the address for the label
+;; Out: d0 = 1 when it has one, else 0, and then <GemdosAnswer> and <GemdosFailed> are 1
+ReadDiskLabel = $FE3366
+
+;; Deletes a file: GEMDOS's `Fdelete`.
+;; In: a7 = the stack, with the return address and the path's address
+;; Out: d0 = GEMDOS's answer
+CallFdelete = $FE3402
+
+;; Gets the bytes on a disk, all and the free ones.
+;; In: a7 = the stack, with the return address, the drive's number or 0 for the current one, and the addresses for the
+;;   two answers
+;; Out: d0 = 1; and the longs at the two addresses
+;; Uses: d1, d2, a0-a2
+MeasureDisk = $FE3414
+
+;; Gives a file another name: GEMDOS's `Frename`.
+;; In: a7 = the stack, with the return address and the addresses of the old name and the new one
+;; Out: d0 = GEMDOS's answer
+CallFrename = $FE3474
+
+;; Deletes a folder: GEMDOS's `Ddelete`.
+;; In: a7 = the stack, with the return address and the path's address
+;; Out: d0 = GEMDOS's answer
+CallDdelete = $FE348C
+
+;; Takes memory: GEMDOS's `Malloc`, with the size made even.
+;; In: a7 = the stack, with the return address and the size, a long
+;; Out: d0 = its address, or 0 with <GemdosFailed> set. When there is memory, <GemdosFailed> is 0.
+CallMalloc = $FE349E
+
+;; Tells the size of the largest free piece of memory.
+;; Out: d0 = its bytes
+MeasureFreeMemory = $FE34E2
+
+;; Gives memory back: GEMDOS's `Mfree`.
+;; In: a7 = the stack, with the return address and the memory's address
+;; Out: d0 = GEMDOS's answer
+CallMfree = $FE34F6
+
+;; Gives the trap 2 back to the VDI alone.
+GiveBackGemTrap = $FE3508
+
+;; Has the trap 2 go to the AES first.
+TakeGemTrap = $FE3514
+
+;; Has the trap 2 and the critical errors go to the AES again, after a program may have changed that.
+;; Out: d0 = the routine for critical errors from before
+TakeTrapAndErrors = $FE352A
+
+;; Sets GEMDOS's routine for critical errors.
+;; In: d0 = its address, or <KEEP_VECTOR>
+;; Out: d0 = the one from before
+SetErrorRoutine = $FE353A
+
+;; Gives GEMDOS its routine for critical errors back.
+;; Out: d0 = the AES's routine
+GiveBackErrorRoutine = $FE354A
+
+;; Has the AES show the critical errors, with <ShowCriticalError>.
+;; Out: d0 = the routine from before, as <OldErrorRoutine>
+TakeErrorRoutine = $FE3552
+
+;; GEMDOS's routine for critical errors while GEM runs: shows an alert about the drive.
+;;
+;; The alert can let the other processes run. So the process gets another stack for that time. From TOS 1.04 on, what
+;; its `ProcessContext` has as its stack is kept too.
+;; In: a7 = the stack, with the return address, the error, and the drive, which are words
+;; Out: d0 = <TRY_AGAIN>, or the error to give up
+;; Uses: d1-d2, a0-a2
+ShowCriticalError = $FE3564
+
+;; Starts a program and waits until it ends. Meanwhile the program's calls of the AES, which <AesTrap> takes, get the
+;; process's stack from <PROCESS_ROOM> bytes further down on.
+;; In: a7 = the stack, with the return address, the program's path, the way for `Pexec`, a word, and the command line's
+;;   address
+;; Out: d0 = the program's answer, or GEMDOS's error; also in <GemdosAnswer> when it isn't 0
+RunProgramNow = $FE35D4
+
+;; Multiplies two longs, with their signs.
+;; Out: d0 = the product's low 32 bits
+;; Uses: d1-d2
+MultiplyNumbers = $FE365A
+
+;; Divides two longs, with their signs. A division by 0 goes to the vector of the 68000 for that.
+;;
+;; What is left gets the quotient's sign, not the dividend's.
+;; Out: d0 = the quotient; DivisionRemainder = what is left
+;; Keeps: d1-d7
+DivideNumbers = $FE36AE
+
+;; The routine of the trap 2. The VDI's calls go on to its own routine.
+;;
+;; For the AES's, the registers but D0 go onto the program's own stack, and the process gets the stack in
+;; <ProcessContext::STACK>, which its start or <RunProgramNow> has set and each call leaves as it was. So the supervisor
+;; stack is free. At the end A0 is the program's stack pointer from before the registers.
+;; In: d0 = <AES_CALL>, <GIVE_WAY_CALL>, 0 to end the program, or a number for the VDI; d1 = the address of the call's
+;;   `GemArguments`
+;; Out: d0 = 0 after a call of the AES, a word
+;; Keeps: d1-d7, a1-a6
+AesTrap = $FE374C
+
+;; Ends a call of the AES's trap: goes back to the program with D0 and its other registers as they were. <RunTrapCall>
+;; calls it, and what is on the stack of that is given up.
+;; In: a7 = the stack, with the return address and the program's D0, 0
+EndTrapCall = $FE37AE
+
+;; Draws a file's line of text, for the VDI's stack is too small for that: calls <DrawFileText>, or up to TOS 1.02
+;; `DrawFileLine`, with the stack at <CallStack>.
+;; In: a7 = the stack, with the return address and the address of the `DrawingRequest`
+;; Out: d0 = what that routine says
+DrawListedFile = $FE37E4
+
+;; Tells an event's process that it has happened, and has the process run again when it waits for that.
+;; In: a7 = the stack, with the return address and the `EventBlock`
+;; Uses: d0-d2, a0-a2
+MarkEvent = $FE3804
+
+;; Puts an event that has happened into <FinishedEvents>, and tells its process.
+;; In: a7 = the stack, with the return address and the `EventBlock`
+;; Uses: d0-d2, a0-a2
+FinishEvent = $FE3860
+
+;; Takes a free `EventBlock` and clears it.
+;; Out: d0 = its address, or 0 when there is none left
+;; Uses: d1-d2, a0-a2
+TakeEventBlock = $FE38A8
+
+;; Puts an event at the start of a list.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the address of the list's start
+;; Uses: d0-d2, a0-a2
+AddEvent = $FE38D6
+
+;; Takes an event that isn't awaited any more out of its list, and gives its block back.
+;; In: a7 = the stack, with the return address and the `EventBlock`
+;; Uses: d0-d2, a0-a2
+DropEvent = $FE3908
+
+;; Waits until one of some events has happened.
+;; In: a7 = the stack, with the return address and the events' bits, a word
+;; Out: d0 = the bits of all events of the process that have happened, a word
+;; Uses: d1-d2, a0-a2
+AwaitEvents = $FE3958
+
+;; Has the process wait for something: gives it a block, and puts that into the right list. What has already happened
+;; gets into <FinishedEvents> at once.
+;;
+;; There are faults. Without a free block it goes on with the address 0. And a time is counted from when <TimerEvents>
+;; was last brought up to date, <TicksPassed> ago, so when another event comes first, this one is that much too early.
+;; In: a7 = the stack, with the return address, the `EventKind`, a word, and its argument, a long
+;; Out: d0 = the event's bit, a word
+;; Uses: d1-d2, a0-a2
+StartEvent = $FE3992
+
+;; Takes the answer of an event that has happened, and gives the block back.
+;; In: a7 = the stack, with the return address and the event's bit, a word
+;; Out: d0 = the low word of <EventBlock::ANSWER>, or 100 when the process has no such event, or 101 when it hasn't
+;;   happened; from TOS 1.02 on AnsweredButtons = the answer's high word, only when it is taken
+;; Uses: d1-d2, a0-a2
+TakeEvent = $FE3A62
+
+;; Ends the wait for some events: those that haven't happened are taken back.
+;;
+;; <ClickWaiters> isn't changed, so an event for several clicks that is taken back still counts there.
+;; In: a7 = the stack, with the return address and the events' bits, a word
+;; Out: d0 = the bits of those that have happened, a word
+;; Uses: d1-d2, a0-a2
+CancelEvents = $FE3B12
+
+;; Loads an accessory and starts its process. The first one uses the third record of <GemMemory::PROCESSES>, and the
+;; others get memory for theirs.
+;;
+;; When a later one can't be loaded, that memory isn't given back.
+;; In: a7 = the stack, with the return address, the address of the file's name, and how many accessories there are, a
+;;   word
+;; Out: d0 = 1, or 0 when it wasn't loaded
+;; Uses: d1-d2, a0-a2
+LoadAccessory = $FE3B80
+
+;; Starts the accessories: first those of a cartridge, whose number isn't limited, and then, while there are fewer than
+;; six, the files `*.ACC` in the root of drive C, or in that of the current drive when C has none. It tries no more than
+;; six files. It does nothing about files when <ReadsDesktopFile> is 0.
+;; Uses: d0-d2, a0-a2
+LoadAccessories = $FE3C2C
+
+;; Gives the accessories' memory back: their environments, their programs, and the memory for their processes.
+;; Uses: d0-d2, a0-a2
+FreeAccessories = $FE3D0E
+
+;; Takes memory for the process of another accessory: its `ProcessRecord`, its `ProcessContext` with the stack, its
+;; `ProcessInput`, and five `EventBlock` records more.
+;; Out: d0 = 1, or 0 when there isn't enough memory
+;; Uses: d1-d2, a0-a2
+MakeProcessMemory = $FE3D6C
+
+;; Sends a message, and waits until the mouse's left button isn't pressed. Meanwhile the other processes run.
+;; In: a7 = the stack, with the return address, and seven words: the `GemMessageKind`, or 0 to send nothing, the number
+;;   of the process, and the message's last five words
+;; Uses: d0-d2, a0-a2
+SendWhenReleased = $FE3E02
+
+;; Handles a click on a window. In the window on top it follows the mouse, for the title and the sliders and the box for
+;; the size, and tells the window's process what was done to the window's borders. A click on another window only asks
+;; for it to come to the top.
+;; In: a7 = the stack, with the return address, the window, and the mouse's place, x and y, which are words
+;; Uses: d0-d2, a0-a2
+HandleWindowClick = $FE3E46
+
+;; Handles a click outside of the work area of the window on top; up to TOS 1.62 not one that <ShowMenuBar> has made up.
+;; In: a7 = the stack, with the return address and the mouse's place, x and y, which are words
+;; Uses: d0-d2, a0-a2
+HandleBorderClick = $FE411A
+
+;; When the mouse has come to the menu's titles: shows the menus, and tells about a choice. For an accessory's line it
+;; is the accessory that gets the message, and otherwise the first program, though it is meant to be the process that
+;; has shown the menu.
+;; In: a7 = the stack, with the return address and the mouse's place, x and y, which are words
+;; Uses: d0-d2, a0-a2
+HandleMenuBar = $FE4154
+
+;; Gives a process the keyboard and the mouse, and a rectangle where clicks are always its own.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, and the rectangle's address
+;; Uses: d0-d2, a0-a2
+GiveMouse = $FE420C
+
+;; What the screen manager's process does, without an end: waits for a click that is for it, or for the mouse to come to
+;; the menu.
+RunScreenManager = $FE4224
+
+;; Makes the process of the screen manager.
+;; Out: d0 = its `ProcessRecord`
+;; Uses: d1-d2, a0-a2
+StartScreenManager = $FE42A4
+
+;; Has the dispatcher call a routine later: puts the call into <GemMemory::CALLS>. With 32 calls waiting the call is
+;; dropped. It is also called by interrupts.
+;; In: a7 = the stack, with the return address, the routine's address, and its argument, a long
+;; Uses: d0-d2, a0-a2
+AddPendingCall = $FE42D2
+
+;; Makes a process one that can run, and puts it behind the others that can.
+;; In: a7 = the stack, with the return address and the `ProcessRecord`
+;; Uses: d0-d2, a0-a2
+AppendProcess = $FE432C
+
+;; Puts a process into a list: the ready ones when something that it waits for has happened, and else those that wait.
+;; In: a7 = the stack, with the return address and the `ProcessRecord`
+;; Uses: d0-d2, a0-a2
+QueueProcess = $FE4354
+
+;; Makes the calls of <GemMemory::CALLS>. Meanwhile <CurrentProcess> is -1.
+;;
+;; While <RecordEvents> records, each call is copied to its buffer first. From TOS 1.02 on, a time that follows another
+;; is added to that one instead, and the key Control and `\` ends the recording. TOS 1.00 means to do both, but compares
+;; the wrong words, so every time is recorded and the key doesn't end it. For the first call it looks at what is before
+;; the buffer.
+;; Uses: d0-d2, a0-a2
+RunPendingCalls = $FE437E
+
+;; Asks the VDI for a key, and for the keys Shift, Control and Alternate. When there is a key, or the others have
+;; changed, <HandleTypedKey> is to be called. No key is read while the keyboard's owner has 8 that wait.
+;; Uses: d0-d2, a0-a2
+ReadKeyboard = $FE4490
+
+;; Reads the keyboard, and puts the ready processes behind those that run. While there is none, it reads the keyboard
+;; again, until an interrupt leaves a call for later or a process gets ready.
+;; Uses: d0-d2, a0-a2
+WaitForReadyProcess = $FE4524
+
+;; The dispatcher: leaves the process that runs, and chooses the next one that can, which becomes <CurrentProcess>.
+;;
+;; Up to TOS 1.04, <GiveWay> comes here with the process's status, A0 and return address on the stack, and this keeps
+;; the registers and goes to the process that is chosen. From TOS 1.06 on, <GiveWay> calls this and does the rest.
+;;
+;; A process that waits goes into <WaitingList>, unless one of its events has happened. Each time, the calls are made
+;; and the keyboard is read, and that goes on until a process can run.
+SwitchProcess = $FE455E
+
+;; Takes a number of the timer's interrupts off the times in <TimerEvents>, and finishes the events whose time has come.
+;; In: a7 = the stack, with the return address and the number, a long
+;; Uses: d0-d2, a0-a2
+HandleTicks = $FE45C4
+
+;; Takes a lock for the process that runs, when it is free or already its own.
+;; In: a7 = the stack, with the return address and the `LockRecord`
+;; Out: d0 = 1, or 0 when another process has it
+;; Uses: d1-d2, a0-a2
+TryLock = $FE461C
+
+;; Starts the event of a lock: it has happened at once when the lock is free or already the process's own.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the `LockRecord`
+;; Uses: d0-d2, a0-a2
+AwaitLock = $FE4650
+
+;; Gives a lock back, once for each time that it was taken. Then the process that has come last of those that wait gets
+;; it.
+;; In: a7 = the stack, with the return address and the `LockRecord`
+;; Uses: d0-d2, a0-a2
+GiveUpLock = $FE467A
+
+;; Tells whose a place on the screen is.
+;; In: a7 = the stack, with the return address and the place's X and Y, two words
+;; Out: d0 = 1 for the process's own area, <MouseArea>, -1 for the menu bar and for all else of the windows, their
+;;   borders and those that aren't on top, whose clicks the screen manager handles, and 0 for the desktop
+;; Uses: d1-d2, a0-a2
+ChooseOwnerOfPlace = $FE46B2
+
+;; Takes the mouse's buttons when they have changed. While clicks are counted, pressing the same buttons again is
+;; another click and gives three interrupts more. When somebody waits for more than one click, pressing buttons starts
+;; the count. Other changes during the count are only kept, for <CountClickTime> to tell. Without a count the change is
+;; told at once.
+;; In: a7 = the stack, with the return address and the buttons, a word
+;; Uses: d0-d2, a0-a2
+TakeButtonChange = $FE4702
+
+;; Takes interrupts off the time in which clicks are counted, <ClickTicks>. When it is over, the clicks are told, and if
+;; the buttons have changed since, their state as well.
+;; In: a7 = the stack, with the return address and the number of the interrupts, a word
+;; Uses: d0-d2, a0-a2
+CountClickTime = $FE4772
+
+;; Sets <MouseArea>, the part of the screen in which the mouse belongs to <AreaOwner>.
+;; In: a7 = the stack, with the return address and the address of the `Rectangle`
+;; Uses: d0-d2, a0-a2
+SetMouseArea = $FE47CA
+
+;; Tells <MouseArea>.
+;; In: a7 = the stack, with the return address and the address for the `Rectangle`
+;; Uses: d0-d2, a0-a2
+GetMouseArea = $FE47DE
+
+;; Tells who gets the mouse and the keys.
+;; In: a7 = the stack, with the return address and two addresses for longs: for <MouseOwner> and for <KeyboardOwner>
+;; Uses: a0
+GetInputOwners = $FE47F2
+
+;; Sets who gets the mouse and the keys, and tells the mouse's new owner its place and its buttons.
+;; In: a7 = the stack, with the return address and two `ProcessRecord` addresses: for <MouseOwner> and <AreaOwner>, and
+;;   for <KeyboardOwner>
+;; Uses: d0-d2, a0-a2
+SetInputOwners = $FE480C
+
+;; Puts a key into a process's queue, unless it holds eight.
+;; In: a7 = the stack, with the return address, the key, a word, and the address of the queue, which is the part of a
+;;   `ProcessInput` record from <ProcessInput::KEYS> on
+;; Uses: d0-d2, a0-a2
+KeepTypedKey = $FE4854
+
+;; Takes the first key that waits for a process.
+;; In: a7 = the stack, with the return address and the address of <ProcessInput::KEYS>
+;; Out: d0 = the key, a word
+;; Uses: d1-d2, a0-a2
+TakeTypedKey = $FE488C
+
+;; Forgets the keys that wait for the process that runs.
+;; Uses: d0-d2, a0-a2
+DropKeys = $FE48BA
+
+;; Finishes an event that has happened: sets its answer, from TOS 1.02 on only the low word's bits, and takes the event
+;; out of its list.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the answer, a word
+;; Uses: d0-d2, a0-a2
+AnswerEvent = $FE48DC
+
+;; Takes over a key and the state of Shift, Control and Alternate, as <ReadKeyboard> has them.
+;; In: a7 = the stack, with the return address, the key, or 0, and the state, two words
+;; Uses: d0-d2, a0-a2
+HandleTypedKey = $FE4912
+
+;; Gives a process a key: to an event that waits for one, or else into the queue. The queue has room for 8, and further
+;; keys are lost.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, and the key, a word
+;; Uses: d0-d2, a0-a2
+GiveKey = $FE4934
+
+;; Takes over the state of the mouse's buttons, and chooses the process for a click with the left one: in <MouseArea>
+;; its owner, on the desktop the owner of window 0, and in the menu bar or on a window the screen manager. When the
+;; screen manager is the mouse's owner already, it stays so. From TOS 2.06 on `FindMouseOwner` makes the choice.
+;; In: a7 = the stack, with the return address, the buttons, and how often they were clicked, two words
+;; Uses: d0-d2, a0-a2
+HandleButtons = $FE496A
+
+;; Whether the mouse's buttons are as an event waits for.
+;; In: a7 = the stack, with the return address, the buttons, a word, and four bytes: 0, or 1 to wait until the buttons
+;;   aren't as told; the number of clicks; the buttons that count; and their state
+;; Out: d0 = 1 when the event has happened, else 0
+;; Uses: d1-d2, a0-a2
+MatchButtons = $FE4A24
+
+;; Tells the events of a process that wait for the mouse's buttons what these are now, and finishes those that have
+;; happened. Their answer is the number of the clicks, but not more than the event has asked for.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, the buttons, and the number of the clicks, words
+;; Uses: d0-d2, a0-a2
+TellButtons = $FE4A74
+
+;; Takes over the mouse's place. The VDI is asked for it, as the call may be late. Moving more than two pixels ends the
+;; wait for another click.
+;;
+;; From TOS 1.02 on, for <PlayEvents> the place is the one that the call has: the pointer is drawn there, and the VDI is
+;; told. In TOS 1.00 the call's place isn't used.
+;;
+;; When no button is pressed and the mouse has come to the menu's titles, the screen manager becomes its owner.
+;; In: a7 = the stack, with the return address and the place, x and y, words
+;; Uses: d0-d2, a0-a2
+HandleMouse = $FE4ADC
+
+;; Tells the events of a process that wait for the mouse to enter or leave a rectangle where the mouse is, and finishes
+;; those that have happened.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, and the place, x and y, words
+;; Uses: d0-d2, a0-a2
+TellMousePlace = $FE4BC0
+
+;; Whether the mouse is where an event waits for it.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the mouse's place, x and y, words
+;; Out: d0 = 1 when the event has happened, else 0
+;; Uses: d1-d2, a0-a2
+MatchPlace = $FE4BFC
+
+;; Has a process wait for a key. A key that is in the queue already is the answer at once.
+;; In: a7 = the stack, with the return address and the `EventBlock`
+;; Uses: d0-d2, a0-a2
+StartKeyEvent = $FE4C64
+
+;; Has a process wait for some time. The list <TimerEvents> is in the order of the times, each counted from the one
+;; before, so that the timer's interrupt has to count only for the first.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the number of the timer's interrupts, a long. 0
+;;   counts as 1.
+;; Uses: d0-d2, a0-a2
+StartTimeEvent = $FE4CAA
+
+;; Has a process wait for the mouse's buttons. Buttons that are already as they should be are the answer at once.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and what it waits for, the four bytes that
+;;   <MatchButtons> takes
+;; Uses: d0-d2, a0-a2
+StartButtonEvent = $FE4D3C
+
+;; Has a process wait until the mouse enters a rectangle or leaves it. When it is already there, or already outside,
+;; that is the answer at once.
+;; In: a7 = the stack, with the return address, the `EventBlock`, and the address of the request: a word that is 1 to
+;;   wait for leaving and 0 for entering, and the `Rectangle`
+;; Uses: d0-d2, a0-a2
+StartMouseEvent = $FE4DA2
+
+;; Whether a process has a name or a number.
+;; In: a7 = the stack, with the return address, the name's address, or 0 to look at the number, the number, a word, and
+;;   the `ProcessRecord`
+;; Out: d0 = 1 or 0
+;; Uses: d1-d2, a0-a2
+IsProcess = $FE4E32
+
+;; Finds a process by its name or its number.
+;; In: a7 = the stack, with the return address, the name's address, or 0 to look for the number, and the number, a word
+;; Out: d0 = the `ProcessRecord`, or 0 when there is none
+;; Uses: d1-d2, a0-a2
+FindProcess = $FE4E8C
+
+;; Finds a record for a new process, and gives it its number: one of the three in `GemMemory`, or the last memory in
+;; <AccessoryRecords>, which it counts then.
+;; Out: d0 = the `ProcessRecord`
+;; Uses: d1-d2, a0-a2
+TakeProcessRecord = $FE4F1C
+
+;; Names a process by a file's name, up to its ending, with spaces behind.
+;; In: a7 = the stack, with the return address, the `ProcessRecord`, and the name's address
+;; Uses: d0-d2, a0-a2
+SetProcessName = $FE4F92
+
+;; Makes a process that is ready to run.
+;; In: a7 = the stack, with the return address, the routine that it starts with, the address of its name, and what
+;;   <ProcessRecord::START> gets
+;; Out: d0 = the `ProcessRecord`
+;; Uses: d1-d2, a0-a2
+StartProcess = $FE4FC4
+
+;; Copies bytes into a process's queue or out of it. A message to redraw a part of a window isn't added when there is
+;; one for the same window already: that one's rectangle gets larger instead.
+;; In: a7 = the stack, with the return address, not 0 to write, a word, the `ProcessRecord`, and the `QueueRequest`
+;; Uses: d0-d2, a0-a2
+MoveQueueBytes = $FE4FFE
+
+;; Starts the event of reading from a process's queue or of writing to it. It has happened at once when the queue has
+;; any bytes, or has the room. Then an event that waits to do the opposite is finished too, without a look at how many
+;; bytes or how much room it needs. For a process that doesn't exist, it goes on with the address 0.
+;; In: a7 = the stack, with the return address, not 0 to write, a word, the `EventBlock`, and the `QueueRequest`
+;; Uses: d0-d2, a0-a2
+UseQueue = $FE50C6
+
+;; Puts all the 80 records for the windows' parts, <GemMemory::PIECES>, into the list of the free ones.
+FreeAllPieces = $FE51A0
+
+;; Takes a `VisiblePiece` that isn't used.
+;; Out: d0 = its address, or 0 when there is none
+;; Uses: d1-d2, a0-a2
+TakePiece = $FE51EA
+
+;; Makes the piece at one side of a window that covers a part of another piece. It doesn't look whether there is a free
+;; `VisiblePiece`, and would write to the address 0.
+;; In: a7 = the stack, with the return address, the side, a word, 0 above, 1 at the left, 2 at the right and 3 below,
+;;   the covering window's place as a `VisiblePiece`, and the covered piece
+;; Out: d0 = the new piece, whose next one is the covered one
+;; Uses: d1-d2, a0-a2
+MakePiece = $FE520A
+
+;; Cuts a window's place out of a piece of a lower window: the piece is replaced by up to four around the place.
+;; In: a7 = the stack, with the return address, the place as a `VisiblePiece`, the piece, and the piece before it, or
+;;   the address where the list starts
+;; Out: d0 = the last of the new pieces, or what the third argument has been when nothing of the piece is left, or 0
+;;   when the two have nothing in common
+;; Uses: d1-d2, a0-a2
+SplitPiece = $FE52E6
+
+;; Cuts <CoveringPiece> out of a window's visible pieces, and notes in the bit 1 of <WindowRecord::FLAGS> when that has
+;; changed them. <VisitObjects> calls it for each window below another.
+;; In: a7 = the stack, with the return address, the tree, and the window, a word
+;; Uses: d0-d2, a0-a2
+CutPieces = $FE53D8
+
+;; Gives a window its visible pieces anew: a single one for its whole place, which is cut out of those of all lower
+;; windows. A window without a size gets none. <VisitObjects> calls it for each window from the lowest up.
+;; In: a7 = the stack, with the return address, the tree, and the window, a word
+;; Uses: d0-d2, a0-a2
+FindPieces = $FE542C
+
+;; Does a call of the AES.
+;; In: a7 = the stack, with the return address, the function's number, a word, the address of the program's
+;;   `GlobalArray`, and the addresses of the arguments that are words, of the answers, and of the arguments that are
+;;   addresses
+;; Out: d0 = the first answer, a word. The others are at their address. Some functions don't set it, and it is 1 then.
+;; Uses: d1-d2, a0-a2
+RunGemCall = $FE54DC
+
+;; Does a call of the AES with the arrays of a program. The counts in the `GemControl` aren't checked against the room
+;; in the frame. An answer that is an address is only given for the function 112, `rsrc_gaddr`.
+;; In: a7 = the stack, with the return address and the address of the `GemArguments`
+;; Uses: d0-d2, a0-a2
+HandleGemCall = $FE5E76
+
+;; Does a call of the AES's trap on the process's own stack: a function of the AES, or only a turn for the other
+;; processes. <AesTrap> jumps here with a call, but it doesn't return: <EndTrapCall> goes back to the program.
+;; In: a7 = the stack, with the return address, the number of D0, a word, the word 0 and the address of the
+;;   block with the arrays' addresses
+RunTrapCall = $FE5F50
+
+;; Reads from a process's queue or writes to it, and waits until that is possible.
+;; In: a7 = the stack, with the return address, <EventKind::READ> or <EventKind::WRITE>, a word, and a `QueueRequest` in
+;;   its full size
+;; Uses: d0-d2, a0-a2
+PassMessage = $FE5F6A
+
+;; Finds a process by its name.
+;; In: a7 = the stack, with the return address and the address of the name, 8 characters and an end
+;; Out: d0 = its number, or -1 when there is none, a word
+;; Uses: d1-d2, a0-a2
+FindProgramNumber = $FE5F80
+
+;; Plays events that <RecordEvents> has recorded: has the calls made that the interrupts would have asked for.
+;;
+;; What <RecordEvents> of TOS 1.00 has recorded still has the routines' addresses, so the calls are made as they are,
+;; also those for the time, without waiting. Only events with the numbers 0 to 3 are converted, and their times are in
+;; milliseconds.
+;; In: a7 = the stack, with the return address, the events' address, their number, a word, and the speed, a word, with
+;;   100 for that of the recording
+;; Uses: d0-d2, a0-a2
+PlayEvents = $FE5FB6
+
+;; Records what the user does, until the room is used up. Control and `\` are meant to end it too, but in TOS 1.00 they
+;; don't. The recorded calls (`PendingCall`) are then meant to get a number for their routine: 0 for a time, in
+;; milliseconds, 1 for the mouse's buttons, 2 for its movements, and 3 for a key. A fault: only the address's high word
+;; is looked at, in the wrong half, so none matches and the events stay as they were.
+;; In: a7 = the stack, with the return address, the address for the events, and how many fit there, a word
+;; Out: d0 = how many there are
+;; Uses: d1-d2, a0-a2
+RecordEvents = $FE6068
+
+;; Tells about the mouse: its place, which is the one at the last change of the buttons when that hasn't been told yet,
+;; the buttons of the event, or in TOS 1.00 those of now, where <AnsweredButtons> is the same word as <GemButtons>, and
+;; the keys Shift, Control and Alternate.
+;; In: a7 = the stack, with the return address and the address for these four words
+;; Uses: d0-d2, a0-a2
+TellMouse = $FE613C
+
+;; Waits for one event.
+;; In: a7 = the stack, with the return address, the `EventKind`, a word, and its argument, a long
+;; Out: d0 = the event's answer
+;; Uses: d1-d2, a0-a2
+AwaitOne = $FE6196
+
+;; Waits for a key: the AES's `evnt_keybd`.
+;; Out: d0 = the key, a word
+;; Uses: d1-d2, a0-a2
+WaitForKey = $FE61B6
+
+;; Waits for the mouse's buttons: the AES's `evnt_button`.
+;; In: a7 = the stack, with the return address, the number of the clicks, with $100 more to wait until the buttons
+;;   aren't as told, the buttons that count, and their state, three words, and the address for what <TellMouse> tells
+;; Out: d0 = the number of the clicks
+;; Uses: d1-d2, a0-a2
+WaitForButton = $FE61C6
+
+;; Waits until the mouse enters or leaves a rectangle: the AES's `evnt_mouse`.
+;; In: a7 = the stack, with the return address, the address of the word and the rectangle for <EventKind::PLACE>, and
+;;   the address for what <TellMouse> tells, whose buttons are those of now
+;; Out: d0 = 0 when it was so at once, and otherwise the height of the rectangle, which <EventBlock::ANSWER> has kept, a
+;;   word
+;; Uses: d1-d2, a0-a2
+WaitForPlace = $FE6206
+
+;; Waits for a message of 16 bytes: the AES's `evnt_mesag`.
+;; In: a7 = the stack, with the return address and the address for it
+;; Uses: d0-d2, a0-a2
+WaitForMessage = $FE6226
+
+;; Waits: the AES's `evnt_timer`.
+;; In: a7 = the stack, with the return address and the time in milliseconds, a long
+;; Uses: d0-d2, a0-a2
+WaitForTime = $FE6246
+
+;; Whether the mouse belongs to the process that runs, and is where the process waits for it.
+;; In: a7 = the stack, with the return address and the address of the word and the rectangle for <EventKind::PLACE>
+;; Out: d0 = 1 or 0
+;; Uses: d1-d2, a0-a2
+TestPlace = $FE626C
+
+;; Waits until one of several events happens: the AES's `evnt_multi`.
+;;
+;; What is so already is told at once, for all events together. Only when nothing is, it waits, and then the first that
+;; happens ends that. A message has come when the queue has any bytes, and a time of 0 has always passed.
+;; In: a7 = the stack, with the return address, the events, `GemEvent`, a word, the addresses of the words and
+;;   rectangles for <GemEvent::PLACE_1> and <GemEvent::PLACE_2>, the time in milliseconds, a long, what <MatchButtons>
+;;   takes, a long, the address for the message, and the address for the answers: what <TellMouse> tells, the key, and
+;;   the number of the clicks, six words
+;; Out: d0 = the events that have happened, a word
+;; Uses: d1-d2, a0-a2
+WaitForEvents = $FE62A8
+
+;; Sets how fast two clicks have to follow each other to count as a double click, or only tells it: the AES's
+;; `evnt_dclick`.
+;; In: a7 = the stack, with the return address, the speed, 0 to 4, and not 0 to set it, two words
+;; Out: d0 = the speed, a word
+;; Uses: d1-d2, a0-a2
+SetClickSpeed = $FE6534
+
+;; Takes one bracketed part of an alert's text to pieces, which are separated by `|`, and puts them into the objects'
+;; texts. A `]` or `|` in a piece is written twice. From TOS 1.02 on, a piece has at most 31 characters, and the rest of
+;; a longer one is left out. Within that rest, a doubled `|` also ends the piece and a doubled `]` the whole part, and
+;; what comes next starts with the second one. TOS 1.00 has no limit, so a longer piece runs over the text
+;; behind it.
+;; In: a7 = the stack, with the return address, the alert's tree, the alert's text, the first object for the pieces, a
+;;   word, the address of the place behind the `[`, a word that is moved on to the place behind the `]`, and the
+;;   addresses for the number of the pieces and for the length of the longest
+;; Out: d0 = the last piece's length or the longest one's so far, whichever is larger
+;; Uses: d1-d2, a0-a2
+ParseAlertPart = $FE656E
+
+;; Puts an alert's text into the objects of its tree.
+;; In: a7 = the stack, with the return address, the tree, the text, and the addresses for five words: the icon's number,
+;;   the number of lines, the longest line's length, the number of buttons, and the width of the buttons, 1 more than
+;;   the longest one's text
+;; Uses: d0-d2, a0-a2
+ParseAlert = $FE661E
+
+;; Gives an alert's objects their places: the icon at the left, the lines beside it, and the buttons in the middle
+;; below. All is in characters, which <FixObject> later makes dots, with dots in the high byte.
+;; In: a7 = the stack, with the return address, the tree, and five words: whether there is an icon, the number of lines,
+;;   the longest line's length, the number of buttons, and the width of a button
+;; Uses: d0-d2, a0-a2
+LayOutAlert = $FE6692
+
+;; Shows an alert and waits for a button: the AES's `form_alert`.
+;;
+;; It shows it with nothing else on the screen changing: <LockScreen> keeps the other processes from drawing, and what
+;; is under it is kept in the memory for the menus.
+;; In: a7 = the stack, with the return address, the number of the default button from 1 on, or 0 for none, a word, and
+;;   the text
+;; Out: d0 = the number of the button that was chosen, a word
+;; Uses: d1-d2, a0-a2
+ShowAlert = $FE68BA
+
+;; Gives the process that runs the mouse and the keyboard alone, and switches the menu off, or ends that. It does
+;; nothing more when it is called again before the end.
+;;
+;; Taking it also takes the screen, as <LockScreen> does, until the end.
+;; In: a7 = the stack, with the return address, and a word, not 0 to take the mouse
+;; Uses: d0-d2, a0-a2
+TakeMouse = $FE6AE0
+
+;; Finds another object in a dialog: the next field that can be typed in, the one before, or the default button.
+;; In: a7 = the stack, with the return address, the tree, the object to start from, a word, and what to find, a word: 0
+;;   for the next field, 1 for the one before and 2 for the default button
+;; Out: d0 = the object, or the one to start from when there is no other, a word
+;; Uses: d1-d2, a0-a2
+FindFlaggedObject = $FE6B66
+
+;; Tells which field of a dialog to type in first: the given one, or for 0 the tree's first.
+;; In: a7 = the stack, with the return address, the tree, and the field or 0, a word
+;; Out: d0 = the field, or 0 when there is none, a word
+;; Uses: d1-d2, a0-a2
+FindField = $FE6BCC
+
+;; Handles a dialog's own keys: the AES's `form_keybd`.
+;;
+;; Return and Enter stand for a click on the default button, and Tab and the arrow keys go to another field.
+;; In: a7 = the stack, with the return address, the tree, the field that is typed in, a word, the address of the key,
+;;   and the address for the object to go to
+;; Out: d0 = 0 when the key ends the dialog, and otherwise 1, a word. A key that was handled is set to 0.
+;; Uses: d1-d2, a0-a2
+HandleDialogKey = $FE6BEC
+
+;; Handles a click on an object of a dialog: the AES's `form_button`.
+;;
+;; Only an object that can be selected and isn't disabled changes its state. With <ObjectFlag::ONE_OF_GROUP> it becomes
+;; selected, and the others of its group no longer are. Without, the mouse is followed until the button is let go, and
+;; the state changes when the mouse is in the object then.
+;; In: a7 = the stack, with the return address, the tree, the object, the number of clicks, two words, and the address
+;;   for the object: that to type in next or that ended the dialog, in which case bit 15 tells a double click on an
+;;   object with <ObjectFlag::ENDS_ON_PRESS>. 0 stands for an object that can't be typed in.
+;; Out: d0 = 0 when the click ends the dialog, and otherwise 1, a word
+;; Uses: d1-d2, a0-a2
+HandleDialogButton = $FE6C9A
+
+;; Has the user fill in a dialog: the AES's `form_do`.
+;;
+;; The mouse and the keys belong to the process until the dialog ends.
+;; In: a7 = the stack, with the return address, the tree, and the field to type in first, or 0 for the tree's first, a
+;;   word
+;; Out: d0 = the object that ended the dialog, with bit 15 for a double click on one with <ObjectFlag::ENDS_ON_PRESS>, a
+;;   word
+;; Uses: d1-d2, a0-a2
+RunDialog = $FE6E02
+
+;; Does what is needed before a dialog is drawn and after it is done: the AES's `form_dial`.
+;; In: a7 = the stack, with the return address, what to do, a word, and the addresses of the small and the large
+;;   rectangle: 1 shows a box that grows from the small to the large one, 2 one that shrinks, and 3 has all in the large
+;;   one drawn again. 0, which is to reserve the screen, and all else only lets the AES draw on the whole screen, as the
+;;   others do too.
+;; Uses: d0-d2, a0-a2
+PrepareDialog = $FE6F4E
+
+;; Shows an alert whose text is in the AES's own resource.
+;; In: a7 = the stack, with the return address, the text's number, a word, the address of what <FormatText> puts into
+;;   it, or 0, a long, and the default button, a word
+;; Out: d0 = the button that was chosen, from 1 on
+;; Uses: d1-d2, a0-a2
+ShowSystemAlert = $FE6FAE
+
+;; Shows the alert for an error of a device, and asks whether to try again. <ShowCriticalError> calls it.
+;; In: a7 = the stack, with the return address, the error's place in <ErrorTexts>, and the drive, 0 for A, two words
+;; Out: d0 = 0 for the first button, `Cancel` or `OK`, and 1 for the second, `Retry`
+;; Uses: d1-d2, a0-a2
+ShowErrorAlert = $FE6FEE
+
+;; Shows the alert for an error of GEMDOS: the AES's `form_error`.
+;; In: a7 = the stack, with the return address and the error's number as PC-DOS has it, a word: 2 for a file that isn't
+;;   found. Numbers above 63 do nothing.
+;; Out: d0 = 0 for the first button, and also when nothing was shown, and otherwise 1
+;; Uses: d1-d2, a0-a2
+ShowGemdosError = $FE7074
+
+;; Prepares the file selector: finds its dialog's tree and the place for it in the middle of the screen, <SelectorTree>
+;; and <SelectorArea>.
+;; Uses: d0-d2, a0-a2
+StartSelector = $FE70E8
+
+;; Finds where the last name of a path begins. When it is behind a colon without a `\`, it puts one in.
+;; In: a7 = the stack, with the return address, the path, and the address to start from, which is the path's end or in
+;;   front of a name that doesn't count
+;; Out: d0 = the address of the `\`, or the text's start when it has neither that nor a colon
+;; Uses: d1-d2, a0-a2
+FindPathEnd = $FE7116
+
+;; Finds the pattern at the end of a path. A path without a folder is replaced by <DefaultPath>.
+;; In: a7 = the stack, with the return address, the path, and the address of its end
+;; Out: d0 = the pattern's address, behind the last `\`
+;; Uses: d1-d2, a0-a2
+FindPattern = $FE7156
+
+;; Reads a folder's names into <SelectorNames>: its folders, and the files that fit the pattern. The hidden ones and
+;; those of the system are left out. A name goes into the list behind a character for its kind: 7, the picture of a
+;; folder, or a space. After 100 names it sounds the bell and stops. The list is then sorted.
+;;
+;; GEMDOS gets the path as it is. <RunFileSelector> has put `*.*` at its end, so that all folders are shown; the pattern
+;; only chooses the files.
+;; In: a7 = the stack, with the return address, the path with its pattern, the pattern, and the address for the number
+;;   of names, a word
+;; Out: d0 = 1, even when there is no such folder
+;; Uses: d1-d2, a0-a2
+ReadSelectorFolder = $FE718E
+
+;; Moves the number of the list's first line by one.
+;; In: a7 = the stack, with the return address and three words: the number, how many names there are, and the arrow's
+;;   object, <FileSelector::UP> or <FileSelector::DOWN>
+;; Out: d0 = the new number, which leaves no empty lines, or the same when there are at most nine names
+;; Uses: d1-d2, a0-a2
+StepFirstLine = $FE7366
+
+;; Puts nine names of the list into the dialog's lines, and sets the slider's place and height. The lines are no longer
+;; inverted. Nothing is drawn.
+;; In: a7 = the stack, with the return address, the tree, and two words: the first name's number, and how many names
+;;   there are
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+ShowLines = $FE73AC
+
+;; Draws a line of the list selected or not selected.
+;; In: a7 = the stack, with the return address and two words: the line from 1 on, or 0 for none, and the `ObjectState`
+;; Uses: d0-d2, a0-a2
+InvertLine = $FE74D8
+
+;; Moves the list by some lines, and draws it: what stays in it is moved on the screen, and only the rest is drawn anew.
+;; The selected line no longer is.
+;; In: a7 = the stack, with the return address, the tree, the address of the selected line's number, a word, which
+;;   becomes 0 when the list moves, and four words: the first name's number, how many names there are, the arrow's
+;;   object, and how many times the list moves by a line
+;; Out: d0 = the new number of the first name
+;; Uses: d1-d2, a0-a2
+ScrollLines = $FE74FE
+
+;; Reads a folder and shows its names from the first one on, with the pattern above the list.
+;; In: a7 = the stack, with the return address, the address of the text in the list's title, the path with its pattern,
+;;   the pattern, the tree, and the address for the number of names, a word
+;; Uses: d0-d2, a0-a2
+ShowSelectorFolder = $FE7676
+
+;; Has the user choose a file: the AES's `fsel_input`.
+;;
+;; <RunDialog> comes back with every click on an object of the list or its slider, and after handling it the dialog goes
+;; on. OK and Cancel always end it. When the path has been changed, the new one is still read first, which makes OK
+;; normal again, so that the button's word is then 0 as for Cancel. The path is copied to its field without a look at
+;; its length.
+;; In: a7 = the stack, with the return address, the path with its pattern, the name, and the address for the button, a
+;;   word
+;; Out: d0 = 1, or 0 when there isn't enough memory. The path and the name are what was chosen, and the button's word is
+;;   1 for OK and 0 for Cancel.
+;; Uses: d1-d2, a0-a2
+RunFileSelector = $FE770C
+
+;; Waits until the mouse leaves or enters a rectangle or the button is let go.
+;; In: a7 = the stack, with the return address, 1 to wait for the mouse outside the rectangle and 0 for the mouse in it,
+;;   a word, and the rectangle itself, two longs
+;; Out: d0 = 1 while the button is still held, and 0 when it was let go
+;; Uses: d1-d2, a0-a2
+HoldMouse = $FE7C58
+
+;; Has the VDI draw anywhere on the screen, with lines that invert the pixels.
+;; In: a7 = the stack, with the return address and the lines' color, a word
+;; Uses: d0-d2, a0-a2
+PrepareInverting = $FE7C8E
+
+;; The width and height of a box from a place to the mouse.
+;; In: a7 = the stack, with the return address, the place, x and y, the smallest width and height, four words, and the
+;;   addresses for the width and the height
+;; Uses: d0-d2, a0-a1
+MeasureToMouse = $FE7CAA
+
+;; Chooses how many boxes to show on a way: as many as the sum of the two distances has binary digits, and at least one.
+;; It also prepares to draw inverting lines.
+;; In: a7 = the stack, with the return address, the distances across and down, two words, and the addresses for three
+;;   words: the number of boxes less 1, and the steps across and down, each at least 1
+;; Uses: d0-d2, a0-a2
+ChooseSteps = $FE7CF4
+
+;; Finds where a box is in the middle of a rectangle, and the steps from there to the rectangle's corner.
+;; In: a7 = the stack, with the return address, the box's width and height, a long, the address of the rectangle, and
+;;   the addresses for five words: the box's place, two words, and what <ChooseSteps> tells
+;; Uses: d0-d2, a0-a2
+FindMiddle = $FE7D62
+
+;; Draws a row of boxes, each at a step's distance from the one before. Drawing them again takes them away.
+;; In: a7 = the stack, with the return address, nine words: 0 for whole boxes or not 0 for their corners only, the
+;;   number of boxes less 1, the first box's rectangle, what is taken from its place for the next one, across and down,
+;;   and not 0 when each is larger than the one before by twice that much
+;; Uses: d0-d2, a0-a2
+DrawBoxes = $FE7DCA
+
+;; Draws the lines of a box that is dragged, and of a second one that goes with it.
+;; In: a7 = the stack, with the return address, not 0 to draw the second one, a word, the address of the box's
+;;   rectangle, and that of what is added to it for the second one
+;; Uses: d0-d2, a0-a2
+DrawDraggedBox = $FE7E22
+
+;; Shows a box until the mouse moves away from a point or the button is let go.
+;; In: a7 = the stack, with the return address, the address of the box's rectangle, the address of what is added to it
+;;   for a second box, or of <NoArea> for none, and the point, x and y in a long
+;; Out: d0 = 1 when the button is still held, and otherwise 0
+;; Uses: d1-d2, a0-a2
+HoldBox = $FE7E74
+
+;; Follows the mouse with the lower right corner of a box as long as the button is held, and may show a second box in
+;; it.
+;; In: a7 = the stack, with the return address, the box's place, x and y, its smallest width and height, four words, the
+;;   address of what is added to the box's rectangle for the second one, or of <NoArea>, and the addresses for the width
+;;   and the height
+;; Uses: d0-d2, a0-a2
+DragCorner = $FE7ED6
+
+;; Has the user drag the lower right corner of a box: the AES's `graf_rubberbox`.
+;; In: a7 = the stack, with the return address, the box's place, x and y, its smallest width and height, four words, and
+;;   the addresses for the width and the height, two words
+;; Uses: d0-d2, a0-a2
+DragRubberBox = $FE7F6E
+
+;; Has the user drag a box within a rectangle: the AES's `graf_dragbox`.
+;; In: a7 = the stack, with the return address, the box's width and height, its place, x and y, four words, the address
+;;   of the rectangle that it has to stay in, and the addresses for the new place, two words
+;; Uses: d0-d2, a0-a2
+DragBox = $FE7F9A
+
+;; Shows a box that moves from one place to another: the AES's `graf_movebox`.
+;; In: a7 = the stack, with the return address, the box's width and height, a long, and the places to move from and to,
+;;   x and y in a long each
+;; Uses: d0-d2, a0-a2
+MoveBox = $FE8068
+
+;; Shows a box that moves to the middle of a rectangle and then grows to it: the AES's `graf_growbox`.
+;; In: a7 = the stack, with the return address and the addresses of the small and the large rectangle
+;; Uses: d0-d2, a0-a2
+GrowBox = $FE80FE
+
+;; Shows a box that shrinks in the middle of a rectangle and then moves to its place: the AES's `graf_shrinkbox`.
+;; In: a7 = the stack, with the return address and the addresses of the small and the large rectangle
+;; Uses: d0-d2, a0-a2
+ShrinkBox = $FE8192
+
+;; Follows the mouse with the button held, and shows an object in one state while the mouse is in it and in another
+;; while it is not: the AES's `graf_watchbox`.
+;; In: a7 = the stack, with the return address, the tree, the object, and the states for inside and outside, three words
+;; Out: d0 = 1 when the button was let go inside, and otherwise 0
+;; Uses: d1-d2, a0-a2
+WatchObject = $FE822E
+
+;; Has the user drag an object within another one, and tells where it is then: the AES's `graf_slidebox`. The object
+;; itself isn't moved.
+;; In: a7 = the stack, with the return address, the tree, the object to stay in, the object to drag, and 0 for a slider
+;;   that moves across or else one that moves down, three words
+;; Out: d0 = the place, 0 at the left or top to 1000, a word. 0 when there is no room to move.
+;; Uses: d1-d2, a0-a2
+DragObject = $FE829C
+
+;; Tells the mouse's place and buttons and the keys Shift, Control and Alternate: the AES's `graf_mkstate`.
+;; In: a7 = the stack, with the return address and the addresses for four words
+;; Uses: d0-d1, a0-a2
+ReadMouseState = $FE832C
+
+;; Gets the memory for what is under a menu or an alert: a quarter of the screen, with its lines rounded up to 8 words,
+;; and 32 bytes. In the low resolution these are 9,632 bytes, and otherwise 8,032.
+;; Out: MenuSave = its address; MenuSaveBytes = its size
+;; Uses: d0-d2, a0-a2
+MakeMenuSave = $FE835A
+
+;; Gives back the memory for what is under a menu.
+;; Uses: d0-d2, a0-a2
+FreeMenuSave = $FE83BA
+
+;; Tells where the memory for what is under a menu is and how large it is.
+;; In: a7 = the stack, with the return address and the addresses for two longs
+;; Uses: a0
+GetMenuMemory = $FE83C8
+
+;; Calls a function of the VDI for the AES's workstation, whose words and points are where <VdiArrays> says.
+;; In: a7 = the stack, with the return address, the function, the number of points and the number of words, three words
+;; Uses: d0-d2, a0-a2
+CallVdi = $FE83E2
+
+;; Calls a function of the VDI that takes one word.
+;; In: a7 = the stack, with the return address, the function and the word, two words
+;; Uses: d0-d2, a0-a2
+CallVdiWithWord = $FE8410
+
+;; Opens the VDI's workstation for the screen, works out the AES's measures, takes over the mouse, and asks where it is.
+;; Uses: d0-d2, a0-a2
+OpenGemScreen = $FE842C
+
+;; Has the screen show graphics, with the AES's routines for the mouse, or text without them. It does nothing when the
+;; screen is so already.
+;; In: a7 = the stack, with the return address and 1 for graphics or 0 for text, a word
+;; Uses: d0-d2, a0-a2
+SetScreenKind = $FE846C
+
+;; Changes between the screen for text and that for graphics, or does another part of the VDI's function 5.
+;; In: a7 = the stack, with the return address and <START_GRAPHICS> or <START_TEXT>, a word
+;; Uses: d0-d2, a0-a2
+SwitchScreen = $FE84B6
+
+;; Prints the screen.
+;; Uses: d0-d2, a0-a2
+PrintGemScreen = $FE84D0
+
+;; Opens the VDI's workstation for the screen in the resolution of <NextResolution>, which then gets the number of the
+;; one that it is.
+;; Uses: d0-d2, a0-a2
+OpenScreenStation = $FE84DC
+
+;; Closes the VDI's workstation.
+;; Uses: d0-d2, a0-a2
+CloseGemScreen = $FE8566
+
+;; Shows the mouse pointer, however often it was hidden.
+;; Uses: d0-d2, a0-a2
+ForceMouse = $FE8578
+
+HideGemMouse = $FE858E
+
+;; Copies a part of the screen to the memory for menus, or back. It is widened to whole words, of 16 pixels.
+;; In: a7 = the stack, with the return address, the rectangle, x, y, width and height, four words, the address for its
+;;   points on the screen, the address for its points in memory, the `MemoryForm` to make that of the screen, and the
+;;   forms to copy from and to
+;; Uses: d0-d2, a0-a2
+CopyWithMenuMemory = $FE8596
+
+;; Copies what is under a rectangle into the memory for menus.
+;; In: a7 = the stack, with the return address and the address of the rectangle
+;; Uses: d0-d2, a0-a2
+SaveUnderDialog = $FE865C
+
+;; Puts what <SaveUnderDialog> has kept back on the screen.
+;; In: a7 = the stack, with the return address and the address of the same rectangle
+;; Uses: d0-d2, a0-a2
+RestoreUnderDialog = $FE869E
+
+;; Has the VDI call other routines for the mouse, and keeps the ones from before.
+;; In: a7 = the stack, with the return address, the addresses of the routines for the buttons and for the movements, and
+;;   a third address that nothing uses
+;; Uses: d0-d2, a0-a2
+SetMouseRoutines = $FE86E0
+
+;; Gives the VDI the routines from before <SetMouseRoutines> again.
+;; Uses: d0-d2, a0-a2
+PutMouseRoutinesBack = $FE8722
+
+;; Gives the VDI a routine for the timer.
+;; In: a7 = the stack, with the return address, the routine, and the address for the one from before
+;; Out: d0 = the milliseconds between two calls of it, a word
+;; Uses: d1-d2, a0-a2
+SetVdiRoutine = $FE8750
+
+;; Gives the mouse pointer a shape.
+;; In: a7 = the stack, with the return address and the address of the shape's 37 words
+;; Uses: d0-d2, a0-a2
+SetMouseShape = $FE8774
+
+;; Tells where the mouse pointer is.
+;; In: a7 = the stack, with the return address and the addresses for x and y, two words
+;; Uses: a0-a1
+GetMousePlace = $FE879E
+
+;; Tells which of the mouse's buttons are held.
+;; Out: d0 = the buttons, bit 0 the left one, a word
+GetMouseButtons = $FE87B8
+
+;; Hides the mouse pointer. Each call needs one of <ShowMouse> later.
+;; Uses: d0-d2, a0-a2
+HideMouse = $FE87C4
+
+;; Shows the mouse pointer again, when it has been hidden only once.
+;; Uses: d0-d2, a0-a2
+ShowMouse = $FE87E4
+
+;; Opens a workstation of the VDI.
+;; In: a7 = the stack, with the return address, the address of the 11 words that say how, the address for the handle, a
+;;   word, and the address for the 57 words that the VDI tells about it
+;; Uses: d0-d2, a0-a2
+OpenStation = $FE8804
+
+;; Draws lines: the VDI's `v_pline`.
+;; In: a7 = the stack, with the return address, the number of points, a word, and the address of the points
+;; Uses: d0-d2, a0-a2
+VdiPolyline = $FE8862
+
+;; Has the VDI draw only in a rectangle, or everywhere: the VDI's `vs_clip`.
+;; In: a7 = the stack, with the return address, 1 for a rectangle or 0 for everywhere, a word, and the address of two
+;;   corners
+;; Uses: d0-d2, a0-a2
+VdiClip = $FE8884
+
+;; Chooses a font by its height: the VDI's `vst_height`.
+;; In: a7 = the stack, with the return address, the height, a word, and the addresses for four words: the width and
+;;   height of a character and of its cell
+;; Uses: d0-d2, a0-a2
+VdiTextHeight = $FE88C4
+
+;; Fills a rectangle: the VDI's `vr_recfl`.
+;; In: a7 = the stack, with the return address, the address of two corners, and the address of a `MemoryForm`, which
+;;   this function has no use for
+;; Uses: d0-d2, a0-a2
+VdiFill = $FE890E
+
+;; Copies pixels: the VDI's `vro_cpyfm`.
+;; In: a7 = the stack, with the return address, the kind of the copy, a word, the address of the corners of the source
+;;   and the destination, and the forms to copy from and to, `MemoryForm`
+;; Uses: d0-d2, a0-a2
+VdiCopyOpaque = $FE8938
+
+;; Copies a picture of one plane in two colors: the VDI's `vrt_cpyfm`.
+;; In: a7 = the stack, with the return address, the write mode, a word, the address of the corners of the source and the
+;;   destination, the forms to copy from and to, `MemoryForm`, and the two colors, words
+;; Uses: d0-d2, a0-a2
+VdiCopyTransparent = $FE8970
+
+;; Converts a picture between the VDI's form and the screen's: the VDI's `vr_trnfm`.
+;; In: a7 = the stack, with the return address, and the forms to convert from and to, `MemoryForm`
+;; Uses: d0-d2, a0-a2
+VdiConvertForm = $FE89BA
+
+;; Sets the width of lines: the VDI's `vsl_width`.
+;; In: a7 = the stack, with the return address and the width, a word
+;; Uses: d0-d2, a0-a2
+VdiLineWidth = $FE89D8
+
+;; Prepares a place for <WaitForEvents>: that of an object.
+;; In: a7 = the stack, with the return address, the tree, the address for the word and the rectangle, the object, and 1
+;;   to wait until the mouse leaves it or 0 until it enters it, two words
+;; Uses: d0-d2, a0-a2
+SetMousePlace = $FE89FA
+
+;; Sets or takes back bits of an object's state.
+;; In: a7 = the stack, with the return address, the tree, the object, the bits, `ObjectState`, 1 to set them or 0 to
+;;   take them back, 1 to draw the object or 0 not to, and 1 to leave a disabled object alone, five words
+;; Out: d0 = 1, or 0 when the object is disabled and was left alone
+;; Uses: d1-d2, a0-a2
+ChangeObjectState = $FE8A1A
+
+;; Selects a title or a line of a menu, or takes its selection back, unless the mouse is still on it.
+;; In: a7 = the stack, with the return address, the tree, the object or -1 for none, the one that the mouse was on or is
+;;   on now, and 1 to select it or 0 to take it back, three words
+;; Out: d0 = 1 when the object was changed, and otherwise 0
+;; Uses: d1-d2, a0-a2
+ChangeSelected = $FE8A80
+
+;; Keeps what is under a menu's box, or puts it back on the screen.
+;; In: a7 = the stack, with the return address, 1 to keep it or 0 to put it back, a word, the tree, and the box, a word
+;; Uses: d0-d2, a0-a2
+CopyUnderMenu = $FE8ABC
+
+;; Shows a menu's title as selected and draws its box, when the title isn't disabled.
+;; In: a7 = the stack, with the return address, the tree, and the title, a word
+;; Out: d0 = the object that is the menu's box
+;; Uses: d1-d2, a0-a2
+OpenMenu = $FE8AFA
+
+;; Follows the mouse through the menus, from when it has come to the titles until the button chooses a line or ends it,
+;; or until the mouse goes away while no menu is open.
+;; In: a7 = the stack, with the return address and the addresses for the title and the line, two words
+;; Out: d0 = 1 when a line that isn't disabled was chosen, and otherwise 0
+;; Uses: d1-d2, a0-a2
+TrackMenu = $FE8B76
+
+;; Shows a menu's bar, or takes it away: the AES's `menu_bar`.
+;;
+;; In the first menu it puts the lines for the accessories, behind the first line and the line across. Up to TOS 1.62 it
+;; also makes up an event of the button for the screen manager, so that it looks at the new menu. From TOS 2.05 on
+;; `ReplaceAwaitedArea` changes the area that the manager waits for, and the call for the button, without one pressed,
+;; ends no wait of its.
+;; In: a7 = the stack, with the return address, the tree, and not 0 to show it, a word
+;; Uses: d0-d2, a0-a2
+ShowMenuBar = $FE8E0E
+
+;; Tells the accessories to close, as the program ends.
+;; Uses: d0-d2, a0-a2
+CloseAccessories = $FE8F88
+
+;; Gives an accessory a line in the first menu, or a process its name: the AES's `menu_register`.
+;; In: a7 = the stack, with the return address, the accessory's process, or -1 to name the process that runs, a word,
+;;   and the address of the text
+;; Out: d0 = the accessory's number, or -1 when six have one already, a word. For a name it is 1.
+;; Uses: d1-d2, a0-a2
+RegisterAccessory = $FE8FCA
+
+;; Copies the `EditedText` of an object.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address for the copy
+;; Uses: d0-d2, a0-a2
+GetTextDetails = $FE9048
+
+;; Puts a dialog into the middle of the screen under the menu bar, and tells which part of the screen it needs: the
+;; AES's `form_center`. The dialog's shadow isn't counted.
+;; In: a7 = the stack, with the return address, the tree, and the address for a `Rectangle`, which gets the dialog's
+;;   rectangle with its second frame
+;; Uses: d0-d2, a0-a2
+CenterDialog = $FE9096
+
+;; Finds a character in a template, and counts the places in front of it.
+;; In: a7 = the stack, with the return address, the address in the template, the number of the place there, and the
+;;   character, two words
+;; Out: d0 = the number of the first place behind the character, or without the character the number of all places
+;; Uses: d1-d2, a0-a2
+FindInTemplate = $FE9122
+
+;; Puts a character into a text, and cuts what then is too long.
+;; In: a7 = the stack, with the return address, the text, the place for the character, the character, and the bytes that
+;;   the text can have with its 0, three words
+;; Uses: d0-d2, a0-a2
+InsertCharacter = $FE914E
+
+;; Finds the place in a template where a character of the text goes. Behind the template's last place it is the
+;; template's end.
+;; In: a7 = the stack, with the return address, the template, and the number of the text's characters in front, a word
+;; Out: d0 = the distance from the template's start
+;; Uses: d1-d2, a0-a2
+FindPlace = $FE91AA
+
+;; Tells where a character of a text field is on the screen. It takes <FieldDetails>. All fonts count as the normal one.
+;; In: a7 = the stack, with the return address, the tree, the object, and the character's distance from the template's
+;;   start, two words, and the address for a `Rectangle`
+;; Uses: d0-d2, a0-a2
+GetCharacterArea = $FE91EC
+
+;; Draws some characters of a text field, or the cursor. It inverts the cursor's line, so drawing that again takes it
+;; away.
+;; In: a7 = the stack, with the return address, the tree, the object, the first character's distance from the template's
+;;   start, and the number of characters, or 0 for the cursor in front of that character, three words
+;; Uses: d0-d2, a0-a2
+DrawFieldPart = $FE925E
+
+;; Whether a character is in a list, such as `0..9a..z_`, of characters and of ranges. Bytes from $80 on are below 0 for
+;; the comparisons.
+;; In: a7 = the stack, with the return address, the character, a word, and the list's address
+;; Out: d0 = 1 when it is in the list, and otherwise 0
+;; Uses: d1-d2, a0-a2
+IsInRanges = $FE92F2
+
+;; Whether a place of a text field takes a character. For some places a small letter becomes a capital.
+;;
+;; The place's letter tells what it takes. `9`: digits. `A`: capitals and the space. `a`: letters and the space. `N`:
+;; digits, capitals and the space. `n`: digits, letters and the space. `f`: digits, letters and `_`. `F`: also `:`, `?`
+;; and `*`. `p`: digits, letters, `:` and `\`, and from TOS 1.02 on `_`. `P`: also `.`, `?` and `*`. `X` and `x`:
+;; everything. Small letters become capitals for `F`, `f`, `P`, `p` and `x`.
+;; In: a7 = the stack, with the return address, the character's address, and the place's letter, a word
+;; Out: d0 = 1 when it is taken, and otherwise 0
+;; Uses: d1-d2, a0-a2
+IsAllowed = $FE9332
+
+;; Tells which part of a text field has the text from a character to its end.
+;; In: a7 = the stack, with the return address, the number of the character in <GemMemory::FIELD_TEXT>, a word, and the
+;;   addresses for the two distances from the template's start: that of the character and that of the text's end
+;; Uses: d0-d2, a0-a2
+GetTypedPart = $FE93CE
+
+;; Takes a character out of <GemMemory::FIELD_TEXT>.
+;; In: a7 = the stack, with the return address, and the character's number, a word
+;; Out: d0 = 0, or 1 when the text ends there
+;; Uses: d1-d2, a0-a2
+DeleteCharacter = $FE9406
+
+;; Shows the cursor in a text field, or takes a key for it: the AES's `objc_edit`.
+;; In: a7 = the stack, with the return address; the tree; the object and the key, two words; the address of a word with
+;;   the number of the character that the cursor is in front of, which it changes; and a word that is 1 to start, 2 for
+;;   a key, 3 to end, or 0 to do nothing
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+EditField = $FE9454
+
+;; Puts a text into the places of a template, from the left, or for a text that lies at the right from its end. A text
+;; that starts with `@` is made empty.
+;; In: a7 = the stack, with the return address; how the text lies, <EditedText::ALIGN>, a word; and the addresses of the
+;;   text, the template and the room for the line
+;; Uses: d0-d2, a0-a2
+FillTemplate = $FE9782
+
+;; Has a program's routine draw an object of the kind <ObjectKind::OWN_DRAWING>.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, the address of its `Rectangle` on the
+;;   screen, that of its `OwnDrawing`, and the state before and now, two words
+;; Out: d0 = what the routine answers: the bits of the state that still have to be shown
+;; Uses: d1-d2, a0-a2
+CallOwnDrawing = $FE9828
+
+;; Draws one object, without what it contains. <DrawObjects> has it called for each.
+;; In: a7 = the stack, with the return address, the tree, the object, and its place on the screen, the column and the
+;;   line, three words
+;; Uses: d0-d2, a0-a2
+DrawObject = $FE987C
+
+;; Draws an object and what it contains: the AES's `objc_draw`.
+;; In: a7 = the stack, with the return address, the tree, the object, and how many levels below it are drawn as well,
+;;   two words
+;; Uses: d0-d2, a0-a2
+DrawObjects = $FE9F06
+
+;; Finds the object that is at a place of the screen: the AES's `objc_find`. Of objects that lie over each other it is
+;; the last one, which is drawn on top.
+;; In: a7 = the stack, with the return address, the tree, the object to start from, how many levels below it are looked
+;;   at, and the column and the line, four words
+;; Out: d0 = the object, or -1 for none
+;; Uses: d1-d2, a0-a2
+FindObject = $FE9F78
+
+;; Puts an object into another one, behind those that are in it: the AES's `objc_add`. With a -1 for one of the two it
+;; does nothing.
+;; In: a7 = the stack, with the return address, the tree, the object that is to contain it, and the object, two words
+;; Uses: d0-d2, a0-a2
+AddObject = $FEA0A2
+
+;; Takes an object out of the one that contains it: the AES's `objc_delete`. The root can't be taken out.
+;; In: a7 = the stack, with the return address, the tree, and the object, a word
+;; Uses: d0-d2, a0-a2
+RemoveObject = $FEA106
+
+;; Moves an object to another place among those in the same object: the AES's `objc_order`. An object that is alone
+;; there gets lost: the one that contains it no longer has a last one.
+;; In: a7 = the stack, with the return address, the tree, the object, and its new place, 0 for the first and -1 for the
+;;   last, two words
+;; Uses: d0-d2, a0-a2
+ReorderObject = $FEA19C
+
+;; Gives an object a new state, and draws it when asked to: the AES's `objc_change`. Nothing happens when it has that
+;; state already or its details are -1.
+;;
+;; When it becomes selected or no longer is, its inside is only inverted, and what else has changed isn't shown. Icons
+;; are drawn as a whole, and so are objects with a routine of their own, which draws them.
+;; In: a7 = the stack, with the return address, the tree, the object, the new state, `ObjectState`, and 1 to draw it or
+;;   0 not to, three words
+;; Uses: d0-d2, a0-a2
+ChangeObject = $FEA270
+
+;; Tells an object's state and its flags.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address for the flags,
+;;   `ObjectFlag`, a word
+;; Out: d0 = the state, `ObjectState`
+;; Uses: d1-d2, a0-a2
+GetObjectState = $FEA3A2
+
+;; Tells where an object is on the screen.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address for a `Rectangle`
+;; Uses: d0-d2, a0-a2
+GetObjectArea = $FEA3D4
+
+;; Tells an object's rectangle within the object that contains it.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address for a `Rectangle`
+;; Uses: d0-d2, a0-a2
+GetObjectPlace = $FEA424
+
+;; Sets an object's rectangle within the object that contains it.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address of a `Rectangle`
+;; Uses: d0-d2, a0-a2
+SetObjectPlace = $FEA44A
+
+;; Tells an object's place on the screen: the AES's `objc_offset`. It adds up the places of all objects that contain it.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the addresses for the column and the
+;;   line
+;; Uses: d0-d2, a0-a2
+FindObjectPlace = $FEA470
+
+;; Finds the object that is in front of another one in the same object. When the other one isn't in it, this doesn't
+;; end.
+;; In: a7 = the stack, with the return address, the tree, the object that contains them, and the other one, two words
+;; Out: d0 = the object, or -1 when the other one is the first
+;; Uses: d1-d2, a0-a2
+FindObjectBefore = $FEA4CC
+
+;; Makes pixels of a coordinate or a size in an AES resource. It has a number of characters in the low byte and pixels
+;; to add in the high byte, which counts as below 0 from $81 on. 80 characters across, for a column or a width, are the
+;; width of the screen.
+;; In: a7 = the stack, with the return address, the address of the word, and not 0 for a column or a width or 0 for a
+;;   line or a height, a word
+;; Uses: d0-d2, a0-a2
+ScaleCoordinate = $FEA512
+
+;; Makes pixels of an object's place and size, which a resource has in characters: the AES's `rsrc_obfix`.
+;; In: a7 = the stack, with the return address, the tree, and the object, a word
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+FixObject = $FEA58C
+
+;; Copies one of the AES's own texts to <GemMemory::SEARCH>.
+;; In: a7 = the stack, with the return address, and the text's number, a word
+;; Out: d0 = the copy's address
+;; Uses: d1-d2, a0-a2
+FindSystemText = $FEA5D6
+
+;; Tells the address of a record or a table's entry in <ResourceNow>.
+;; In: a7 = the stack, with the return address, the entry's number, the number of the header's word with the table's
+;;   distance, and the bytes of an entry, three words
+;; Out: d0 = the address
+;; Uses: d1-d2, a0-a2
+GetTableEntry = $FEA606
+
+;; Tells the address of something in <ResourceNow>.
+;; In: a7 = the stack, with the return address, the kind, from <TREE_RESOURCE> to <PICTURES_RESOURCE>, and the number
+;;   among its kind, two words
+;; Out: d0 = the address, or -1 for another kind. The number isn't checked.
+;; Uses: d1-d2, a0-a2
+GetResourceAddress = $FEA632
+
+;; Makes addresses of the trees' distances, and tells the program where the table is.
+;; Uses: d0-d2, a0-a2
+FixTrees = $FEA75A
+
+;; Gives all objects of <ResourceNow> their places in pixels, and makes addresses of the distances in their details.
+;; Uses: d0-d2, a0-a2
+FixObjects = $FEA7AC
+
+;; Makes addresses of the distances in all `EditedText` records, and measures their texts and templates.
+;; Uses: d0-d2, a0-a2
+FixTexts = $FEA808
+
+;; Makes addresses of all distances of a kind.
+;; In: a7 = the stack, with the return address, the last number, and the kind of the places, two words
+;; Uses: d0-d2, a0-a2
+FixKind = $FEA8C4
+
+;; Makes an address of a distance in the resource.
+;; In: a7 = the stack, with the return address, the kind of the place, and its number, two words
+;; Out: d0 = 1, or 0 when the place has -1, for nothing
+;; Uses: d1-d2, a0-a2
+FixOne = $FEA8E8
+
+;; Makes an address of a distance from the start of <ResourceNow>.
+;; In: a7 = the stack, with the return address, and the address of the long with the distance
+;; Out: d0 = 1, or 0 when it is -1, for nothing
+;; Uses: d1-d2, a0-a2
+FixPlace = $FEA8FE
+
+;; Has the routines here work on a program's resource.
+;; In: a7 = the stack, with the return address, and the address of the program's `GlobalArray`
+;; Uses: d0-d2, a0-a2
+ChooseOwner = $FEA92C
+
+;; Gives back the memory of a program's resource: the AES's `rsrc_free`.
+;; In: a7 = the stack, with the return address, and the address of the program's `GlobalArray`
+;; Out: d0 = 1, or 0 when GEMDOS refuses
+;; Uses: d1-d2, a0-a2
+FreeResource = $FEA94C
+
+;; Tells the address of something in a program's resource: the AES's `rsrc_gaddr`.
+;; In: a7 = the stack, with the return address, the address of the program's `GlobalArray`, the kind, from
+;;   <TREE_RESOURCE> on, and the number, two words, and the address for the answer
+;; Out: d0 = 1, or 0 for an unknown kind
+;; Uses: d1-d2, a0-a2
+FindResource = $FEA97A
+
+;; Writes a long to a place in a program's resource: the AES's `rsrc_saddr`.
+;; In: a7 = the stack, with the return address, the address of the program's `GlobalArray`, the kind of the place, from
+;;   <TREE_RESOURCE> on, and its number, two words, and the long
+;; Out: d0 = 1, or 0 for an unknown kind
+;; Uses: d1-d2, a0-a2
+SetResource = $FEA9AA
+
+;; Finds a resource file, takes memory for it, and reads it. Of a file that can't be read the memory isn't given back.
+;; In: a7 = the stack, with the return address, the address of the program's `GlobalArray`, and that of the file's name
+;; Out: d0 = 1, or 0 when it failed
+;; Uses: d1-d2, a0-a2
+ReadResource = $FEA9DE
+
+;; Gives a resource in memory to <ResourceOwner>, and makes addresses of its distances except for those in the objects.
+;; In: a7 = the stack, with the return address, the resource's address, which <ResourceNow> has too, and its size, a
+;;   word
+;; Uses: d0-d2, a0-a2
+AttachResource = $FEAAA0
+
+;; Does the rest for a program's resource: <FixObjects>.
+;; In: a7 = the stack, with the return address, and the address of the program's `GlobalArray`
+;; Uses: d0-d2, a0-a2
+FitResource = $FEAB4A
+
+;; Loads a resource file for a program: the AES's `rsrc_load`.
+;; In: a7 = the stack, with the return address, the address of the program's `GlobalArray`, and that of the file's name
+;; Out: d0 = 1, or 0 when it failed
+;; Uses: d1-d2, a0-a2
+LoadResource = $FEAB58
+
+;; Tells the folder of the clipboard: the AES's `scrp_read`.
+;; In: a7 = the stack, with the return address, and the address for the path
+;; Uses: d0-d2, a0-a2
+GetScrapPath = $FEAB7C
+
+;; Sets the folder of the clipboard: the AES's `scrp_write`. The path isn't cut to the room of <GemMemory::SCRAP_PATH>.
+;; In: a7 = the stack, with the return address, and the path's address
+;; Uses: d0-d2, a0-a2
+SetScrapPath = $FEAB90
+
+;; Tells the path and the command line of the program: the AES's `shel_read`. It copies 128 bytes for each.
+;; In: a7 = the stack, with the return address, and the addresses for the path and the command line
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+ReadProgramToRun = $FEABA4
+
+;; Sets the program that runs when this one ends, or runs one at once: the AES's `shel_write`.
+;; In: a7 = the stack, with the return address, not 0 to run it or 0 to return to the Desktop, not 0 when it uses GEM,
+;;   and 0 to run it at once, all three words, and the addresses of its path and its command line, 128 bytes each
+;; Out: d0 = 1, or 0 when a program to run at once isn't found
+;; Uses: d1-d2, a0-a2
+SetProgramToRun = $FEABD0
+
+;; Copies from <GemMemory::DESKTOP_TEXT>: the AES's `shel_get`.
+;; In: a7 = the stack, with the return address, the address for the text, and the number of bytes, a word
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+GetDesktopText = $FEAC64
+
+;; Copies to <GemMemory::DESKTOP_TEXT>: the AES's `shel_put`. The number of bytes isn't checked.
+;; In: a7 = the stack, with the return address, the text's address, and the number of bytes, a word
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+PutDesktopText = $FEAC7E
+
+;; Prepares the screen for GEM: takes the critical errors and the memory for menus, and shows the bee for a mouse
+;; pointer.
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+SwitchToGraphics = $FEAC98
+
+;; Prepares the screen for a program that doesn't use GEM, and gives back what <SwitchToGraphics> has taken.
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+SwitchToText = $FEACC0
+
+;; Puts a text into the line at the top of the screen and draws objects of <TitleTree>. Without graphics, or while
+;; <ProgramNameHidden> is set, it does nothing.
+;; In: a7 = the stack, with the return address, the text's address, the object to draw, and how many levels below it,
+;;   two words
+;; Uses: d0-d2, a0-a2
+DrawTitleObject = $FEACDE
+
+;; Draws the line at the top with a text, its box included, but not what is behind the windows. <RunShell> has
+;; <FindProgramFile> call it for a program that was found.
+;; In: a7 = the stack, with the return address and the text's address
+;; Uses: d0-d2, a0-a2
+DrawTitleText = $FEAD1E
+
+;; Finds the name at the end of a path.
+;; In: a7 = the stack, with the return address and the path's address
+;; Out: d0 = the address behind the last `\` or `:`, or the path's own
+;; Uses: d1-d2, a0-a2
+FindFileName = $FEAD46
+
+;; Finds a variable in the AES's environment: the AES's `shel_envrn`.
+;;
+;; It looks only at the environment's first 50 bytes. It copies them to <PathEndText> and makes the sixth byte a `;`:
+;; when TOS starts GEM, that is the 0 between an empty `PATH=` and a text with the folders, which so becomes the
+;; variable's. Every character is compared with the name's first one, so that the name is also found inside a text. The
+;; name can't have more than 15 characters.
+;; In: a7 = the stack, with the return address, the address for the answer, which is the address behind the name in the
+;;   copy, or 0, and the address of the name with its `=`
+;; Uses: d0-d2, a0-a2
+FindVariable = $FEAD78
+
+;; Joins one of the folders of the environment's `PATH=` with a file's name. The folders are separated by `;`.
+;; In: a7 = the stack, with the return address, the folder's number, a word, the address for the path, and that of the
+;;   name
+;; Out: d0 = the next folder's number, or 0 when there is none with this number
+;; Uses: d1-d2, a0-a2
+FindPathEntry = $FEAE60
+
+;; Looks for a file at the given path, then with a `\` in front of it, in the current drive's root, and then in the
+;; folders of the environment's `PATH=`: the AES's `shel_find`.
+;; In: a7 = the stack, with the return address, the address of the path, in whose place the one of the file is put, and
+;;   the address of a routine that is called with the path that was found, or 0
+;; Out: d0 = 1 when it is found, and otherwise 0
+;; Uses: d1-d2, a0-a2
+FindProgramFile = $FEAF00
+
+;; Makes all letters of the command line capital letters.
+;; Uses: d0-d2, a0-a2
+CapitalizeCommand = $FEB028
+
+;; Runs the Desktop and the programs by turns, until GEM ends or the resolution changes.
+;; Uses: d0-d2, a0-a2
+RunShell = $FEB066
+
+;; Runs what the Desktop does as if it were a program of its own: showing, printing, and formatting and copying disks.
+;; The length of the command line, which no real one has, tells which. The line at the top shows what it does, except
+;; when it shows a file.
+;; Out: d0 = 1, or 0 when it is a real program
+;; Uses: d1-d2, a0-a2
+RunBuiltInProgram = $FEB260
+
+;; Takes the links out of the objects of a tree.
+;; In: a7 = the stack, with the return address, the number of the objects, a word, and the tree
+;; Uses: d0-d2, a0-a2
+ClearTree = $FEB324
+
+;; Puts an object into another one, behind those that are in it. With a -1 for one of the two it does nothing.
+;; In: a7 = the stack, with the return address, the tree, the object that is to contain it, and the object, two words
+;; Uses: d0-d2, a0-a2
+AppendObject = $FEB36C
+
+;; Makes the record of a new window. Its name, its information line and its rectangles aren't set.
+;; In: a7 = the stack, with the return address, the `ProcessRecord` of its program, and the window and its parts,
+;;   `WindowPart`, two words
+;; Uses: d0-d2, a0-a2
+StartWindowRecord = $FEB3DE
+
+;; Tells the address of one of a window's rectangles.
+;; In: a7 = the stack, with the return address, which one, `WindowPlace`, and the window, two words
+;; Out: d0 = the address
+;; Uses: d1-d2, a0-a2
+FindWindowPlace = $FEB422
+
+;; Copies one of a window's rectangles.
+;; In: a7 = the stack, with the return address, which one, `WindowPlace`, and the window, two words, and the address for
+;;   the `Rectangle`
+;; Uses: d0-d2, a0-a2
+GetWindowPlace = $FEB4A4
+
+;; Sets one of a window's rectangles.
+;; In: a7 = the stack, with the return address, which one, `WindowPlace`, and the window, two words, and the address of
+;;   the `Rectangle`
+;; Uses: d0-d2, a0-a2
+SetWindowPlace = $FEB4E2
+
+;; Puts an object with nothing in it into <BorderObjects>.
+;; In: a7 = the stack, with the return address, the object that is to contain it and the object, two words,
+;;   <WindowObject>, and its rectangle
+;; Uses: d0-d2, a0-a2
+PlaceBorder = $FEB4FE
+
+;; Puts an object into <BorderObjects> that is as wide or as high as a bar.
+;; In: a7 = the stack, with the return address, and nine words: 1 for the bar at the right or 0 for the one at the
+;;   bottom, the object that is to contain it, the object, its place in the bar at the right, its place in the one at
+;;   the bottom, its width at the bottom, and its height at the right
+;; Uses: d0-d2, a0-a2
+PlaceInBar = $FEB562
+
+;; Draws a tree wherever a window can be seen, within the given rectangle.
+;; In: a7 = the stack, with the return address, the window, a word, the tree, the object to draw and how many levels
+;;   below it, two words, and the address of a `Rectangle` to keep to, or 0
+;; Uses: d0-d2, a0-a2
+DrawInWindow = $FEB5B8
+
+;; Draws what is behind the windows, the program's tree or a plain area. It makes the rectangle that it is given 2
+;; pixels wider and higher, for a window's shadow.
+;; In: a7 = the stack, with the return address and the address of a `Rectangle`
+;; Uses: d0-d2, a0-a2
+DrawDesktop = $FEB63E
+
+;; Draws the borders of a window where it can be seen. From TOS 1.02 on, the window on top is always drawn whole.
+;; In: a7 = the stack, with the return address, and four words: the window, the object to draw, <WindowObject>, how many
+;;   levels below it, and 1 to draw all of the window or 0 to keep to the rectangle of <SetDrawingArea>, 2 pixels wider
+;;   and higher
+;; Uses: d0-d2, a0-a2
+DrawWindow = $FEB688
+
+;; Sets a window's title or its information line, and draws it.
+;; In: a7 = the stack, with the return address, the window, the object, <WindowObject::TITLE> or <WindowObject::INFO>,
+;;   two words, and the text's address
+;; Uses: d0-d2, a0-a2
+SetWindowText = $FEB6DA
+
+;; Tells where a slider is in its track.
+;; In: a7 = the stack, with the return address; five words: 1 for the bar at the right or 0 for the one at the bottom,
+;;   the track's length, the slider's place and its size, both 0 to 1000, with -1 for the smallest size, and the
+;;   smallest size in pixels; and two addresses for the `Rectangle`, the first for the bar at the right and the second
+;;   for the one at the bottom
+;; Uses: d0-d2, a0-a2
+PlaceSlider = $FEB73C
+
+;; Puts a bar with two arrows and a slider into <BorderObjects>. For another window than the one on top it stays empty.
+;; In: a7 = the stack, with the return address, and nine words: the window's parts, `WindowPart`, whether it is on top,
+;;   the bar, <WindowObject::BAR_Y> or <WindowObject::BAR_X>, the slider's place and its size, and the bar's rectangle
+;; Uses: d0-d2, a0-a2
+BuildBar = $FEB7C0
+
+;; Gives the keyboard and the mouse to the program of the window on top, or without a window to that of the desktop.
+;; Uses: d0-d2, a0-a2
+GiveTopWindowMouse = $FEB9CA
+
+;; Makes <BorderObjects> the borders of a window. The boxes to close it and for the full size, the sign in the size box
+;; and the bars' contents are only there for the window on top. For window -1 it does nothing.
+;; In: a7 = the stack, with the return address, and the window, a word
+;; Uses: d0-d2, a0-a2
+BuildBorders = $FEBA12
+
+;; Makes a `GemMessage` and sends it to a program.
+;; In: a7 = the stack, with the return address, the address of the room for the message, and seven words: its kind,
+;;   `GemMessageKind`, the program's number, the window, and four words
+;; Uses: d0-d2, a0-a2
+SendMessage = $FEBD62
+
+;; Sends a window's program the message <GemMessageKind::REDRAW> for the part of a rectangle that is within the smallest
+;; rectangle around all pieces of the window that can be seen. When they have nothing in common, or the rectangle has
+;; nothing in common with the window's work area, it sends nothing.
+;; In: a7 = the stack, with the return address, the window, a word, and the address of the `Rectangle`
+;; Uses: d0-d2, a0-a2
+SendRedraw = $FEBDCE
+
+;; Cuts a rectangle to the desktop, for <MoveOnScreen>. When its left border was one pixel outside, the first column of
+;; the other one is left out as well.
+;; In: a7 = the stack, with the return address, the address of the `Rectangle`, and that of the other one
+;; Out: d0 = 1 when it was outside at the left by one pixel, and otherwise 0
+;; Uses: d1-d2, a0-a2
+CutAtLeft = $FEBE7A
+
+;; Moves the picture of the window on top to its new place, when all of it that is needed is on the screen.
+;; In: a7 = the stack, with the return address, the window, a word, the address for the highest window that has to be
+;;   drawn, 0 for all, and the address for the `Rectangle` that has to be drawn
+;; Out: d0 = 1 when it was moved, or 0 when it has to be drawn at its new place. While <StopsWindows> is set, D0 and the
+;;   two answers aren't set.
+;; Uses: d1-d2, a0-a2
+MoveOnScreen = $FEBEAC
+
+;; Draws the borders of some windows in a rectangle, and tells their programs to draw the rest, from the highest one
+;; down.
+;; In: a7 = the stack, with the return address; the lowest window to draw, a word, or 0 for the lowest of all; the
+;;   address of the `Rectangle`, which is cut to the desktop; and the highest window, or 0 for the highest of all, and 1
+;;   to leave out the one on top, two words
+;; Uses: d0-d2, a0-a2
+RedrawWindows = $FEBFE0
+
+;; Gives a window another place or size, or shows a change of the windows' order, and draws what that uncovers.
+;; <WindowObjects> already has the new order.
+;;
+;; The caller's rectangle can be changed.
+;; In: a7 = the stack, with the return address, the window, a word, and the address of its new `Rectangle`
+;; Uses: d0-d2, a0-a2
+ChangeWindow = $FEC084
+
+;; Tells the next piece of a window that can be seen, for `wind_get`.
+;; In: a7 = the stack, with the return address, the window, a word, the address of the `VisiblePiece` to start from,
+;;   that of a `Rectangle` to keep to, and the address for the `Rectangle`, whose width and height are 0 when there is
+;;   no more
+;; Uses: d0-d2, a0-a2
+GetNextPiece = $FEC35E
+
+;; Tells the smallest rectangle that has all pieces of a window in it.
+;; In: a7 = the stack, with the return address, the address of the first `VisiblePiece` or 0, and the address for the
+;;   `Rectangle`
+;; Out: d0 = 1, or 0 when there are none
+;; Uses: d1-d2, a0-a2
+UnitePieces = $FEC3AE
+
+;; Starts without windows: puts all pieces into <FreePieces>, and prepares <WindowObjects>, <BorderObjects> and window
+;; 0, the desktop.
+;; Uses: d0-d2, a0-a2
+StartWindows = $FEC3E8
+
+;; Takes a window, but doesn't show it: the AES's `wind_create`.
+;; In: a7 = the stack, with the return address, its parts, `WindowPart`, a word, and the address of its largest
+;;   `Rectangle`
+;; Out: d0 = the window's number, or -1 when there are eight already, with the desktop
+;; Uses: d1-d2, a0-a2
+CreateWindow = $FEC5CA
+
+;; Puts a window on top, or takes it from the screen.
+;; In: a7 = the stack, with the return address, the window, a word, the address of its new `Rectangle`, and 1 to show it
+;;   or 0 to take it away, a word
+;; Uses: d0-d2, a0-a2
+ShowWindow = $FEC63E
+
+;; Shows a window: the AES's `wind_open`.
+;; In: a7 = the stack, with the return address, the window, a word, and the address of its `Rectangle`
+;; Uses: d0-d2, a0-a2
+OpenWindow = $FEC6A2
+
+;; Takes a window from the screen: the AES's `wind_close`.
+;; In: a7 = the stack, with the return address, and the window, a word
+;; Uses: d0-d2, a0-a2
+CloseWindow = $FEC6B8
+
+;; Gives a window back: the AES's `wind_delete`. It only sets free its record, and doesn't close it.
+;; In: a7 = the stack, with the return address, and the window, a word
+;; Uses: d0-d2, a0-a2
+DeleteWindow = $FEC6CE
+
+;; Tells something about a window: the AES's `wind_get`.
+;; In: a7 = the stack, with the return address, the window and the `WindowField`, two words, and the address for up to
+;;   four words
+;; Uses: d0-d2, a0-a2
+GetWindowField = $FEC6EA
+
+;; Changes something of a window: the AES's `wind_set`.
+;; In: a7 = the stack, with the return address, the window and the `WindowField`, two words, and the address of up to
+;;   four words. Some fields change these.
+;; Uses: d0-d2, a0-a2
+SetWindowField = $FEC800
+
+;; Finds the window that is at a place of the screen: the AES's `wind_find`.
+;; In: a7 = the stack, with the return address, and the column and the line, two words
+;; Out: d0 = the window, or 0 for the desktop
+;; Uses: d1-d2, a0-a2
+FindWindowAt = $FECA14
+
+;; Takes or gives back the right to draw on the screen, or the mouse: the AES's `wind_update`.
+;; In: a7 = the stack, with the return address, and a word: 1 to take the screen, for which it waits, 0 to give it back,
+;;   3 to take the mouse, or 2 to give that back
+;; Uses: d0-d2, a0-a2
+LockScreen = $FECA36
+
+;; Tells the rectangle of a window whose program needs a certain part, or that part of a certain window: the AES's
+;; `wind_calc`.
+;; In: a7 = the stack, with the return address; 0 for the whole window or 1 for its program's part, the window's parts,
+;;   `WindowPart`, and the four words of the other rectangle; and the addresses for the four words of the answer
+;; Uses: d0-d2, a0-a2
+FindWindowSize = $FECA7A
+
+;; Calls the VDI with what is in its arrays.
+;; Uses: d0-d2, a0-a2
+RunVdiCall = $FECB28
+
+;; Multiplies two numbers, and divides the product by a third one. The quotient is rounded. From -1 on down, it always
+;; goes to the next number further from 0, even from a whole one: -1 comes out as -2.
+;; In: a7 = the stack, with the return address, the two numbers and the divisor, three words
+;; Out: d0 = the quotient, a word
+ScaleRounded = $FECB3E
+
+;; <ScaleRounded> for numbers without a sign. Nothing calls it.
+;; In: a7 = the stack, with the return address, the factor, the number and the divisor, words
+;; Out: d0 = the result
+ScalePositive = $FECB5E
+
+;; Sets the address of the points that a VDI call takes.
+;; In: a7 = the stack, with the return address and the address
+SetVdiPoints = $FECB78
+
+;; Sets the address of the words that a VDI call takes.
+;; In: a7 = the stack, with the return address and the address
+SetVdiWords = $FECB88
+
+;; Sets the address for the points that a VDI call answers with.
+;; In: a7 = the stack, with the return address and the address
+SetVdiAnsweredPoints = $FECB98
+
+;; Sets the address for the words that a VDI call answers with.
+;; In: a7 = the stack, with the return address and the address
+SetVdiAnswers = $FECBA8
+
+;; Sets the first of the two addresses that a VDI call can take in <VdiControl>: the form to copy from.
+;; In: a7 = the stack, with the return address and the address
+SetFirstVdiAddress = $FECBB8
+
+;; Sets the second of the two addresses that a VDI call can take in <VdiControl>: the form to copy to.
+;; In: a7 = the stack, with the return address and the address
+SetSecondVdiAddress = $FECBC8
+
+;; Sets the address of a routine for a VDI call: the same as <SetFirstVdiAddress>.
+;; In: a7 = the stack, with the return address and the address
+SetVdiRoutineAddress = $FECBD8
+
+;; Tells the second of the two addresses in <VdiControl>, which some VDI calls answer with.
+;; In: a7 = the stack, with the return address and the address for the long
+;; Uses: a0
+GetSecondVdiAddress = $FECBE8
+
+;; Copies a text and counts its characters.
+;; In: a7 = the stack, with the return address, where to put it, and the text's address
+;; Out: d0 = the number of characters without the 0 at the end, for up to 254; the count only has a byte
+;; Uses: a0-a1
+CopyText = $FECBFA
+
+;; Makes a word of each character of a text, for the VDI. The 0 at the end isn't copied.
+;; In: a7 = the stack, with the return address, where to put the words, and the text's address
+;; Out: d0 = the number of characters, for up to 255
+;; Uses: d1, a0-a1
+TextToWords = $FECC0E
+
+;; Fills words with a value. Nothing calls it.
+;; In: a7 = the stack, with the return address, the address, and the number and the value, two words
+;; Uses: d0, d1, a0
+FillWords = $FECC26
+
+;; Copies bytes into words, whose high halves become 0. Nothing calls it.
+;; In: a7 = the stack, with the return address, the addresses of the words and the bytes, and their number, a word. With
+;;   0 it copies 65,536.
+;; Uses: d0, d1, a0, a1
+WidenBytes = $FECC3C
+
+;; Copies words, from the first one on.
+;; In: a7 = the stack, with the return address, where to put them, where they are, and how many they are, a word
+;; Uses: d0, a0-a1
+CopyWordsDown = $FECC54
+
+;; Fills words with a value, like <FillWords>, but a value of 0 fills none: a fault, which tests the value in place of
+;; the number. Nothing calls it.
+;; In: a7 = the stack, with the return address, the address, the number and the value, two words
+;; Uses: d0-d1, a0
+FillWordsAgain = $FECC6A
+
+;; Measures a text.
+;; In: a7 = the stack, with the return address and the text's address
+;; Out: d0 = the characters
+;; Uses: a0
+CountCharacters = $FECC80
+
+;; Copies bytes, from the last one on when they go to a higher address, so that the two places can overlap.
+;; In: a7 = the stack, with the return address, where to put them, where they are, and how many they are, a word
+;; Uses: d0, a0-a1
+CopyBytesDown = $FECC92
+
+;; Copies the four words of a rectangle to four places.
+;; In: a7 = the stack, with the return address, the address of the `Rectangle`, and those for the column, the line, the
+;;   width and the height
+;; Uses: a0-a2
+SplitRectangle = $FECCBA
+
+;; Makes a rectangle of four words.
+;; In: a7 = the stack, with the return address, the address for the `Rectangle`, and the column, the line, the width and
+;;   the height, four words
+;; Uses: a0-a2
+MakeRectangle = $FECCE6
+
+;; Moves a rectangle so that it is in another one, and keeps its size. The tests for the right and the bottom come last.
+;; In: a7 = the stack, with the return address, the address of the `Rectangle` to be in, and that of the one to move
+;; Uses: d0-d1, a0-a1
+KeepInRectangle = $FECD0A
+
+;; Copies a rectangle.
+;; In: a7 = the stack, with the return address, the address of the `Rectangle`, and the address for the copy
+;; Uses: a0-a1
+CopyRectangle = $FECD74
+
+;; Makes a rectangle as large as it takes to have another one in it as well.
+;; In: a7 = the stack, with the return address, the address of the other `Rectangle`, and that of the one to change
+;; Uses: d0-d2, a0-a1
+UniteRectangles = $FECD8E
+
+;; Cuts a rectangle to what it has in common with another one.
+;; In: a7 = the stack, with the return address, the address of the other `Rectangle`, and that of the one to change
+;; Out: d0 = 1, or 0 when they have nothing in common and the width or the height is 0 or below
+;; Uses: d1-d2, a0-a1
+IntersectRectangles = $FECDFE
+
+;; Tells whether a point is in a rectangle.
+;; In: a7 = the stack, with the return address, the column and the line, two words, and the address of the `Rectangle`
+;; Out: d0 = 1 when it is, or 0
+;; Uses: d1-d2, a0
+IsInRectangle = $FECE7C
+
+;; Tells whether two rectangles have the same place and size.
+;; In: a7 = the stack, with the return address and the addresses of two `Rectangle` records
+;; Out: d0 = 1 when they have, or 0
+;; Uses: a0-a1
+IsSameRectangle = $FECEBA
+
+;; Copies bytes, from the first one on.
+;; In: a7 = the stack, with the return address, how many they are, a word, where they are, and where to put them
+;; Uses: d0, a0-a1
+CopyCountedBytes = $FECEE2
+
+;; Tells the smaller one of two numbers.
+;; In: a7 = the stack, with the return address and the numbers, two words
+;; Out: d0 = the smaller one, a word
+GetSmaller = $FECEFE
+
+;; Tells the larger one of two numbers.
+;; In: a7 = the stack, with the return address and the numbers, two words
+;; Out: d0 = the larger one, a word
+GetLarger = $FECF18
+
+;; Fills memory with a byte.
+;; In: a7 = the stack, with the return address, how many bytes to fill and the byte, two words, and the address
+;; Uses: d0-d1, a0
+FillMemory = $FECF32
+
+;; Makes a capital of a small letter from `a` to `z`.
+;; In: a7 = the stack, with the return address and the character, a word
+;; Out: d0 = the character, a word
+ToCapital = $FECF4E
+
+;; Finds a character in a text.
+;; In: a7 = the stack, with the return address, the text's address, and the character, a word
+;; Out: d0 = the address of the first one, or of the 0 at the end when there is none
+;; Uses: a1
+FindCharacter = $FECF78
+
+;; Counts the characters of a text.
+;; In: a7 = the stack, with the return address and the text's address
+;; Out: d0 = the number, a word
+;; Uses: a0
+MeasureText = $FECF98
+
+;; Tells whether two texts are the same.
+;; In: a7 = the stack, with the return address and the texts' addresses
+;; Out: d0 = 1 when they are, or 0
+;; Uses: a0-a1
+IsSameText = $FECFB2
+
+;; Tells which one of two texts comes first by its characters' numbers, which are taken with a sign: those from $80 on
+;; come before all others.
+;; In: a7 = the stack, with the return address and the texts' addresses
+;; Out: d0 = 0 when they are the same, below 0 when the first one comes first, or above 0, a word
+;; Uses: d1, a0-a1
+CompareTexts = $FECFDC
+
+;; Copies a text and tells where the copy ends.
+;; In: a7 = the stack, with the return address, the text's address, and where to put it
+;; Out: d0 = the address behind the copy's 0
+;; Uses: a0-a1
+CopyTextToEnd = $FED02C
+
+;; Copies the characters of a text that come before a certain one, or all when it isn't in the text. No 0 is put behind
+;; them.
+;; In: a7 = the stack, with the return address, the text's address, where to put it, and the character, a word
+;; Out: d0 = the address behind the copy
+;; Uses: a0-a1
+CopyTextUpTo = $FED044
+
+;; Adds a text to the end of another one.
+;; In: a7 = the stack, with the return address, the address of the text to add, and that of the other one
+;; Out: d0 = the address behind the 0 at the end
+;; Uses: a0-a1
+AppendText = $FED068
+
+;; Makes the form of a file's name in which eight characters come before the ending, without a point. Spaces fill up the
+;; eight when there is an ending or a point.
+;; In: a7 = the stack, with the return address, the name's address, and where to put the other form
+;; Uses: d0-d2, a0-a2
+SplitFileName = $FED088
+
+;; Makes a file's name of the form that <SplitFileName> makes: leaves out the spaces of the first eight characters, and
+;; puts a point before the ending.
+;; In: a7 = the stack, with the return address, the address of the form, and where to put the name
+;; Uses: d0-d1, a0-a1
+JoinFileName = $FED0D2
+
+;; Puts a text into an object whose details are an `EditedText`, and tells where it is.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, the text's address, the address for the
+;;   text's place, a long, and the address for its room, <EditedText::TEXT_BYTES>, a word
+;; Uses: d0-d2, a0-a1
+SetFieldText = $FED114
+
+;; Puts a text into an object whose details are an `EditedText`.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the text's address
+;; Uses: d0-d2, a0-a1
+SetDialogText = $FED154
+
+;; Copies the text of an object whose details are an `EditedText`, for <GetDialogText>.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and where to put the text
+;; Out: d0 = the number of its characters, as <CopyText> counts them
+;; Uses: d1-d2, a0-a2
+ReadDialogText = $FED176
+
+;; Copies the text of an object whose details are an `EditedText`.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and where to put the text
+;; Out: d0 = the number of its characters
+;; Uses: d1-d2, a0-a1
+GetDialogText = $FED1A2
+
+;; Gives an object one of two states, depending on some bits of a word.
+;; In: a7 = the stack, with the return address, the tree, and five words: the object, the word, the bits to test, the
+;;   `ObjectState` when one of them is set, and that when none is
+;; Uses: d0-d1, a1
+SetDialogState = $FED1B8
+
+;; Tells which one of some objects behind each other in the tree is selected.
+;; In: a7 = the stack, with the return address, the tree, the first object, and how many they are, two words
+;; Out: d0 = the number of the first one that is, 0 for the first object, or -1 when none is
+;; Uses: d1, a0
+FindSelected = $FED1EA
+
+;; Tells which one of two buttons behind each other in the tree has ended a dialog, and makes it normal again.
+;; In: a7 = the stack, with the return address, the tree, the first button, and the second one, which nothing uses, two
+;;   words
+;; Out: d0 = 1 for the first one, 0 for the second one, or -1 when neither is selected
+;; Uses: d1-d2, a0-a2
+TakeSelection = $FED22A
+
+;; Copies a text and puts numbers and other texts into it: `%L` stands for a long, `%W` for a word without a sign, and
+;; `%S` for a text. `%%` stands for the character itself. After a `%`, any other character is left out with it.
+;; In: a7 = the stack, with the return address, where to put the text, the text's address, and the address of the
+;;   values, each a long but for `%W`, which takes the first half of a long
+;; Uses: d0-d2, a0-a2
+FormatText = $FED276
+
+;; Tells whether a file's name fits a pattern. In the pattern `?` stands for any character but the point, or for none
+;; before a point or at the end, and `*` for all up to the point or the end.
+;; In: a7 = the stack, with the return address, the pattern's address, and the name's
+;; Out: d0 = 1 when it does, or 0
+;; Uses: a0-a1
+FitsPattern = $FED394
+
+;; Takes what is needed to draw an object out of its record: its size, its look, and its border, whose place depends on
+;; the kind.
+;;
+;; When <ObjectFlag::INDIRECT_DETAILS> is set, the details lead to the real ones.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the addresses for the details, a long,
+;;   the `ObjectState`, the `ObjectKind`, the `ObjectFlag` word, the `Rectangle`, of which only the size is set, and the
+;;   thickness of the border, a word
+;; Out: d0 = the first byte of the details with its sign, the character of an object that has one
+;; Uses: d1-d2, a0-a2
+TakeObjectDetails = $FED40E
+
+;; Calls a routine for an object and those in it, down to a certain depth. Those in an object that is hidden,
+;; <ObjectFlag::HIDDEN>, are left out, but it is itself visited.
+;;
+;; The routine gets the tree, the object, a word, and the object's place on the screen, two words, on the stack.
+;; In: a7 = the stack, with the return address, the tree, the first object, and the object to stop at or -1, two words,
+;;   the routine's address, the place of what contains the first object, two words, and how many levels to go below the
+;;   first object, a word. There is room for the places of 6 levels, though the callers give up to 8.
+;; Uses: d0-d2, a0-a2
+VisitObjects = $FED4E0
+
+;; Finds the object that contains another one: goes along those next to it, until the last one leads back.
+;; In: a7 = the stack, with the return address, the tree, the object, a word, and the address for the number of
+;;   its next one, a word, which is -1 for the root
+;; Out: d0 = the object, or -1 for the root
+;; Uses: d1-d2, a0-a2
+FindParent = $FED5E6
+
+;; The VDI's routine for the mouse's buttons.
+;;
+;; When a process waits for more than one click, the first press starts a time, <ClickTicks>. Until it is over, each
+;; time that the same buttons go down counts as another click and gives some time more, and nothing is told. Without
+;; such a process each change is told at once.
+;; In: d0 = the buttons, a word
+;; Keeps: d0-d2, a0-a2
+ButtonInterrupt = $FED632
+
+;; The VDI's routine for the mouse's movements.
+;; In: d0 = the mouse's column; d1 = its line
+;; Keeps: d0-d2, a0-a2
+MoveInterrupt = $FED658
+
+;; Calls <PointerRoutine>, which draws the mouse pointer.
+;; In: a7 = the stack, with the return address, and the column and the line, two words
+;; Uses: d0-d2, a0-a2
+DrawPointerAt = $FED686
+
+;; A routine that does nothing: <PointerRoutine> at first, and from TOS 1.02 on also what the VDI calls for the mouse
+;; during <PlayEvents>.
+IgnorePointer = $FED698
+
+;; The AES's routine for the timer's interrupt. When the first of <TimerEvents> has happened, it has <HandleTicks>
+;; called. If there is no room for the call, from TOS 1.04 on it tries again with the next interrupt; before that the
+;; call is lost.
+;;
+;; It ends with the routine that was there before, <OldTickRoutine>.
+;; Uses: d0-d2, a0-a2
+CountTick = $FED69A
+
+;; Tells whether the cartridge has programs, and starts with the first one: sets <CartridgeProgram>.
+;; Out: d0 = 1, or 0 when there are none
+;; Uses: d1-d2, a0-a2
+FindCartridgePrograms = $FED6EC
+
+;; Is to put the icon of a cartridge's program on the desktop. Only TOS 1.00 does something: it makes an `InstalledItem`
+;; with the program's name, icon 3 and the place 0, 0. A fault: the address of the program's setup routine is cleared
+;; before it is tested, so the flags are always the same. In TOS 1.02 nothing calls this.
+;; In: a7 = the stack, with the return address and the address of the cartridge's `Application`
+;; Uses: d0-d2, a0-a2
+LoadCartridgeAccessory = $FED724
+
+;; Goes to the next program of the cartridge.
+;; In: a7 = the stack, with the return address, and a word: 1 to fill in <CartridgeMatch>, or 0
+;; Out: d0 = the address of the program's `Application`, or 0 after the last one
+;; Uses: d1-d2, a0-a2
+NextCartridgeProgram = $FED784
+
+;; Finds the first program of the cartridge, as `Fsfirst` does with a file.
+;; In: a7 = the stack, with the return address and the address for the `FileMatch`
+;; Out: d0 = 1, or 0 when there is none, with an error in <GemdosAnswer>
+;; Uses: d1-d2, a0-a2
+FindFirstCartridge = $FED7F0
+
+;; Finds the next program of the cartridge, as `Fsnext` does with a file.
+;; Out: d0 = 1, or 0 when there is none, with an error in <GemdosAnswer>
+;; Uses: d1-d2, a0-a2
+FindNextCartridge = $FED802
+
+;; Starts the cartridge's accessories, `*.ACC`, as long as there is room for processes.
+;; Out: d0 = how many it has started
+;; Uses: d1-d2, a0-a2
+LoadCartridgeAccessories = $FED822
+
+;; Runs a program of the cartridge until it ends. The name must be one that it has.
+;; In: a7 = the stack, with the return address, the program's name, and the command line's address
+;; Out: d0 = 1
+;; Uses: d1-d2, a0-a2
+RunCartridgeProgram = $FED890
+
+;; Shows a file as text on the screen, which has been prepared for a program that doesn't use GEM.
+;; In: a7 = the stack, with the return address and the file's path
+;; Out: d0 = 1, or 0 when the file can't be opened
+;; Uses: d1-d2, a0-a2
+ShowFile = $FED8EC
+
+;; Prints a file.
+;; In: a7 = the stack, with the return address and the file's path
+;; Out: d0 = 1, or 0 when the file can't be opened
+;; Uses: d1-d2, a0-a2
+PrintFile = $FED8FE
+
+;; Takes the next character of the file, and reads the next part of the file when it needs to. A part that isn't full
+;; gets the byte $FF behind it, so a byte $FF in the file ends it as well.
+;; In: a7 = the stack, with the return address, the file's handle, a word, and the address of the buffer
+;; Out: d0 = the character, or $FF at the end, a word
+;; Uses: d1-d2, a0-a2
+ReadFileCharacter = $FED90E
+
+;; Shows a file as text on the screen, or prints it. While it is printed, each character looks at the keyboard first:
+;; Control-C or Q ends it. A fault: whether there is memory for the file isn't looked at.
+;; In: a7 = the stack, with the return address, the file's path, and a word: 1 to show it, or 0 to print it
+;; Out: d0 = 1, or 0 when the file can't be opened
+;; Uses: d1-d2, a0-a2
+TypeFile = $FED974
+
+;; Shows a file a page at a time, and asks after each one. The space key goes on for a page, Return for a line, and
+;; Control-C or Q ends it. At the end of the file any key does.
+;; In: a7 = the stack, with the return address, the file's handle, a word, and the address of the buffer
+;; Uses: d0-d2, a0-a2
+ShowPages = $FEDA68
+
+;; Shows `--MORE--` and waits for a key, and then takes the text away again.
+;; Out: d0 = the key, a capital for a letter, a word
+;; Uses: d1-d2, a0-a2
+AskForMore = $FEDAD4
+
+;; Shows the next 22 lines of the file, or what is left of it.
+;; In: a7 = the stack, with the return address, the file's handle, a word, and the address of the buffer
+;; Out: d0 = 1 at the end of the file, and otherwise 0
+;; Uses: d1-d2, a0-a2
+ShowScreenful = $FEDB30
+
+;; Shows the file up to the end of the next line, or up to its own end.
+;; In: a7 = the stack, with the return address, the file's handle, a word, and the address of the buffer
+;; Out: d0 = 1 at the end of the file, and otherwise 0
+;; Uses: d1-d2, a0-a2
+ShowLine = $FEDB66
+
+;; Shows a text on the screen with GEMDOS's `Crawio`.
+;; In: a7 = the stack, with the return address and the text's address
+;; Uses: d0-d2, a0-a2
+ShowPlainText = $FEDBB4
+
+;; Starts a new line on the screen.
+;; Uses: d0-d2, a0-a2
+StartNewLine = $FEDBD4
+
+;; Sends a character to the printer. When it takes none, an alert asks whether to try again.
+;; In: a7 = the stack, with the return address, the character, and 1 for the printer at the parallel port or 0 for the
+;;   serial one, two words
+;; Out: d0 = not 0 when it was sent, and 0 when the user gave up
+;; Uses: d1-d2, a0-a2
+PrintFileCharacter = $FEDBE6
+
+;; Prepares the resource with the dialogs for formatting and copying, puts the dialogs in the middle of the screen, and
+;; makes the pointer the arrow.
+;; Uses: d0-d2, a0-a2
+StartDiskDialogs = $FEDC60
+
+;; Shows the dialog for formatting a disk until it is left. Each time it formats a disk with 80 tracks of nine sectors
+;; on one or two sides, writes its boot sector, its name and its empty tables, and tells how much room it has.
+;;
+;; There are faults. The boot sector is written twice, before and after the disk's parameters are asked for. And the
+;; tables' clusters with bad sectors get the mark for the end of a file, which keeps them out of use, too.
+;; In: a7 = the stack, with the return address, the address of the drive's letter, a text, and the address of the text
+;;   for the line at the top of the screen
+;; Uses: d0-d2, a0-a2
+FormatWholeDisk = $FEDCEC
+
+;; Shows the dialog for copying a disk until it is left. Each time it copies all tracks of nine sectors, as many at a
+;; time as there is memory for, first those of one side and then those of the other. The copy gets a serial number of
+;; its own.
+;; In: a7 = the stack, with the return address, the address of the letters of the two drives, two texts of three bytes
+;;   with the one to copy from first, and the address of the text for the line at the top of the screen
+;; Uses: d0-d2, a0-a2
+CopyWholeDisk = $FEE10E
+
+;; Shows the box for the work, with bars that have room for 80 steps of the same width.
+;; In: a7 = the stack, with the return address, the addresses for the width of a track's step and for that of the whole
+;;   bar, words, and the number of tracks, a word: with 40 the steps are twice as wide
+;; Uses: d0-d2, a0-a2
+PrepareBars = $FEE44A
+
+;; Draws a tree, and then runs it as a dialog when it is asked to.
+;; In: a7 = the stack, with the return address, the tree, and three words: how many levels of it to draw, 1 to run it,
+;;   and the field to type in first, as for <RunDialog>
+;; Uses: d0-d2, a0-a2
+RedrawObject = $FEE51A
+
+;; Reads or writes tracks of nine sectors one by one, and moves the bar on. After a write it reads the track again, into
+;; the same memory. An error is shown and ends it.
+;; In: a7 = the stack, with the return address, <READ_DISK_CALL> or <WRITE_DISK_CALL>, a word, the address in memory,
+;;   what the XBIOS wants of the drive, two longs, and five words: the drive, the side, the width of a track in the bar,
+;;   the first track, and the number of tracks. The address of the line's text, which comes after them, isn't used.
+;; Out: d0 = 0, or the error. A fault: without tracks to copy it is what the caller has in D4, so <CopyWholeDisk> ends
+;;   after the first side when its tracks fill the memory a whole number of times.
+;; Uses: d1-d2, a0-a2
+TransferTracks = $FEE578
+
+;; Takes the largest free piece of memory for copying a disk.
+;; In: a7 = the stack, with the return address and the addresses for the memory's address and its bytes, longs
+;; Out: d0 = 1, or 0 when it has fewer bytes than a track of 9 sectors
+;; Uses: d1-d2, a0-a2
+TakeFreeMemory = $FEE64A
+
+;; Shows an alert for an error while a disk is formatted or copied.
+;; In: a7 = the stack, with the return address, a word, an error of the BIOS, which is negative, 0 when the two disks
+;;   aren't of the same kind, or 1 for all else, and the drive, a word
+;; Uses: d0-d2, a0-a2
+ShowDiskError = $FEE67C
+
+;; Marks a cluster in a file allocation table, so that no file gets it. The mark is that of a file's last cluster.
+;; In: a7 = the stack, with the return address, the cluster and the mark, two words, the address of the disk's `Bpb`,
+;;   and the table's address. The mark isn't used: it is always $FFFF or $FFF.
+;; Uses: d0-d2, a0-a2
+MarkBadCluster = $FEE6C0
+
+;; Shows <DiskTitle> in the line at the top of the screen.
+;; Uses: d0-d2, a0-a2
+ShowDiskTitle = $FEE76C
+
+;; Calls the XBIOS for <FormatWholeDisk>, <CopyWholeDisk> and <TransferTracks>, and then sets the mouse pointer to the
+;; busy bee again, which also lets other processes run.
+;; In: a7 = the stack, with the return address, the call's number, a word, and its arguments
+;; Out: d0 = what the call answers
+;; Uses: d1-d2, a0-a2
+AskXbiosBusily = $FEE782
+
+;; Calls the BIOS, in the same way.
+;; In: a7 = the stack, with the return address, the call's number, a word, and its arguments
+;; Out: d0 = what the call answers
+;; Uses: d1-d2, a0-a2
+AskBiosBusily = $FEE7A8
+
+;; Swaps the bytes of a word in memory.
+;; In: a7 = the stack, with the return address and the word's address
+;; Uses: d0, a0
+SwapTableBytes = $FEE7CE
+
+;; Calls the BIOS. The return address is kept in memory for that time, so the BIOS sees its own arguments on the stack.
+;; In: a7 = the stack, with the return address, the call's number, a word, and its arguments
+;; Out: d0 = what the call answers
+;; Uses: d1-d2, a0-a2
+AskBios = $FEE7E0
+
+;; Calls the XBIOS, in the same way.
+;; In: a7 = the stack, with the return address, the call's number, a word, and its arguments
+;; Out: d0 = what the call answers
+;; Uses: d1-d2, a0-a2
+AskXbios = $FEE7F0
+
+;; Copies the ROM's resources to memory, and marks them as not prepared. A fault: without memory for them it goes on
+;; with the address 0.
+;; Uses: d0-d2, a0-a2
+CopyResources = $FEE800
+
+;; Changes to one of the resources, or copies one of the other parts of the ROM's resource data. A resource is prepared
+;; when it is chosen for the first time, and its `GlobalArray` kept for the next.
+;; In: a7 = the stack, with the return address, a word, 0 for the AES's resource, 1 for the Desktop's, 5 for that of the
+;;   disks' dialogs, 2 for the descriptions of the icons, 4 for the pictures behind them, or 3 for the text of
+;;   DESKTOP.INF, the address of the program's `GlobalArray`, or for the last three that for the copy, and a word, the
+;;   length of the icons' descriptions for 2 and 4
+;; Out: d0 = the length of the copy, for the parts that are copied
+;; Uses: d1-d2, a0-a2
+ChooseResource = $FEE8EA
+
+;; Tells how many words of the AES's memory to clear, less 1. That is one more than <GemData> has.
+;; Out: d0 = the number, a word
+MeasureGemMemory = $FEEB22
+
+;; Takes the memory for the Desktop: that for `DesktopData`, cleared, for <DesktopBuffer>, for the windows' records,
+;; from TOS 1.02 on for the list of the files, and for its own stack. It isn't tested whether there is enough.
+;; Uses: d0-d2, a0-a2
+TakeDesktopMemory = $FEEB2C
+
+;; Gives back the memory that <TakeDesktopMemory> has taken, that of the icons' pictures and that of the resource.
+;; Uses: d0-d2, a0-a2
+FreeDesktopMemory = $FEEB84
+
+;; The routine for the instructions $F000 to $FFFF, which Tos.GemCalls.asm describes. It runs from memory, where
+;; <LineFVector> leads, because it changes one of its own instructions.
+;; In: a7 = the stack, with the 68000's exception frame, and after an even word what the caller has put there
+;; Uses: d1-d2, a0
+GemCallTrap = $FEEBCE
+
+;; The addresses of the routines that the even instructions from $F000 on call: the lower 12 bits are the place in the
+;; table, which `GemCall` has names for.
+GemCalls = $FEEC0C
+
+;; The path of a drive's root.
+RootFolder = $FEF5E4
+
+;; The name DESKTOP.INF.
+DesktopFileName = $FEF5E6
+
+;; The path of drive C's root.
+DriveCRoot = $FEF5F2
+
+;; The name DESKTOP.INF.
+DesktopFileName2 = $FEF5F4
+
+;; The line patterns of every other dot for lines that aren't upright: two words, for a start on an even and on an odd
+;; line of the screen.
+LevelDots = $FEF600
+
+;; The same for upright lines: four words, by bit 0 of the column, and as bit 1 that of the line.
+UprightDots = $FEF604
+
+;; Where <ReadInstalledItem> goes for the letters from C to T.
+ItemLetterRoutines = $FEF60C
+
+;; Where <ReadDesktopFile> goes for the letters from C to W.
+SettingsRoutines = $FEF654
+
+;; Where <WriteDesktopFile> goes for the kinds of an item, `ItemKind`.
+ItemKindRoutines = $FEF6A8
+
+;; The name DESKTOP.INF, for <ReadDesktopFile>.
+DesktopFileName3 = $FEF6BC
+
+;; The name DESKTOP.INF, for <WriteDesktopFile>.
+DesktopFileName4 = $FEF6C8
+
+;; The end of a folder's path, `\*.*`, for <PutFolderIntoPath>.
+FolderPattern = $FEF6D4
+
+;; The end of a folder's path, `\*.*`, for <LeaveFolder>.
+FolderPattern2 = $FEF6D9
+
+;; The end of a folder's path, `\*.*`, for <PutPatternIntoPath>.
+FolderPattern3 = $FEF6DE
+
+;; The end of a folder's path, `\*.*`, for the source of <WorkOnFolder>.
+SourcePattern = $FEF6E3
+
+;; `%W`, a word for <FormatText>: the folders that <WorkOnFolder> still has to do.
+FolderCountFormat = $FEF6E8
+
+;; The end of a folder's path, `\*.*`, for the target of <WorkOnFolder>.
+TargetPattern = $FEF6EB
+
+;; `%W`: the files that <WorkOnFolder> still has to do.
+FileCountFormat = $FEF6F0
+
+;; The end of a folder's path, `\*.*`, for <CanCopyTo>.
+TargetPattern2 = $FEF6F3
+
+;; The pattern `*.*`, for <CanCopyTo>.
+AllFilesPattern = $FEF6F8
+
+;; The pattern `*.*`, for <CanCopyTo>.
+AllFilesPattern2 = $FEF6FC
+
+;; `%W`: the files that <WorkOnFiles> has to do.
+FileCountFormat2 = $FEF700
+
+;; `%W`: the folders that <WorkOnFiles> has to do.
+FolderCountFormat2 = $FEF703
+
+;; The end of a folder's path, `\*.*`, for the target of <WorkOnFiles>.
+TargetPattern3 = $FEF706
+
+;; `%W`: the files that <WorkOnFiles> still has to do.
+FileCountFormat3 = $FEF70B
+
+;; `%W`, a word for <FormatText>.
+NumberFormat = $FEF70E
+
+;; The end of a time from noon on: `pm`.
+AfternoonText = $FEF711
+
+;; The end of a time before noon: `am`.
+MorningText = $FEF714
+
+;; `%L`, a long for <FormatText>.
+SizeFormat = $FEF717
+
+;; `%L`.
+LongFormat = $FEF71A
+
+;; The end of a folder's path, `\*.*`, for <ShowFolderInfo>.
+CountPattern = $FEF71D
+
+;; The rest of a path behind the drive's letter for all in its root: `:\*.*`.
+DiskPattern = $FEF722
+
+;; The pattern `*.*` for the documents of a program, for <InstallProgram>.
+AnyDocument = $FEF728
+
+;; The same as <DiskPattern>, for a drive that icons are dropped on.
+DropPattern = $FEF72C
+
+;; The end of a folder's path, `\*.*`, for <CopyIntoPath>.
+CopyPattern = $FEF732
+
+;; The pattern `*.*`, for <CopyIntoPath>.
+AllFilesPattern3 = $FEF737
+
+;; An empty text.
+NoFolders4 = $FEF73B
+
+;; The pattern `*`.
+EveryName = $FEF73C
+
+;; The pattern `*`.
+EveryKind = $FEF73E
+
+;; The root of <DesktopData::ITEMS>.
+RootObject = $FEF740
+
+;; What the objects 1 to 5 of <DesktopData::ITEMS>, for the desktop and the windows, start as.
+WindowObject = $FEF758
+
+;; Where <OpenSelected> goes for each `ItemKind`.
+OpenRoutines = $FEF770
+
+;; The name of the cartridge's window.
+CartridgeName = $FEF784
+
+;; An empty text.
+NoParameters = $FEF78E
+
+;; An empty text.
+NoFolders = $FEF790
+
+;; An empty text.
+NoFolders2 = $FEF791
+
+;; The pattern `*`.
+AnyName = $FEF792
+
+;; The pattern `*`.
+AnyKind = $FEF794
+
+;; An empty text.
+NoFolders5 = $FEF796
+
+;; An empty text.
+NoFolders3 = $FEF797
+
+;; The pattern `*`.
+AnyName2 = $FEF798
+
+;; The pattern `*`.
+AnyKind2 = $FEF79A
+
+;; A `\`.
+FolderSeparator = $FEF79C
+
+;; What <FormatDisk> puts behind the drive's letter on the command line: `: /V`.
+FormatOption = $FEF79E
+
+;; `MenuItem` numbers and a 0: what a drive from C on has no use for.
+OffForHardDisk = $FEF7A4
+
+;; The lines between <MenuItem::OPEN> and <MenuItem::PREFERENCES>, which <UpdateMenu> makes ones that can't be chosen
+;; again.
+MenuLines = $FEF7A8
+
+;; What a program has no use for.
+OffForProgram = $FEF7AE
+
+;; What a file has no use for.
+OffForFile = $FEF7B2
+
+;; What a folder has no use for.
+OffForFolder = $FEF7B6
+
+;; What the drives A and B have no use for.
+OffForFloppy = $FEF7BC
+
+;; What the trash can has no use for.
+OffForTrash = $FEF7C0
+
+;; What needs a selected icon.
+OffForNothing = $FEF7C8
+
+;; What needs a window.
+WindowItems = $FEF7CE
+
+;; What needs a window, and the menu `View`.
+WindowAndViewItems = $FEF7D2
+
+;; What needs a single icon.
+OffForMany = $FEF7DC
+
+;; What the cartridge has no use for.
+OffForCartridge = $FEF7E2
+
+;; Where <UpdateMenu> goes for each `ItemKind`.
+MenuKindRoutines = $FEF7E8
+
+;; Where <ChooseFromFile> goes, from <MenuItem::OPEN> on.
+FileMenuRoutines = $FEF7FC
+
+;; Where <ChooseFromView> goes, from <MenuItem::ICONS> on.
+ViewMenuRoutines = $FEF820
+
+;; Where <ChooseFromOptions> goes, from <MenuItem::INSTALL_DRIVE> on.
+OptionsMenuRoutines = $FEF83C
+
+;; Where <HandleMessage> goes first, from <GemMessageKind::REDRAW> on.
+WindowMessageRoutines = $FEF854
+
+;; Where <HandleMessage> goes, from <GemMessageKind::MENU_CHOSEN> on.
+MessageRoutines = $FEF878
+
+;; Where <StepWindow> goes for each `ScrollStep`.
+StepRoutines = $FEF8C4
+
+;; An empty command line.
+NoArguments = $FEF8E4
+
+;; For a device's errors from -1 down to -18, the places of their alerts in <ErrorTexts>: bytes.
+ErrorAlerts = $FEF8E6
+
+;; Where <StartEvent> goes for each `EventKind`.
+EventRoutines = $FEF8F8
+
+;; The path of a drive's root, for the first search for accessories: on drive C, or on the current drive if there is no
+;; drive C.
+DriveCFolder = $FEF914
+
+;; The pattern of the accessories' files, `\*.ACC`, for the first search.
+AccessoryPattern = $FEF916
+
+;; The path of a drive's root, for the search that loads the accessories: on drive C if it has some, else on the drive
+;; from before.
+AccessoryFolder = $FEF91D
+
+;; The pattern of the accessories' files, for the search that loads them.
+AccessoryPatternAgain = $FEF91F
+
+;; The `ScrollStep` for the objects of a window's bars, from <WindowObject::UP_ARROW> on: words.
+BarSteps = $FEF926
+
+;; Where <HandleWindowClick> goes for the objects of a window's borders, from <WindowObject::CLOSE_BOX> on.
+BorderRoutines = $FEF938
+
+;; The name of the screen manager's process, `SCRENMGR`, and an ending.
+ScreenManagerName = $FEF97C
+
+;; The parts of <RunGemCall> for the AES's functions from 10 on.
+GemRoutines = $FEF98A
+
+;; The time for a double click in milliseconds, for the speeds 0 to 4: words.
+ClickTimes = $FEFB5A
+
+;; The first three words of an object that belongs to no other.
+NoLinks = $FEFB64
+
+;; The numbers of the texts that <ShowErrorAlert> shows for the errors of devices.
+ErrorTexts = $FEFB6A
+
+;; For each, whether the text takes the drive's letter, and the default button: two bytes.
+ErrorButtons = $FEFB78
+
+;; The keys that <HandleDialogKey> has a routine for.
+DialogKeys = $FEFB86
+
+;; The parts of <HandleDialogKey> for them.
+DialogKeyRoutines = $FEFBA2
+
+;; The parts of <ShowGemdosError> for the errors from 2 to 18.
+DosErrorRoutines = $FEFBBE
+
+;; The objects that <ShowSelectorFolder> draws, and a 0.
+SelectorParts = $FEFC02
+
+;; The parts of <RunFileSelector> for the objects from <FileSelector::CLOSE> on.
+SelectorRoutines = $FEFC06
+
+;; The path of all files of drive A, which `FindPattern` of TOS 1.00 and 1.02 takes for a path without a folder. The
+;; later versions don't use it.
+DefaultPath = $FEFC52
+
+;; A space, for <ShowSelectorFolder>.
+EmptyLine = $FEFC59
+
+;; The pattern `*.*` between spaces, for the title of the list.
+ListTitle = $FEFC5B
+
+;; The pattern `*.*`.
+AllNamesPattern = $FEFC61
+
+;; The letters that <IsAllowed> knows.
+FieldLetters = $FEFC66
+
+;; The parts of <IsAllowed> for them.
+FieldRoutines = $FEFC96
+
+;; The keys that <EditField> has a routine for.
+FieldKeys = $FEFCC6
+
+;; The parts of <EditField> for them.
+FieldKeyRoutines = $FEFCDE
+
+;; The parts of <DrawObject> for the boxes of the objects' kinds, from <ObjectKind::BOX> on.
+ShapeRoutines = $FEFCF6
+
+;; The parts of <DrawObject> for what is in the kinds' boxes, from <ObjectKind::TEXT> on.
+ContentRoutines = $FEFD22
+
+;; The parts of <GetResourceAddress> for the kinds of resources.
+ResourceRoutines = $FEFD4E
+
+;; What `RunBuiltInProgram` shows before the name of a file that it prints.
+PrintingText = $FEFD92
+
+;; The kinds of the objects in <BorderObjects>: words.
+BorderKinds = $FEFD9E
+
+;; Their details: longs.
+BorderDetails = $FEFDC4
+
+;; The start of <TitleText> and <InfoText>.
+BorderText = $FEFE10
+
+;; The parts of <FindWindowPlace>.
+PlaceRoutines = $FEFE2C
+
+;; The parts of <GetWindowField> for the fields from <WindowField::WORK_AREA> on.
+GetFieldRoutines = $FEFE40
+
+;; The parts of <SetWindowField> for the fields from <WindowField::NAME> on.
+SetFieldRoutines = $FEFE78
+
+;; The parts of <TakeObjectDetails> for the kinds of objects from <ObjectKind::BOX> on.
+ObjectBorderRoutines = $FEFEB4
+
+;; `*.ACC`.
+AccessoryPattern2 = $FEFEE8
+
+;; An empty text.
+NoProgram2 = $FEFEEE
+
+;; An empty text.
+NoCommandLine2 = $FEFEEF
+
+;; An empty text.
+NoProgram3 = $FEFEF0
+
+;; An empty text.
+NoProgram4 = $FEFEF1
+
+;; The VT52 code that has a line that is too long go on in the next.
+WrapLines = $FEFEF2
+
+;; What <AskForMore> shows below a screen of a file.
+MoreText = $FEFEF5
+
+;; What <ShowLine> shows behind a file.
+EndOfFileText = $FEFEFE
+
+;; The alert for a disk that could not be formatted or copied.
+CopyErrorAlert = $FEFF10
+
+;; The alert for two disks of different kinds.
+OtherKindAlert = $FEFF66
+
+;; The alert after a disk has been formatted, with its free bytes.
+FormattedAlert = $FEFFB0
+
+;; The AES's block, which `os_magic` leads to: where its memory ends and where it starts.
+GemBlock = $FEFFF4
+
+;; The 68901's register <MfpRegister::ENABLE_A>.
+MfpEnableA = $FFFFFA07
+
+;; The 68901's register <MfpRegister::ENABLE_B>.
+MfpEnableB = $FFFFFA09
+
+;; The 68901's register <MfpRegister::IN_SERVICE_A>.
+MfpInServiceA = $FFFFFA0F
+
+;; The 68901's register <MfpRegister::MASK_A>.
+MfpMaskA = $FFFFFA13
+
+;; The MFP's timer B: how it counts.
+TimerBControl = $FFFFFA1B
+
+;; The MFP's timer B: its count.
+TimerBData = $FFFFFA21
+
+;; The clock chip, an RP5C15, whose registers are at the odd addresses from here on (`ClockRegister`).
+ClockChip = $FFFFFC20
+

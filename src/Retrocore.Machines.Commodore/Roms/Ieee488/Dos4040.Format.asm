@@ -573,8 +573,8 @@ TrackLengthHigh:
 
 ;; The low byte of a count of bytes, from <CountToSync>: the byte after the routine, where the copy puts the DOS's
 ;; <LowRomChecksum>, which the routine overwrites.
-TrackLengthLow:
-    .assert TrackLengthLow - $0500 = LowRomChecksum - FormatCode, "The count's low byte is the copy of LowRomChecksum."
+TrackLengthLow = $0500 + LowRomChecksum - FormatCode
+    .assert * = TrackLengthLow, "The count's low byte is the copy of LowRomChecksum."
 
     .logicalorg
 

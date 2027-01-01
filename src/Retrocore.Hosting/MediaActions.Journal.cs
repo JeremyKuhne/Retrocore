@@ -8,6 +8,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80Model100;
+using Retrocore.Machines.Sol;
 using Retrocore.Media;
 using Retrocore.Media.Acorn;
 using Retrocore.Media.Altair;
@@ -335,6 +336,7 @@ internal static partial class MediaActions
             (nameof(CommodoreTape), CommodoreTape.SnapshotKind) => CommodoreTape.FromSnapshot(image),
             (nameof(AltairDisk), AltairDisk.SnapshotKind) => AltairDisk.Load(image),
             (nameof(NorthStarDisk), NorthStarDisk.SnapshotKind) => NorthStarDisk.LoadAny(image),
+            (nameof(HeliosDisk), HeliosDisk.SnapshotKind) => HeliosDisk.Load(image),
             (nameof(DiabloPack), DiabloPack.SnapshotKind) => DiabloPack.FromSnapshot(image, writeProtected),
             (nameof(TridentPack), TridentPack.SnapshotKind) => TridentPack.FromSnapshot(image, writeProtected),
             (nameof(AtariDisk), AtariDisk.SnapshotKind) => AtariDisk.Load(image),
@@ -395,6 +397,11 @@ internal static partial class MediaActions
         },
         AltairDiskCodec => new() { ["kind"] = "altairDisk" },
         NorthStarDiskCodec => new() { ["kind"] = "northStarDisk" },
+        HeliosDiskCodec helios => new()
+        {
+            ["kind"] = "heliosDisk",
+            ["reconstructedFromFlux"] = helios.IsReconstructedFromFlux,
+        },
         DiabloPackCodec => new() { ["kind"] = "diabloPack" },
         TridentPackCodec => new() { ["kind"] = "tridentPack" },
         AtariDiskCodec atari => new() { ["kind"] = "atariDisk", ["format"] = atari.Format },
@@ -445,6 +452,7 @@ internal static partial class MediaActions
             "commodoreTape" => new CommodoreTapeCodec(format, (byte)(codec.Int("machine") ?? TapFormat.PetMachine), (byte)(codec.Int("video") ?? TapFormat.Pal)),
             "altairDisk" => new AltairDiskCodec(),
             "northStarDisk" => new NorthStarDiskCodec(),
+            "heliosDisk" => new HeliosDiskCodec(codec.Bool("reconstructedFromFlux") == true),
             "diabloPack" => new DiabloPackCodec(),
             "tridentPack" => new TridentPackCodec(),
             "atariDisk" => AtariDiskCodec.For(format),

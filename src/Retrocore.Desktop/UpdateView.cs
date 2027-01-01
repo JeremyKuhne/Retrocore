@@ -123,7 +123,7 @@ internal sealed class UpdateView : StackPanel
                 break;
             case UpdateState.Available when _isPanel:
                 Add(
-                    $"Retrocore {version} is available. You have {AppUpdates.Version}.",
+                    $"Retrocore {version} is available. You have {AppUpdates.Version.Number}.",
                     Link("What's New", AppUpdates.NewsPage),
                     UpdateButton(),
                     Button("Later", primary: false, () =>

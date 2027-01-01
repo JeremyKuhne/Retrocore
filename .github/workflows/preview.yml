@@ -1,11 +1,12 @@
-# Preview builds of the retrocore .NET tool and the VS Code extension, from main or by hand, kept as this workflow's
-# artifacts and published to no feed, release or marketplace. The tool is versioned <VERSION>-preview.<run>, and the
-# extension packages a host of that same version (the extension's own version stays package.json's), so a repository
-# that pins the preview's tool and the preview's extension agree. To use them, download the run's artifacts:
-# `dotnet tool restore --add-source <the folder holding retrocore.*.nupkg>` in a repository that pins that version,
-# and `code --install-extension retrocore-*.vsix --force` (--force, as every preview has the same extension version).
-# No run cancels another, so every run that passes its checks keeps its preview; both jobs build the host from the run's
-# commit.
+# Builds of the retrocore .NET tool and the VS Code extension, kept as the run's artifacts. This sends them to no feed,
+# release or marketplace. From main or by hand they are previews. desktop.yml calls this too, for the packages of a
+# release, which it puts in the release and stores.yml sends on. The tool is versioned <VERSION>-preview.<run>, or as
+# the caller says, and the extension packages a host of that same version (the extension's own version stays
+# package.json's), so a repository that pins the preview's tool and the preview's extension agree. To use them, download
+# the run's artifacts: `dotnet tool restore --add-source <the folder holding retrocore.*.nupkg>` in a repository that
+# pins that version, and `code --install-extension retrocore-*.vsix --force` (--force, as every preview has the same
+# extension version). No run stops one that has started, but a newer one takes the place of one still waiting. Both jobs
+# build the host from the run's commit.
 
 name: Preview
 
@@ -13,19 +14,26 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The version of both packages' host
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: preview-${{ github.ref }}
+  # A caller's run is not in the previews' group, where a newer preview would take its place in the queue.
+  group: preview-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
-  VERSION_SUFFIX: preview.${{ github.run_number }}
+  CALLERS_VERSION: ${{ inputs.version }}
 
 jobs:
   tool:
@@ -35,6 +43,9 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
 
+      - name: Read the version
+        run: echo "VERSION=${CALLERS_VERSION:-$(cat VERSION)-preview.$GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
@@ -43,21 +54,22 @@ jobs:
       # The package, then a check that it installs from its folder alone, says its version, and makes a project.
       - name: Pack the tool
         run: |
-          dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:VersionSuffix="$VERSION_SUFFIX" -o "$RUNNER_TEMP/tool-package"
-          version="$(cat VERSION)-$VERSION_SUFFIX"
+          version="$VERSION"
+          dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:Version="$version" -o "$RUNNER_TEMP/tool-package"
           test -f "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg"
           unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
           unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Sdk/1/templates/6502/template.json
           printf '<configuration>\n  <packageSources>\n    <clear />\n    <add key="retrocore" value="%s" />\n  </packageSources>\n</configuration>\n' "$RUNNER_TEMP/tool-package" > "$RUNNER_TEMP/nuget.config"
           dotnet tool install retrocore --version "$version" --tool-path "$RUNNER_TEMP/tool" --configfile "$RUNNER_TEMP/nuget.config"
-          test "$("$RUNNER_TEMP/tool/retrocore" --version)" = "$version"
+          # With the commit, 0.1.0 (90dfa60).
+          test "$("$RUNNER_TEMP/tool/retrocore" --version)" = "$version (${GITHUB_SHA::7})"
           "$RUNNER_TEMP/tool/retrocore" new 6502 starter --output "$RUNNER_TEMP/starter"
           grep -qF "\"version\": \"$version\"" "$RUNNER_TEMP/starter/.config/dotnet-tools.json"
 
       - name: Keep the tool's package
         uses: actions/upload-artifact@v7
         with:
-          name: retrocore-tool-${{ env.VERSION_SUFFIX }}
+          name: retrocore-tool-${{ env.VERSION }}
           path: ${{ runner.temp }}/tool-package/retrocore.*.nupkg
           if-no-files-found: error
           overwrite: true
@@ -68,6 +80,9 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v7
+
+      - name: Read the version
+        run: echo "VERSION=${CALLERS_VERSION:-$(cat VERSION)-preview.$GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
@@ -85,22 +100,22 @@ jobs:
       # preview tool's version, framework-dependent (it needs the .NET 11 runtime).
       - name: Package the extension
         run: |
-          dotnet publish src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:VersionSuffix="$VERSION_SUFFIX" -o extension/server -warnaserror
+          dotnet publish src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:Version="$VERSION" -o extension/server -warnaserror
           cp LICENSE extension/LICENSE
           cd extension
           npm ci
           npm run compile
           # vsce writes into a folder that is there; it makes none.
           mkdir -p "$RUNNER_TEMP/vsix"
-          npx vsce package --out "$RUNNER_TEMP/vsix/retrocore-preview.${{ github.run_number }}.vsix"
-          test "$(dotnet server/Retrocore.Debug.dll --version)" = "$(cat ../VERSION)-$VERSION_SUFFIX"
+          npx vsce package --out "$RUNNER_TEMP/vsix/retrocore-$VERSION.vsix"
+          test "$(dotnet server/Retrocore.Debug.dll --version)" = "$VERSION (${GITHUB_SHA::7})"
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Retrocore.Debug.dll
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Sdk/1/templates/6502/template.json
 
       - name: Keep the extension's package
         uses: actions/upload-artifact@v7
         with:
-          name: retrocore-extension-preview.${{ github.run_number }}
+          name: retrocore-extension-${{ env.VERSION }}
           path: ${{ runner.temp }}/vsix/*.vsix
           if-no-files-found: error
           overwrite: true

@@ -21,13 +21,18 @@ internal static partial class SymbolsCommand
     internal static (string Name, Action<string> Write)[] Families { get; } =
     [
         ("apple2", WriteApple2),
+        ("commodore", WriteCommodore),
         ("lisa", WriteLisa),
         ("macintosh", WriteMacintosh),
         ("pc", WritePc),
         ("tandy1000", WriteTandy1000),
         ("ti99", WriteTi99),
         ("apple1", WriteApple1),
+        ("apple3", WriteApple3),
         ("osi", WriteOsi),
+        ("bbc", WriteBbc),
+        ("atari", WriteAtari),
+        ("coco", WriteCoco),
         ("spectrum", WriteSpectrum),
         ("zx81", WriteZx81),
         ("jupiterace", WriteJupiterAce),
@@ -36,7 +41,12 @@ internal static partial class SymbolsCommand
         ("kaypro", WriteKaypro),
         ("s100", WriteS100Cards),
         ("sol", WriteSol),
-        ("imsai", WriteImsai)
+        ("imsai", WriteImsai),
+        ("coleco", WriteColeco),
+        ("msx", WriteMsx),
+        ("altair", WriteAltair),
+        ("cpc", WriteCpc),
+        ("atarist", WriteAtariST)
     ];
 
     /// <summary>

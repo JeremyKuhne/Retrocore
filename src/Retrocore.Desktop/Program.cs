@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Media;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
@@ -232,6 +233,17 @@ internal static class Program
         SdkRomCache.Current = isSealed ? SdkRomCache.In(RetrocorePlaces.Current.LocalData) : SdkRomCache.BesideProgram();
         if (romReport is not null) { return RomReport.Run(romReport); }
 
+        // This is before the settings and the machine are read, so nothing is held, or grows old, while it waits. A run
+        // that ends by itself, such as a smoke run, doesn't wait, as it may be on a Mac that never has a display: with none
+        // awake, Avalonia ends it as it starts.
+        if (OperatingSystem.IsMacOS() && !trial && libraryTour is null && !startupReport)
+        {
+            MacApp.WaitForDisplay(
+                MacApp.HasDisplay,
+                () => Console.Error.WriteLine("No display is awake. Retrocore Desktop opens once one is."),
+                () => Thread.Sleep(250));
+        }
+
         // The libraries' tour has a machine file, as only that has a folder for copies of an archive's images; it and the
         // settings are in the tour's own folders.
         if (libraryTour is not null)
@@ -324,7 +336,10 @@ internal static class Program
             launcher ? started => launched = started : null,
             startup,
             basicTour,
-            updates)).UsePlatformDetect();
+            updates)
+        {
+            Name = "Retrocore Desktop"
+        }).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.
@@ -335,6 +350,14 @@ internal static class Program
                 RenderingMode = [Win32RenderingMode.AngleEgl],
                 CompositionMode = [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.WinUIComposition],
             });
+        }
+
+        // Avalonia's default on a Mac is Helvetica, whose letters sit high in their line, so text beside an icon or in a
+        // button looks off center. Helvetica Neue's are centered. So are the system font's, but Avalonia draws that one
+        // without the letter spacing its small sizes need, and it looks cramped.
+        if (AppKeys.IsMac)
+        {
+            builder = builder.With(new FontManagerOptions { DefaultFamilyName = "Helvetica Neue" });
         }
 
         int code = builder.StartWithClassicDesktopLifetime(args: []);

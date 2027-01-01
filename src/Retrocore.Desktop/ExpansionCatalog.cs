@@ -111,6 +111,7 @@ internal static partial class ExpansionCatalog
         ["addScsi"] = "slot7",
         ["addSuperSerial"] = "slot2",
         ["addSuperSerialImageWriter"] = "slot1",
+        ["addSuperSerialImageWriter2"] = "slot1",
         ["addGrappler"] = "slot1",
     };
 

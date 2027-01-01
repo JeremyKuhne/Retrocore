@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.M6809;
 using Retrocore.Isa;
 using Retrocore.Machines.Coco;
@@ -357,7 +358,8 @@ internal sealed partial class CocoDebugTarget
     ///   <c>Rs232Pak.asm</c>. A CoCo 3's ROM debugs against the CoCo 3's build of <c>ExtendedBasic.asm</c> and
     ///   <c>ColorBasic.asm</c> and against <c>Coco3.asm</c>. The CoCo 3 copies its ROM, and Disk BASIC's, into RAM
     ///   and runs it there, patched, so its modules apply wherever the memory map puts those bytes, and the patched
-    ///   places show the patches' source, in <c>Coco3.asm</c>. <see cref="AddDragonModules"/> has the Dragons'.
+    ///   places show the patches' source, in <c>Coco3.asm</c>. Where a source isn't there, the ROM's symbol file gives the
+    ///   names. <see cref="AddDragonModules"/> has the Dragons'.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -369,20 +371,22 @@ internal sealed partial class CocoDebugTarget
             return;
         }
 
+        CocoModel model = _machine.Model;
         bool coco3 = Coco3;
-        if (coco3 && (CloneSet is not null || CocoSdkModules.IsCoco3Rom(_machine.Bus.Coco3Rom)) && SdkFiles.Exists(Path.Join(sdk, "Coco3.asm")))
+        if (coco3)
         {
-            Coco3Assembly rom = CocoSdkModules.AssembleCoco3(sdk, _machine.Model);
-            debug.Add(new SourceMapModule(rom.Coco3, area: null));
-            debug.Add(new SourceMapModule(rom.ExtendedBasic, area: null));
-            debug.Add(new SourceMapModule(rom.ColorBasic, area: null));
+            byte[] rom = [.. _machine.Bus.Coco3Rom];
+            bool isKnown = CloneSet is not null || CocoSdkModules.IsCoco3Rom(rom);
+            AssemblyResult? coco3Part = Part(CocoSdkModules.Coco3Source, CocoSdkModules.Coco3Origin, 2 * CocoSdkModules.RomSize);
+            AssemblyResult? extended = Part(CocoSdkModules.ExtendedBasicSource, CocoSdkModules.ExtendedBasicOrigin, CocoSdkModules.RomSize);
+            AssemblyResult? color = Part(CocoSdkModules.ColorBasicSource, CocoSdkModules.ColorBasicOrigin, CocoSdkModules.RomSize);
 
             // BASIC's hooks where the CoCo 3's build puts them, which its start-up copies into RAM at the same places.
-            _basicRom = ColorBasicRom(rom.ColorBasic.Symbols);
-            SetCassetteStarts(rom.ExtendedBasic.Symbols);
+            if (color is not null) { _basicRom = ColorBasicRom(color.Symbols); }
+            if (extended is not null) { SetCassetteStarts(extended.Symbols); }
 
             // A missing ON ERR or ON BRK line raises ?UL ERROR past ERROR's hook, the patch to ERROR20.
-            if (_basicRom is { } basic && rom.Coco3.Symbols.TryGetValue("ONTRAP_UL_RAISE", out long raise))
+            if (_basicRom is { } basic && coco3Part is not null && coco3Part.Symbols.TryGetValue(CocoSdkModules.UnhookedErrorName, out long raise))
             {
                 _unhookedError = (ushort)raise;
                 _basicRom = basic with
@@ -390,55 +394,138 @@ internal sealed partial class CocoDebugTarget
                     Stops = new Dictionary<ushort, string>(basic.Stops) { [_unhookedError] = BasicRom.UnhookedError }
                 };
             }
+
+            AssemblyResult? Part(string source, int origin, int size) => AddRom(
+                debug,
+                sdk,
+                source,
+                [model],
+                (path, maker) => CocoSdkModules.AssembleCoco3Part(path, origin, maker),
+                rom.AsSpan(origin - CocoSdkModules.ExtendedBasicOrigin, size),
+                origin,
+                area: null,
+                isKnown);
+        }
+        else
+        {
+            AssemblyResult? color = AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.ColorBasicSource,
+                ColorVersion is { } known ? [known] : (int[])[12, 13, 11, 10],
+                (path, version) => CocoSdkModules.AssembleColorBasic(path, version, model),
+                _machine.Bus.ColorBasicRom,
+                CocoSdkModules.ColorBasicOrigin,
+                CocoMemoryArea.ColorBasic,
+                ColorVersion is not null);
+
+            if (color is not null) { _basicRom = ColorBasicRom(color.Symbols); }
+            if (_machine.Bus.HasExtendedBasic)
+            {
+                AssemblyResult? extended = AddRom(
+                    debug,
+                    sdk,
+                    CocoSdkModules.ExtendedBasicSource,
+                    ExtendedVersion is { } knownExtended ? [knownExtended] : (int[])[11, 10],
+                    (path, version) => CocoSdkModules.AssembleExtendedBasic(path, version, model),
+                    _machine.Bus.ExtendedBasicRom,
+                    CocoSdkModules.ExtendedBasicOrigin,
+                    CocoMemoryArea.ExtendedBasic,
+                    ExtendedVersion is not null);
+
+                if (extended is not null) { SetCassetteStarts(extended.Symbols); }
+            }
         }
 
-        string source = Path.Join(sdk, "ColorBasic.asm");
-        if (!coco3 && ColorVersion is { } version && SdkFiles.Exists(source))
+        if (!_machine.Bus.HighRom.IsEmpty)
         {
-            Assembler.AssemblyResult colorBasic = CocoSdkModules.AssembleColorBasic(source, version, _machine.Model);
-            debug.Add(new SourceMapModule(colorBasic, CocoMemoryArea.ColorBasic));
-            _basicRom = ColorBasicRom(colorBasic.Symbols);
-        }
-
-        source = Path.Join(sdk, "ExtendedBasic.asm");
-        if (!coco3 && ExtendedVersion is { } extended && SdkFiles.Exists(source))
-        {
-            Assembler.AssemblyResult extendedBasic = CocoSdkModules.AssembleExtendedBasic(source, extended, _machine.Model);
-            debug.Add(new SourceMapModule(extendedBasic, CocoMemoryArea.ExtendedBasic));
-            SetCassetteStarts(extendedBasic.Symbols);
-        }
-
-        source = Path.Join(sdk, "SpanishBasic.asm");
-        if (_machine.Configuration.Board.HighRom && SdkFiles.Exists(source))
-        {
-            debug.Add(new SourceMapModule(CocoSdkModules.AssembleSpanishBasic(source), CocoMemoryArea.HighRom));
+            AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.SpanishBasicSource,
+                [0],
+                static (path, _) => CocoSdkModules.AssembleSpanishBasic(path),
+                _machine.Bus.HighRom,
+                CocoSdkModules.SpanishBasicOrigin,
+                CocoMemoryArea.HighRom,
+                isKnown: true);
         }
 
         // The disk controller's and the RS-232 Pak's ROMs, whichever CTS selects, then or later in a Multi-Pak: a
         // statement applies only while memory holds its bytes. A CoCo 3 runs a copy of Disk BASIC in RAM.
-        source = Path.Join(sdk, "DiskBasic.asm");
-        if (_machine.Bus.DiskController is { } controller && SdkFiles.Exists(source))
+        CocoMemoryArea? cartridge = coco3 ? null : CocoMemoryArea.Cartridge;
+        if (_machine.Bus.DiskController is { } controller)
         {
             int? disk = CocoSdkModules.DiskVersionOf(controller.Rom.Bytes);
-            CocoModel maker = disk is null ? _machine.Model : CocoModel.Coco2;
-            if (disk is not null || maker is CocoModel.Cp400 or CocoModel.Cd6809)
-            {
-                int built = disk ?? (maker == CocoModel.Cd6809 ? 10 : 11);
-                Assembler.AssemblyResult diskBasic = CocoSdkModules.AssembleDiskBasic(source, built, maker);
-                debug.Add(new SourceMapModule(diskBasic, coco3 ? null : CocoMemoryArea.Cartridge));
-            }
+            bool isMakers = disk is null && (model is CocoModel.Cp400 or CocoModel.Cd6809);
+            CocoModel maker = isMakers ? model : CocoModel.Coco2;
+            AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.DiskBasicSource,
+                disk is { } version ? [version] : maker switch
+                {
+                    CocoModel.Cd6809 => [10],
+                    CocoModel.Cp400 => [11],
+                    _ => (int[])[11, 10]
+                },
+                (path, version) => CocoSdkModules.AssembleDiskBasic(path, version, maker),
+                controller.Rom.Bytes,
+                CocoSdkModules.DiskBasicOrigin,
+                cartridge,
+                disk is not null || isMakers);
         }
 
-        // The pak's ROM maps to its source when it is the ROM the source builds.
-        source = Path.Join(sdk, "Rs232Pak.asm");
-        if (_machine.Bus.Rs232Pak?.Rom is { } pak && SdkFiles.Exists(source))
+        if (_machine.Bus.Rs232Pak?.Rom is { } pak)
         {
-            Assembler.AssemblyResult terminal = CocoSdkModules.AssembleRs232Pak(source);
-            if (terminal.Sections[0].Bytes.Span.SequenceEqual(pak.Bytes))
-            {
-                debug.Add(new SourceMapModule(terminal, coco3 ? null : CocoMemoryArea.Cartridge));
-            }
+            AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.Rs232PakSource,
+                [0],
+                static (path, _) => CocoSdkModules.AssembleRs232Pak(path),
+                pak.Bytes,
+                CocoSdkModules.Rs232PakOrigin,
+                cartridge,
+                isKnown: false);
         }
+    }
+
+    // Adds the lines and names of a ROM, and gets the assembly that tells where its routines are, if there is one. A ROM that
+    // is known to be a version, by its sign-on, can have changes: the SDK's source then maps the statements that agree.
+    private static AssemblyResult? AddRom<T>(
+        DebugInfo debug,
+        string sdk,
+        string source,
+        T[] versions,
+        Func<string, T, AssemblyResult> assemble,
+        ReadOnlySpan<byte> rom,
+        int origin,
+        CocoMemoryArea? area,
+        bool isKnown)
+    {
+        (AssemblyResult? lines, AssemblyResult? names) = SdkRomPart.FindWithNames(
+            debug,
+            CocoSdkModules.Symbols,
+            sdk,
+            source,
+            versions,
+            assemble,
+            area ?? CocoMemoryArea.ColorBasic,
+            rom,
+            origin,
+            M6809Isa.Name);
+
+        string path = Path.Join(sdk, source);
+        if (names is null && lines is not null && InputFirmware.Bytes(lines, origin, rom.Length).SequenceEqual(rom))
+        {
+            names = lines;
+        }
+
+        if (names is null && isKnown && SdkFiles.Exists(path)) { names = assemble(path, versions[0]); }
+        lines ??= names;
+        if (lines is not null) { debug.Add(new SourceMapModule(lines, area)); }
+        return names;
     }
 
     /// <inheritdoc/>

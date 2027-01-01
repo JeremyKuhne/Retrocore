@@ -10,7 +10,8 @@ namespace Retrocore.Hosting;
 
 // The 64's BASIC, for the BASIC thread and the program document. It is the VIC-20's BASIC 2 moved to $A000: NEWSTT
 // fetches each statement and GONE starts it, the text pointer before the statement. Every address comes from the SDK's
-// assembly of the 64's BASIC, C64/Basic.asm, when it builds the machine's ROM, or from BASIC's pointers.
+// assembly of the 64's BASIC, C64/Basic.asm, when it builds the machine's ROM, else from the ROM's symbol
+// file, or from BASIC's pointers.
 internal sealed partial class C64DebugTarget
 {
     private const byte RtiOpcode = 0x40;
@@ -194,8 +195,8 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  Assembles the SDK's source of the 64's BASIC for the machine's kernal revision and, when it builds the BASIC
     ///  the machine runs, takes BASIC's addresses from it: its page zero, and where it runs statements, stops and
-    ///  reports errors. A BASIC that an SDK folder built takes them from the folder's source. Another BASIC, or none in the
-    ///  SDK, gets no BASIC thread.
+    ///  reports errors. A BASIC that an SDK folder built takes them from the folder's source, and one with no source from
+    ///  the ROM's symbol file. A BASIC with none of these gets no BASIC thread.
     /// </summary>
     /// <param name="sdk">The 64's sources' directory.</param>
     internal void SetBasicSymbols(string sdk)
@@ -207,13 +208,14 @@ internal sealed partial class C64DebugTarget
 
         // A live BASIC's names come from the folder that builds it.
         AssemblyResult? basic = FolderSources().Select(source => source.Built).FirstOrDefault(BuildsTheRom);
-        if (basic is null)
+        if (basic is null && SdkFiles.Exists(Path.Join(sdk, "Basic.asm")))
         {
-            if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
             basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);
-            if (!BuildsTheRom(basic)) { return; }
+            if (!BuildsTheRom(basic)) { basic = null; }
         }
 
+        basic ??= Listing(sdk, "Basic");
+        if (basic is null) { return; }
         _basicAssembly = basic;
         SetBasicSymbols(basic.SymbolsWithHistoricalNames);
     }
@@ -236,7 +238,7 @@ internal sealed partial class C64DebugTarget
     private ushort Symbol(string name) => _basicSymbols?.TryGetValue(name, out long value) == true
         ? (ushort)value
         : throw new InvalidOperationException(
-            $"BASIC's {name} is not known without the SDK's source of the 64's BASIC, C64/Basic.asm.");
+            $"BASIC's {name} is not known without the source of the 64's BASIC, C64/Basic.asm, or the ROM's symbol file.");
 
     // Whether an assembly of BASIC is the machine's ROM, byte for byte: BASIC's chip at $A000, and its part of the
     // kernal's chip from $E000, whatever the PLA maps now.

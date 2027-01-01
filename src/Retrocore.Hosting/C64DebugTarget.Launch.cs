@@ -49,7 +49,7 @@ internal sealed partial class C64DebugTarget
     ///  </para>
     ///  <para>
     ///   BASIC's thread takes its addresses from the SDK's source of the 64's BASIC, <c>C64/Basic.asm</c>, beside the
-    ///   host or in <c>sdkRoms</c>, when it builds the machine's BASIC.
+    ///   host or in <c>sdkRoms</c>, when it builds the machine's BASIC, and otherwise from the ROM's symbol file.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -137,8 +137,8 @@ internal sealed partial class C64DebugTarget
         if (controller == CommodoreController.KoalaPad) { target.ConnectPad(); }
         else if (controller != CommodoreController.Joystick) { target.ConnectMouse(controller); }
 
-        // BASIC's addresses, from the source of the 64's BASIC, the SDK's or an SDK folder's, that builds this machine's ROM; another BASIC
-        // gets no thread.
+        // BASIC's addresses, from the source of the 64's BASIC, the SDK's or an SDK folder's, when it builds this
+        // machine's ROM, or from the ROM's symbol file; a BASIC with none of these gets no thread.
         target.SetBasicSymbols(sdk);
 
         target.SdkDosDirectory = DosDirectory(sdk);

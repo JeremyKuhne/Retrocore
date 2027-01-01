@@ -13,6 +13,7 @@ namespace Retrocore.Desktop;
 internal static partial class MacApp
 {
     private const string ObjectiveC = "/usr/lib/libobjc.A.dylib";
+    private const string CoreVideo = "/System/Library/Frameworks/CoreVideo.framework/CoreVideo";
 
     /// <summary>
     ///  Gets whether a program is in an app's bundle.
@@ -34,6 +35,39 @@ internal static partial class MacApp
         nint defaults = Send(Class("NSDictionary"), Selector("dictionaryWithObject:forKey:"), no, name);
         Send(Send(Class("NSUserDefaults"), Selector("standardUserDefaults")), Selector("registerDefaults:"), defaults);
     }
+
+    /// <summary>
+    ///  Gets whether a display is awake. Avalonia paces its frames by a display link, and ends the app as it starts when
+    ///  macOS has none to give, as while every display is asleep.
+    /// </summary>
+    /// <returns>Whether macOS gives a display link.</returns>
+    [SupportedOSPlatform("macos")]
+    internal static bool HasDisplay()
+    {
+        if (CreateDisplayLink(out nint link) != 0) { return false; }
+        ReleaseDisplayLink(link);
+        return true;
+    }
+
+    /// <summary>
+    ///  Waits until a display is awake.
+    /// </summary>
+    /// <param name="hasDisplay">Whether one is.</param>
+    /// <param name="sleeping">What to do once, when none is at first.</param>
+    /// <param name="pause">Waits before asking again.</param>
+    internal static void WaitForDisplay(Func<bool> hasDisplay, Action sleeping, Action pause)
+    {
+        if (hasDisplay()) { return; }
+        sleeping();
+        do { pause(); }
+        while (!hasDisplay());
+    }
+
+    [LibraryImport(CoreVideo, EntryPoint = "CVDisplayLinkCreateWithActiveCGDisplays")]
+    private static partial int CreateDisplayLink(out nint link);
+
+    [LibraryImport(CoreVideo, EntryPoint = "CVDisplayLinkRelease")]
+    private static partial void ReleaseDisplayLink(nint link);
 
     [LibraryImport(ObjectiveC, EntryPoint = "objc_getClass", StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint Class(string name);

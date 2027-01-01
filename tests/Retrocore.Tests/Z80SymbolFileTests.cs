@@ -23,7 +23,8 @@ public sealed class Z80SymbolFileTests
     private static readonly (string Name, string Folder)[] s_families =
     [
         ("spectrum", "Spectrum"), ("zx81", "Zx81"), ("jupiterace", "JupiterAce"), ("trs80", "Trs80"),
-        ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai")
+        ("model100", "Trs80Model100"), ("kaypro", "Kaypro"), ("s100", "S100"), ("sol", "Sol"), ("imsai", "Imsai"),
+        ("coleco", "Coleco"), ("msx", "Msx"), ("altair", "Altair"), ("cpc", "Cpc")
     ];
 
     // ROM folders with the families' symbol files and no source.
@@ -70,6 +71,10 @@ public sealed class Z80SymbolFileTests
     [DataRow("s100", "S100")]
     [DataRow("sol", "Sol")]
     [DataRow("imsai", "Imsai")]
+    [DataRow("coleco", "Coleco")]
+    [DataRow("msx", "Msx")]
+    [DataRow("altair", "Altair")]
+    [DataRow("cpc", "Cpc")]
     public void SymbolFilesFollowTheSources(string family, string folder)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, folder, SymbolsFolder);
@@ -129,14 +134,34 @@ public sealed class Z80SymbolFileTests
     [DataRow("sol", """{"diskController": "northStar"}""", "Solos.SolosRom", "NorthStarBoot.NorthStarMdsA")]
     [DataRow("sol", """{"diskController": "northStarDoubleDensity"}""", "Solos.SolosRom", "NorthStarDoubleDensityBoot.NorthStarMdsAD")]
     [DataRow("altair", """{"diskController": "northStar"}""", "NorthStarBoot.NorthStarMdsA")]
+    [DataRow("altair", """{"proms": ["dbl", "mbl", "hdbl"]}""", "Dbl.AltairProm", "Dbl.AltairProm", "Mbl.AltairProm", "Hdbl.AltairProm")]
+    [DataRow("altair", """{"diskController": "minidisk"}""", "Mdbl.AltairProm", "Mdbl.AltairProm")]
+    [DataRow("altair", """{"startProm": "dbl33", "diskController": true}""", "Dbl33.AltairProm", "Dbl33.AltairProm")]
+    [DataRow("cpc", """{"model": "464"}""", "Firmware.Cpc464", "Firmware.Cpc464", "Basic.Cpc464")]
+    [DataRow("cpc", """{"model": "464", "diskInterface": true}""", "Firmware.Cpc464", "Firmware.Cpc464", "Basic.Cpc464", "Amsdos.Cpc464")]
+    [DataRow("cpc", """{"model": "664"}""", "Firmware.Cpc664", "Firmware.Cpc664", "Basic.Cpc664", "Amsdos.Cpc464")]
+    [DataRow("cpc", "{}", "Firmware.Cpc6128", "Firmware.Cpc6128", "Basic.Cpc6128", "Amsdos.Cpc464")]
     [DataRow("imsai", """{"vio": true, "diskController": true}""", "Viorom.ImsaiVio", "Fifware.ImsaiFif")]
+    [DataRow("coleco", "{}", "Os7.ColecoRom")]
+    [DataRow("coleco", """{"video": "pal"}""", "Os7.ColecoRom")]
+    [DataRow("adam", "{}", "Os7.ColecoRom", "Eos.AdamRom", "SmartWriter.AdamRom", "Master.AdamRom", "Keyboard.AdamRom", "DataPack.AdamRom", "Printer.AdamRom", "Disk.AdamRom", "Disk.AdamRom")]
+    [DataRow("msx", "{}", "Msx.MsxSvi728")]
+    [DataRow("msx", """{"model": "cx5m"}""", "Msx.MsxCx5m", "FmUnit.MsxCx5m")]
+    [DataRow("msx", """{"model": "cx5m", "video": "ntsc"}""", "Msx.MsxSvi728", "FmUnit.MsxCx5m")]
+    [DataRow("msx", """{"model": "nms8250"}""", "Msx.MsxNms8250", "ExtensionRom.MsxNms8250", "DiskRom.MsxNms8250")]
+    [DataRow("msx", """{"model": "fsa1wx"}""", "Msx.MsxFsA1wx", "ExtensionRom.MsxFsA1wx", "KanjiDriver.MsxFsA1wx", "FmMusic.MsxFsA1wx", "DiskRom.MsxFsA1wx")]
+    [DataRow("msx", """{"model": "fsa1st"}""", "Msx.MsxFsA1st", "ExtensionRom.MsxFsA1st", "KanjiDriver.MsxFsA1st", "FmMusic.MsxFsA1st", "DiskRom.MsxFsA1st", "MsxDos2.MsxFsA1st")]
     public void AMachineWithoutSourcesHasNamesAndListings(string machine, string options, params string[] files)
     {
         using DebugTargetBase target = Launch(machine, options);
         DebugInfo debug = new();
         target.AddSdkModules(debug, s_withoutSources);
         SourceMapModule[] modules = [.. debug.Modules.OfType<SourceMapModule>()];
-        modules.Select(ListingOf).Should().Equal(files.Select(file => $"{file}.asm"));
+
+        // MSX-DOS2's three banks have a module each, as the Adam's two disk drives do.
+        modules.Select(ListingOf).Should().Equal(
+            files.SelectMany(file => Enumerable.Repeat($"{file}.asm", file == "MsxDos2.MsxFsA1st" ? 3 : 1)));
+
         debug.Notices.Should().BeEmpty();
 
         // BASIC's view finds its routines by the symbol file's names as by the source's. Programs on a machine's disks have
@@ -384,6 +409,10 @@ public sealed class Z80SymbolFileTests
     [DataRow("trs80-model4", "Model4Rom", "Model3RomC")]
     [DataRow("tandy102", "Tandy102Rom", "Model100Rom")]
     [DataRow("sol10", "SolosRom", "SolosRom")]
+    [DataRow("adam", "AdamRom", "ColecoRom")]
+    [DataRow("cx5m", "MsxCx5m", "MsxSvi728")]
+    [DataRow("altair", "AltairProm", "AltairProm")]
+    [DataRow("cpc664", "Cpc664", "Cpc6128")]
     public void AProjectsNamesAreItsMachines(string machine, string variant, string next)
     {
         RomSymbolSet.VariantFor(machine).Should().Be(variant);
@@ -408,6 +437,10 @@ public sealed class Z80SymbolFileTests
     [DataRow("S100")]
     [DataRow("Sol")]
     [DataRow("Imsai")]
+    [DataRow("Coleco")]
+    [DataRow("Msx")]
+    [DataRow("Altair")]
+    [DataRow("Cpc")]
     public void DocumentationIsCleanWithoutTheSources(string folder)
     {
         string without = Path.Join(s_withoutSources, folder);
@@ -432,6 +465,61 @@ public sealed class Z80SymbolFileTests
 
     private static string ListingOf(SourceMapModule module) => Path.GetFileName(module.Documentation.Files.Select(file => file.Path).FirstOrDefault(RomListing.Is) ?? "");
 
+    /// <summary>
+    ///  A folder with some of a machine's sources, such as one that someone edits, has those used, with its symbol files or
+    ///  not; an Altair's others are the SDK's.
+    /// </summary>
+    /// <param name="hasSymbols">Whether the folder has the symbol files too.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AFolderWithSomeSourcesHasThoseUsed(bool hasSymbols)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-partial-").FullName;
+        try
+        {
+            string basic = Path.Join(SdkModules.RomDirectory, "Cpc", "Basic");
+            string amsdos = Path.Join(folder, "Amsdos");
+            Copy(basic, Path.Join(folder, "Cpc", "Basic"));
+            Copy(Path.Join(SdkModules.RomDirectory, "Cpc", "Amsdos"), amsdos);
+            string mbl = Path.Join(folder, "Altair", AltairSdkModules.MblSource);
+            Directory.CreateDirectory(Path.GetDirectoryName(mbl) ?? "");
+            File.Copy(Path.Join(AltairSdkModules.RomDirectory, AltairSdkModules.MblSource), mbl);
+            if (hasSymbols)
+            {
+                Copy(Path.Join(s_withoutSources, "Cpc", SymbolsFolder), Path.Join(folder, "Cpc", SymbolsFolder));
+                Copy(Path.Join(s_withoutSources, "Altair", SymbolsFolder), Path.Join(folder, "Altair", SymbolsFolder));
+            }
+
+            Sources("cpc", "{}").Should().Contain(Path.Join(folder, "Cpc", "Basic", CpcSdkModules.Basic))
+                .And.Contain(Path.Join(amsdos, CpcSdkModules.Amsdos));
+
+            Sources("altair", """{"proms": ["dbl", "mbl"]}""").Should().Contain(mbl)
+                .And.Contain(Path.Join(AltairSdkModules.RomDirectory, AltairSdkModules.DblSource));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        string[] Sources(string machine, string options)
+        {
+            using DebugTargetBase target = Launch(machine, options);
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, folder);
+            return [.. debug.Modules.OfType<SourceMapModule>().SelectMany(module => module.Documentation.Files).Select(file => file.Path)];
+        }
+
+        static void Copy(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string file in Directory.EnumerateFiles(from))
+            {
+                File.Copy(file, Path.Join(to, Path.GetFileName(file)));
+            }
+        }
+    }
+
     private static DebugTargetBase Launch(string machine, string options)
     {
         JsonObject args = JsonNode.Parse(options)?.AsObject() ?? [];
@@ -447,7 +535,11 @@ public sealed class Z80SymbolFileTests
             "kaypro" => KayproDebugTarget.Launch(args),
             "sol" => SolDebugTarget.Launch(args),
             "altair" => AltairDebugTarget.Launch(args),
+            "cpc" => CpcDebugTarget.Launch(args),
             "imsai" => ImsaiDebugTarget.Launch(args),
+            "coleco" => ColecoDebugTarget.Launch(args),
+            "adam" => AdamDebugTarget.Launch(args),
+            "msx" => MsxDebugTarget.Launch(args),
             _ => JupiterAceDebugTarget.Launch(args)
         };
     }

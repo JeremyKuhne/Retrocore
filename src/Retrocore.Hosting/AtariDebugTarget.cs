@@ -364,59 +364,80 @@ internal sealed partial class AtariDebugTarget
     ///   built for its revision, and only while that slot is mapped. The XL's OS, with the floating point package and the
     ///   self-test in it, debugs against <c>OsXl.asm</c> wherever its ROM is mapped, and its built-in BASIC as the
     ///   cartridge does. DOS 2.0S debugs against <c>Dos2.asm</c> once a disk has booted it. Each drive's 6507 debugs
-    ///   against <c>Atari810.asm</c> or <c>Atari1050.asm</c>.
+    ///   against <c>Atari810.asm</c> or <c>Atari1050.asm</c>. Where a ROM's source isn't there, its symbol file gives the
+    ///   names. A ROM that Retrocore doesn't know debugs against a source of the user's own that builds it.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = AtariSdkModules.SdkDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sdk, "Os.asm"))) { return; }
-        ReadOnlySpan<byte> image = _machine.Bus.Roms.Image;
+        byte[] image = [.. _machine.Bus.Roms.Image];
         if (_machine.Model.IsXl)
         {
-            if (AtariSdkModules.XlOsVersionOf(image) is { } xl)
+            int? osVersion = AtariSdkModules.XlOsVersionOf(image)
+                ?? UsersVersion(
+                    "OsXl.asm",
+                    image,
+                    AtariSdkModules.XlOsOrigin,
+                    AtariSdkModules.Os800XL,
+                    AtariSdkModules.Os600XL,
+                    AtariSdkModules.Os800XE,
+                    AtariSdkModules.Os1200XL,
+                    AtariSdkModules.Os1200XLFirst);
+
+            if (osVersion is { } xl
+                && Find("OsXl.asm", image, AtariSdkModules.XlOsOrigin, xl, AtariMemoryArea.OperatingSystem).Shown is { } xlOs)
             {
                 debug.Add(new SourceMapModule(
-                    AtariSdkModules.AssembleXlOs(sdk, xl),
+                    xlOs,
                     area: null,
                     condition: (memory, address) => memory.ReadArea(address) is AtariMemoryArea.OperatingSystem
                         or AtariMemoryArea.FloatingPoint
                         or AtariMemoryArea.SelfTest));
             }
 
-            if (AtariSdkModules.BasicVersionOf(_machine.Bus.Roms.Basic) is { } builtIn)
-            {
-                Assembler.AssemblyResult result = AtariSdkModules.AssembleBasic(sdk, builtIn);
-                debug.Add(new SourceMapModule(result, AtariMemoryArea.BuiltInBasic));
+            // A cartridge covers the BASIC that is built in, and OPTION leaves it off.
+            AddBasic([.. _machine.Bus.Roms.Basic], AtariMemoryArea.BuiltInBasic, !BasicOff && _machine.Bus.Left is null);
+        }
+        else
+        {
+            byte[] os = image[0x0800..], floatingPoint = image[..0x0800];
+            int? osVersion = AtariSdkModules.OsVersionOf(os)
+                ?? UsersVersion(
+                    "Os.asm",
+                    os,
+                    AtariSdkModules.OsOrigin,
+                    AtariSdkModules.OsRevisionB,
+                    AtariSdkModules.OsRevisionA,
+                    AtariSdkModules.OsPal);
 
-                // A cartridge covers it, and OPTION leaves it off.
-                if (!BasicOff && _machine.Bus.Left is null) { SetBasic(result.Symbols); }
+            if (osVersion is { } version)
+            {
+                Add("Os.asm", os, AtariSdkModules.OsOrigin, version, AtariMemoryArea.OperatingSystem);
+            }
+
+            if (AtariSdkModules.IsFloatingPoint(floatingPoint)
+                || UsersVersion("FloatingPoint.asm", floatingPoint, AtariSdkModules.FloatingPointOrigin, 0) is not null)
+            {
+                Add("FloatingPoint.asm", floatingPoint, AtariSdkModules.FloatingPointOrigin, version: null, AtariMemoryArea.FloatingPoint);
             }
         }
-        else if (AtariSdkModules.OsVersionOf(image[0x0800..]) is { } os)
-        {
-            debug.Add(new SourceMapModule(AtariSdkModules.AssembleOs(sdk, os), AtariMemoryArea.OperatingSystem));
-        }
 
-        if (!_machine.Model.IsXl && AtariSdkModules.IsFloatingPoint(image[..0x0800]))
-        {
-            debug.Add(new SourceMapModule(AtariSdkModules.AssembleFloatingPoint(sdk), AtariMemoryArea.FloatingPoint));
-        }
-
-        if (_machine.Bus.Left is { } left && AtariSdkModules.BasicVersionOf(left.Rom) is { } basic)
-        {
-            Assembler.AssemblyResult result = AtariSdkModules.AssembleBasic(sdk, basic);
-            debug.Add(new SourceMapModule(result, AtariMemoryArea.LeftCartridge));
-            SetBasic(result.Symbols);
-        }
+        if (_machine.Bus.Left is { } left) { AddBasic([.. left.Rom], AtariMemoryArea.LeftCartridge, isRun: true); }
 
         // BASIC on top of a SpartaDOS X cartridge, while that shows it. Its programs aren't debugged: SpartaDOS X's own
         // code runs at the same addresses.
         if (_machine.Bus.Left is { Plugged: { } plugged } holder
-            && AtariSdkModules.BasicVersionOf(plugged.Rom) is { } onTop)
+            && BasicVersion([.. plugged.Rom]) is { } onTop
+            && Find(
+                "AtariBasic.asm",
+                [.. plugged.Rom],
+                AtariSdkModules.BasicOrigin,
+                onTop,
+                AtariMemoryArea.LeftCartridge).Shown is { } pluggedBasic)
         {
             debug.Add(new SourceMapModule(
-                AtariSdkModules.AssembleBasic(sdk, onTop),
+                pluggedBasic,
                 area: null,
                 condition: (memory, address) => holder.ShowsPlugged
                     && memory.ReadArea(address) is AtariMemoryArea.LeftCartridge));
@@ -444,6 +465,74 @@ internal sealed partial class AtariDebugTarget
         }
 
         AddDriveFirmware(debug, sdk);
+
+        int? BasicVersion(byte[] rom) => AtariSdkModules.BasicVersionOf(rom)
+            ?? UsersVersion(
+                "AtariBasic.asm",
+                rom,
+                AtariSdkModules.BasicOrigin,
+                AtariSdkModules.BasicRevisionC,
+                AtariSdkModules.BasicRevisionB,
+                AtariSdkModules.BasicRevisionA);
+
+        int? UsersVersion(string source, byte[] rom, int origin, params int[] versions) =>
+            AtariSdkModules.UsersVersion(sdk, source, rom, origin, versions);
+
+        void AddBasic(byte[] rom, AtariMemoryArea area, bool isRun)
+        {
+            if (BasicVersion(rom) is { } version
+                && Add("AtariBasic.asm", rom, AtariSdkModules.BasicOrigin, version, area) is { } basic
+                && isRun)
+            {
+                SetBasic(basic.Symbols);
+            }
+        }
+
+        // Adds the lines and names of a ROM, and gets the assembly that is exactly that ROM's, if there is one.
+        Assembler.AssemblyResult? Add(string source, byte[] rom, int origin, int? version, AtariMemoryArea area)
+        {
+            (Assembler.AssemblyResult? shown, Assembler.AssemblyResult? installed) = Find(source, rom, origin, version, area);
+            if (shown is not null) { debug.Add(new SourceMapModule(shown, area)); }
+            return installed;
+        }
+
+        (Assembler.AssemblyResult? Shown, Assembler.AssemblyResult? Installed) Find(
+            string source,
+            byte[] rom,
+            int origin,
+            int? version,
+            AtariMemoryArea area) => FindSource(debug, sdk, source, rom, origin, version, area);
+    }
+
+    // Gets the assembly to show for a ROM, and the one that is exactly that ROM's: the same, unless it is of a source of the
+    // user's own.
+    private static (Assembler.AssemblyResult? Shown, Assembler.AssemblyResult? Installed) FindSource(
+        DebugInfo debug,
+        string sdk,
+        string source,
+        ReadOnlySpan<byte> rom,
+        int origin,
+        int? version,
+        Enum area)
+    {
+        int size = rom.Length;
+        const string Processor = "Mos6502";
+        Assembler.AssemblyResult? shown = SdkRomPart.Find(
+            debug,
+            AtariSdkModules.Symbols,
+            sdk,
+            source,
+            Assemble,
+            area,
+            rom,
+            origin,
+            Processor);
+
+        return (shown, shown is null
+            ? null
+            : SdkFamily.Installed(shown, AtariSdkModules.Symbols, Path.Join(sdk, source), Assemble, rom, origin, Processor));
+
+        Assembler.AssemblyResult Assemble(string path) => AtariSdkModules.Assemble(path, origin, size, version);
     }
 
     /// <inheritdoc cref="IInputService.MaximumKey"/>

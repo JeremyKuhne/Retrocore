@@ -29,7 +29,7 @@ namespace Retrocore.Hosting;
 internal static partial class RomListing
 {
     // Changes with what the listing looks like, so an older version's file is not used.
-    private const string Version = "4";
+    private const string Version = "6";
 
     private const int CommentColumn = 40;
 
@@ -300,6 +300,12 @@ internal static partial class RomListing
 
         HashSet<string> equates = Equates(symbolsText);
 
+        // The locations with a name in capitals that are in a file the symbol file includes.
+        HashSet<string> includedNames =
+        [
+            .. IncludedLocations().Matches(symbolsText).SelectMany(match => match.Groups[1].Value.Split(", "))
+        ];
+
         // Names that aren't for a memory operand, such as those of a chip's registers, which a variable can share a value with.
         HashSet<string> numbers = [.. NumberName().Matches(symbolsText).Select(match => match.Groups[1].Value)];
 
@@ -312,11 +318,17 @@ internal static partial class RomListing
         List<string> heading = [];
         string written = "";
         HashSet<string> opened = [];
-        HashSet<string> locationNames = [];
+        HashSet<string> locationNames = [], valueNames = [];
+
+        // The values before an included file choose what it defines, so they come before it here too.
+        bool isBeforeInclude = Include().IsMatch(symbolsText);
+        List<string> choices = [];
         foreach (string line in symbolsText.Split('\n'))
         {
             string text = line.TrimEnd('\r');
             if (text.StartsWith(";;", StringComparison.Ordinal)) { comment.Add(text); continue; }
+            if (isBeforeInclude && Include().IsMatch(text)) { isBeforeInclude = false; }
+            if (isBeforeInclude && Value().IsMatch(text)) { choices.Add(text); continue; }
             if (text.StartsWith(".scope ", StringComparison.Ordinal)) { scopes.Add(text.Split(' ')[1]); }
             else if (text == ".endscope") { scopes.RemoveAt(scopes.Count - 1); }
             else if (Equate().Match(text) is { Success: true } equate)
@@ -348,8 +360,9 @@ internal static partial class RomListing
                     locations.Append(text).Append("\n\n");
                 }
             }
-            else if (Value().IsMatch(text))
+            else if (Value().Match(text) is { Success: true } number)
             {
+                valueNames.Add(string.Join("::", [.. scopes, number.Groups[1].Value]));
                 Enter(locations, ref written, string.Join("::", scopes), opened);
                 foreach (string part in comment) { locations.Append(part).Append('\n'); }
                 locations.Append(text).Append("\n\n");
@@ -368,9 +381,12 @@ internal static partial class RomListing
         Dictionary<int, string> others = [];
         foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
         {
-            if (symbol.Value < 0 || symbol.Value > set.AddressMask) { continue; }
+            // A 68000's hardware is often at its memory's end, and then written with all 32 bits.
+            const uint LastBank = 0xFF00_0000;
+            bool isAtEnd = is68000 && symbol.Value is >= LastBank and <= uint.MaxValue;
+            if (symbol.Value < 0 || (symbol.Value > set.AddressMask && !isAtEnd)) { continue; }
             if (movedLabels.ContainsKey(symbol.Name)) { continue; }
-            int value = (int)symbol.Value;
+            int value = unchecked((int)symbol.Value);
             bool isLocation = IsLocation(symbol);
             if (isWide)
             {
@@ -405,7 +421,8 @@ internal static partial class RomListing
             reached[runsAt] = reached.ContainsKey(runsAt) ? "" : copied[address];
         }
 
-        // The calls of a Macintosh's ROM are words that start with $A, which are no instructions of the CPU.
+        // The calls of a Macintosh's ROM are words that start with $A, and those in an early Atari ST's GEM with $F, which are
+        // no instructions of the CPU.
         Dictionary<int, string> traps = is68000 ? Traps(rom) : [];
 
         // A name that an 8086's IN or OUT uses is a port's, which no address in memory has.
@@ -439,11 +456,11 @@ internal static partial class RomListing
             }
 
             if (!data[at]
-                && !asBytes.Contains(first + at)
                 && Disassembler.TryDecode(rom.Slice(at, limit), (uint)RunsAt(first + at), set, State(at), out DisassembledInstruction instruction)
                 && instruction.Size <= limit)
             {
-                statements.Add((first + at, instruction.Size, instruction));
+                // One that doesn't assemble to its bytes is written as them, whole, so that the next starts where it does.
+                statements.Add((first + at, instruction.Size, asBytes.Contains(first + at) ? null : instruction));
                 at += instruction.Size;
             }
             else
@@ -495,6 +512,7 @@ internal static partial class RomListing
         source.Append("; same bytes. To change it, copy it to a project; this copy is written again when it is missing.\n;\n");
         foreach (string line in heading.Take(1)) { source.Append(line).Append('\n'); }
         source.Append(CultureInfo.InvariantCulture, $"\n.cpu {processor}\n\n");
+        foreach (string choice in choices) { source.Append(choice).Append('\n'); }
         foreach (Match include in Include().Matches(symbolsText))
         {
             string included = Path.GetFullPath(Path.Join(Path.GetDirectoryName(symbolsPath), include.Groups[1].Value)).Replace('\\', '/');
@@ -596,9 +614,13 @@ internal static partial class RomListing
         bool IsLocation(AssemblySymbol symbol)
         {
             string inner = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
+            if (valueNames.Contains(symbol.Name)) { return false; }
+            bool isOwn = string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase);
             return LocationName().IsMatch(inner)
-                || (locationNames.Contains(inner)
-                    && string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase));
+                || includedNames.Contains(symbol.Name)
+                || equates.Contains(symbol.Name)
+                || (isOwn && locationNames.Contains(inner))
+                || (is68000 && !isOwn && SystemVariableName().IsMatch(inner));
         }
 
         static bool IsJump(DisassembledInstruction instruction) =>
@@ -637,7 +659,14 @@ internal static partial class RomListing
             int space = text.IndexOf(' ');
             if (space < 0) { return text.ToLowerInvariant(); }
             string operand = text[(space + 1)..];
-            if (isPlain) { return $"{text[..space].ToLowerInvariant()} {operand}"; }
+
+            // A zero-page address that a 6502's instruction has in two bytes would be assembled in one.
+            bool isAbsolute = is6502
+                && instruction.Size == 3
+                && operand.StartsWith("$00", StringComparison.Ordinal)
+                && instruction.DirectTarget is null;
+
+            if (isPlain) { return $"{text[..space].ToLowerInvariant()} {(isAbsolute ? "a:" : "")}{operand}"; }
             if (is8086)
             {
                 return $"{text[..space].ToLowerInvariant()} {Local(SegmentedOperand(instruction, text[..space], operand), current)}";
@@ -659,7 +688,9 @@ internal static partial class RomListing
                     NameOf(Hex(match.Groups[1].ValueSpan), instruction) is { } name ? $"::{name}" : match.Value);
             }
 
-            return $"{text[..space].ToLowerInvariant()} {Local(operand, current)}";
+            operand = Local(operand, current);
+            if (isAbsolute) { operand = operand.StartsWith(':') ? $"a: {operand}" : $"a:{operand}"; }
+            return $"{text[..space].ToLowerInvariant()} {operand}";
         }
 
         // Another CPU's operand: the address it is for, and any whole address that has a name, as Z80's LD HL has. A small
@@ -700,9 +731,15 @@ internal static partial class RomListing
                 // 68000's, which says its size.
                 bool isWhole = match.Groups[1].Length >= 4;
                 bool isSized = is68000 && AbsoluteEnd().IsMatch(operand, match.Index + match.Length);
-                if (isWhole && !isSized && value < Smallest && instruction.DirectTarget != (uint)value)
+                if (isWhole && !isSized && value is >= 0 and < Smallest && instruction.DirectTarget != (uint)value)
                 {
                     return match.Value;
+                }
+
+                // The 68000 extends a short address's sign, so the upper half are the last of its memory.
+                if (isSized && value is >= 0x8000 and <= 0xFFFF && operand.AsSpan(match.Index + match.Length).StartsWith("].W"))
+                {
+                    value -= 0x1_0000;
                 }
 
                 bool isOffset = match.Index != 0 && (operand[match.Index - 1] is '#' or '+' or '-' || BaseRegister().IsMatch(operand, match.Index));
@@ -807,16 +844,22 @@ internal static partial class RomListing
             }
         }
 
-        // The words of the Macintosh's calls by their addresses, each as the sources write it: those that the code runs into.
+        // The words of the Macintosh's calls, and of those in the Atari ST's first versions of GEM, by their addresses, each as
+        // the sources write it: those that the code runs into.
         Dictionary<int, string> Traps(ReadOnlySpan<byte> words)
         {
-            const string Scope = "Traps::";
-            Dictionary<int, string> calls = [];
+            const string Scope = "Traps::", GemScope = "GemCall::";
+            const int GemWord = 0xF000;
+            Dictionary<int, string> calls = [], gemCalls = [];
             foreach (AssemblySymbol symbol in symbols.SymbolDefinitions)
             {
                 if (symbol.Name.StartsWith(Scope, StringComparison.Ordinal))
                 {
                     calls.TryAdd((int)symbol.Value, symbol.Name);
+                }
+                else if (symbol.Name.StartsWith(GemScope, StringComparison.Ordinal))
+                {
+                    gemCalls.TryAdd(GemWord | (int)symbol.Value, symbol.Name);
                 }
             }
 
@@ -829,6 +872,12 @@ internal static partial class RomListing
                 }
 
                 int word = (words[at] << 8) | words[at + 1];
+                if (gemCalls.TryGetValue(word, out string? gemCall))
+                {
+                    found.Add(first + at, $".dbyt ${GemWord:X4} | ::{gemCall}");
+                    continue;
+                }
+
                 foreach (int flags in (ReadOnlySpan<int>)[0, 0x200, 0x400, 0x600])
                 {
                     if ((word & flags) != flags || !calls.TryGetValue(word & ~flags, out string? name)) { continue; }
@@ -1007,7 +1056,7 @@ internal static partial class RomListing
     [GeneratedRegex(@"^([A-Za-z_]\w*) = \$([0-9A-F]+)$")]
     private static partial Regex Equate();
 
-    [GeneratedRegex(@"^[A-Za-z_]\w* = -?\d+$")]
+    [GeneratedRegex(@"^([A-Za-z_]\w*) = -?\d+$")]
     private static partial Regex Value();
 
     [GeneratedRegex(@"^; (data|gap|a16|i16): \$([0-9A-F]{4,8})-\$([0-9A-F]{4,8})", RegexOptions.Multiline)]
@@ -1021,6 +1070,9 @@ internal static partial class RomListing
 
     [GeneratedRegex(@"^; bank: \$([0-9A-F]{2})", RegexOptions.Multiline)]
     private static partial Regex Bank();
+
+    [GeneratedRegex(@"^; location: ([\w:, ]+)", RegexOptions.Multiline)]
+    private static partial Regex IncludedLocations();
 
     [GeneratedRegex(@"^; equate: ([\w:]+)", RegexOptions.Multiline)]
     private static partial Regex EquateName();
@@ -1064,4 +1116,8 @@ internal static partial class RomListing
 
     [GeneratedRegex("^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*$")]
     private static partial Regex LocationName();
+
+    // A name such as _hz_200, which Atari gave a system variable.
+    [GeneratedRegex(@"^_?[a-z]\w*$")]
+    private static partial Regex SystemVariableName();
 }

@@ -271,7 +271,7 @@ internal sealed partial class MediaWindow : Window
             KeyDownEvent,
             (_, e) =>
             {
-                if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } zoom) { return; }
+                if (_settings.ZoomFor(e.Key, e.AppModifiers) is not { } zoom) { return; }
                 ZoomAsked?.Invoke(this, zoom);
                 e.Handled = true;
             },
@@ -281,7 +281,7 @@ internal sealed partial class MediaWindow : Window
             PointerWheelChangedEvent,
             (_, e) =>
             {
-                if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+                if ((e.AppModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
                 ZoomAsked?.Invoke(this, _settings.NextZoom(larger: e.Delta.Y > 0));
                 e.Handled = true;
             },
@@ -3158,7 +3158,7 @@ internal sealed partial class MediaWindow : Window
     };
 
     // Whether a key pressed in the editor is the window's own.
-    private static bool IsEditorKey(KeyEventArgs e) => (e.Key, e.KeyModifiers) switch
+    private static bool IsEditorKey(KeyEventArgs e) => (e.Key, e.AppModifiers) switch
     {
         (Key.S or Key.F, KeyModifiers.Control) or (Key.F4, KeyModifiers.None) or (Key.P, KeyModifiers.Control | KeyModifiers.Shift) => true,
         (Key.F3 or Key.Escape, KeyModifiers.None) or (Key.F3, KeyModifiers.Shift) => true,
@@ -3177,19 +3177,19 @@ internal sealed partial class MediaWindow : Window
         if (_editor is { IsKeyboardFocusWithin: true } && !IsEditorKey(e)) { return; }
 
         // What acts on the panes brings them back from under the large preview or sectors first, but for what finds in those.
-        bool isInLarge = e is { KeyModifiers: KeyModifiers.Control, Key: Key.F }
+        bool isInLarge = e is { AppModifiers: KeyModifiers.Control, Key: Key.F }
             && (_previewPart.IsKeyboardFocusWithin || _mapPart.IsKeyboardFocusWithin);
 
-        if (!isInLarge && e is { KeyModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
-            or { KeyModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
-            or { KeyModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right or Key.Up })
+        if (!isInLarge && e is { AppModifiers: KeyModifiers.Control, Key: Key.F or Key.R or Key.T or Key.W }
+            or { AppModifiers: KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift), Key: Key.Tab }
+            or { AppModifiers: KeyModifiers.Alt, Key: Key.Left or Key.Right or Key.Up })
         {
             ShowPanes();
         }
 
         bool typing = FocusManager?.GetFocusedElement() is TextBox { IsReadOnly: false };
         bool list = _active.IsKeyboardFocusWithin && !typing;
-        switch (e.Key, e.KeyModifiers)
+        switch (e.Key, e.AppModifiers)
         {
             case (Key.F3, KeyModifiers.Shift):
                 FoldPreview();
@@ -3301,7 +3301,8 @@ internal sealed partial class MediaWindow : Window
                 _active.Duplicate();
                 break;
             case (Key.W, KeyModifiers.Control):
-                _active.CloseTab();
+                // On a Mac these keys close the window too, once it has no other tab to close.
+                if (!_active.CloseTab() && AppKeys.IsMac) { Close(); }
                 break;
             case (Key.Tab, KeyModifiers.Control):
                 _active.NextTab(1);

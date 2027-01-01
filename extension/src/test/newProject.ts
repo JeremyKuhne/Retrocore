@@ -65,7 +65,7 @@ export async function testNewProject(workspace: vscode.WorkspaceFolder): Promise
             tools: { retrocore: { version: string } };
         };
         const host = path.join(workspace.uri.fsPath, "..", "..", "artifacts", "AnyCPU", "Release", "Retrocore.Debug", "net11.0", "Retrocore.Debug.dll");
-        const version = childProcess.execFileSync("dotnet", [host, "--version"], { encoding: "utf8" }).trim();
+        const version = childProcess.execFileSync("dotnet", [host, "--version"], { encoding: "utf8" }).trim().split(" ")[0];
         assert.equal(tools.tools.retrocore.version, version, "the tool is pinned at the version of the host that made it");
         assert.ok(!fs.existsSync(path.join(parent, "greeting", "src", "platform", "pet")), "no folder for a family not picked");
 

@@ -28,8 +28,10 @@ StartEnvironment = $0840
 ;; The end of the room for the registers that a BIOS call saves, which go down from here.
 CallSavesEnd = $093A
 
+.if TOS_VERSION >= $102
 ;; A copy of the ROM's header, for <_sysbase>, with a jump to <Restart> before it.
 HeaderCopy = $0940
+.endif
 
 ;; <RunAutoFolder>'s return address: a long.
 AutoReturn = At::AutoReturn
@@ -128,8 +130,10 @@ OtherClockDigits = At::OtherClockDigits
 
 ; The serial, keyboard and MIDI ports.
 
+.if TOS_VERSION >= $104 && TOS_VERSION < $200
 ;; The serial port's speed, as `Rsconf` has it: a word.
 SerialSpeed = At::SerialSpeed
+.endif
 
 ;; The room for the serial port's received bytes: 256 bytes.
 ReceivedBytes = At::ReceivedBytes
@@ -1329,6 +1333,7 @@ CopiesTransparent = VDI_MEMORY + $2B50
 ;; Also: SEEDABORT (SALAD87)
 FillAbort = VDI_MEMORY + $2B52
 
+.if TOS_VERSION >= $102
 ;; The ten routines that depend on the blitter, which `SetBlitterUse` chooses: the one that draws a character of the
 ;; text screen. Longs.
 DrawCharacterRoutine = VDI_MEMORY + $2B56
@@ -1368,6 +1373,7 @@ PlainRoutines = VDI_MEMORY + $2B82
 
 ;; Bit 0 is set when the blitter is in use: a word.
 UsesBlitter = VDI_MEMORY + $2B86
+.endif
 
 ;; The screen's workstation, which the others follow.
 FirstWorkstation = At::FirstWorkstation
@@ -1821,6 +1827,7 @@ DiscardedMessages = At::DiscardedMessages
 ;; The keys Shift, Control and Alternate that are held, as bits: a word.
 HeldKeys = At::HeldKeys
 
+.if TOS_VERSION >= $104 && TOS_VERSION < $200
 ;; The vector of the vertical blanking while `StartRainbow` has it: a long.
 SavedVerticalBlank = $0800
 
@@ -1845,6 +1852,7 @@ RainbowStart = $0812
 
 ;; The offset of the next line's color in `RainbowColors`: a word.
 RainbowColor = $0814
+.endif
 
 ;; The interrupts of the timer since <TimerEvents> was last brought up to date: a long. It only counts while <TicksLeft>
 ;; isn't 0.

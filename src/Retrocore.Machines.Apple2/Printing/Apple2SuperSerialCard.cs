@@ -59,9 +59,9 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
     /// <param name="slot">The slot, 1 to 7.</param>
     /// <param name="rom">The card's 2K ROM.</param>
     /// <param name="switches">Its switches that are on.</param>
-    /// <param name="imageWriter">Whether an ImageWriter is on its cable.</param>
+    /// <param name="imageWriter">The ImageWriter on its cable, or null for none.</param>
     /// <exception cref="ArgumentException">The ROM is not 2K.</exception>
-    internal Apple2SuperSerialCard(int slot, ReadOnlySpan<byte> rom, SuperSerialSwitches switches, bool imageWriter)
+    internal Apple2SuperSerialCard(int slot, ReadOnlySpan<byte> rom, SuperSerialSwitches switches, ImageWriterModel? imageWriter)
     {
         if (rom.Length != RomSize)
         {
@@ -74,13 +74,13 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
         Slot = slot;
         Switches = switches;
         string controller = $"Super Serial Card in slot {slot}";
-        if (imageWriter)
+        if (imageWriter is { } model)
         {
             ImageWriter printer = new(
                 Apple2Machine.ReferenceHertz,
-                ImageWriterModel.ImageWriter,
+                model,
                 $"slot{slot}printer",
-                $"ImageWriter (slot {slot})",
+                $"{ImageWriter.Name(model)} (slot {slot})",
                 controller);
 
             printer.ReadyChanged = () => Acia.DataCarrierDetect = Acia.DataSetReady = !printer.IsReady;

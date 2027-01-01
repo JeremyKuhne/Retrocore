@@ -287,7 +287,10 @@ serial card for a printer, a modem or a terminal, with a 6551 and Apple's own fi
 **Record** names, held until then, and it takes what the host **sends**. The firmware sends text as the Apple keeps it,
 with bit 7 set; a `.txt` file has it clear, and a `.bin` file has the bytes as they were sent. With an ImageWriter on it
 (`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
-`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints.
+`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints. Add
+Card's **Super Serial Card and ImageWriter II** has the later printer on it, with its four-color ribbon; the launch's
+`imageWriter` is the first one only. The card's row has the printer's own settings too, printing at full speed and starting
+pages at the perforation.
 
 ```json
 "superSerialCards": [{ "slot": 1, "imageWriter": true }, { "slot": 2, "baud": 1200 }]
@@ -624,7 +627,8 @@ whose names are the original IIe's; and the same parts of the IIc's four ROMs an
 of those that have one. The [Apple IIgs's](AppleIIgs.md#the-roms-with-symbols-and-no-source) are there too. Versions
 whose names are the same share a file. A firmware card's ROM has its own too, if the card is in when the session starts.
 Each file is a source of equates alone, with every routine and table's address, documentation and historical names, and
-it assembles to nothing. The names of a ROM come from the first of these that is there:
+it assembles to nothing. An Apple IIe's chip that [your SDK folder built](Roms.md#building-a-rom) debugs in that folder's
+source. Otherwise, the names of a ROM come from the first of these that is there:
 
 1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
    `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm`,

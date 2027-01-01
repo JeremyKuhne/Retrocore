@@ -36,13 +36,18 @@ internal sealed record RomSymbolSet(
     internal static RomSymbolSet[] All { get; } =
     [
         SdkModules.Apple2Symbols,
+        .. CommodoreSymbols.All,
         LisaDebugTarget.Symbols,
         MacDebugTarget.Symbols,
         PcSdkModules.Symbols,
         Tandy1000SdkModules.Symbols,
         Ti99SdkModules.Symbols,
         Apple1SdkModules.Symbols,
+        Apple3SdkModules.Symbols,
         Osi400SdkModules.Symbols,
+        BbcSdkModules.Symbols,
+        AtariSdkModules.Symbols,
+        CocoSdkModules.Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
         JupiterAceSdkModules.Symbols,
@@ -51,7 +56,12 @@ internal sealed record RomSymbolSet(
         KayproSdkModules.Symbols,
         SolSdkModules.Symbols,
         AltairSdkModules.CardSymbols,
-        ImsaiSdkModules.Symbols
+        ImsaiSdkModules.Symbols,
+        ColecoSdkModules.Symbols,
+        MsxSdkModules.Symbols,
+        AltairSdkModules.Symbols,
+        CpcSdkModules.Symbols,
+        StSdkModules.Symbols
     ];
 
     /// <summary>

@@ -38,7 +38,7 @@ public sealed class SuperSerialLaunchTests
         cards.String("2").Should().Be("superSerial");
         Row(client, "slot1").String("value").Should().Be("Super Serial Card and ImageWriter, 9600 baud");
         Row(client, "slot2").String("value").Should().Be("Super Serial Card, 300 baud");
-        Settings(client, "slot1").Should().Equal(false, true, false);
+        Settings(client, "slot1").Should().Equal([false, true, false, false, false], "the printer has its speed and its paper too");
         Settings(client, "slot2").Should().Equal(true, false, true);
         Settings(client, "slot5").Should().Equal(false, true, false);
         Set(client, "communications", value: false);
@@ -61,13 +61,25 @@ public sealed class SuperSerialLaunchTests
             JsonObject arguments = Arguments(cards: null);
             arguments["machineState"] = new JsonObject
             {
-                ["cards"] = new JsonObject { ["1"] = "superSerialImageWriter", ["2"] = "superSerial" }
+                ["cards"] = new JsonObject
+                {
+                    ["1"] = "superSerialImageWriter",
+                    ["2"] = "superSerial",
+                    ["4"] = "superSerialImageWriter2"
+                },
+                ["settings"] = new JsonObject
+                {
+                    ["slot4"] = new JsonObject { ["fullSpeed"] = true, ["paperAtPerforation"] = true }
+                }
             };
 
             Launch(client, arguments);
             JsonObject? cards = client.Request("retro/devices", []).Object("configuration").Object("cards");
             cards.String("1").Should().Be("superSerialImageWriter");
             cards.String("2").Should().Be("superSerial");
+            cards.String("4").Should().Be("superSerialImageWriter2");
+            Row(client, "slot4").String("value").Should().Be("Super Serial Card and ImageWriter II, 9600 baud");
+            Settings(client, "slot4").Should().Equal(false, true, false, true, true);
         }
 
         Refused(new JsonObject { ["slot"] = 1, ["baud"] = 1000 }).Should().Contain("9600");

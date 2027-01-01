@@ -377,6 +377,19 @@ The machine waits for about half a second the first time the window looks at it,
 reads the source of its BASIC's ROM, for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is
 chosen from its menu, and a machine whose BASIC is a program, such as an Altair, once that is loaded.
 
+## On a Mac
+
+The app's own shortcuts take Command where this page says Ctrl, and menus and tooltips name them so: Command+Shift+P is
+Go To, and Command+=, Command+- and Command+0 zoom, also while the screen has the keyboard. Ctrl still works for them
+too. Command+V pastes in the machine, or in the box being typed in, Command+Shift+V pastes fast, and Command+C copies
+the screen's text. Control+Command+F gives the picture the whole screen. Command+W closes a window; in the image
+explorer and media library it closes the tab, and the window with the last one, but nothing while a file is being edited
+there. A key pressed with Command never reaches the machine, whose control key is Control, so Control+F12 resets and the
+Option keys are the Apple keys. The menu bar has what the window's buttons do, in **File**, **Edit**, **Machine**,
+**View** and **Window**. `AppKeys` has the shortcuts, and `MacMenu` the menu bar.
+
+Started while every display is asleep, the app opens once one wakes (`MacApp.WaitForDisplay`).
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are

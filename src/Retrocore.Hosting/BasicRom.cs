@@ -5,8 +5,8 @@
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Where a machine's BASIC ROM runs statements, stops and reports errors, from the SDK's source of the ROM that is
-///  running, or for a cartridge without one, from the cartridge. Each is a place as
+///  Where a machine's BASIC ROM runs statements, stops and reports errors, from the SDK's source or symbol file of the
+///  ROM that is running, or for a cartridge without one, from the cartridge. Each is a place as
 ///  <see cref="IBasicRuntime.Place"/> gives it.
 /// </summary>
 /// <param name="StatementStart">
@@ -101,7 +101,7 @@ internal sealed record BasicRom(
     /// <summary>
     ///  Gets the addresses from a ROM's assembled symbols.
     /// </summary>
-    /// <param name="symbols">The symbols; null when the ROM's source was not assembled.</param>
+    /// <param name="symbols">The symbols; null when the ROM has neither its source nor its symbol file.</param>
     /// <param name="prompt">The name of the command loop's entry.</param>
     /// <param name="run">The name of the <c>RUN</c> handler.</param>
     /// <param name="resume">The name of the <c>CONT</c> handler.</param>

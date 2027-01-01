@@ -67,6 +67,18 @@ Their dumps are in the same places, there or in a folder with the set's name:
 - **FS-A1ST**, `fsa1st`: `a1stfirm.rom`, 4 MB with all of its programs, the BIOS, BASIC and the disk interface's 64 KB
   among them, and `a1stkfn.rom`, the Kanji's shapes.
 
+### ROMs with symbols and no source
+
+Each ROM with a source also has a **symbol file**, but for the Kanji's shapes, which are data. It is in
+[`Roms/Symbols`](../src/Retrocore.Machines.Msx/Roms/Symbols), with its names, documentation and addresses but none of
+its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed ROM, and
+stops, steps and sets breakpoints in it. Computers whose ROMs have the same names share a file. BASIC debugging needs
+neither. A source of your own, in `Sdk\Roms\Msx` in Retrocore's data folder with the SDK's name (`Msx.asm`,
+`DiskRom.asm`), is used in place of either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has the
+rules, which are the same here.
+
+`Retrocore.Debug --symbols msx <folder>` makes the files again after a change to a source.
+
 ## Launching
 
 `"machine": "msx"` starts the SVI-728, with `"model": "cx5m"` the CX5M, with `"model": "nms8250"` the NMS 8250, with `"model": "fsa1wx"` the FS-A1WX

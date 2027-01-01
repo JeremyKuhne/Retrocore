@@ -71,6 +71,27 @@ internal static class MsxSdkModules
     // The BIOS's byte whose bit 7 is set for 50 Hz.
     private const int VersionByte = 0x2B;
 
+    // The sources of ROMs with routines.
+    private static readonly string[] s_sources =
+        [Source, ExtensionSource, KanjiDriverSource, MusicSource, FmUnitSource, DiskSource, Dos2Source];
+
+    /// <summary>
+    ///  Gets the symbol files of the computers' ROMs. Computers whose ROMs have the same names share a file, which has the
+    ///  name of the first.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["MsxSvi728", "MsxCx5mu", "MsxCx5m", "MsxNms8250", "MsxFsA1wx", "MsxFsA1st"],
+        static directory => [.. s_sources.Select(source => Path.Join(SourceDirectory(directory), source))],
+        new()
+        {
+            ["msx"] = "MsxSvi728",
+            ["cx5m"] = "MsxCx5m",
+            ["nms8250"] = "MsxNms8250",
+            ["fsa1wx"] = "MsxFsA1wx",
+            ["fsa1st"] = "MsxFsA1st"
+        });
+
     /// <summary>
     ///  Gets the SDK's MSX ROM source directory beside the host.
     /// </summary>
@@ -84,7 +105,9 @@ internal static class MsxSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, Source)) ? directory : Path.Join(directory, "Msx");
+        return SdkFiles.Exists(Path.Join(directory, Source)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
+            ? directory
+            : Path.Join(directory, "Msx");
     }
 
     /// <summary>
@@ -228,7 +251,8 @@ internal static class MsxSdkModules
         AssembleDiskRom(Path.Join(SourceDirectory(directory), DiskSource), model).Sections[0].Bytes.ToArray();
 
     /// <summary>
-    ///  Adds the disk interface's source to a session's debug information when its ROM is the one it assembles to.
+    ///  Adds the lines and names of the disk interface's ROM to a session's debug information, as
+    ///  <see cref="SdkRomPart.Find{T}"/> has them for it.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -236,20 +260,26 @@ internal static class MsxSdkModules
     /// <param name="rom">The interface's ROM, of which the FS-A1ST's is 64K.</param>
     internal static void AddDiskRom(DebugInfo debug, string? directory, MsxModel model, ReadOnlySpan<byte> rom)
     {
-        string source = Path.Join(SourceDirectory(directory), DiskSource);
-        if (rom.Length < MsxDiskInterface.RomSize || !SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = AssembleDiskRom(source, model);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(rom[^MsxDiskInterface.RomSize..]))
-        {
-            // In the FS-A1ST's ROM it is the last bank, and tells itself from the others as they do: see AddDos2.
-            byte mark = rom[rom.Length - MsxDiskInterface.RomSize + BankHeader - 1];
-            debug.Add(new SourceMapModule(
-                result,
-                MsxMemoryArea.DiskInterface,
-                condition: rom.Length == MsxDiskInterface.RomSize
-                    ? null
-                    : (memory, _) => memory.Peek(BankStart + BankHeader - 1) == mark));
-        }
+        if (rom.Length < MsxDiskInterface.RomSize) { return; }
+        AssemblyResult? result = Find(
+            debug,
+            SourceDirectory(directory),
+            DiskSource,
+            source => AssembleDiskRom(source, model),
+            rom[^MsxDiskInterface.RomSize..],
+            MsxMemoryArea.DiskInterface,
+            BankStart);
+
+        if (result is null) { return; }
+
+        // In the FS-A1ST's ROM it is the last bank, and tells itself from the others as they do: see AddDos2.
+        byte mark = rom[rom.Length - MsxDiskInterface.RomSize + BankHeader - 1];
+        debug.Add(new SourceMapModule(
+            result,
+            MsxMemoryArea.DiskInterface,
+            condition: rom.Length == MsxDiskInterface.RomSize
+                ? null
+                : (memory, _) => memory.Peek(BankStart + BankHeader - 1) == mark));
     }
 
     /// <summary>
@@ -261,7 +291,8 @@ internal static class MsxSdkModules
     internal static AssemblyResult AssembleDos2(string path) => AssembleSource(path, "Z80", BankStart, Dos2Banks * BankSize);
 
     /// <summary>
-    ///  Adds MSX-DOS2's source to a session's debug information when the disk interface's ROM has it.
+    ///  Adds MSX-DOS2's lines and names to a session's debug information, as <see cref="SdkRomPart.Find{T}"/> has them for the
+    ///  disk interface's ROM.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -269,12 +300,21 @@ internal static class MsxSdkModules
     internal static void AddDos2(DebugInfo debug, string? directory, ReadOnlySpan<byte> rom)
     {
         const int Length = Dos2Banks * BankSize;
-        string source = Path.Join(SourceDirectory(directory), Dos2Source);
-        if (rom.Length <= Length || !SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = AssembleDos2(source);
-        ReadOnlySpan<byte> built = result.Sections[0].Bytes.Span;
-        if (!rom[..Length].SequenceEqual(built)) { return; }
-        byte[] kernel = built.Slice((KernelBank * BankSize) + BankHeader, KernelMark).ToArray();
+        if (rom.Length <= Length) { return; }
+        AssemblyResult? result = Find(
+            debug,
+            SourceDirectory(directory),
+            Dos2Source,
+            AssembleDos2,
+            rom[..Length],
+            MsxMemoryArea.DiskInterface,
+            BankStart);
+
+        if (result is null) { return; }
+
+        // A listing's image starts at address 0, and the source's at the first bank.
+        int first = BankStart - result.Sections[0].Origin;
+        byte[] kernel = rom.Slice((KernelBank * BankSize) + BankHeader, KernelMark).ToArray();
         string?[] scopes = [null, "SecondBank", "KernelBank"];
         for (int bank = 0; bank < Dos2Banks; bank++)
         {
@@ -285,7 +325,7 @@ internal static class MsxSdkModules
                 result,
                 area: null,
                 condition: Shows,
-                bank: new(bank * BankSize, BankSize, scope, others)));
+                bank: new(first + (bank * BankSize), BankSize, scope, others)));
 
             // The last of a bank's first 256 bytes is its number, and the kernel runs from a segment of RAM in page 0. Above
             // page 1 there are only the boot sectors' programs, which are the bank's wherever their bytes are. The code that
@@ -309,8 +349,8 @@ internal static class MsxSdkModules
     }
 
     /// <summary>
-    ///  Adds the sources of the computer's own ROMs to a session's debug information where the machine runs what they
-    ///  assemble to.
+    ///  Adds the lines and names of the computer's own ROMs to a session's debug information, as
+    ///  <see cref="SdkRomPart.Find{T}"/> has them for the ROMs the machine runs.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
@@ -340,43 +380,52 @@ internal static class MsxSdkModules
                 KanjiDriverSource,
                 source => AssembleKanjiDriver(source, model),
                 bus.KanjiDriver,
-                MsxMemoryArea.KanjiDriver);
+                MsxMemoryArea.KanjiDriver,
+                origin: 0x4000);
 
-            Add(debug, folder, MusicSource, source => AssembleMusic(source, model), bus.Music, MsxMemoryArea.Music);
+            Add(
+                debug,
+                folder,
+                MusicSource,
+                source => AssembleMusic(source, model),
+                bus.Music,
+                MsxMemoryArea.Music,
+                origin: 0x4000);
         }
     }
 
-    // Adds one source when the machine runs what it assembles to.
+    // Adds the lines and names of one ROM.
     private static void Add(
         DebugInfo debug,
         string folder,
         string name,
         Func<string, AssemblyResult> assemble,
         ReadOnlySpan<byte> rom,
-        MsxMemoryArea area)
+        MsxMemoryArea area,
+        int origin = 0)
     {
-        string source = Path.Join(folder, name);
-        if (!SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = assemble(source);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(rom)) { debug.Add(new SourceMapModule(result, area)); }
+        AssemblyResult? result = Find(debug, folder, name, assemble, rom, area, origin);
+        if (result is not null) { debug.Add(new SourceMapModule(result, area)); }
     }
 
+    private static AssemblyResult? Find(
+        DebugInfo debug,
+        string folder,
+        string name,
+        Func<string, AssemblyResult> assemble,
+        ReadOnlySpan<byte> rom,
+        MsxMemoryArea area,
+        int origin) => SdkRomPart.Find(debug, Symbols, folder, name, assemble, area, rom, origin);
+
     /// <summary>
-    ///  Adds the FM unit's source to a session's debug information when the unit has the ROM it assembles to.
+    ///  Adds the lines and names of the FM unit's program to a session's debug information, as
+    ///  <see cref="SdkRomPart.Find{T}"/> has them for the unit's ROM.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="unit">The machine's FM unit.</param>
-    internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit)
-    {
-        string source = Path.Join(SourceDirectory(directory), FmUnitSource);
-        if (!SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = AssembleFmUnit(source);
-        if (result.Sections[0].Bytes.Span.SequenceEqual(unit.Rom))
-        {
-            debug.Add(new SourceMapModule(result, MsxMemoryArea.FmRom));
-        }
-    }
+    internal static void AddFmUnit(DebugInfo debug, string? directory, MsxFmUnit unit) =>
+        Add(debug, SourceDirectory(directory), FmUnitSource, AssembleFmUnit, unit.Rom, MsxMemoryArea.FmRom);
 
     private static AssemblyResult AssembleSource(
         string path,
@@ -391,7 +440,7 @@ internal static class MsxSdkModules
         if (symbol is not null) { symbols[symbol] = value; }
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

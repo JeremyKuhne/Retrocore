@@ -5,6 +5,7 @@
 using Retrocore.Machines.Alto;
 using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Sol;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
 using Retrocore.Media.NorthStar;
@@ -90,6 +91,11 @@ internal static partial class MediaActions
             return encoded.Length == NorthStarDisk.DoubleDensityImageBytes
                 ? ("sector", NorthStarDisk.DoubleDensitySectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0)
                 : ("sector", NorthStarDisk.SectorBytes, NorthStarDisk.SectorsPerTrack, 0, 0);
+        }
+
+        if (codec is HeliosDiskCodec)
+        {
+            return null;
         }
 
         if (codec is DiabloPackCodec)

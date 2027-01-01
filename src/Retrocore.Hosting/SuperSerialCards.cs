@@ -3,7 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
+using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
+using AppleImageWriter = Retrocore.Machines.Chips.ImageWriter;
 
 namespace Retrocore.Hosting;
 
@@ -32,6 +35,18 @@ internal static class SuperSerialCards
     /// </summary>
     internal const string AddWithImageWriter = "addSuperSerialImageWriter";
 
+    /// <summary>
+    ///  The card with an ImageWriter II on it as a saved machine keeps it.
+    /// </summary>
+    internal const string SavedWithImageWriter2 = "superSerialImageWriter2";
+
+    /// <summary>
+    ///  The hardware action that puts a card in with an ImageWriter II on it.
+    /// </summary>
+    internal const string AddWithImageWriter2 = "addSuperSerialImageWriter2";
+
+    private const string FullSpeed = "fullSpeed";
+    private const string PaperAtPerforation = "paperAtPerforation";
     private const int DefaultBaud = 9600;
     private const string Printer = "printer";
     private const string Communications = "communications";
@@ -66,6 +81,18 @@ internal static class SuperSerialCards
     }
 
     /// <summary>
+    ///  Gets the printer that an action puts on its card.
+    /// </summary>
+    /// <param name="action">The action that puts the card in.</param>
+    /// <returns>The printer, or null for a card alone.</returns>
+    internal static ImageWriterModel? ImageWriterOn(string action) => action switch
+    {
+        AddWithImageWriter => ImageWriterModel.ImageWriter,
+        AddWithImageWriter2 => ImageWriterModel.ImageWriter2,
+        _ => null
+    };
+
+    /// <summary>
     ///  Gets a card's switches: for a printer in slot 1 or with an ImageWriter, and for communications elsewhere, unless
     ///  the arguments say which.
     /// </summary>
@@ -78,7 +105,7 @@ internal static class SuperSerialCards
     {
         bool communications = args.String("mode") switch
         {
-            null => slot != 1 && action != AddWithImageWriter,
+            null => slot != 1 && ImageWriterOn(action) is null,
             Printer => false,
             Communications => true,
             _ => throw new ArgumentException($"A Super Serial Card's mode is {Printer} or {Communications}.")
@@ -100,7 +127,12 @@ internal static class SuperSerialCards
     /// </summary>
     /// <param name="card">The card.</param>
     /// <returns>The name.</returns>
-    internal static string SavedName(Apple2SuperSerialCard card) => card.ImageWriter is null ? Saved : SavedWithImageWriter;
+    internal static string SavedName(Apple2SuperSerialCard card) => card.ImageWriter?.Model switch
+    {
+        null => Saved,
+        ImageWriterModel.ImageWriter2 => SavedWithImageWriter2,
+        _ => SavedWithImageWriter
+    };
 
     /// <summary>
     ///  Gets a card's row.
@@ -112,7 +144,7 @@ internal static class SuperSerialCards
     {
         bool communications = IsOn(card, SuperSerialSwitches.Communications);
         string use = card.ImageWriter is not null
-            ? "An ImageWriter on Apple's serial card. Its pages are held until Record names a PDF, Word or text file. "
+            ? $"An {AppleImageWriter.Name(card.ImageWriter.Model)} on Apple's serial card. Its pages are held until Record names a PDF, Word or text file. "
             : "Apple's serial card, for a printer, a modem or a terminal. What it sends is held until Record names a file, and "
                 + "Send types into it. ";
 
@@ -125,7 +157,7 @@ internal static class SuperSerialCards
             $"Slot {card.Slot}",
             card.ImageWriter is null
                 ? $"Super Serial Card, {card.SwitchBaudRate} baud"
-                : $"Super Serial Card and ImageWriter, {card.SwitchBaudRate} baud",
+                : $"Super Serial Card and {AppleImageWriter.Name(card.ImageWriter.Model)}, {card.SwitchBaudRate} baud",
             $"{use}{how}The launch's superSerialCards installs it; Remove Card takes it out.{(note.Length == 0 ? "" : " ")}{note}",
             [card.Device.Id],
             ["removeCard"],
@@ -145,7 +177,24 @@ internal static class SuperSerialCards
                     "interrupts",
                     "Interrupts",
                     IsOn(card, SuperSerialSwitches.Interrupts),
-                    "Switch SW2-6: the 6551's interrupts reach the Apple, as some terminal programs need.")
+                    "Switch SW2-6: the 6551's interrupts reach the Apple, as some terminal programs need."),
+                .. card.ImageWriter is not IPagePrinter printer
+                    ? (HardwareSetting[])[]
+                    :
+                    [
+                        new(
+                            FullSpeed,
+                            "Print at full speed",
+                            printer.IsInstant,
+                            "On, the printer takes characters as fast as they come. Off, the Apple waits while it prints."),
+                        new(
+                            PaperAtPerforation,
+                            "Start pages at the perforation",
+                            printer.StartsAtPerforation,
+                            "On, a page starts with the head at its sheet's top edge, for programs that leave the margin there "
+                                + "themselves. Off, it starts below it, with a margin. Paper at the start of a sheet with nothing "
+                                + "on it moves at once; otherwise the setting counts from Form Feed.")
+                    ]
             ]);
     }
 
@@ -161,6 +210,12 @@ internal static class SuperSerialCards
         SuperSerialSwitches position;
         switch (args.String("setting"))
         {
+            case FullSpeed when card.ImageWriter is { } printer:
+                printer.IsInstant = on;
+                return;
+            case PaperAtPerforation when card.ImageWriter is { } printer:
+                printer.StartsAtPerforation = on;
+                return;
             case "communications":
                 if (on != IsOn(card, SuperSerialSwitches.Communications))
                 {

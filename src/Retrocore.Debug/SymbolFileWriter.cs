@@ -44,9 +44,19 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     internal (string Shared, string Path)[] Includes { get; init; } = [];
 
     /// <summary>
-    ///  Gets a file of a ROM's entry points and the module that defines them, to which a link to one goes.
+    ///  Gets the files of ROMs' entry points, each with the module that defines them, to which a link to one goes.
     /// </summary>
-    internal (string File, string Module)? Entries { get; init; }
+    internal (string File, string Module)[] Entries { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the names of the values, 0 by default, that choose what the included file defines.
+    /// </summary>
+    internal string[] Choices { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the names of locations at a ROM's addresses that are never its own, as of hardware that can cover the ROM.
+    /// </summary>
+    internal string[] Elsewhere { get; init; } = [];
 
     /// <summary>
     ///  Gets the names in capitals that are locations, where a location's name is otherwise in PascalCase.
@@ -65,6 +75,11 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     internal bool HasGaps { get; init; }
 
     /// <summary>
+    ///  Gets whether a location within an instruction is a table's start less an index, and so an equate and no label.
+    /// </summary>
+    internal bool HasIndexBases { get; init; }
+
+    /// <summary>
     ///  Gets what else of a ROM doesn't count when it is checked, though the source has statements for it, such as a sum over
     ///  another part: the first and last addresses of each range. It needs <see cref="HasGaps"/>.
     /// </summary>
@@ -79,6 +94,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     ///  Gets the names to keep that the sources' documents don't link to, such as those a debug target looks up.
     /// </summary>
     internal string[] Keep { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the scope whose names are all kept and are values, though they look like locations' names, such as the numbers of
+    ///  calls. Null for none.
+    /// </summary>
+    internal string? Numbered { get; init; }
+
+    /// <summary>
+    ///  Gets whether a name is left out, such as that of a variable this version of the ROM doesn't have.
+    /// </summary>
+    internal Func<AssemblySymbol, bool> LeftOut { get; init; } = static _ => false;
 
     /// <summary>
     ///  Gets whether an equate at a banked ROM's addresses is a place in the bank itself, by its name and the ROM's first
@@ -183,7 +209,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         List<(int From, int To, int Distance)> runs = Runs(result, origin, size);
         List<(int Place, string Name)> movedLabels = [];
         HashSet<string> locations = CapitalLocations ? Addressed(result) : [];
+        HashSet<string> used = [.. SourceMapModule.AddressedOperands(result)
+            .SelectMany(operand => Word().Matches(operand.Operand))
+            .Select(match => match.Value)];
+
         HashSet<string> labels = [with(StringComparer.Ordinal)];
+
+        // The addresses within instructions, where a location isn't a statement.
+        HashSet<long> inside = [.. result.SourceMap
+            .Where(entry => HasIndexBases && entry.AddressMode.Length != 0)
+            .SelectMany(entry => Enumerable.Range(1, Math.Max(entry.Size - 1, 0)).Select(offset => entry.Address + (long)offset))];
+
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
             if (!symbol.IsConstant) { labels.Add(symbol.Name); }
@@ -193,10 +229,12 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         // locations in RAM the ROM uses.
         List<(string Name, long Value, bool IsValue, List<string> Comment)> kept = [];
         HashSet<string> known = [with(StringComparer.Ordinal)];
-        HashSet<string> entries = [with(StringComparer.Ordinal)];
+        HashSet<(string Path, int Line)> places = [];
+        Dictionary<(string Path, int Line, long Value), int> copies = [];
+        Dictionary<string, string> entries = [with(StringComparer.Ordinal)];
         HashSet<string> paths = [with(StringComparer.Ordinal)];
-        List<string> equates = [];
-        HashSet<string> used = [with(StringComparer.Ordinal)];
+        List<string> equates = [], included = [];
+        HashSet<string> files = [with(StringComparer.Ordinal)];
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
             // A build's own symbols, such as ROM_VERSION, have a path like <predefined>.
@@ -208,35 +246,57 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
 
             string file = Path.GetFileName(location.Path);
-            used.Add(file);
+            files.Add(file);
 
             // A ROM defines its entry points itself, so a link to one names the ROM. An address in this one is of another
             // bank, whose routine has the same address.
-            if (file == Entries?.File && (symbol.Value < origin || symbol.Value >= origin + size))
+            if (Array.Find(Entries, entry => entry.File == file).Module is { } module
+                && (symbol.Value < origin || symbol.Value >= origin + size))
             {
-                entries.Add(symbol.Name);
+                entries[symbol.Name] = module;
                 continue;
             }
 
-            if (Shared.Contains(file)) { known.Add(symbol.Name); continue; }
+            string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
+            if (Shared.Contains(file))
+            {
+                // The file doesn't tell a location in capitals from a value, and the listing needs to know.
+                known.Add(symbol.Name);
+                if (Includes.Any(include => files.Contains(include.Shared))
+                    && CapitalLocations
+                    && used.Contains(plain)
+                    && !LocationName().IsMatch(plain)
+                    && (locations.Contains(symbol.Name) || Historical.Contains(plain)))
+                {
+                    (symbol.Value >= origin && symbol.Value < origin + size ? equates : included).Add(symbol.Name);
+                }
+
+                continue;
+            }
 
             // What the assembler has itself, as <ascii.inc>, is no file here.
-            if (!SdkFiles.Exists(location.Path)) { continue; }
+            if (!SdkFiles.Exists(location.Path) || LeftOut(symbol)) { continue; }
 
             // A variable (.set) has only the last value it was given.
             if (Variable().IsMatch(Lines(location.Path)[location.Line])) { continue; }
 
             paths.Add(location.Path);
-            string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
-            bool isLinked = Keep.Contains(symbol.Name)
+            bool isNumbered = Numbered is not null && symbol.Name.StartsWith($"{Numbered}::", StringComparison.Ordinal);
+            bool isLinked = isNumbered
+                || Keep.Contains(symbol.Name)
                 || _linked.Contains(Tail(symbol.Name))
                 || _linked.Contains(InFile(location.Path, plain));
 
-            bool isValue = symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name);
+            bool isValue = isNumbered
+                || (symbol.IsConstant && !LocationName().IsMatch(plain) && !Historical.Contains(plain) && !locations.Contains(symbol.Name));
+
             if (isValue && !isLinked) { continue; }
 
             // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
-            int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
+            (string, int, long) definition = (location.Path, location.Line, symbol.Value);
+            int earlier = copies.GetValueOrDefault(definition);
+            copies[definition] = earlier + 1;
+            int? place = symbol.IsConstant ? null : Place(symbol, location, earlier, result, runs, origin, size);
             bool isOutside = !symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size);
             if ((symbol.Value < 0 && !isValue)
                 || symbol.Value > 0xFFFF_FFFF
@@ -246,6 +306,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
 
             List<string> comment = Comment(Lines(location.Path), location, result);
+
+            // A file that two banks include has one place for a historical name: the first.
+            if (!places.Add((location.Path, location.Line))) { RemoveHistoricalNames(comment); }
             int separator = symbol.Name.LastIndexOf("::", StringComparison.Ordinal);
             bool inner = !symbol.IsConstant && separator >= 0 && labels.Contains(symbol.Name[..separator]);
             if (inner && !isLinked && !comment.Any(line => line.Contains("Also:", StringComparison.Ordinal)))
@@ -255,20 +318,26 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
             if (!known.Add(symbol.Name)) { continue; }
 
-            if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
+            if (place == NoPlace) { equates.Add(symbol.Name); }
+            else if (place is { } inRom) { movedLabels.Add((inRom, symbol.Name)); }
 
             // A banked CPU's label has its bank, which tells it from an equate.
             kept.Add((symbol.Name, symbol.IsConstant || place is not null ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
 
             bool isOwn = OwnInBank(symbol.Name, origin, origin + size - 1);
-            if (banked && !isOwn && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
+            if (symbol.IsConstant
+                && !isValue
+                && symbol.Value >= origin
+                && symbol.Value < origin + size
+                && ((banked && !isOwn) || inside.Contains(symbol.Value) || Elsewhere.Contains(symbol.Name)))
             {
                 equates.Add(symbol.Name);
             }
         }
 
         Dictionary<string, List<string>> scopeComments = [with(StringComparer.Ordinal)];
-        foreach (string path in paths) { ScopeComments(Lines(path), path, result, scopeComments); }
+        Dictionary<string, string> scopeUses = [with(StringComparer.Ordinal)];
+        foreach (string path in paths) { ReadScopes(Lines(path), path, result, scopeComments, scopeUses); }
 
         StringBuilder text = new();
         if (bank is null && HasGaps) { Ranges("gap", Gaps(result, origin, size)); }
@@ -297,10 +366,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
-        // addresses, the IIc Plus's MIG is at some of them, and a table can have a name for its start less an index.
+        // addresses, the IIc Plus's MIG is at some of them, a table can have a name for its start less an index, and the
+        // BBC Micro's hardware covers a part of its ROM.
         foreach (string name in equates.Order(StringComparer.Ordinal))
         {
             text.Append(CultureInfo.InvariantCulture, $"; equate: {name}\n");
+        }
+
+        foreach (string[] names in included.Order(StringComparer.Ordinal).Chunk(4))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; location: {string.Join(", ", names)}\n");
         }
 
         foreach (string name in Ports(result).Where(known.Contains).Order(StringComparer.Ordinal))
@@ -319,8 +394,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
         // The documents' registers and flags are this CPU's. A 6502's need no line, as the symbol files are its by default.
         if (Cpu(result) is { } cpu) { text.Append(CultureInfo.InvariantCulture, $".cpu {cpu}\n\n"); }
-        foreach ((string file, string path) in Includes.Where(include => used.Contains(include.Shared)))
+        foreach ((string file, string path) in Includes.Where(include => files.Contains(include.Shared)))
         {
+            foreach (AssemblySymbol symbol in result.SymbolDefinitions.Where(symbol => Choices.Contains(symbol.Name) && symbol.Value != 0))
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{symbol.Name} = {symbol.Value}\n");
+            }
+
             text.Append(CultureInfo.InvariantCulture, $".include \"{path}\"\n\n");
         }
 
@@ -346,11 +426,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     {
                         foreach (string line in about)
                         {
-                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path))).Append('\n');
+                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path, scopeUses))).Append('\n');
                         }
                     }
 
                     text.Append(CultureInfo.InvariantCulture, $".scope {part}{(opened.Add(path) ? "" : " continued")}\n");
+                }
+
+                // The documents in the scope name what it uses of another.
+                if (scopeUses.TryGetValue(own, out string? other) && kept.Exists(item => item.Name.StartsWith($"{other}::", StringComparison.Ordinal)))
+                {
+                    text.Append(CultureInfo.InvariantCulture, $".using {other}\n");
                 }
 
                 text.Append('\n');
@@ -376,7 +462,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     line = Also + string.Join(", ", items);
                 }
 
-                text.Append(Link().Replace(line, match => Linked(match, known, entries, own))).Append('\n');
+                text.Append(Link().Replace(line, match => Linked(match, known, entries, own, scopeUses))).Append('\n');
             }
 
             // A value is written in decimal, which tells it from a location.
@@ -425,8 +511,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         HashSet<string> found = [with(StringComparer.Ordinal)];
-        foreach ((uint address, string operand) in SourceMapModule.AddressedOperands(result))
+        foreach ((uint address, string written) in SourceMapModule.AddressedOperands(result))
         {
+            // An HD6301's OIM has a mask before its address.
+            string operand = Immediate().Replace(written, "");
             // A small number before an index is rather an offset, such as a structure's, from where the register points.
             if (address < 0x100 && Index().IsMatch(operand)) { continue; }
             if (!constants.TryGetValue(address, out List<string>? names)) { continue; }
@@ -564,8 +652,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A name with the one scope it is in, which is enough to tell the documents' links apart.
     private static string Tail(string name) => string.Join("::", name.Split("::")[^Math.Min(2, name.Split("::").Length)..]);
 
-    // The documentation of a file's scopes, by the scopes' names.
-    private void ScopeComments(string[] lines, string path, AssemblyResult result, Dictionary<string, List<string>> comments)
+    // The documentation of a file's scopes, and the scope that each uses from its start (.using), by the scopes' names.
+    private void ReadScopes(
+        string[] lines,
+        string path,
+        AssemblyResult result,
+        Dictionary<string, List<string>> comments,
+        Dictionary<string, string> uses)
     {
         List<string> open = [];
         for (int line = 0; line < lines.Length; line++)
@@ -582,6 +675,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     && Comment(lines, new AssemblyLocation(path, line, 0), result) is { Count: > 0 } comment)
                 {
                     comments.TryAdd(string.Join("::", open), comment);
+                }
+
+                if (text.StartsWith(".scope", StringComparison.Ordinal)
+                    && line + 1 < lines.Length
+                    && Using().Match(lines[line + 1]) is { Success: true } use)
+                {
+                    uses.TryAdd(string.Join("::", open), use.Groups[1].Value);
                 }
             }
         }
@@ -611,11 +711,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return runs;
     }
 
+    // The place of a label at the end of a range that runs elsewhere, whose address there no statement has.
+    private const int NoPlace = -1;
+
     // Where a label of code that runs elsewhere is in the ROM, or null for another label. Several places can run at one
-    // address, or be there in the ROM, and then the statement after the label tells.
+    // address, or be there in the ROM, and then the statement after the label tells. A file that several banks include has it
+    // once for each, and the label as often, so the earlier labels of the same line have the earlier places.
     private static int? Place(
         AssemblySymbol symbol,
         AssemblyLocation location,
+        int earlier,
         AssemblyResult result,
         List<(int From, int To, int Distance)> runs,
         int origin,
@@ -628,18 +733,52 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                select (int)symbol.Value - run.Distance
         ];
 
-        if (places.Length == 0) { return null; }
-        if (places.Length == 1 && (symbol.Value < origin || symbol.Value >= origin + size)) { return places[0]; }
-        AssemblySourceMapEntry? next = result.SourceMap
-            .Where(entry => entry.Size != 0
-                && entry.Address == symbol.Value
+        bool isOutside = symbol.Value < origin || symbol.Value >= origin + size;
+        if (runs.Count == 0 || (places.Length == 0 && isOutside)) { return null; }
+        if (places.Length == 1 && isOutside) { return places[0]; }
+        AssemblySourceMapEntry[] after =
+        [
+            .. result.SourceMap.Where(entry => entry.Size != 0
                 && entry.Location?.Path == location.Path
                 && entry.Location.Line >= location.Line)
-            .MinBy(entry => entry.Location?.Line);
+        ];
 
-        if (next is null) { return null; }
-        int place = result.Sections[next.Section].Origin + next.Offset;
+        // At the end of a range that runs elsewhere, the next statement has another address. The label is after the one before
+        // it or before the next, and if neither is at its address, it is in a bank that runs elsewhere.
+        if (Next(entry => entry.Address == symbol.Value) is not { } place)
+        {
+            int?[] own = [EndBefore(), Next(_ => true)];
+            return !own.Contains((int)symbol.Value) && own.Any(end => runs.Any(run => end + run.Distance == symbol.Value))
+                ? NoPlace
+                : null;
+        }
+
         return place == symbol.Value ? null : place;
+
+        int? EndBefore()
+        {
+            int[]? found = result.SourceMap
+                .Where(entry => entry.Size != 0 && entry.Location?.Path == location.Path && entry.Location.Line < location.Line)
+                .GroupBy(entry => entry.Location?.Line)
+                .MaxBy(line => line.Key)
+                ?.Select(entry => result.Sections[entry.Section].Origin + entry.Offset + entry.Size)
+                .Order()
+                .ToArray();
+
+            return found?[Math.Min(earlier, found.Length - 1)];
+        }
+
+        int? Next(Func<AssemblySourceMapEntry, bool> isFor)
+        {
+            int[]? found = after.Where(isFor)
+                .GroupBy(entry => entry.Location?.Line)
+                .MinBy(line => line.Key)
+                ?.Select(entry => result.Sections[entry.Section].Origin + entry.Offset)
+                .Order()
+                .ToArray();
+
+            return found?[Math.Min(earlier, found.Length - 1)];
+        }
     }
 
     // The ranges that no statement is for, such as other parts of the ROM.
@@ -690,13 +829,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return ranges;
     }
 
-    // The ranges that hold no instructions: tables, text and filler.
+    // The ranges that hold no instructions of the CPU the file is for: tables, text, filler and code of another CPU.
     private static List<(int From, int To)> Data(AssemblyResult result, int origin, int size)
     {
+        string? cpu = Cpu(result);
         bool[] code = new bool[size + 1];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.AddressMode.Length == 0) { continue; }
+
+            // A listing has one CPU, so another's code, such as the 8502's in the C128's Z80 BIOS, is data in it.
+            if (cpu is not null && entry.InstructionSet is { } set && set.Name != cpu) { continue; }
             int place = result.Sections[entry.Section].Origin + entry.Offset;
             for (int at = place; at < place + entry.Size; at++)
             {
@@ -754,32 +897,72 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
         }
 
-        return found;
+        return found is [";; Inherit:"] ? Other() : found;
+
+        // The documentation of the same name in another branch of a condition, which is what this one has.
+        List<string> Other()
+        {
+            for (int line = 0; line < lines.Length; line++)
+            {
+                if (line == location.Line || name.Length == 0 || Defined(lines[line]) != name) { continue; }
+                int end = line;
+                while (end > 0 && Conditional().IsMatch(lines[end - 1].Trim())) { end--; }
+                int start = end;
+                while (start > 0 && lines[start - 1].StartsWith(";;", StringComparison.Ordinal)) { start--; }
+                if (start < end && lines[start] != ";; Inherit:") { return [.. lines[start..end]]; }
+            }
+
+            return found;
+        }
 
         // The name a line starts with.
         static string Defined(string text) => LineName().Match(text.Trim()).Value;
     }
 
     // A link to a name the file has stays; another becomes the name alone.
-    private string Linked(Match match, HashSet<string> known, HashSet<string> entries, string scope)
+    private static string Linked(
+        Match match,
+        HashSet<string> known,
+        Dictionary<string, string> entries,
+        string scope,
+        Dictionary<string, string> scopeUses)
     {
         if (match.Groups[1].Value.EndsWith(".asm", StringComparison.Ordinal)) { return $"`{match.Groups[1].Value}`"; }
         string name = match.Groups[1].Value.TrimStart(':');
         for (string at = scope; ; at = at.Contains("::", StringComparison.Ordinal) ? at[..at.LastIndexOf("::", StringComparison.Ordinal)] : "")
         {
             if (known.Contains(at.Length == 0 ? name : $"{at}::{name}")) { return match.Value; }
+            if (scopeUses.TryGetValue(at, out string? used) && known.Contains($"{used}::{name}"))
+            {
+                return match.Value;
+            }
+
             if (at.Length == 0) { break; }
         }
 
-        if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
+        if (entries.TryGetValue(name, out string? module)) { return $"<{module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
 
-    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does.
+    [GeneratedRegex(@"^\s*\.using\s+([\w:]+)")]
+    private static partial Regex Using();
+
+    // Removes the Also: section.
+    private static void RemoveHistoricalNames(List<string> comment)
+    {
+        int first = comment.FindIndex(line => line.StartsWith(";; Also:", StringComparison.Ordinal));
+        if (first < 0) { return; }
+        int next = comment.FindIndex(first + 1, line => Section().IsMatch(line));
+        comment.RemoveRange(first, (next < 0 ? comment.Count : next) - first);
+    }
+
+    // Whether a label names space: its line reserves some, or has the label alone and the line after such lines does. Space
+    // after code that runs elsewhere can be what fills the rest of the ROM.
     private static bool IsSpace(string[] lines, int line)
     {
         while (line < lines.Length - 1 && LabelAlone().IsMatch(lines[line])) { line++; }
-        return Reserved().IsMatch(lines[line]);
+        return Reserved().IsMatch(lines[line])
+            || (line < lines.Length - 1 && EndOfCopy().IsMatch(lines[line]) && Fill().IsMatch(lines[line + 1]));
     }
 
     // A line that has only a label, and maybe a comment.
@@ -789,6 +972,14 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A line that names space.
     [GeneratedRegex(@"^\s*\w+:?\s+\.res\b", RegexOptions.IgnoreCase)]
     private static partial Regex Reserved();
+
+    // A line that ends code that runs elsewhere.
+    [GeneratedRegex(@"^\s*\.logicalorg\s*(;.*)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex EndOfCopy();
+
+    // A line that only reserves space.
+    [GeneratedRegex(@"^\s*\.res\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Fill();
 
     // A line that gives a variable of the assembler's a value.
     [GeneratedRegex(@"^\s*(\w+:?\s+\.set\b|\.set\s)", RegexOptions.IgnoreCase)]
@@ -818,6 +1009,9 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
     [GeneratedRegex(@"[A-Za-z_]\w*")]
     private static partial Regex Word();
+
+    [GeneratedRegex("#[^,]*")]
+    private static partial Regex Immediate();
 
     [GeneratedRegex(@"^[A-Za-z_]\w*")]
     private static partial Regex LineName();

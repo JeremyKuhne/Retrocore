@@ -207,19 +207,12 @@ internal sealed partial class BbcDebugTarget
         ForgetStatement();
     }
 
-    // Takes BASIC's hooks from its assembled source.
+    // Takes BASIC's hooks from the assembly of the ROM in a socket.
     private void SetBasic(Assembler.AssemblyResult basic, int socket)
     {
         _basicSocket = socket;
         IReadOnlyDictionary<string, long> symbols = basic.Symbols;
-        string[] labels =
-        [
-            "EXECUTE_STATEMENT", "IMMEDIATE_MODE", "BRK_HANDLER", "RUN_PROGRAM", "STOP_STATEMENT", "END_STATEMENT",
-            "MOVE_TO_NEXT_LINE_END_OF_PROGRAM", "DEFAULT_ERROR_HANDLER", "CALL_FN_PROC", "CALL_FN_PROC_RETURN",
-            "EXECUTE_LINE"
-        ];
-
-        if (!labels.All(symbols.ContainsKey)) { return; }
+        if (!BbcSdkModules.BasicNames.All(symbols.ContainsKey)) { return; }
         ushort At(string label) => (ushort)symbols[label];
 
         // BBC BASIC has no CONT; a program starts only with RUN or CHAIN.

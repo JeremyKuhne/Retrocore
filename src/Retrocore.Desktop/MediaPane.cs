@@ -921,7 +921,13 @@ internal sealed class MediaPane : Border
     /// <summary>
     ///  Closes the tab shown. The last one stays.
     /// </summary>
-    internal void CloseTab() => CloseTab(_shown);
+    /// <returns>Whether it closed, which the last one does not.</returns>
+    internal bool CloseTab()
+    {
+        if (_tabs.Count < 2) { return false; }
+        CloseTab(_shown);
+        return true;
+    }
 
     /// <summary>
     ///  Closes the tabs that show a library, or a title or release of it, but for the last tab, which stays.
@@ -1971,10 +1977,10 @@ internal sealed class MediaPane : Border
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && Selected is [{ } item]:
                 OpenRow(item);
                 break;
-            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
+            case Key.Enter when e.AppModifiers == KeyModifiers.Control && Selected is [{ Entry: not null }]:
                 if (Primary is { } primary) { primary(); } else { StartSelected(); }
                 break;
-            case Key.Enter when e.KeyModifiers == KeyModifiers.Control && Selected is [{ Untitled: not null }]:
+            case Key.Enter when e.AppModifiers == KeyModifiers.Control && Selected is [{ Untitled: not null }]:
                 Primary?.Invoke();
                 break;
             case Key.Back when e.KeyModifiers == KeyModifiers.None:

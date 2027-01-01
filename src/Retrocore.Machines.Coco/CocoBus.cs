@@ -444,6 +444,21 @@ public sealed partial class CocoBus : IBus<ushort, byte>
     internal ReadOnlySpan<byte> ExtendedBasicRom => _extendedBasic;
 
     /// <summary>
+    ///  Gets the Micro-SEP 1600's ROM at <c>$F000-$FEFF</c>, empty on any other machine.
+    /// </summary>
+    internal ReadOnlySpan<byte> HighRom => _highRom;
+
+    /// <summary>
+    ///  Gets the 16 KB BASIC ROM of a Dragon that it starts on, whichever a Dragon 64 has mapped.
+    /// </summary>
+    internal byte[] DragonBasicRom => _firstBasic is { } first ? [.. first.Low, .. first.High] : [.. _extendedBasic, .. _colorBasic];
+
+    /// <summary>
+    ///  Gets a Dragon 64's second BASIC ROM, for its 64K mode, or null when there is none.
+    /// </summary>
+    internal byte[]? DragonBasic64Rom => _secondBasic is { } second ? [.. second.Low, .. second.High] : null;
+
+    /// <summary>
     ///  Gets the CoCo 3's 32 KB ROM, empty on a CoCo 1 or 2, for the debugger to match against its source.
     /// </summary>
     internal ReadOnlySpan<byte> Coco3Rom => _rom3;

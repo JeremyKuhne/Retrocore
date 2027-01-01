@@ -303,13 +303,19 @@ internal sealed partial class C64DebugTarget
     ///   <c>$FFFF</c>, when its build for the revision is the machine's kernal, dumps included, and applies while the
     ///   PLA maps the kernal.
     ///  </para>
+    ///  <para>
+    ///   The user's own source of either comes before the SDK's, and a part with neither debugs against the listing made
+    ///   from its symbol file (<see cref="CommodoreSymbols.C64"/>).
+    ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
         AddFolderModules(debug);
-        if (_basicAssembly is { } basic)
+        byte[] rom = RomImage();
+        AssemblyResult? users = Users("Basic.asm", C64MemoryArea.Basic, folder => C64SdkModules.AssembleBasic(folder, KernalRevision));
+        if ((users ?? _basicAssembly) is { } basic)
         {
             SourceMapModule whole = new(basic, area: null, collapseSingleStatementMacros: true);
             int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
@@ -318,8 +324,37 @@ internal sealed partial class C64DebugTarget
             debug.Add(new RangeModule(whole, basic, C64MemoryArea.Kernal, C64SdkModules.KernalChipOrigin, partEnd));
         }
 
-        if (AssembleKernal(sdk) is { } kernal) { debug.Add(new SourceMapModule(kernal, C64MemoryArea.Kernal)); }
+        AssemblyResult? kernal = Users("Kernal.asm", C64MemoryArea.Kernal, folder => C64SdkModules.AssembleKernal(folder, KernalRevision))
+            ?? AssembleKernal(sdk)
+            ?? Listing(sdk, "Kernal");
+
+        if (kernal is not null) { debug.Add(new SourceMapModule(kernal, C64MemoryArea.Kernal)); }
+
+        AssemblyResult? Users(string file, C64MemoryArea area, Func<string, AssemblyResult> assemble) =>
+            CommodoreSymbols.Users(debug, CommodoreSymbols.C64, sdk, Path.Join(sdk, file), assemble, area, rom, C64SdkModules.BasicOrigin);
     }
+
+    // BASIC's chip at $A000 and the kernal's at $E000, with zeros between them.
+    private byte[] RomImage()
+    {
+        byte[] image = new byte[0x10000 - C64SdkModules.BasicOrigin];
+        for (int address = C64SdkModules.BasicOrigin; address < 0x10000; address++)
+        {
+            C64Bank bank = address < C64SdkModules.KernalChipOrigin ? C64Bank.Basic : C64Bank.Kernal;
+            image[address - C64SdkModules.BasicOrigin] = _machine.Bus.PeekRom(bank, (ushort)address) ?? 0;
+        }
+
+        return image;
+    }
+
+    // The listing of a part of the machine's ROMs, from its symbol file, or null when it has none.
+    private AssemblyResult? Listing(string sdk, string part) => RomListing.Find(
+        CommodoreSymbols.C64,
+        sdk,
+        part,
+        RomImage(),
+        C64SdkModules.BasicOrigin,
+        CommodoreSymbols.Mos6502);
 
     // The kernal's source, built for the machine's revision, when it builds the machine's kernal byte for byte; null
     // when there is no source, it has errors, or it builds another kernal.

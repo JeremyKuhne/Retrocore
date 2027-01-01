@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
@@ -276,43 +277,147 @@ internal sealed partial class PetDebugTarget
     ///   Each of BASIC, the screen editor and the kernal debugs against its SDK source when the machine's ROM is that
     ///   source's build: BASIC against the selected native root or MACRO-10 overlay, including BASIC's end in the
     ///   editor's chip, and the editor and kernal against <c>Basic1/Editor1.asm</c> and <c>Kernal1.asm</c>, or
-    ///   BASIC 2's or 4's.
+    ///   BASIC 2's or 4's. The user's own source of a part comes before the SDK's, and a part with neither debugs against
+    ///   the listing made from its symbol file (<see cref="CommodoreSymbols.Pet"/>).
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
         PetModel model = _machine.Model;
-        if (!SdkFiles.Exists(Path.Join(sdk, "Basic", PetSdkModules.BasicFile(model, BasicSource)))) { return; }
+        int version = PetSdkModules.Version(model);
+        AssemblyResult? basicSource = Source(
+            Path.Join("Basic", PetSdkModules.BasicFile(model, BasicSource)),
+            root => PetSdkModules.AssembleBasic(root, model, OriginalBasic, BasicSource));
 
-        Assembler.AssemblyResult basic = PetSdkModules.AssembleBasic(sdk, model, OriginalBasic, BasicSource);
-        Assembler.AssemblyResult editor = PetSdkModules.AssembleEditor(sdk, model);
-        bool editorMatches = Matches(PetSdkModules.EditorImage(basic, editor, model), PetSdkModules.EditorOrigin);
-        if (Matches(PetSdkModules.BasicImage(basic, model).Span, PetSdkModules.BasicOrigin(model))
-            && editorMatches)
+        AssemblyResult? editorSource = Source(
+            Path.Join($"Basic{version}", $"Editor{version}.asm"),
+            root => PetSdkModules.AssembleEditor(root, model));
+
+        // BASIC 1 and 2 run on into the editor's chip, so each has to build its own part of it.
+        if (basicSource is not null && !BuildsTheRom(basicSource, "Basic")) { basicSource = null; }
+        if (editorSource is not null && !BuildsTheRom(editorSource, "Editor")) { editorSource = null; }
+        AssemblyResult? sdkBasic = basicSource ?? Listing(sdk, "Basic");
+        if (sdkBasic is not null) { SetBasicSymbols(sdkBasic.SymbolsWithHistoricalNames); }
+
+        // The MACRO-10 overlay is chosen in place of the native source, the user's too.
+        AssemblyResult? basic = BasicSource == BasicSourceKind.Native
+            ? Users("Basic", $"Basic{version}.asm", PetMemoryArea.Basic, root => PetSdkModules.AssembleBasic(root, model, OriginalBasic))
+            : null;
+
+        basic ??= sdkBasic;
+
+        AssemblyResult? sdkEditor = editorSource ?? Listing(sdk, "Editor");
+        AssemblyResult? editor = Users($"Basic{version}", $"Editor{version}.asm", PetMemoryArea.Editor, root => PetSdkModules.AssembleEditor(root, model))
+            ?? sdkEditor;
+
+        if (basic is not null)
         {
             debug.Add(new SourceMapModule(basic, PetMemoryArea.Basic, collapseSingleStatementMacros: true));
-            debug.Add(new SourceMapModule(editor, PetMemoryArea.Editor));
-            SetBasicSymbols(basic.SymbolsWithHistoricalNames);
         }
 
-        Assembler.AssemblyResult kernal = PetSdkModules.AssembleKernal(sdk, model);
-        if (Matches(kernal.Sections[0].Bytes.Span, PetSdkModules.KernalOrigin))
+        if (editor is not null) { debug.Add(new SourceMapModule(editor, PetMemoryArea.Editor)); }
+
+        AssemblyResult? kernal = Source(
+            Path.Join($"Basic{version}", $"Kernal{version}.asm"),
+            root => PetSdkModules.AssembleKernal(root, model));
+
+        if (kernal is not null && !Matches(kernal.Sections[0].Bytes.Span, PetSdkModules.KernalOrigin))
         {
-            debug.Add(new SourceMapModule(kernal, PetMemoryArea.Kernal));
-            if (editorMatches)
-            {
-                _editorWait = InputFirmware.Symbol(editor, "LOOP3");
-                _inputDevice = InputFirmware.Symbol(editor, "DFLTN");
-                _keyCount = InputFirmware.Symbol(editor, "NDX");
-                _keyBuffer = InputFirmware.Symbol(editor, "KEYD");
-                if (_editorWait != 0 && _inputDevice != 0 && _keyCount != 0 && _keyBuffer != 0)
-                {
-                    _editorInput = new($"petBasic{model.BasicVersion()}Editor", "petKeyboardBuffer", SendEditorKey);
-                }
-            }
+            kernal = null;
         }
+
+        kernal ??= Listing(sdk, "Kernal");
+        bool isKnown = kernal is not null;
+        kernal = Users($"Basic{version}", $"Kernal{version}.asm", PetMemoryArea.Kernal, root => PetSdkModules.AssembleKernal(root, model))
+            ?? kernal;
+
+        if (kernal is not null) { debug.Add(new SourceMapModule(kernal, PetMemoryArea.Kernal)); }
+        if (!isKnown || sdkEditor is null) { return; }
+        _editorWait = InputFirmware.Symbol(sdkEditor, "LOOP3");
+        _inputDevice = InputFirmware.Symbol(sdkEditor, "DFLTN");
+        _keyCount = InputFirmware.Symbol(sdkEditor, "NDX");
+        _keyBuffer = InputFirmware.Symbol(sdkEditor, "KEYD");
+        if (_editorWait != 0 && _inputDevice != 0 && _keyCount != 0 && _keyBuffer != 0)
+        {
+            _editorInput = new($"petBasic{model.BasicVersion()}Editor", "petKeyboardBuffer", SendEditorKey);
+        }
+
+        AssemblyResult? Source(string file, Func<string, AssemblyResult> assemble) =>
+            SdkFiles.Exists(Path.Join(sdk, file)) ? assemble(sdk) : null;
+
+        AssemblyResult? Users(string folder, string file, PetMemoryArea area, Func<string, AssemblyResult> assemble) => CommodoreSymbols.Users(
+            debug,
+            CommodoreSymbols.Pet,
+            sdk,
+            Path.Join(sdk, folder, file),
+            found => assemble(Path.Join(found, "..")),
+            area,
+            RomImage(area.ToString()),
+            PetRoms.Base);
     }
+
+    // $9000-$FFFF with zeros for the I/O, the empty sockets below BASIC and, in the editor's chip, what is not the part's:
+    // BASIC has the chip's start in BASIC 1 and 2, and a patch near its end in BASIC 1.
+    private byte[] RomImage(string part)
+    {
+        const int IoEnd = 0xF000;
+        byte[] image = new byte[0x10000 - PetRoms.Base];
+        for (int address = PetSdkModules.BasicOrigin(_machine.Model); address < 0x10000; address++)
+        {
+            bool isIo = address >= PetSdkModules.EditorOrigin + PetSdkModules.EditorSize && address < IoEnd;
+            if (!isIo) { image[address - PetRoms.Base] = _machine.Bus.Peek((ushort)address); }
+        }
+
+        int editor = PetSdkModules.EditorStart(_machine.Model);
+        if (part == "Editor") { Clear(PetSdkModules.EditorOrigin, editor); }
+        bool isBasic1 = PetSdkModules.Version(_machine.Model) == 1;
+        if (part == "Basic")
+        {
+            Clear(editor, isBasic1 ? PetSdkModules.Basic1Patch : PetSdkModules.EditorOrigin + PetSdkModules.EditorSize);
+        }
+
+        if (isBasic1 && part == "Editor") { Clear(PetSdkModules.Basic1Patch, PetSdkModules.Basic1PatchEnd); }
+
+        return image;
+
+        void Clear(int start, int end) => image.AsSpan(start - PetRoms.Base, end - start).Clear();
+    }
+
+    // Whether every statement of a part's assembly in the ROMs has the ROM's bytes.
+    private bool BuildsTheRom(AssemblyResult result, string part)
+    {
+        ReadOnlySpan<byte> image = RomImage(part);
+        int first = PetSdkModules.BasicOrigin(_machine.Model);
+        bool isAny = false;
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.Size == 0 || entry.Address < first) { continue; }
+            ReadOnlySpan<byte> built = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
+            if (!built.SequenceEqual(image.Slice(entry.Address - PetRoms.Base, entry.Size)))
+            {
+                return false;
+            }
+
+            isAny = true;
+        }
+
+        return isAny;
+    }
+
+    /// <summary>
+    ///  Gets the listing of a part of the machine's ROMs, from its symbol file.
+    /// </summary>
+    /// <param name="sdk">The PET's sources' directory.</param>
+    /// <param name="part">The part, <c>Basic</c>, <c>Editor</c> or <c>Kernal</c>.</param>
+    /// <returns>The listing, or null when the ROM has no symbol file.</returns>
+    internal AssemblyResult? Listing(string sdk, string part) => RomListing.Find(
+        CommodoreSymbols.Pet,
+        sdk,
+        $"{part}{PetSdkModules.Version(_machine.Model)}",
+        RomImage(part),
+        PetRoms.Base,
+        CommodoreSymbols.Mos6502);
 
     /// <inheritdoc cref="IInputService.SupportsGuestInput"/>
     public override bool SupportsGuestInput => true;

@@ -1524,6 +1524,7 @@ DOSNMI:
 DOSNMI_RETURN:
     RTS
 .if SUPERDOS
+;; Inherit:
 DOSIRQ:
     CLRA
     TFR A,DP

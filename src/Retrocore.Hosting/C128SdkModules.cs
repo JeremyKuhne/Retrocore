@@ -256,25 +256,23 @@ internal static class C128SdkModules
     /// <param name="directory">The directory holding the sources.</param>
     /// <param name="revision">310654's revision, 3 or 5.</param>
     /// <returns>The 32K image.</returns>
-    internal static byte[] AssembleDos(string directory, int revision)
-    {
-        if (revision is not (3 or 5))
-        {
-            throw new ArgumentOutOfRangeException(nameof(revision), revision, "The 1571's DOS revision is 3 or 5.");
-        }
+    internal static byte[] AssembleDos(string directory, int revision) => Bytes(AssembleDosSource(directory, revision));
 
-        Dictionary<string, long> symbols = new() { ["REVISION"] = revision };
-        AssemblyResult result = C64SdkModules.Assemble(Path.Join(directory, "Dos1571.asm"), DosOrigin, DosSize, symbols);
-
-        if (result.Sections is not [AssemblySection section]
-            || section.Origin != DosOrigin
-            || section.Size != DosSize)
-        {
-            throw new InvalidDataException("The 1571 DOS's source must fill $8000-$FFFF.");
-        }
-
-        return section.Bytes.ToArray();
-    }
+    /// <summary>
+    ///  Assembles the source of the 1571's DOS 3.0, at the drive's <c>$8000-$FFFF</c>.
+    /// </summary>
+    /// <param name="directory">The directory holding the sources.</param>
+    /// <param name="revision">310654's revision, 3 or 5.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors, or doesn't fill <c>$8000-$FFFF</c>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The revision is not 3 or 5.</exception>
+    internal static AssemblyResult AssembleDosSource(string directory, int revision) => Part(
+        directory,
+        "Dos1571.asm",
+        DosOrigin,
+        DosSize,
+        Revision(revision, 3, 5, "The 1571's DOS"),
+        "The 1571's DOS");
 
     /// <summary>
     ///  Builds the 128's chips from the sources, byte-identical to them: 318018, 318019 and 318020 of a year,

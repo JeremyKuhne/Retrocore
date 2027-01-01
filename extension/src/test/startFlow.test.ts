@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { gzipSync } from "node:zlib";
+import { deflateRawSync, gzipSync } from "node:zlib";
 import { machineById, machines, settingValue, solDiskControllerFor, withSetting } from "../machines";
 import {
     atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
@@ -52,16 +52,17 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
-    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi disks and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi and Helios II .raw disks, and CUTS .wav, .svt and .ent tapes");
     assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
-    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi"]);
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi", "raw"]);
     assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
-        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
+        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), MDS-A-D (EXEC E800) for a double-density disk, or Helios II (.raw)");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["ptdos.raw"] })?.options.diskController, undefined);
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, undefined);
     const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
     assert.ok(solDiskChoice);
-    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity"]);
+    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity", "helios"]);
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: true } }, "diskController"), "northStar");
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "northStarDoubleDensity" } }, "diskController"), "northStarDoubleDensity");
     assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "none" } }, "diskController"), false);
@@ -70,9 +71,17 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         const ddFile = path.join(solTemp, "cpm-dd.nsi");
         const sdFile = path.join(solTemp, "cpm-sd.nsi");
         const zipFile = path.join(solTemp, "bundle.zip");
+        const heliosFile = path.join(solTemp, "ptdos.raw");
+        const otherRaw = path.join(solTemp, "capture.raw");
         writeFileSync(ddFile, Buffer.alloc(179_200));
         writeFileSync(sdFile, Buffer.alloc(89_600));
         writeFileSync(zipFile, Buffer.alloc(100));
+        writeFileSync(heliosFile, "HELIOS raw\n");
+        writeFileSync(otherRaw, "NOT HELIOS\n");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [heliosFile] }), "helios");
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [heliosFile] })?.options.diskController, "helios");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [otherRaw] }), undefined);
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [otherRaw] })?.options.diskController, undefined);
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [ddFile] }), "northStarDoubleDensity");
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [zipFile, ddFile] }), "northStarDoubleDensity");
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, ddFile] }), "northStarDoubleDensity");
@@ -634,6 +643,61 @@ test("a Sol-20 launch leaves zipped disk density to the host and refuses MDS-A f
 
         const sdSetup: Setup = { machineId: "sol20", kind: "disk", path: sd, options: {} };
         assert.equal(refusal(sol20, sdSetup, "diskController", "northStarDoubleDensity"), undefined);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+function buildZip(entryName: string, content: Buffer, deflate: boolean): Buffer {
+    const nameBytes = Buffer.from(entryName, "utf8");
+    const payload = deflate ? deflateRawSync(content) : content;
+    const method = deflate ? 8 : 0;
+    const localHeader = Buffer.alloc(30 + nameBytes.length);
+    localHeader.writeUInt32LE(0x04034B50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt32LE(payload.length, 18);
+    localHeader.writeUInt32LE(content.length, 22);
+    localHeader.writeUInt16LE(nameBytes.length, 26);
+    nameBytes.copy(localHeader, 30);
+
+    const centralOffset = localHeader.length + payload.length;
+    const centralHeader = Buffer.alloc(46 + nameBytes.length);
+    centralHeader.writeUInt32LE(0x02014B50, 0);
+    centralHeader.writeUInt16LE(20, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(method, 10);
+    centralHeader.writeUInt32LE(payload.length, 20);
+    centralHeader.writeUInt32LE(content.length, 24);
+    centralHeader.writeUInt16LE(nameBytes.length, 28);
+    centralHeader.writeUInt32LE(0, 42);
+    nameBytes.copy(centralHeader, 46);
+
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054B50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(centralHeader.length, 12);
+    eocd.writeUInt32LE(centralOffset, 16);
+
+    return Buffer.concat([localHeader, payload, centralHeader, eocd]);
+}
+
+test("a Sol-20 launch detects zipped Helios II .raw images", () => {
+    const directory = mkdtempSync(path.join(tmpdir(), "retrocore-sol-helios-"));
+    try {
+        const storedZip = path.join(directory, "stored.zip");
+        const deflatedZip = path.join(directory, "b1d1.zip");
+        const nsiZip = path.join(directory, "disk.zip");
+        const rawBody = Buffer.from(`HELIOS raw\nTRACK 0 0 1000\n${"120 ".repeat(1000)}\n`, "ascii");
+        writeFileSync(storedZip, buildZip("ptdos.raw", rawBody, false));
+        writeFileSync(deflatedZip, buildZip("ptdos.raw", rawBody, true));
+        writeFileSync(nsiZip, buildZip("disk.nsi", Buffer.alloc(64), false));
+
+        assert.equal(solDiskControllerFor({ machine: "sol", disks: [storedZip] }), "helios");
+        assert.equal(solDiskControllerFor({ machine: "sol", disks: [deflatedZip] }), "helios");
+        assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [deflatedZip] })?.options, { diskController: "helios" });
+        assert.equal(solDiskControllerFor({ machine: "sol", disks: [nsiZip] }), undefined);
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

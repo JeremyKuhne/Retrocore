@@ -214,7 +214,7 @@ TABLE_MODES = 80
 
 ;; Says whether the mode has dots rather than characters.
 ;; Out: carry = set for modes 4, 5 and 6
-;; Keeps: every register
+;; Keeps: AX, BX, CX, DX, BP, SI, DI
 .proc IsPicture
     cmp byte [DisplayMode],7
     jae No
@@ -283,7 +283,7 @@ TABLE_MODES = 80
 ;; Gets a page's cursor.
 ;; In: BH = the page
 ;; Out: DX = the row and the column
-;; Keeps: every other register
+;; Keeps: AX, BX, CX, BP, SI, DI
 .proc PlaceOfPage
     push bx
     mov bl,bh
@@ -394,7 +394,7 @@ TABLE_MODES = 80
 .endproc
 
 ;; Turns the picture off between two pictures, on an adapter that shows snow when its memory is used in 80 columns.
-;; Keeps: every register
+;; Keeps: AX, BX, CX, DX, BP, SI, DI
 .proc HidePicture
     push ax
     push dx
@@ -416,7 +416,7 @@ TABLE_MODES = 80
 .endproc
 
 ;; Turns the picture on again after <HidePicture>.
-;; Keeps: every register
+;; Keeps: AX, BX, CX, DX, BP, SI, DI
 .proc ShowPicture
     push ax
     push dx
@@ -446,7 +446,7 @@ TABLE_MODES = 80
 ;;     CL = the column
 ;;     DI = the page's first byte
 ;; Out: DI = the offset
-;; Keeps: every other register
+;; Keeps: AX, BX, CX, DX, BP, SI
 .proc PlaceOf
     push ax
     push cx
@@ -484,7 +484,7 @@ TABLE_MODES = 80
 ;;     CL = the first column
 ;;     DL = the columns
 ;;     ES = the display's segment
-;; Keeps: every register
+;; Keeps: AX, BX, CX, DX, BP, SI, DI, DS, ES
 .proc MoveRow
     pusha
     mov di,[PageStart]
@@ -558,7 +558,7 @@ TABLE_MODES = 80
 ;;     DL = the columns
 ;;     BH = the attribute
 ;;     ES = the display's segment
-;; Keeps: every register
+;; Keeps: AX, BX, CX, DX, BP, SI, DI
 .proc BlankRow
     pusha
     mov di,[PageStart]
@@ -618,7 +618,7 @@ TABLE_MODES = 80
 .endproc
 
 ;; Waits, in the modes with snow, for the end of a line, with interrupts off.
-;; Keeps: every register but the flags
+;; Keeps: AX, BX, CX, DX, BP, SI, DI
 .proc WaitLine
     push ax
     push dx
@@ -727,7 +727,7 @@ TABLE_MODES = 80
 ;; Reads a line of a character's dots, each on that has any color.
 ;; In: ES:DI = their place
 ;; Out: AL = the dots
-;; Keeps: every register but AH, BX and DX
+;; Keeps: CX, BP, SI, DI
 .proc ReadDots
     es
     mov ax,[di]

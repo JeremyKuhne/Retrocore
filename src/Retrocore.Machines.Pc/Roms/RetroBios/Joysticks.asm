@@ -73,7 +73,7 @@ JOYSTICK_LIMIT = 4000
 
 ;; Reads the timer's first counter, which counts down by two with each of its clocks.
 ;; Out: AX = the count
-;; Keeps: every other register
+;; Keeps: BX, CX, DX, BP, SI, DI
 .proc ReadTimer
     mov al,0
     out TIMER + 3,al

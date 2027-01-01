@@ -101,9 +101,10 @@ DMA_VERIFY = $42
     .word ResetDiskettes - ROM_BASE, LastStatus - ROM_BASE, TransferDiskette - ROM_BASE
     .word TransferDiskette - ROM_BASE, TransferDiskette - ROM_BASE, FormatDiskette - ROM_BASE
     .word NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE, DriveParameters - ROM_BASE
-    .repeat 12
-        .word NoDisketteService - ROM_BASE
-    .endrepeat
+    .word NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE
+    .word NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE
+    .word NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE
+    .word NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE, NoDisketteService - ROM_BASE
     .word DriveKind - ROM_BASE, ChangeLine - ROM_BASE, SetFormat - ROM_BASE, SetFormatMedia - ROM_BASE
 .endproc
 

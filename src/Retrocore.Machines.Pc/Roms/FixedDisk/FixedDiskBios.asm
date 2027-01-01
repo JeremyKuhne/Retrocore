@@ -12,6 +12,7 @@
 ;; The modules:
 ;;
 ;; - `Equates.asm`: the ports, the BIOS's variables, the controller's commands, and a drive's parameters.
+;; - `CommandBlock.asm`: the command, which is in the BIOS's variables.
 ;; - `Install.asm` ($C8000): the start, its test of the controller and the drives, and starting the system.
 ;; - `Services.asm` ($C820C): interrupt $13.
 
@@ -19,6 +20,7 @@
 .org $C8000
 
 .include "Equates.asm"
+.include "CommandBlock.asm"
 .include "Install.asm"
 .include "Services.asm"
 

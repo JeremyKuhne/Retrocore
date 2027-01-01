@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using Retrocore.Media;
+using Retrocore.Media.Floppy;
 
 namespace Retrocore.Tests;
 
@@ -35,7 +36,7 @@ public sealed class PcXtMachineTests
     {
         PcMachine machine = new(
             PcSdkModules.BuildXt(Inputs, adapter),
-            new() { Model = PcModel.Ibm5160, RamKilobytes = ram, DriveCount = drives, Adapter = adapter });
+            new() { Model = PcModel.Ibm5160, RamKilobytes = ram, Drives = new PcDriveKind[drives], Adapter = adapter });
 
         PcMachineTests.Write(machine, 0x63, 0x99);
         PcMachineTests.Write(machine, 0x61, 0x00);
@@ -63,7 +64,7 @@ public sealed class PcXtMachineTests
 
         Action pcWithXtRoms = () => _ = new PcMachine(roms, new());
         Action xtWithPcRoms = () => _ = new PcMachine(PcSdkModules.Build(Inputs), new() { Model = PcModel.Ibm5160 });
-        Action noDrive = () => _ = new PcMachine(roms, new() { Model = PcModel.Ibm5160, DriveCount = 0 });
+        Action noDrive = () => _ = new PcMachine(roms, new() { Model = PcModel.Ibm5160, Drives = [] });
         Action littleRam = () => _ = new PcMachine(roms, new() { Model = PcModel.Ibm5160, RamKilobytes = 64 });
         pcWithXtRoms.Should().Throw<ArgumentException>();
         xtWithPcRoms.Should().Throw<ArgumentException>();
@@ -72,15 +73,127 @@ public sealed class PcXtMachineTests
     }
 
     /// <summary>
-    ///  With nothing to start from, the BIOS finds all of the memory and no fault, and starts Cassette BASIC.
+    ///  With nothing to start from, the BIOS finds all of the memory and no fault, and starts Cassette BASIC. That of 1986
+    ///  finds the 101-key keyboard too.
     /// </summary>
+    /// <param name="is1986">Whether the XT is of 1986.</param>
     [TestMethod]
-    public void CassetteBasicStarts()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void CassetteBasicStarts(bool is1986)
     {
-        PcMachine machine = Start(hasFixedDisks: false);
+        PcMachine machine = Start(hasFixedDisks: false, is1986);
         PcMachineTests.RunUntil(machine, "Ok");
         PcMachineTests.Screen(machine).Should().Contain(line => line.StartsWith("Version C1.10", StringComparison.Ordinal));
         (machine.Bus.Peek(0x413) | (machine.Bus.Peek(0x414) << 8)).Should().Be(256);
+        machine.Bus.Keyboard.SetKey(PcKey.Up, down: true);
+        machine.Run(PcTiming.ClockHertz / 10);
+        machine.Bus.Keyboard.SetKey(PcKey.Up, down: false);
+        PcMachineTests.Type(machine, "print 6*7\r");
+        PcMachineTests.RunUntil(machine, " 42");
+        (machine.Bus.Peek(0x496) & 0x10).Should().Be(is1986 ? 0x10 : 0, "the code for the cursor key tells");
+    }
+
+    /// <summary>
+    ///  Each key of the 101-key keyboard sends its codes going down and coming up, with a shift's around those of a key
+    ///  that an 83-key keyboard has only on its keypad.
+    /// </summary>
+    /// <param name="held">The keys already down, or Num Lock, which is pressed and let go.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="down">Its codes going down.</param>
+    /// <param name="up">Its codes coming up.</param>
+    [TestMethod]
+    [DataRow(new PcKey[0], PcKey.A, "1E", "9E")]
+    [DataRow(new PcKey[0], PcKey.F11, "57", "D7")]
+    [DataRow(new PcKey[0], PcKey.RightControl, "E01D", "E09D")]
+    [DataRow(new PcKey[0], PcKey.Up, "E048", "E0C8")]
+    [DataRow(new[] { PcKey.NumLock }, PcKey.Up, "E02AE048", "E0C8E0AA")]
+    [DataRow(new[] { PcKey.LeftShift }, PcKey.Up, "E0AAE048", "E0C8E02A")]
+    [DataRow(new[] { PcKey.LeftShift, PcKey.RightShift }, PcKey.Delete, "E0AAE0B6E053", "E0D3E02AE036")]
+    [DataRow(new[] { PcKey.NumLock }, PcKey.KeypadSlash, "E035", "E0B5")]
+    [DataRow(new[] { PcKey.RightShift }, PcKey.KeypadSlash, "E0B6E035", "E0B5E036")]
+    [DataRow(new PcKey[0], PcKey.PrintScreenKey, "E02AE037", "E0B7E0AA")]
+    [DataRow(new[] { PcKey.Control }, PcKey.PrintScreenKey, "E037", "E0B7")]
+    [DataRow(new[] { PcKey.RightAlt }, PcKey.PrintScreenKey, "54", "D4")]
+    [DataRow(new PcKey[0], PcKey.Pause, "E11D45E19DC5", "")]
+    [DataRow(new[] { PcKey.Control }, PcKey.Pause, "E046E0C6", "")]
+    public void The101KeyKeyboardSendsItsCodes(PcKey[] held, PcKey key, string down, string up)
+    {
+        PcKeyboard keyboard = new(PcKeyboardModel.Keys101);
+        foreach (PcKey other in held)
+        {
+            keyboard.SetKey(other, down: true);
+            if (other == PcKey.NumLock) { keyboard.SetKey(other, down: false); }
+        }
+
+        Codes(keyboard);
+        keyboard.SetKey(key, down: true);
+        Codes(keyboard).Should().Be(down);
+        keyboard.SetKey(key, down: false);
+        Codes(keyboard).Should().Be(up);
+
+        PcKeyboard first = new();
+        first.SetKey(PcKey.Up, down: true);
+        first.Pending.Should().Be(0, "an 83-key keyboard has no such key");
+    }
+
+    /// <summary>
+    ///  The BIOS of 1986 starts from a 720K diskette and reads its last sector.
+    /// </summary>
+    [TestMethod]
+    public void A720KDisketteStarts()
+    {
+        PcMachine machine = new(
+            PcSdkModules.BuildXt(Inputs, is1986: true),
+            new()
+            {
+                Model = PcModel.Ibm5160,
+                RamKilobytes = 256,
+                Drives = [PcDriveKind.Inch35],
+                Keyboard = PcKeyboardModel.Keys101
+            });
+
+        SkipMemoryTest(machine);
+        byte[] first = new byte[512];
+        ReadOnlySpan<byte> program =
+        [
+            0xB8, 0x01, 0x02,             // MOV AX,0201h    ; read a sector
+            0xBB, 0x00, 0x7E,             // MOV BX,7E00h
+            0xB9, 0x09, 0x4F,             // MOV CX,4F09h    ; cylinder 79, sector 9
+            0xBA, 0x00, 0x01,             // MOV DX,0100h    ; head 1, drive 0
+            0xCD, 0x13,                   // INT 13h
+            0x72, 0xF0,                   // JC start
+            0xF4,                         // halt: HLT
+            0xEB, 0xFD                    // JMP halt
+        ];
+
+        program.CopyTo(first);
+        first[510] = 0x55;
+        first[511] = 0xAA;
+        byte[] last = new byte[512];
+        Array.Fill(last, (byte)0xE5);
+        FloppyDisk disk = new();
+        for (int index = 0; index < 80 * 2 * 9; index++)
+        {
+            (byte cylinder, byte side, byte sector) = ((byte)(index / 18), (byte)(index / 9 % 2), (byte)((index % 9) + 1));
+            byte[] data = index switch
+            {
+                0 => first,
+                (80 * 2 * 9) - 1 => last,
+                _ => new byte[512]
+            };
+
+            disk.Add(cylinder, side, new(cylinder, side, sector, data, doubleDensity: true));
+        }
+
+        machine.Bus.Diskettes.Slots[0].Insert(disk, "disk.img", "img");
+        for (int tenth = 0; tenth < 250 && machine.Bus.Peek(0x7E00 + 511) != last[511]; tenth++)
+        {
+            machine.Run(PcTiming.ClockHertz / 10);
+        }
+
+        machine.Run(PcTiming.ClockHertz / 10);
+        Enumerable.Range(0, 512).Select(index => machine.Bus.Peek((uint)(0x7E00 + index))).Should().Equal(last);
     }
 
     /// <summary>
@@ -102,14 +215,20 @@ public sealed class PcXtMachineTests
     ///  The adapter's BIOS starts the sector at the front of a hard disk, whose program writes one and reads it back by
     ///  interrupt <c>13h</c>.
     /// </summary>
+    /// <param name="is1986">Whether the XT is of 1986, whose adapter has the ROM of 1985.</param>
+    /// <param name="size">The size of the disk.</param>
+    /// <param name="cylinders">Its cylinders.</param>
     [TestMethod]
-    public void TheHardDiskStarts()
+    [DataRow(false, "10MB", 306)]
+    [DataRow(true, "10MB", 306)]
+    [DataRow(true, "20MB", 615)]
+    public void TheHardDiskStarts(bool is1986, string size, int cylinders)
     {
-        PcMachine machine = Start(hasFixedDisks: true);
+        PcMachine machine = Start(hasFixedDisks: true, is1986);
         XtFixedDisk drive = FirstDrive(machine);
-        IBlockDevice blank = (IBlockDevice)drive.CreateBlank("10MB", size: null);
+        IBlockDevice blank = (IBlockDevice)drive.CreateBlank(size, size: null);
         drive.Mount((IMedium)blank, "disk.img", "img");
-        (drive.Cylinders, drive.Heads).Should().Be((306, 4));
+        (drive.Cylinders, drive.Heads).Should().Be((cylinders, 4));
         byte[] sector = new byte[512];
         ReadOnlySpan<byte> program =
         [
@@ -134,7 +253,7 @@ public sealed class PcXtMachineTests
         blank.WriteBlock(0, sector);
 
         byte before = machine.Bus.Peek(0x500);
-        for (int tenth = 0; tenth < 150 && machine.Bus.Peek(0x500) == before; tenth++)
+        for (int tenth = 0; tenth < 250 && machine.Bus.Peek(0x500) == before; tenth++)
         {
             machine.Run(PcTiming.ClockHertz / 10);
         }
@@ -222,11 +341,32 @@ public sealed class PcXtMachineTests
     private static XtFixedDisk FirstDrive(PcMachine machine) =>
         machine.Bus.FixedDisks?.Drives[0] ?? throw new AssertFailedException("There is no adapter.");
 
-    private static PcMachine Start(bool hasFixedDisks)
+    // What a keyboard sends, in hexadecimal.
+    private static string Codes(PcKeyboard keyboard)
+    {
+        List<byte> codes = [];
+        while (keyboard.Pending != 0)
+        {
+            while (!keyboard.Interrupt) { keyboard.Clock(); }
+            codes.Add(keyboard.Data);
+            keyboard.Clear = true;
+            keyboard.Clear = false;
+        }
+
+        return Convert.ToHexString([.. codes]);
+    }
+
+    private static PcMachine Start(bool hasFixedDisks, bool is1986 = false)
     {
         PcMachine machine = new(
-            PcSdkModules.BuildXt(Inputs, hasFixedDisks: hasFixedDisks),
-            new() { Model = PcModel.Ibm5160, RamKilobytes = 256, DriveCount = 1 });
+            PcSdkModules.BuildXt(Inputs, hasFixedDisks: hasFixedDisks, is1986: is1986),
+            new()
+            {
+                Model = PcModel.Ibm5160,
+                RamKilobytes = 256,
+                Drives = [PcDriveKind.Inch525],
+                Keyboard = is1986 ? PcKeyboardModel.Keys101 : PcKeyboardModel.Keys83
+            });
 
         SkipMemoryTest(machine);
         return machine;

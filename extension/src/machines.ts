@@ -1449,8 +1449,18 @@ const tandyAdapter: MachineChoice = {
     default: "tandy"
 };
 
-// The PC XT's own: the memory from 128 KB, always a diskette drive, as its switches have no place for none, and IBM's
+// The PC XT's own: the BIOS, the memory from 128 KB, always a diskette drive, as its switches have no place for none, and IBM's
 // adapter for hard disks.
+const xtBios: MachineChoice = {
+    option: "biosYear",
+    label: "BIOS",
+    values: [
+        { label: "1982", detail: "IBM's of November 8, 1982, with the keyboard of 83 keys", value: 1982 },
+        { label: "1986", detail: "IBM's of May 9, 1986, with the keyboard of 101 keys and 720K diskettes", value: 1986 }
+    ],
+    default: 1982
+};
+
 const xtRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1469,6 +1479,7 @@ const xtDrives: MachineChoice = {
     values: [
         { label: "Two", detail: "360K each", value: "auto" },
         { label: "One", detail: "360K, as it shipped", value: "360" },
+        { label: "5.25-inch and 3.5-inch", detail: "A is a 360K drive and B a 720K one, which the BIOS of 1986 knows", value: "360,720" },
         { label: "Four", detail: "360K each, two of them outside the machine", value: "360,360,360,360" }
     ],
     default: "auto"
@@ -1479,7 +1490,7 @@ const xtHardDisk: MachineChoice = {
     label: "Hard disk card",
     values: [
         { label: "None", value: false },
-        { label: "IBM Fixed Disk Adapter", detail: "Two hard disks of 5 to 26 MB. Without a first one it starts with error 1701, and F1 goes on", value: true }
+        { label: "IBM Fixed Disk Adapter", detail: "Two hard disks of 5 to 26 MB, or with the BIOS of 1986 10 and 20 MB. Without a first one it starts with error 1701, and F1 goes on", value: true }
     ],
     default: false
 };
@@ -3695,7 +3706,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [xtRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, xtDrives, xtHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+        choices: [xtBios, xtRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, xtDrives, xtHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PC AT, on the ROM library's ROMs.
     {

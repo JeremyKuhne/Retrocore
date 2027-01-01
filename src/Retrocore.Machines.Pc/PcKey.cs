@@ -5,7 +5,8 @@
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  A key of the IBM PC's 83-key keyboard, by its position's number, which is the code it sends.
+///  A key of the IBM PC's 83-key keyboard, by its position's number, which is the code it sends, or one that only the PC XT's
+///  101-key keyboard has. Of those, the ones from <see cref="KeypadEnter"/> on send the code without bit 7, after <c>E0h</c>.
 /// </summary>
 public enum PcKey : byte
 {
@@ -422,5 +423,95 @@ public enum PcKey : byte
     /// <summary>
     ///  "." on the keypad, Del.
     /// </summary>
-    KeypadPeriod = 0x53
+    KeypadPeriod = 0x53,
+
+    /// <summary>
+    ///  F11, on the 101-key keyboard.
+    /// </summary>
+    F11 = 0x57,
+
+    /// <summary>
+    ///  F12, on the 101-key keyboard.
+    /// </summary>
+    F12 = 0x58,
+
+    /// <summary>
+    ///  The keypad's Enter, on the 101-key keyboard, as the rest are.
+    /// </summary>
+    KeypadEnter = 0x9C,
+
+    /// <summary>
+    ///  The right Ctrl.
+    /// </summary>
+    RightControl = 0x9D,
+
+    /// <summary>
+    ///  The keypad's slash.
+    /// </summary>
+    KeypadSlash = 0xB5,
+
+    /// <summary>
+    ///  Print Screen. <see cref="PrintScreen"/> is the keypad's asterisk there.
+    /// </summary>
+    PrintScreenKey = 0xB7,
+
+    /// <summary>
+    ///  The right Alt.
+    /// </summary>
+    RightAlt = 0xB8,
+
+    /// <summary>
+    ///  Pause.
+    /// </summary>
+    Pause = 0xC5,
+
+    /// <summary>
+    ///  Home.
+    /// </summary>
+    Home = 0xC7,
+
+    /// <summary>
+    ///  The cursor up.
+    /// </summary>
+    Up = 0xC8,
+
+    /// <summary>
+    ///  Page Up.
+    /// </summary>
+    PageUp = 0xC9,
+
+    /// <summary>
+    ///  The cursor left.
+    /// </summary>
+    Left = 0xCB,
+
+    /// <summary>
+    ///  The cursor right.
+    /// </summary>
+    Right = 0xCD,
+
+    /// <summary>
+    ///  End.
+    /// </summary>
+    End = 0xCF,
+
+    /// <summary>
+    ///  The cursor down.
+    /// </summary>
+    Down = 0xD0,
+
+    /// <summary>
+    ///  Page Down.
+    /// </summary>
+    PageDown = 0xD1,
+
+    /// <summary>
+    ///  Insert.
+    /// </summary>
+    Insert = 0xD2,
+
+    /// <summary>
+    ///  Delete.
+    /// </summary>
+    Delete = 0xD3
 }

@@ -21,9 +21,14 @@ public sealed record PcOptions
     public int RamKilobytes { get; init; } = 640;
 
     /// <summary>
-    ///  Gets the diskette drives, 0 to 4, double-sided with 40 tracks. A PC XT's switches have no setting for none.
+    ///  Gets the diskette drives, up to 4. A PC XT's switches have no setting for none.
     /// </summary>
-    public int DriveCount { get; init; } = 2;
+    public IReadOnlyList<PcDriveKind> Drives { get; init; } = [PcDriveKind.Inch525, PcDriveKind.Inch525];
+
+    /// <summary>
+    ///  Gets the keyboard.
+    /// </summary>
+    public PcKeyboardModel Keyboard { get; init; }
 
     /// <summary>
     ///  Gets the display adapter.

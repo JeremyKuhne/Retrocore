@@ -148,7 +148,7 @@ internal static class KeyShortcuts
             new("Ctrl+Pause", "Break, which stops a program"),
             new("Ctrl+Num Lock", "Pause"),
             new("Shift+Print Screen", "PrtSc"),
-            new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on"),
+            new("Arrows, Home, End", "The keypad's, which are digits with Num Lock on, but on a PC XT's 101 keys their own"),
             .. s_joystick,
             new("Ctrl+F12", "Reset")
         ],

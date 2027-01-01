@@ -100,7 +100,7 @@ public sealed class PcDebugTargetTests
             hardware.Select(row => row.Id).Should().Equal(
                 "model", "rom", "memory", "drive0", "drive1", "cassette", "printer", "serial", "video", "sound", "joysticks");
 
-            hardware[1].Value.Should().Be("BIOS 10/27/82");
+            hardware[1].Value.Should().Be("BIOS", "these have no date");
             hardware[2].Value.Should().Be("640 KB of RAM");
             hardware[3].Value.Should().Be("empty");
             hardware[4].Value.Should().Be("dos.img");
@@ -145,7 +145,7 @@ public sealed class PcDebugTargetTests
             "sound",
             "joysticks");
 
-        rows[1].Value.Should().Be("BIOS 10/27/82 and Cassette BASIC");
+        rows[1].Value.Should().Be("BIOS and Cassette BASIC");
         rows[2].Value.Should().Be("64 KB of RAM");
         rows[6].Value.Should().Be("Enhanced Graphics Adapter, 64 KB, 5151 monochrome display");
         ega.ContractModel.Should().Be("IBM PC with EGA");
@@ -187,7 +187,6 @@ public sealed class PcDebugTargetTests
         Refused(new() { ["cgaVersion"] = "1984" }, "cgaVersion must be old or new, not 1984.");
         Refused(new() { ["egaKilobytes"] = 512 }, "egaKilobytes is 64, 128 or 256, not 512.");
         Refused(new() { ["monitor"] = "rgb" }, "monitor must be enhanced, color or monochrome, not rgb.");
-        Refused(new() { ["floppyDrives"] = "720" }, "An IBM PC's floppy drive is 360, not \"720\".");
         Refused(new() { ["floppyDrives"] = "360,360,360,360,360" }, "floppyDrives is up to four drives, not 5.");
         Refused(
             new() { ["floppyDrives"] = "360", ["disks"] = new JsonArray(null, "b.img") },
@@ -889,6 +888,31 @@ public sealed class PcDebugTargetTests
     }
 
     /// <summary>
+    ///  With <c>biosYear</c> 1986 a PC XT has the 101-key keyboard, and a 720K drive for a disk of 80 tracks.
+    /// </summary>
+    [TestMethod]
+    public void ThePcXtOf1986HasTheNewKeyboardAndDrives()
+    {
+        string path = Path.Join(_folder, "disk.img");
+        File.WriteAllBytes(path, new byte[80 * 2 * 9 * 512]);
+        using PcDebugTarget target = LaunchXt(new() { ["biosYear"] = 1986, ["disks"] = new JsonArray(path) });
+        target.Hardware().Single(static row => row.Id == "rom").Value.Should().StartWith("BIOS 05/09/86");
+        target.Machine.Bus.Diskettes.Slots.Select(static drive => drive.Info.Tracks).Should().Equal(80, 40);
+        PcKeyboard keyboard = target.Machine.Bus.Keyboard;
+        target.Devices.Requests["ibmpc/key"](new() { ["code"] = (int)PcKey.Up, ["pressed"] = true });
+        keyboard.IsDown(PcKey.Up).Should().BeTrue();
+        keyboard.IsDown(PcKey.Keypad8).Should().BeFalse();
+
+        // The keyboard of 83 keys has the older key in its place, and its XT the drives that are asked for.
+        using PcDebugTarget older = LaunchXt(new() { ["floppyDrives"] = "360,720" });
+        older.Machine.Bus.Diskettes.Slots.Select(static drive => drive.Info.Tracks).Should().Equal(40, 80);
+        older.Devices.Requests["ibmpc/key"](new() { ["code"] = (int)PcKey.Up, ["pressed"] = true });
+        older.Devices.Requests["ibmpc/key"](new() { ["code"] = (int)PcKey.Pause, ["pressed"] = true });
+        older.Machine.Bus.Keyboard.IsDown(PcKey.Keypad8).Should().BeTrue();
+        older.Machine.Bus.Keyboard.IsDown(PcKey.ScrollLock).Should().BeTrue();
+    }
+
+    /// <summary>
     ///  What the other model has isn't taken, with a message that says so.
     /// </summary>
     /// <param name="model">The model.</param>
@@ -900,6 +924,9 @@ public sealed class PcDebugTargetTests
     [DataRow("5160", "floppyDrives", "\"none\"", "*1 to 4 floppy drives*")]
     [DataRow("5160", "ramKilobytes", "64", "*128, 192, or 256 to 640*")]
     [DataRow("5160", "hardDisks", "[\"a.img\", \"b.img\", \"c.img\"]", "*takes 2 hard disks, not 3*")]
+    [DataRow("5160", "biosYear", "1985", "*1982 or 1986, not 1985*")]
+    [DataRow("5150", "biosYear", "1986", "*needs model 5160*")]
+    [DataRow("5160", "floppyDrives", "\"1200\"", "*360 or 720, not \"1200\"*")]
     [DataRow("5150", "hardDisks", "[\"a.img\"]", "*need model 5160*")]
     [DataRow("5150", "hardDiskCard", "true", "*need model 5160*")]
     public void EachModelTakesItsOwnOptions(string model, string option, string value, string message)

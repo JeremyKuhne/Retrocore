@@ -924,14 +924,15 @@ const tandyKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',Bracke
 ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((row,i)=>{[...row].forEach((letter,j)=>{tandyKeys['Key'+letter]=String([16,30,44][i]+j);});});
 [11,2,3,4,5,6,7,8,9,10].forEach((code,i)=>{tandyKeys['Digit'+i]=String(code);});
 [82,79,80,81,75,76,77,71,72,73].forEach((code,i)=>{tandyKeys['Numpad'+i]=String(code);});
-// The IBM PC's keys by their names, as the scan codes its keyboard sends, or the PCjr's keys for them. The cursor keys, Home, End, the Page keys, Insert
-// and Delete are the keypad's, where Num Lock makes them digits, and Pause is Scroll Lock, which is Break with Ctrl.
+// The IBM PC's keys by their names, as the scan codes its keyboard sends, or the PCjr's keys for them. The keys that only the 101-key keyboard of
+// a PC XT of 1986 has are the codes of their older ones with 128 more, which the debug host makes of them for the other machines: the keypad's for
+// the cursor keys, Home, End, the Page keys, Insert and Delete, where Num Lock makes them digits, and Scroll Lock for Pause, which is Break with Ctrl.
 const pcKeys={Escape:'1',Minus:'12',Equal:'13',Backspace:'14',Tab:'15',BracketLeft:'26',BracketRight:'27',Enter:'28',
-    ControlLeft:'29',ControlRight:'29',Semicolon:'39',Quote:'40',Backquote:'41',ShiftLeft:'42',Backslash:'43',Comma:'51',
-    Period:'52',Slash:'53',ShiftRight:'54',PrintScreen:'55',AltLeft:'56',AltRight:'56',Space:'57',CapsLock:'58',NumLock:'69',
-    ScrollLock:'70',Pause:'70',Home:'71',ArrowUp:'72',PageUp:'73',ArrowLeft:'75',ArrowRight:'77',End:'79',ArrowDown:'80',
-    PageDown:'81',Insert:'82',Delete:'83',NumpadMultiply:'55',NumpadSubtract:'74',NumpadAdd:'78',NumpadDecimal:'83',
-    NumpadEnter:'28'};
+    ControlLeft:'29',ControlRight:'157',Semicolon:'39',Quote:'40',Backquote:'41',ShiftLeft:'42',Backslash:'43',Comma:'51',
+    Period:'52',Slash:'53',ShiftRight:'54',PrintScreen:'183',AltLeft:'56',AltRight:'184',Space:'57',CapsLock:'58',NumLock:'69',
+    ScrollLock:'70',Pause:'197',Home:'199',ArrowUp:'200',PageUp:'201',ArrowLeft:'203',ArrowRight:'205',End:'207',ArrowDown:'208',
+    PageDown:'209',Insert:'210',Delete:'211',NumpadMultiply:'55',NumpadSubtract:'74',NumpadAdd:'78',NumpadDecimal:'83',
+    NumpadEnter:'156',NumpadDivide:'181'};
 for(const code of Object.keys(tandyKeys))if(/^(Key|Digit|Numpad[0-9])/.test(code))pcKeys[code]=tandyKeys[code];
 // The Alto's keyset, five keys under the left hand, by place from the left, on keys that type nothing on the Alto: Home and
 // the arrows, which in Maze War turn around, turn left, go forward, turn right and back up. The keyboard's own are typed.

@@ -64,7 +64,8 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
         _romStart = roms.Basic.IsEmpty ? 0x100000 - (uint)roms.Bios.Length : BasicStart;
         _channel = cards;
         FixedDisks = cards.FixedDisks;
-        Diskettes = new(options.DriveCount);
+        Diskettes = new([.. options.Drives]);
+        Keyboard = new(options.Keyboard);
         Typing = new(PcTiming.ClockHertz, () => Keyboard.Pending, Keyboard.SetKey, Peek);
         Action wake = WakeAdapters;
         Keyboard.Wake = Typing.Wake = Cassette.Wake = wake;
@@ -101,7 +102,7 @@ public sealed partial class PcBus : ISignaledBus<uint, ushort, I8086BusAccess>
     /// <summary>
     ///  Gets the keyboard.
     /// </summary>
-    public PcKeyboard Keyboard { get; } = new();
+    public PcKeyboard Keyboard { get; }
 
     /// <summary>
     ///  Gets the typist.

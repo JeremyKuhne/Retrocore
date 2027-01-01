@@ -24,12 +24,20 @@ internal sealed partial class PcDebugTarget
     private const string FixedDiskSet = "ibm_xebec";
     private const string FixedDiskName = "IBM_XEBEC_5000059_1982.BIN";
 
+    // Those of a PC XT of 1986: the BIOS of May 9, and the adapter's for its 20 MB drive, which is there twice in its ROM.
+    private const string Xt1986LowName = "68x4370.u19";
+    private const string Xt1986HighName = "62x0890.u18";
+    private const string FixedDisk1985Name = "IBM_XEBEC_62X0822_1985.BIN";
+
     /// <summary>
     ///  The PC XT, for the launch's <c>model</c>.
     /// </summary>
     internal const string ModelXt = "5160";
 
     private const int MaximumDrives = 4;
+
+    // The fewest cylinders that a 40-track drive, which reaches cylinder 41, can't read.
+    private const int PastFortyTracks = 43;
 
     // The BIOS's RESET_FLAG, what Ctrl+Alt+Del puts there, and where the BIOS looks for that in BP, CMP BP,1234h, before it
     // tests the rest of the memory.
@@ -42,13 +50,15 @@ internal sealed partial class PcDebugTarget
     /// <summary>
     ///  Builds an IBM PC from a launch's arguments: the <c>model</c>, <c>5150</c> or <c>5160</c>, the PC XT, its ROMs, the memory in
     ///  <c>ramKilobytes</c>, <c>16</c>, <c>32</c>, <c>48</c>, or <c>64</c> to <c>640</c> (the default) in steps of 32, or
-    ///  for a PC XT <c>128</c>, <c>192</c>, or <c>256</c> to <c>640</c>,
+    ///  for a PC XT <c>128</c>, <c>192</c>, or <c>256</c> to <c>640</c>, a PC XT's <c>biosYear</c>, <c>1982</c> (the
+    ///  default) or <c>1986</c>, which has the keyboard of 101 keys,
     ///  the <c>displayAdapter</c>, <c>cga</c> (the default), <c>ega</c>, <c>vga</c> or <c>mda</c>, with the CGA's
     ///  version in <c>cgaVersion</c>, <c>old</c> (the default) or <c>new</c>, the EGA's memory in
     ///  <c>egaKilobytes</c>, <c>64</c>, <c>128</c> or <c>256</c> (the default), and its <c>monitor</c>, <c>enhanced</c>
     ///  (the default), <c>color</c> or <c>monochrome</c>, and the VGA's <c>vgaMonitor</c>, <c>color</c> (the default) or
     ///  <c>monochrome</c>, the <c>floppyDrives</c>, <c>none</c> or one to four of
-    ///  <c>360</c> with commas between, or <c>auto</c> (the default), two, or as many as the disks, the disks in
+    ///  <c>360</c> and <c>720</c>, a 3½-inch one, with commas between, or <c>auto</c> (the default), two, or as many as the
+    ///  disks, of 360K, or with the BIOS of 1986 of 720K for a disk of 80 tracks, the disks in
     ///  <c>disks</c>, for drives A to D, with <c>fastDisk</c> false to run them at their own speed, a <c>cassette</c>,
     ///  <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, for a 5150, or for a PC XT the
     ///  <c>hardDiskCard</c>, false unless said or <c>hardDisks</c> has images for its two drives, a <c>printer</c>,
@@ -80,13 +90,15 @@ internal sealed partial class PcDebugTarget
     internal static PcDebugTarget Launch(JsonObject args)
     {
         PcModel model = ModelOf(args);
+        bool is1986 = Is1986(args, model);
         string?[] disks = args.ImagePaths("disks", "PC-DOS.img");
         string?[] hardDisks = args.ImagePaths("hardDisks", "Hard Disk.img");
         PcOptions options = new()
         {
             Model = model,
             RamKilobytes = RamOf(args, model),
-            DriveCount = DrivesOf(args.String("floppyDrives"), disks.Length, model),
+            Drives = DrivesOf(args.String("floppyDrives"), disks, model, is1986),
+            Keyboard = is1986 ? PcKeyboardModel.Keys101 : PcKeyboardModel.Keys83,
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
@@ -100,9 +112,9 @@ internal sealed partial class PcDebugTarget
             VgaMonitor = PcLaunch.VgaMonitorOf(args)
         };
 
-        if (disks.Length > options.DriveCount)
+        if (disks.Length > options.Drives.Count)
         {
-            throw new ArgumentException($"There are {disks.Length} disks for {options.DriveCount} floppy drives.");
+            throw new ArgumentException($"There are {disks.Length} disks for {options.Drives.Count} floppy drives.");
         }
 
         PcMachine machine = new(Roms(args, model, options.Adapter), options);
@@ -174,6 +186,14 @@ internal sealed partial class PcDebugTarget
             $"model must be {Model5150}, {ModelXt}, {AtDebugTarget.Model} or {AtDebugTarget.CloneModel}, not {other}.")
     };
 
+    private static bool Is1986(JsonObject args, PcModel model) => args.Int("biosYear") switch
+    {
+        null or 1982 => false,
+        1986 when model == PcModel.Ibm5160 => true,
+        1986 => throw new ArgumentException($"biosYear 1986 needs model {ModelXt}, the PC XT."),
+        int other => throw new ArgumentException($"biosYear is 1982 or 1986, not {other}.")
+    };
+
     // Images for the adapter's drives bring it, unless the launch says that it isn't there.
     private static bool HasFixedDisks(JsonObject args, PcModel model)
     {
@@ -206,34 +226,46 @@ internal sealed partial class PcDebugTarget
                 $"ramKilobytes is 16, 32, 48, or 64 to 640 in steps of 32, not {kilobytes}.");
     }
 
-    private static int DrivesOf(string? given, int disks, PcModel model)
+    private static PcDriveKind[] DrivesOf(string? given, string?[] disks, PcModel model, bool is1986)
     {
-        if (given is null or "" or "auto") { return Math.Clamp(disks, 2, MaximumDrives); }
+        if (given is null or "" or "auto")
+        {
+            return [.. Enumerable.Range(0, Math.Clamp(disks.Length, 2, MaximumDrives)).Select(drive => For(disks.ElementAtOrDefault(drive)))];
+        }
+
         if (given == "none")
         {
             return model == PcModel.Ibm5150
-                ? 0
+                ? []
                 : throw new ArgumentException("A PC XT has 1 to 4 floppy drives: its switches have no place for none.");
         }
 
         string[] names = given.Split(',', StringSplitOptions.TrimEntries);
-        if (names.FirstOrDefault(static name => name != "360") is { } other)
-        {
-            throw new ArgumentException($"An IBM PC's floppy drive is 360, not \"{other}\".");
-        }
-
         return names.Length <= MaximumDrives
-            ? names.Length
+            ? [.. names.Select(static name => name switch
+            {
+                "360" => PcDriveKind.Inch525,
+                "720" => PcDriveKind.Inch35,
+                _ => throw new ArgumentException($"A floppy drive is 360 or 720, not \"{name}\".")
+            })]
             : throw new ArgumentException($"floppyDrives is up to four drives, not {names.Length}.");
+
+        // The BIOS of 1986 knows a 3½-inch drive, so a disk of 80 tracks gets one. The others need a driver for it.
+        PcDriveKind For(string? disk) =>
+            is1986 && disk is not null && FloppyMedia.Cylinders(disk, FloppyFamily.Pc) >= PastFortyTracks
+                ? PcDriveKind.Inch35
+                : PcDriveKind.Inch525;
     }
 
     private static PcRoms Roms(JsonObject args, PcModel model, PcAdapter adapter)
     {
         bool isXt = model == PcModel.Ibm5160;
         string boardSet = isXt ? XtBoardSet : BoardSet;
+        bool is1986 = Is1986(args, model);
         bool hasFixedDisks = HasFixedDisks(args, model);
+        string diskName = is1986 ? FixedDisk1985Name : FixedDiskName;
         string diskNeeds = hasFixedDisks
-            ? $", and {FixedDiskName}, the fixed disk adapter's BIOS, in an {FixedDiskSet} folder"
+            ? $", and {diskName}, the fixed disk adapter's BIOS, in an {FixedDiskSet} folder"
             : "";
 
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
@@ -247,17 +279,20 @@ internal sealed partial class PcDebugTarget
                     byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
                     return new PcRoms(
                         isXt
-                            ? [.. Chip(directory, boardSet, XtLowName), .. Chip(directory, boardSet, XtHighName)]
+                            ? [
+                                .. Chip(directory, boardSet, is1986 ? Xt1986LowName : XtLowName),
+                                .. Chip(directory, boardSet, is1986 ? Xt1986HighName : XtHighName)
+                            ]
                             : Chip(directory, boardSet, BiosName),
                         isXt ? [] : Basic(directory),
                         adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : card,
                         adapter == PcAdapter.Ega ? card : [],
                         adapter == PcAdapter.Vga ? card : [],
-                        hasFixedDisks ? Chip(directory, FixedDiskSet, FixedDiskName) : []);
+                        hasFixedDisks ? Chip(directory, FixedDiskSet, diskName)[..XtFixedDiskAdapter.RomSize] : []);
                 },
                 $"MAME's {boardSet} and {cardSet} sets unzipped, each in its folder or both alone{diskNeeds}"),
             () => isXt
-                ? PcSdkModules.BuildXt(args.FullPath("sdkRoms"), adapter, hasFixedDisks)
+                ? PcSdkModules.BuildXt(args.FullPath("sdkRoms"), adapter, hasFixedDisks, is1986)
                 : PcSdkModules.Build(args.FullPath("sdkRoms"), adapter));
 
         return roms;
@@ -275,11 +310,24 @@ internal sealed partial class PcDebugTarget
 
     /// <summary>
     ///  Gets the seconds that <see cref="Boot"/> takes to get past the BIOS's tests, to where it looks for a disk. A PC XT's
-    ///  takes 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter, whose BIOS tries its drive.
+    ///  takes 7 with an EGA, 6.5 with a VGA, and 2 more with the fixed disk adapter, whose BIOS tries its drive. The BIOS of
+    ///  1986 takes longer, as it also waits for the test of its keyboard and of the drives.
     /// </summary>
-    internal double ReadySeconds => IsXt
-        ? (_machine.Ega is not null ? 7 : _machine.Vga is not null ? 6.5 : 5) + (_machine.Bus.FixedDisks is null ? 0 : 2)
-        : _machine.Ega is not null ? 8 : _machine.Vga is not null ? 6 : 5;
+    internal double ReadySeconds
+    {
+        get
+        {
+            bool hasFixedDisks = _machine.Bus.FixedDisks is not null;
+            (double other, double ega, double vga, double fixedDisks) = (Is1986Bios, IsXt) switch
+            {
+                (true, _) => (10.5, 12.5, 12, 3.5),
+                (_, true) => (5, 7, 6.5, 2),
+                _ => (5.0, 8.0, 6.0, 0.0)
+            };
+
+            return (_machine.Ega is not null ? ega : _machine.Vga is not null ? vga : other) + (hasFixedDisks ? fixedDisks : 0);
+        }
+    }
 
     /// <summary>
     ///  Runs the machine in emulated time, before a program loads, so the BIOS sets up its vectors and the screen.
@@ -321,6 +369,8 @@ internal sealed partial class PcDebugTarget
     {
         Poke(ResetFlagAddress, WarmReset & 0xFF);
         Poke(ResetFlagAddress + 1, WarmReset >> 8);
+
+        // A PC XT's BIOS of 1986 reads the word in memory, which needs no more than that.
         if (Peek(MemoryTestCheck) != 0x81 || Peek(MemoryTestCheck + 1) != 0xFD) { return; }
         while (CycleCount < end)
         {

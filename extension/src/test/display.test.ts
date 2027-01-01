@@ -1970,13 +1970,13 @@ test("the IBM PC holds its keys by their scan codes, and Ctrl+Break is its own",
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     posted.splice(0);
-    for (const [code, scan] of [["KeyA", "30"], ["Digit0", "11"], ["ArrowUp", "72"], ["Backslash", "43"], ["NumpadAdd", "78"], ["Numpad0", "82"]] as const) {
+    for (const [code, scan] of [["KeyA", "30"], ["Digit0", "11"], ["ArrowUp", "200"], ["Backslash", "43"], ["NumpadAdd", "78"], ["Numpad0", "82"]] as const) {
         screen.dispatch("keydown", { key: "x", code });
         screen.dispatch("keyup", { key: "x", code });
         assert.deepEqual(posted.splice(0), [{ matrix: { key: scan, pressed: true } }, { matrix: { key: scan, pressed: false } }], code);
     }
     screen.dispatch("keydown", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
-    assert.deepEqual(posted.splice(0), [{ matrix: { key: "70", pressed: true } }], "Ctrl+Break is Ctrl and Scroll Lock");
+    assert.deepEqual(posted.splice(0), [{ matrix: { key: "197", pressed: true } }], "Ctrl+Break is Ctrl and Pause");
     screen.dispatch("keyup", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
     posted.splice(0);
     const joystick = byId.get("pc-joystick") as Element;
@@ -2002,7 +2002,7 @@ test("the PCjr holds its keys by a PC's scan codes, and its key bar has Fn and t
     } });
     posted.splice(0);
     screen.dispatch("keydown", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
-    assert.deepEqual(posted.splice(0), [{ matrix: { key: "70", pressed: true } }], "Ctrl+Break doesn't reset it");
+    assert.deepEqual(posted.splice(0), [{ matrix: { key: "197", pressed: true } }], "Ctrl+Break doesn't reset it");
     screen.dispatch("keyup", { key: "Cancel", code: "Pause", ctrlKey: true, altKey: false });
     posted.splice(0);
     const joystick = byId.get("pcjr-joystick") as Element;

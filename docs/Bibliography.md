@@ -95,6 +95,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | PCTR83 | IBM Personal Computer Technical Reference (1502234), whose appendix A lists the BIOS of October 27, 1982 | April 1983 | IBM | |
 | XTTR83 | IBM Personal Computer XT Technical Reference (1502237), whose appendix A lists the BIOS of November 8, 1982 and the Fixed Disk Adapter's | April 1983 | IBM | |
 | PCAT84 | IBM Personal Computer AT Technical Reference (1502494), which lists the BIOS of January 10, 1984 | March 1984 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
+| XTTR86 | IBM Personal Computer XT and Portable Personal Computer Technical Reference (6280089), which lists the XT's BIOS of January 10, 1986 | March 1986 | IBM | |
 | PCAT86 | IBM Personal Computer AT Technical Reference (6183355), which lists the BIOS of November 15, 1985 | March 1986 | IBM | <https://bitsavers.trailing-edge.com/pdf/ibm/pc/at/> |
 | L2BAS | TRS-80 Model I Level II BASIC labels, as `Level2.asm` keeps them from Microsoft's source | | Microsoft | <https://github.com/JeremyKuhne/Retrocore/blob/main/src/Retrocore.Machines.Trs80/Roms/Level2.asm> |
 | ASTIL | Apple II Technical Information Library: "Applesoft: Internals" articles | | Apple Computer | <https://mirrors.apple2.org.za/Apple%20II%20Documentation%20Project/Companies/Apple/Documentation/Apple%20Technical%20Information%20Library/> |
@@ -400,7 +401,7 @@ where the check found that the document gives that name for that thing:
   version of 1981's startup and of what only the versions of 1981 have. The version of October 19, 1981 has the same ones.
 - **XTTR83:** the names, in the listings of the manual's scan. Its text has many misread characters, and a script found 318
   of the 352 names that the sources cite in it with the letters and digits that look alike taken as one.
-- **PCAT86** and **PCAT84:** the names, in the same way. PCAT84 is cited for the names that only the version of January 10,
+- **PCAT86** and **PCAT84:** the names, in the same way; in the PC XT's BIOS of 1986, those of the services that are the AT's. PCAT84 is cited for the names that only the version of January 10,
   1984 has.
 - **PCJR83:** the names, in the text of the listing at <https://archive.org/details/pcjr-bios-transcription>, which was typed
   in from the manual and assembles to the ROM. A script went through it beside the ROM as it did for the PC's.

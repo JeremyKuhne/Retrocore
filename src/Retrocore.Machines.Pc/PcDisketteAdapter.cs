@@ -8,7 +8,7 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Machines.Pc;
 
 /// <summary>
-///  IBM's 5¼-inch diskette drive adapter: an NEC µPD765 at ports <c>3F4h</c> and <c>3F5h</c>, and a register at
+///  IBM's diskette drive adapter: an NEC µPD765 at ports <c>3F4h</c> and <c>3F5h</c>, and a register at
 ///  <c>3F2h</c> that selects a drive, turns the motors, resets the controller and lets it reach interrupt 6 and DMA
 ///  channel 2.
 /// </summary>
@@ -25,30 +25,37 @@ public sealed class PcDisketteAdapter
     /// <summary>
     ///  Creates the adapter.
     /// </summary>
-    /// <param name="driveCount">Its drives, 0 to 4.</param>
-    public PcDisketteAdapter(int driveCount)
+    /// <param name="drives">Its drives, up to 4.</param>
+    public PcDisketteAdapter(params ReadOnlySpan<PcDriveKind> drives)
     {
-        Upd765DriveKind[] kinds = new Upd765DriveKind[driveCount];
-        Array.Fill(kinds, new Upd765DriveKind(LastCylinder: 41));
-        Drives = new(PcTiming.ClockHertz, kinds);
-        _slots = new FloppyDrive[driveCount];
-        for (int drive = 0; drive < driveCount; drive++)
+        Upd765DriveKind[] kinds = new Upd765DriveKind[drives.Length];
+        for (int drive = 0; drive < kinds.Length; drive++)
         {
+            kinds[drive] = new(LastCylinder: drives[drive] == PcDriveKind.Inch35 ? 81 : 41);
+        }
+
+        Drives = new(PcTiming.ClockHertz, kinds);
+        _slots = new FloppyDrive[kinds.Length];
+        for (int drive = 0; drive < kinds.Length; drive++)
+        {
+            bool isSmall = drives[drive] == PcDriveKind.Inch35;
             string letter = ((char)('A' + drive)).ToString();
             _slots[drive] = new(Drives, drive, new DeviceInfo
             {
                 Name = $"Drive {letter}",
                 ShortName = $"{letter}:",
-                Description = "5¼-inch double-sided floppy drive, 40 tracks",
+                Description = isSmall
+                    ? "3½-inch double-sided floppy drive, 720 KB, 80 tracks"
+                    : "5¼-inch double-sided floppy drive, 40 tracks",
                 Controller = "µPD765 on the diskette drive adapter",
-                FloppySize = FloppySize.Inch525,
+                FloppySize = isSmall ? FloppySize.Inch35 : FloppySize.Inch525,
                 Formats = ["img", "ima", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"],
                 SaveFormats = ["img", "ima", "dmk", "imd", "hfe"],
                 Operations = MediaOperations.Insert
                     | MediaOperations.Eject
                     | MediaOperations.WriteProtect
                     | MediaOperations.Save,
-                Tracks = 40,
+                Tracks = isSmall ? 80 : 40,
                 Sides = 2
             });
         }

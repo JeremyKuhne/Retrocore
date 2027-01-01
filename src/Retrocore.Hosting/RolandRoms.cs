@@ -35,7 +35,7 @@ internal static class RolandRoms
         "mt32_ctrl_1_06.rom",
         "mt32_ctrl_1_05.rom",
         "mt32_ctrl_1_04.rom",
-        "mt32_bluer.rom",
+        "mt32_ctrl_bluer.rom",
         "MT32_CONTROL.ROM"
     ];
 

@@ -40,6 +40,7 @@ internal sealed record RomSymbolSet(
         Osi400SdkModules.Symbols,
         BbcSdkModules.Symbols,
         AtariSdkModules.Symbols,
+        CocoSdkModules.Symbols,
         SpectrumSdkModules.Symbols,
         Zx81SdkModules.Symbols,
         JupiterAceSdkModules.Symbols,

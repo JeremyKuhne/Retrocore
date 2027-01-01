@@ -7,14 +7,16 @@ using Retrocore.Debug;
 using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Machines.Coco;
 using Retrocore.Machines.Osi;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The symbol files of the Apple-1's, the OSI Model 400's, the BBC Micro's and the 8-bit Atari's ROMs stand in for the sources: the names, the documentation,
-///  and a listing made from the ROM that is installed.
+///  The symbol files of the Apple-1's, the OSI Model 400's, the BBC Micro's, the 8-bit Atari's, the Color Computer's
+///  and the Dragon's ROMs stand in for the sources: the names, the documentation, and a listing made from the ROM that is
+///  installed.
 /// </summary>
 [TestClass]
 public sealed class FamilySymbolFileTests
@@ -25,7 +27,8 @@ public sealed class FamilySymbolFileTests
         ["Apple1"] = ["CharacterGenerator.asm"],
         ["Osi"] = ["Monitor65V.asm", "Hardware.asm"],
         ["Acorn"] = ["MosEquates.asm", "MosEntries.asm", "Saa5050.asm"],
-        ["Atari"] = ["OsEquates.asm", "OsEntries.asm", "FloatingPointEntries.asm"]
+        ["Atari"] = ["OsEquates.asm", "OsEntries.asm", "FloatingPointEntries.asm"],
+        ["Coco"] = ["Dragon/CharacterGenerator.asm"]
     };
 
     private static readonly Dictionary<string, string> s_withoutSources = [];
@@ -76,6 +79,7 @@ public sealed class FamilySymbolFileTests
     [DataRow("osi", "Osi")]
     [DataRow("bbc", "Acorn")]
     [DataRow("atari", "Atari")]
+    [DataRow("coco", "Coco")]
     public void SymbolFilesFollowTheSources(string command, string family)
     {
         string symbols = Path.Join(SdkModules.RomDirectory, family, "Symbols");
@@ -111,6 +115,7 @@ public sealed class FamilySymbolFileTests
     [DataRow("Osi")]
     [DataRow("Acorn")]
     [DataRow("Atari")]
+    [DataRow("Coco")]
     public void DocumentationIsCleanWithoutTheSources(string family)
     {
         SourceAnalysis[] sdk = [.. SourceIncludes.Roots(s_withoutSources[family])
@@ -273,6 +278,85 @@ public sealed class FamilySymbolFileTests
         }
 
         CheckListing(debug, target, basic, 0xA000, 0x2000);
+    }
+
+    /// <summary>
+    ///  Without sources, a Color Computer's, a clone's and a Dragon's ROMs have their names and a listing each, and what the
+    ///  debugger knows of BASIC is the same.
+    /// </summary>
+    /// <param name="model">The model, with the version of its BASICs where it isn't the usual one.</param>
+    /// <param name="modules">How many parts have names.</param>
+    /// <param name="listings">The symbol files of the ROMs that are mapped after a reset, with their addresses.</param>
+    [TestMethod]
+    [DataRow("coco1 1.0", 3, "ColorBasic.Coco10.asm A000", "ExtendedBasic.Coco10.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("coco1 1.1", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("coco2", 3, "ColorBasic.Coco12.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("coco2 1.3", 3, "ColorBasic.Coco12.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("coco3", 4, "ColorBasic.Coco3.asm A000", "ExtendedBasic.Coco3.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("cp400", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Cp400.asm C000")]
+    [DataRow("mx1600", 3, "ColorBasic.Mx1600.asm A000", "ExtendedBasic.Coco11.asm 8000", "DiskBasic.Coco11.asm C000")]
+    [DataRow("cd6809", 3, "ColorBasic.Coco11.asm A000", "ExtendedBasic.Coco10.asm 8000", "DiskBasic.Cd6809.asm C000")]
+    [DataRow("microsep1600", 4, "ColorBasic.Microsep1600.asm A000", "ExtendedBasic.Microsep1600.asm 8000", "SpanishBasic.Microsep1600.asm F000")]
+    [DataRow("dragon32", 2, "DragonBasic.Dragon32.asm 8000", "DragonDos.DragonDos10.asm C000")]
+    [DataRow("dragon64", 3, "DragonBasic.Dragon64.asm 8000", "DragonDos.DragonDos10.asm C000")]
+    [DataRow("tano64", 3, "DragonBasic.Dragon64.asm 8000", "DragonDos.SuperDosE7T.asm C000")]
+    [DataRow("dragon200e", 3, "DragonBasic.Dragon200E.asm 8000", "DragonDos.DragonDos10.asm C000")]
+    public void AColorComputerWithoutSourcesHasNamesAndListings(string model, int modules, params string[] listings)
+    {
+        bool dragon = listings[0].StartsWith("Dragon", StringComparison.Ordinal);
+        string[] parts = model.Split(' ');
+        JsonObject args = new()
+        {
+            ["machine"] = dragon ? "dragon" : "coco",
+            ["model"] = parts[0],
+            ["roms"] = "sdk",
+            ["diskController"] = true
+        };
+
+        if (parts.Length > 1)
+        {
+            args["colorBasic"] = parts[1];
+            args["extendedBasic"] = parts[1] == "1.0" ? "1.0" : "1.1";
+        }
+
+        using CocoDebugTarget target = CocoDebugTarget.Launch(args), usual = CocoDebugTarget.Launch(args);
+        DebugInfo debug = new(), sources = new();
+        target.AddSdkModules(debug, s_withoutSources["Coco"]);
+        usual.AddSdkModules(sources, directory: null);
+        if (!dragon) { target.BasicRom.Should().NotBeNull(); }
+        target.BasicRom.Should().BeEquivalentTo(usual.BasicRom);
+        string[] names = [.. dragon ? [] : CocoSdkModules.BasicNames, "TXTTAB", "FRMEVL", "NEWSTT"];
+        names.Should().OnlyContain(name => debug.Resolve(name) == sources.Resolve(name));
+        debug.Modules.OfType<SourceMapModule>().Should().HaveCount(modules);
+        sources.Modules.OfType<SourceMapModule>().Should().HaveCount(modules);
+        foreach (string listing in listings)
+        {
+            string[] entry = listing.Split(' ');
+            CheckListing(debug, target, entry[0], Convert.ToInt32(entry[1], 16), entry[0].StartsWith("SpanishBasic", StringComparison.Ordinal) ? 0xF00 : 0x2000);
+        }
+    }
+
+    /// <summary>
+    ///  Without sources, the CoCo 3's start-up, which copies its ROM to RAM and patches it there, and the RS-232 Pak's ROM
+    ///  have their names and a listing each, and the debugger knows where a missing line raises its error past the hook.
+    /// </summary>
+    [TestMethod]
+    public void ACoCo3sRomWithoutSourcesHasNamesInRam()
+    {
+        JsonObject args = new() { ["machine"] = "coco", ["model"] = "coco3", ["roms"] = "sdk", ["rs232Pak"] = true };
+        using CocoDebugTarget target = CocoDebugTarget.Launch(args), usual = CocoDebugTarget.Launch(args);
+        DebugInfo debug = new(), sources = new();
+        target.AddSdkModules(debug, s_withoutSources["Coco"]);
+        usual.AddSdkModules(sources, directory: null);
+        target.BasicRom.Should().NotBeNull().And.BeEquivalentTo(usual.BasicRom);
+        (target.BasicRom?.Stops.Keys).Should().Contain((ushort)sources.Resolve(CocoSdkModules.UnhookedErrorName));
+        CheckListing(debug, target, "Rs232Pak.CocoPak.asm", 0xC000, 0x1000);
+        target.Machine.Run(4 * (ulong)CocoTiming.ClockHertz);
+        int[] known = [.. Enumerable.Range(0x8000, 0x7F00).Where(address => Place(address) is not null)];
+        known.Length.Should().BeGreaterThan(9_000);
+        Path.GetFileName(Place(0xE429)).Should().Be("Coco3.Coco3.asm");
+
+        string? Place(int address) => debug.Position(target, (uint)address)?.Chain[^1].Path;
     }
 
     /// <summary>

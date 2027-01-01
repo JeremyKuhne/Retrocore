@@ -293,8 +293,7 @@ internal sealed partial class CocoDebugTarget
     // Where Color BASIC runs statements, stops and reports errors, from its source's symbols.
     private static BasicRom? ColorBasicRom(IReadOnlyDictionary<string, long> symbols)
     {
-        string[] labels = ["GONE2", "OKPRMT", "ERROR", "RUN", "CONT", "STOP", "END", "ENDPRG"];
-        if (!labels.All(symbols.ContainsKey)) { return null; }
+        if (!CocoSdkModules.BasicNames.All(symbols.ContainsKey)) { return null; }
         ushort At(string label) => (ushort)symbols[label];
         return new BasicRom(
             StatementStart: At("GONE2"),
@@ -314,9 +313,8 @@ internal sealed partial class CocoDebugTarget
     // Where Extended BASIC's statement loop runs CLOAD and CSAVE itself, and where it runs a statement, from its symbols.
     private void SetCassetteStarts(IReadOnlyDictionary<string, long> symbols)
     {
-        string[] cassette = ["XVEC20_CLOAD", "XVEC20_CSAVE"];
-        _cassetteStarts = [.. cassette.Where(symbols.ContainsKey).Select(label => (ushort)symbols[label])];
-        _cassetteRun = symbols.TryGetValue("XVEC20_RUN", out long run) ? (ushort)run : (ushort)0;
+        _cassetteStarts = [.. CocoSdkModules.CassetteNames[..2].Where(symbols.ContainsKey).Select(label => (ushort)symbols[label])];
+        _cassetteRun = symbols.TryGetValue(CocoSdkModules.CassetteNames[2], out long run) ? (ushort)run : (ushort)0;
     }
 
     private int Word(ushort address) => (Peek(address) << 8) | Peek((ushort)(address + 1));

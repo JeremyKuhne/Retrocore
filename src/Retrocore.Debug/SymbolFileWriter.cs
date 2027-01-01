@@ -260,7 +260,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             // Of the labels outside the ROM, only those of code that it copies and those of space in RAM are names here.
             int? place = symbol.IsConstant ? null : Place(symbol, location, result, runs, origin, size);
             bool isOutside = !symbol.IsConstant && place is null && (symbol.Value < origin || symbol.Value >= origin + size);
-            if (symbol.Value < 0
+            if ((symbol.Value < 0 && !isValue)
                 || symbol.Value > 0xFFFF_FFFF
                 || (isOutside && !IsSpace(Lines(location.Path), location.Line)))
             {
@@ -697,7 +697,21 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
         }
 
-        return found;
+        return found is [";; Inherit:"] ? Other() : found;
+
+        // The documentation of the same name in another branch of a condition, which is what this one has.
+        List<string> Other()
+        {
+            for (int line = 0; line < lines.Length; line++)
+            {
+                if (line == location.Line || name.Length == 0 || Defined(lines[line]) != name) { continue; }
+                int start = line;
+                while (start > 0 && lines[start - 1].StartsWith(";;", StringComparison.Ordinal)) { start--; }
+                if (start < line && lines[start] != ";; Inherit:") { return [.. lines[start..line]]; }
+            }
+
+            return found;
+        }
 
         // The name a line starts with.
         static string Defined(string text) => LineName().Match(text.Trim()).Value;

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Assembler;
 using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -198,26 +197,45 @@ internal sealed partial class CocoDebugTarget
     // memory map has its copy in RAM, and DragonDOS 1.0 and SuperDOS E7T against DragonDos.asm.
     private void AddDragonModules(DebugInfo debug, string sdk)
     {
-        string source = Path.Join(sdk, "Dragon", "DragonBasic.asm");
-        if (SdkFiles.Exists(source))
+        CocoModel model = _machine.Model;
+        AddRom(
+            debug,
+            sdk,
+            CocoSdkModules.DragonBasicSource,
+            [model],
+            static (path, model) => CocoSdkModules.AssembleDragonBasic(path, model),
+            _machine.Bus.DragonBasicRom,
+            CocoSdkModules.DragonBasicOrigin,
+            CocoMemoryArea.DragonBasic,
+            isKnown: true);
+
+        if (_machine.Bus.DragonBasic64Rom is { } second)
         {
-            CocoModel model = _machine.Model;
-            debug.Add(new SourceMapModule(CocoSdkModules.AssembleDragonBasic(source, model), CocoMemoryArea.DragonBasic));
-            if (_machine.Configuration.Board.IsDragon64)
-            {
-                debug.Add(new SourceMapModule(CocoSdkModules.AssembleDragonBasic(source, model, ram64K: true), area: null));
-            }
+            AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.DragonBasicSource,
+                [model],
+                static (path, model) => CocoSdkModules.AssembleDragonBasic(path, model, ram64K: true),
+                second,
+                CocoSdkModules.DragonBasic64Origin,
+                area: null,
+                isKnown: true);
         }
 
         // Another DOS may be in the controller, as dosRom fits.
-        source = Path.Join(sdk, "Dragon", "DragonDos.asm");
-        if (_machine.Bus.DiskController is { } controller && SdkFiles.Exists(source))
+        if (_machine.Bus.DiskController is { } controller)
         {
-            AssemblyResult dos = CocoSdkModules.AssembleDragonDos(source, superDos: controller is not DragonDiskController);
-            if (dos.Sections[0].Bytes.Span.SequenceEqual(controller.Rom.Bytes))
-            {
-                debug.Add(new SourceMapModule(dos, CocoMemoryArea.Cartridge));
-            }
+            AddRom(
+                debug,
+                sdk,
+                CocoSdkModules.DragonDosSource,
+                [controller is not DragonDiskController],
+                static (path, superDos) => CocoSdkModules.AssembleDragonDos(path, superDos),
+                controller.Rom.Bytes,
+                CocoSdkModules.DragonDosOrigin,
+                CocoMemoryArea.Cartridge,
+                isKnown: false);
         }
     }
 

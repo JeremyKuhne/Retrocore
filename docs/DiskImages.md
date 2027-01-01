@@ -2,7 +2,7 @@
 
 `retrocore media` shows what a disk image holds, lists its files and copies them out, whatever computer the image is of.
 It also [changes the files](#changing-an-image) on some. Retrocore Desktop's [image explorer](#the-image-explorer) does the
-same, with images beside your folders, and VS Code's [Disk Images view](../extension/README.md#disk-images) shows and
+same, with images beside your folders, and VS Code's [Disk Images view](VSCode.md#disk-images) shows and
 changes images beside your code. From a build of this repository, run the command as `Retrocore.Debug media`.
 
 ```text
@@ -614,7 +614,7 @@ Apple partition map, 40,960 blocks, 20 MB
 The disk has no driver, and a Macintosh shows no volume of a disk without one.
 ```
 
-The [image explorer](#the-image-explorer)'s and [VS Code](../extension/README.md#disk-images)'s **Partitions…** make the same changes.
+The [image explorer](#the-image-explorer)'s and [VS Code](VSCode.md#disk-images)'s **Partitions…** make the same changes.
 
 `media partitions <image>` lists them where they are on the disk, with the free space between, and `--json` gives the
 same to a program. It reads three tables: Apple's partition map, of a Macintosh's SCSI disk and an Apple II's, that of

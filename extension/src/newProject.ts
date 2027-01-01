@@ -10,6 +10,7 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { needDotnet } from "./dotnet";
 import { defaultHost } from "./host";
 
 /** An environment of a template's family: the machine the family's name means there, its target, and its machines. */
@@ -37,9 +38,9 @@ export interface NewProjectAnswers {
 // The project names the host takes: letters, digits, '-', '_' and '.', but not '.' or '..'.
 const namePattern = /^[A-Za-z0-9._-]+$/;
 
-function run(host: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string; failure: string }> {
+function run(dotnet: string, host: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string; failure: string }> {
     return new Promise(resolve => {
-        childProcess.execFile("dotnet", [host, ...args], { encoding: "utf8", timeout: 60000 }, (error, stdout, stderr) => {
+        childProcess.execFile(dotnet, [host, ...args], { encoding: "utf8", timeout: 60000 }, (error, stdout, stderr) => {
             const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
             resolve({ code, stdout, stderr, failure: error?.message ?? "" });
         });
@@ -48,6 +49,9 @@ function run(host: string, args: string[]): Promise<{ code: number; stdout: stri
 
 /** Runs New Project, asking for whatever `answers` does not give. Returns the project's folder, or undefined. */
 export async function newProject(context: vscode.ExtensionContext, answers?: NewProjectAnswers): Promise<string | undefined> {
+    // First, as the host chosen depends on which ones run.
+    const dotnet = await needDotnet();
+    if (dotnet === undefined) return undefined;
     const host = await defaultHost(context);
     if (host === undefined) {
         void vscode.window.showErrorMessage("Retrocore: Host not found. Reinstall the extension or build the repository.");
@@ -57,7 +61,7 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
     let template = answers?.template;
     let machines = answers?.machines;
     if (answers === undefined) {
-        const listed = await run(host, ["new", "--list", "--json"]);
+        const listed = await run(dotnet, host, ["new", "--list", "--json"]);
         if (listed.code !== 0) {
             void vscode.window.showErrorMessage(`Retrocore: Could not list project templates: ${listed.stderr.trim() || listed.failure}`);
             return undefined;
@@ -135,7 +139,7 @@ export async function newProject(context: vscode.ExtensionContext, answers?: New
     const folder = path.join(parent, name);
     const args = ["new", template, name, "--output", folder];
     if (machines !== undefined && machines.length !== 0) args.push("--machines", machines.join(","));
-    const made = await run(host, args);
+    const made = await run(dotnet, host, args);
     if (made.code !== 0 || !fs.existsSync(path.join(folder, "retrocore.json"))) {
         const said = made.code !== 0 ? made.stderr.trim() || made.stdout.trim() || made.failure : "";
         void vscode.window.showErrorMessage(`Retrocore: ${said || "Could not create project."}`);

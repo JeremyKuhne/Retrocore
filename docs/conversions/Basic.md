@@ -1339,7 +1339,7 @@ Monitor's), and its files use the current names. The bytes are unchanged in all 
 - B7-2. The disassembler takes its names from the sources (`MachineSymbols`), so it emits the current ones; only its
   example comments changed, in `MachineSymbols` and `DebugSession.Memory`.
 - B7-3. docs/Apple2.md and docs/Pet.md name the converted routines by their current names, where they first appear with
-  the old ones beside them. The extension README's account of the MACRO-10 overlay and docs/Pet.md's kernal jump-table
+  the old ones beside them. The extension guide's account of the MACRO-10 overlay and docs/Pet.md's kernal jump-table
   names describe sources that keep those names. The C# debug hosts look BASIC's addresses up by Microsoft's names, which
   both the native and the MACRO-10 builds give (I10).
 

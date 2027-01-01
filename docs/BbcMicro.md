@@ -140,7 +140,7 @@ it); `retro/media` takes the same requests.
   disassembly rather than source.
 
 **BBC BASIC.** BBC BASIC II programs have the BASIC thread, the program document and `basic` launches, as AppleSoft
-and Color BASIC do; the [extension's README](../extension/README.md#basic-programs) describes them. Files are
+and Color BASIC do; the [extension guide](VSCode.md#basic-programs) describes them. Files are
 `.bbcbasic.bas`, or a `.bas` whose first line is `REM retrocore bbcbasic`.
 
 - The program is tokenised as BASIC II's tokeniser does: keywords only in capitals, abbreviations with a full stop,

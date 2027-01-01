@@ -319,7 +319,7 @@ Ctrl+Z in the list takes that back.
 
 ### In VS Code
 
-The extension's [Libraries view](../extension/README.md#libraries) lists the same titles, and starts and continues them in a
+The extension's [Libraries view](VSCode.md#libraries) lists the same titles, and starts and continues them in a
 debug session. There a machine started from a title has what loads its image typed each time it starts, while a drive has the
 image, unless it has a startup script of its own. Retrocore Desktop types it with **Start** and **Continue**. The language server's part is in
 [TitleRequests.cs](../src/Retrocore.Hosting/TitleRequests.cs).

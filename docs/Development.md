@@ -104,7 +104,7 @@ needs.
 
 For working on the VS Code extension itself, `tools\Install-Extension.ps1` packages and installs a VSIX, and
 `tools\Start-SelfHost.ps1` launches the in-repo extension in an isolated VS Code profile
-([extension README](../extension/README.md#installing-and-self-hosting)).
+([extension guide](VSCode.md#installing-and-self-hosting)).
 
 Test coverage spans:
 

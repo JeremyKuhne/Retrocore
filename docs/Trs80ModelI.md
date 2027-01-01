@@ -147,8 +147,8 @@ The sources are maintained by hand, and assemble byte for byte to the ROMs.
 ## Debugging
 
 Level II and Level I are in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts either with a
-program, a tape or a BASIC file, and Level II with a disk too, all without a launch.json; the extension README's
-[Starting a machine](../extension/README.md#starting-a-machine) explains both.
+program, a tape or a BASIC file, and Level II with a disk too, all without a launch.json; the extension guide's
+[Starting a machine](VSCode.md#starting-a-machine) explains both.
 
 The ROM and the memory are settings of the machine, in Start Machine's options and the Machine view's **Settings**:
 

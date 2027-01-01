@@ -456,7 +456,7 @@ internal sealed class ViewTree : Border
                 {
                     Header = action.Title,
                     IsEnabled = action.Blocked is null,
-                    InputGesture = action.Keys
+                    InputGesture = AppKeys.Shown(action.Keys, AppKeys.IsMac)
                 };
 
                 if (action.Keys is { Key: Key.Enter }) { item.TemplateApplied += (_, e) => NameEnter(e.NameScope); }

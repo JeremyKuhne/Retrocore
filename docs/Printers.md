@@ -27,8 +27,8 @@ Commodore's and Sinclair's.
 [The machines](#the-machines) that take one are the TRS-80 Models I, II, 12, 16, III, 4, 4P and 100, the Color Computers
 and Dragons, the Atari 8-bit computers, the Atari ST, the BBC Micro Model B, the Kaypros, the Apple II, the Apple IIgs,
 the IMSAI 8080, the Altair 8800, the TI-99/4A, the MSX, the ZX Spectrums, the Amstrad CPC, the IBM PC, PC AT, 286 clone and PCjr and the Tandy 1000s. The ImageWriters are
-for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's and Sinclair's. The first ImageWriter
-also goes on an Apple II's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
+for Apple's serial ports: the Macintosh takes only them, and the Apple IIgs any but Commodore's and Sinclair's. Both
+also go on an Apple II's or IIgs's Super Serial Card ([Apple II guide](Apple2.md)). The VIC-20, the 64 and the 128 take only
 Commodore's, and the ZX81 only Sinclair's ZX Printer.
 
 Most programs that print on an Epson work with any of Epson's. The FX-80 suits those that ask for one, or for an "Epson
@@ -81,7 +81,7 @@ the activity bar, opens a window with the paper as it is printed on, line by lin
 head is, and the window follows it until you scroll away. With more than one printer, the window goes to the one whose
 row was asked last.
 
-The window's toolbar has **Form Feed**, **Send to File...** and **Close the File**, as the printer's row does, and
+The window's toolbar has **Form Feed**, **Save Pages As...** and **Close the File**, as the printer's row does, and
 **Scroll with printing**, which goes back to the page being printed and keeps it in view. **Tractor feed edges** shows the paper with the strips of
 holes that a tractor pulls it by, half an inch at each side, which tear off. They are only for looking at: the files have
 the pages without them. The status bar has the page, how far down it the head is, and what the printer's file has.

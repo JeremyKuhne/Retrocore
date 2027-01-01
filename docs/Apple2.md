@@ -287,7 +287,10 @@ serial card for a printer, a modem or a terminal, with a 6551 and Apple's own fi
 **Record** names, held until then, and it takes what the host **sends**. The firmware sends text as the Apple keeps it,
 with bit 7 set; a `.txt` file has it clear, and a `.bin` file has the bytes as they were sent. With an ImageWriter on it
 (`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
-`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints.
+`.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints. Add
+Card's **Super Serial Card and ImageWriter II** has the later printer on it, with its four-color ribbon; the launch's
+`imageWriter` is the first one only. The card's row has the printer's own settings too, printing at full speed and starting
+pages at the perforation.
 
 ```json
 "superSerialCards": [{ "slot": 1, "imageWriter": true }, { "slot": 2, "baud": 1200 }]

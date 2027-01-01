@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Avalonia.Media;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
@@ -324,7 +325,10 @@ internal static class Program
             launcher ? started => launched = started : null,
             startup,
             basicTour,
-            updates)).UsePlatformDetect();
+            updates)
+        {
+            Name = "Retrocore Desktop"
+        }).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.
@@ -335,6 +339,14 @@ internal static class Program
                 RenderingMode = [Win32RenderingMode.AngleEgl],
                 CompositionMode = [Win32CompositionMode.LowLatencyDxgiSwapChain, Win32CompositionMode.WinUIComposition],
             });
+        }
+
+        // Avalonia's default on a Mac is Helvetica, whose letters sit high in their line, so text beside an icon or in a
+        // button looks off center. Helvetica Neue's are centered. So are the system font's, but Avalonia draws that one
+        // without the letter spacing its small sizes need, and it looks cramped.
+        if (AppKeys.IsMac)
+        {
+            builder = builder.With(new FontManagerOptions { DefaultFamilyName = "Helvetica Neue" });
         }
 
         int code = builder.StartWithClassicDesktopLifetime(args: []);

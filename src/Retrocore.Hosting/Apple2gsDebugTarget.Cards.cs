@@ -74,14 +74,15 @@ internal sealed partial class Apple2gsDebugTarget
                 _superDriveRom ??= SdkModules.AssembleSuperDrive().Sections[0].Bytes.ToArray();
                 Slots.InstallSuperDrive(slot, _superDriveRom);
                 break;
-            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter when Slots.IsFree(slot):
+            case SuperSerialCards.Add or SuperSerialCards.AddWithImageWriter or SuperSerialCards.AddWithImageWriter2
+                when Slots.IsFree(slot):
                 SuperSerialSwitches switches = SuperSerialCards.Switches(slot, action, args);
                 _superSerialRom ??= SdkModules.AssembleSuperSerial().Sections[0].Bytes.ToArray();
                 Slots.InstallSuperSerial(
                     slot,
                     _superSerialRom,
                     switches,
-                    imageWriter: action == SuperSerialCards.AddWithImageWriter);
+                    SuperSerialCards.ImageWriterOn(action));
 
                 break;
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2SuperSerialCard serial:
@@ -136,6 +137,7 @@ internal sealed partial class Apple2gsDebugTarget
                 SuperDriveCard => "addSuperDrive",
                 SuperSerialCards.Saved => SuperSerialCards.Add,
                 SuperSerialCards.SavedWithImageWriter => SuperSerialCards.AddWithImageWriter,
+                SuperSerialCards.SavedWithImageWriter2 => SuperSerialCards.AddWithImageWriter2,
                 not null when GrapplerCards.Restored(card) is not null => GrapplerCards.Add,
                 ScsiCards.Saved => ScsiCards.Add,
                 DiskIICard + "16" or DiskIICard + "13" => "addDiskII",

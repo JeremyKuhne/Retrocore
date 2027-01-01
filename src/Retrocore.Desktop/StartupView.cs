@@ -271,11 +271,11 @@ internal sealed class StartupView : Grid
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
+        if (e is { Key: Key.Escape, AppModifiers: KeyModifiers.None })
         {
             CancelAsked?.Invoke(this, EventArgs.Empty);
         }
-        else if (e is { Key: Key.S, KeyModifiers: KeyModifiers.Control }) { Save(); }
+        else if (e is { Key: Key.S, AppModifiers: KeyModifiers.Control }) { Save(); }
         else { return; }
         e.Handled = true;
     }

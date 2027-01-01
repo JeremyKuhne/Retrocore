@@ -30,7 +30,7 @@ internal sealed class PaperWindow : Window
     private readonly LayoutTransformControl _toolZoom = new();
     private readonly LayoutTransformControl _statusZoom = new();
     private readonly FlatButton _next = FlatButton.Icon("new-file", "Form Feed");
-    private readonly FlatButton _record = FlatButton.Icon("record", "Send to File...");
+    private readonly FlatButton _record = FlatButton.Icon("save", "Save Pages As...");
     private readonly FlatButton _eject = FlatButton.Icon("eject", "Close the File");
     private readonly FlatButton _follow = FlatButton.Icon("arrow-down", "Scroll with Printing");
     private readonly FlatButton _tractor = FlatButton.Icon("printer-paper", "Tractor Feed Edges");
@@ -61,6 +61,7 @@ internal sealed class PaperWindow : Window
         Background = Brush.Parse("#55565a");
         Show(host, watch, printer);
         _next.Tip = "Form feed: moves the paper to the top of the next blank page";
+        _record.Tip = "Save pages as: saves what is printed, and what prints next, to a file such as a PDF";
         _follow.Tip = "Scroll with printing: keeps the page being printed in view";
         _next.Click += (_, _) => _pane.PrinterAction(_host, Printer.Id, "nextPage");
         _record.Click += (_, _) => _ = _pane.RecordPrinter(_host, Printer.Id);

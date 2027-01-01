@@ -90,6 +90,11 @@ export const cards: Card[] = [
         args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Super Serial Card and ImageWriter II",
+        detail: "Also with near letter quality, MouseText and a four-color ribbon",
+        args: { action: "addSuperSerialImageWriter2" }, machines: ["apple2", "apple2gs"]
+    },
+    {
         label: "Grappler+",
         detail: "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
         args: { action: "addGrappler" }, machines: ["apple2", "apple2gs"]

@@ -34,6 +34,7 @@ internal sealed class FlatButton : Border
     {
         _rest = rest;
         _hover = hover;
+        name = AppKeys.Say(name);
         Child = content;
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Arrow);
@@ -80,7 +81,7 @@ internal sealed class FlatButton : Border
         set
         {
             field = value;
-            ToolTip.SetTip(this, Blocked ?? value ?? AutomationProperties.GetName(this));
+            ToolTip.SetTip(this, Blocked ?? (value is null ? null : AppKeys.Say(value)) ?? AutomationProperties.GetName(this));
         }
     }
 
@@ -92,10 +93,11 @@ internal sealed class FlatButton : Border
         get;
         set
         {
+            value = value is null ? null : AppKeys.Say(value);
             if (field == value) { return; }
             field = value;
             if (Child is { } content) { content.Opacity = value is null ? 1 : 0.35; }
-            ToolTip.SetTip(this, value ?? Tip ?? AutomationProperties.GetName(this));
+            ToolTip.SetTip(this, value ?? (Tip is null ? null : AppKeys.Say(Tip)) ?? AutomationProperties.GetName(this));
             AutomationProperties.SetHelpText(this, value);
             Paint();
         }

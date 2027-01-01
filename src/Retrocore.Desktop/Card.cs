@@ -68,6 +68,11 @@ internal sealed record Card(
             "addSuperSerialImageWriter",
             Machines: ["apple2", "apple2gs"]),
         new(
+            "Super Serial Card and ImageWriter II",
+            "Also with near letter quality, MouseText and a four-color ribbon",
+            "addSuperSerialImageWriter2",
+            Machines: ["apple2", "apple2gs"]),
+        new(
             "Grappler+",
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
             "addGrappler",

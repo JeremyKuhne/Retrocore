@@ -399,7 +399,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <param name="switches">
     ///  Its switches that are on, such as <see cref="Apple2SuperSerialCard.SwitchesFor"/> gives.
     /// </param>
-    /// <param name="imageWriter">Whether an ImageWriter is on its cable.</param>
+    /// <param name="imageWriter">The ImageWriter on its cable, or null for none.</param>
     /// <returns>The card.</returns>
     /// <exception cref="ArgumentException">The ROM is not 2K.</exception>
     /// <exception cref="InvalidOperationException">The slot is not free.</exception>
@@ -407,7 +407,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         int slot,
         ReadOnlySpan<byte> rom,
         SuperSerialSwitches switches,
-        bool imageWriter = false)
+        ImageWriterModel? imageWriter = null)
     {
         if (!IsSlotFree(slot))
         {

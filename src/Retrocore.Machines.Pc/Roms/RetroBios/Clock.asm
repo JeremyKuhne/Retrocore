@@ -180,7 +180,7 @@ CHANGING_BIT = $80
 .proc WaitClock
     cli
     Wait:
-    ReadCmos $0A
+    ReadCmos CMOS_RATE
     test al,CHANGING_BIT
     jnz Wait
 
@@ -339,11 +339,15 @@ CHANGING_BIT = $80
     and al,$FE
     out SLAVE_PIC + 1,al
 
-    ; The chip also notes what would have interrupted while its interrupt was off. Reading that forgets it.
-    ReadCmos CMOS_INTERRUPTS
+    ; The chip also notes what would have interrupted while its interrupt was off. Reading that forgets it, and the
+    ; other interrupt too, so not when that is on.
     ReadCmos CMOS_CONTROL
     and al,$7F
     or ah,al
+    test al,PERIODIC_BIT | ALARM_BIT
+    jnz Enable
+    ReadCmos CMOS_INTERRUPTS
+    Enable:
     mov al,CMOS_CONTROL
     jmp WriteCmos
 .endproc

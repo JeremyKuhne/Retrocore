@@ -55,6 +55,7 @@ but its processor's speed and what this section says. Its options are the AT's, 
 
 | Option | What it does |
 | --- | --- |
+| `bootSeconds` | With Retrocore's own BIOS 1 second, 2 with an EGA and 2.25 with a VGA, however much memory there is, and else the AT's |
 | `processorMegahertz` | 12, 16 (the default), 20 or 25 |
 | `bios` | `retrocore` (the default), Retrocore's own, or `ibm`, IBM's changed to take any speed |
 | `biosImage` | A 64 KB file with another BIOS for the board, in place of `bios` |

@@ -182,13 +182,15 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     out CMOS_ADDRESS,al
     in al,CMOS_DATA
     Type:
-    cmp al,LAST_FIXED_TYPE + 1
+    sub al,1
+    jc Done
+    cmp al,LAST_FIXED_TYPE
     cmc
     jc Done
     push ax
     sub ah,ah
     shl ax,4
-    add ax,FixedDiskTypes - 16 - ROM_BASE
+    add ax,FixedDiskTypes - ROM_BASE
     stosw
     mov ax,cs
     stosw

@@ -67,6 +67,8 @@ SET_LAMPS = $ED
 SET_REPEAT = $F3
 ;; Has keys repeat as when the power comes on.
 SET_DEFAULT = $F6
+;; Has the keyboard send its keys, which a program can turn off.
+ENABLE_KEYS = $F4
 ;; The bit of <LampState> for an answer.
 ANSWERED = $10
 ;; The bit of <LampState> while the keyboard gets a command that <SetLamps>'s can't come into.
@@ -139,7 +141,7 @@ SETTING_LAMPS = $40
     call TranslateKey
     jc End
     call PutKey
-    jc End
+    jc Full
     mov al,END_OF_INTERRUPT
     out MASTER_PIC,al
     mov ax,$9102
@@ -154,6 +156,14 @@ SETTING_LAMPS = $40
     out MASTER_PIC,al
     Lamps:
     call SetLamps
+    jmps Leave
+
+    ; A beep says that the key is lost. It is over before the next tick but one, as interrupts are off.
+    Full:
+    mov al,END_OF_INTERRUPT
+    out MASTER_PIC,al
+    mov cx,30000 / 15
+    call Sound
     jmps Leave
 
     ; Ctrl and Num Lock wait here for another key, whose own interrupt ends the pause. They do nothing more as they
@@ -564,13 +574,17 @@ SETTING_LAMPS = $40
     ret
 .endproc
 
-;; Has the keyboard repeat its keys as when the power comes on, and turns its lamps off, as Ctrl, Alt
+;; Has the keyboard send its keys and repeat them as when the power comes on, and turns its lamps off, as Ctrl, Alt
 ;; and Del don't reset the keyboard itself. After the power comes on it is still testing itself, and doesn't answer.
 ;; Interrupts are off after it.
 .proc ResetKeyboard
     mov byte [LampState],SETTING_LAMPS
     mov al,SET_DEFAULT
     call SendKeyboard
+    jc NoAnswer
+    mov al,ENABLE_KEYS
+    call SendKeyboard
+    NoAnswer:
 
     ; As if all the lamps were on.
     mov byte [LampState],7

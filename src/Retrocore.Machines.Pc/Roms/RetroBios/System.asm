@@ -126,8 +126,8 @@ NO_SERVICE = $86
     sti
     hlt
     cli
-    test byte [WaitActive],$80
-    jz Waiting
+    test byte [WaitActive],1
+    jnz Waiting
     mov byte [WaitActive],0
     jmp Succeed
 .endproc

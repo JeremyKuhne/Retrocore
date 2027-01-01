@@ -1012,6 +1012,13 @@ public class AtMachineTests
             ([0x10, 0x0800, 0, 0, 0], "A"),
             ([0x10, 0x0100, 0, 0x0407, 0], ""),
             ([0x10, 0x0300, 0, 0, 0], "CD"),
+
+            // A character in the last place scrolls, and the new row has the attribute of the last one's first place.
+            ([0x10, 0x0200, 0, 0, 0x184F], ""),
+            ([0x10, 0x0941, 0x2F, 1, 0], ""),
+            ([0x10, 0x0E42, 7, 0, 0], ""),
+            ([0x10, 0x0300, 0, 0, 0], "CD"),
+            ([0x10, 0x0800, 0, 0, 0], "A"),
             ([0x11, 0, 0, 0, 0], "A"),
             ([0x12, 0, 0, 0, 0], "A"),
             ([0x13, 0, 0, 0, 0], "aF"),

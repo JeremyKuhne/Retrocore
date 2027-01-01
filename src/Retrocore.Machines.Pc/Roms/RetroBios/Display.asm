@@ -66,8 +66,8 @@ TABLE_MODES = 80
     None:
     iret
 
-    ;; The services' routines. Each gets the caller's registers but DI, DS, which is the variables' segment, and ES, the
-    ;; display's.
+    ;; The services' routines. Each gets the caller's registers but DI, BP, which has the <Caller>, DS, which is the
+    ;; variables' segment, and ES, the display's.
     Services:
     .word SetDisplayMode - ROM_BASE, SetCursorLines - ROM_BASE, SetCursor - ROM_BASE, ReadCursor - ROM_BASE
     .word ReadPen - ROM_BASE, SetPage - ROM_BASE, ScrollUp - ROM_BASE, ScrollDown - ROM_BASE
@@ -1032,7 +1032,7 @@ TABLE_MODES = 80
     cmp dh,25
     jb Place
 
-    ; The new row has the attribute of the last one, or no dots.
+    ; The new row has the attribute of the last one where the cursor is now, or no dots.
     mov dh,24
     call Place
     mov bh,[DisplayPage]
@@ -1055,6 +1055,14 @@ TABLE_MODES = 80
 
 ;; Sounds the speaker for a quarter of a second.
 .proc Beep
+    mov cx,250000 / 15
+    ; Falls into Sound.
+.endproc
+
+;; Sounds the speaker.
+;; In: CX = how long, in refreshes of 15 microseconds
+;; Keeps: BX, DX
+.proc Sound
     mov al,$B6
     out TIMER + 3,al
     mov al,$33
@@ -1065,7 +1073,6 @@ TABLE_MODES = 80
     push ax
     or al,$03
     out PORT_B,al
-    mov cx,250000 / 15
     Wait:
     call WaitRefresh
     loop Wait
@@ -1130,9 +1137,15 @@ TABLE_MODES = 80
     cmp dh,25
     jb Written
     mov dh,24
-    mov ah,2
+
+    ; The cursor is still at the character, whose attribute the new row gets.
+    push dx
+    mov ax,$0E0A
     int $10
-    mov al,10
+    pop dx
+    jmps Written
+
+    ; These go to the page that shows, whichever has the text, as with IBM's.
     Control:
     mov ah,$0E
     int $10

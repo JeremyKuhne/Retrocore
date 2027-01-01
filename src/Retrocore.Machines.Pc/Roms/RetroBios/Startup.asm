@@ -48,7 +48,10 @@ RESUME_JUMP = $0A
     Resume:
     jmpf [ResumeAddress]
 
+    ; Ctrl, Alt and Del come here too.
     PowerOn:
+    cli
+    cld
     sub ax,ax
     mov ss,ax
     mov sp,BOOT_ADDRESS
@@ -136,7 +139,11 @@ RESUME_JUMP = $0A
     mov al,$9F
     out SLAVE_PIC + 1,al
 
-    ; The clock has no interrupts, and the NMI can come.
+    ; The clock has no interrupts, its periods are 1,024 a second, and the NMI can come.
+    mov al,CMOS_RATE
+    out CMOS_ADDRESS,al
+    mov al,$26
+    out CMOS_DATA,al
     mov al,CMOS_CONTROL
     out CMOS_ADDRESS,al
     mov al,$02
@@ -318,6 +325,10 @@ PrinterAddresses:
     call WaitController
     mov al,$45
     out KEYBOARD_DATA,al
+    call WaitController
+
+    ; A byte that waits keeps the interrupt's line high, and only its rise counts.
+    in al,KEYBOARD_DATA
     mov ah,LINE_20_LOW
     ; Falls into SetLine20.
 .endproc

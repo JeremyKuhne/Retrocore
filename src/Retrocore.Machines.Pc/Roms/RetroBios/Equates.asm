@@ -133,6 +133,10 @@ SCRATCH_PORT = $80
 
 ; The battery's memory.
 
+; The clock's registers.
+
+;; Register A: the rate of the clock's periods, and whether the time is changing.
+CMOS_RATE = $0A
 ;; The clock's register B: its interrupts and whether it is being set.
 CMOS_CONTROL = $0B
 ;; The clock's register C: the interrupts that came.

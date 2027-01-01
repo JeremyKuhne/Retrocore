@@ -836,7 +836,8 @@ internal sealed class DiffView : Control
         int from = Math.Min(text.Length, (int)(Along / _cell.Width));
         int to = Math.Min(text.Length, from + (int)(width / _cell.Width) + 2);
         if (from == to) { return; }
-        FormattedText shown = Text(text[from..to].Replace('\t', ' '), Colour(Palette.Text));
+        string colour = document.IsUnsure(row, isSecond) ? Palette.Dim : Palette.Text;
+        FormattedText shown = Text(text[from..to].Replace('\t', ' '), Colour(colour));
         ReadOnlySpan<SourceColour> colours = document.ColoursOf(row, isSecond);
         for (int at = from; at < Math.Min(to, colours.Length);)
         {

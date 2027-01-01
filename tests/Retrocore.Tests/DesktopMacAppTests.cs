@@ -7,7 +7,7 @@ using Retrocore.Desktop;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Tests how the app knows that it runs from a macOS bundle.
+///  Tests how the app knows that it runs from a macOS bundle, and its wait for a display as it starts.
 /// </summary>
 [TestClass]
 public sealed class DesktopMacAppTests
@@ -23,4 +23,28 @@ public sealed class DesktopMacAppTests
     [DataRow("/Applications/Retrocore.app/Contents/Resources/", false)]
     [DataRow("/Applications/Retrocore/", false)]
     public void AProgramIsInABundle(string program, bool bundled) => MacApp.Has(program).Should().Be(bundled);
+
+    /// <summary>
+    ///  With a display awake, the app starts at once and says nothing.
+    /// </summary>
+    [TestMethod]
+    public void AnAwakeDisplayIsNotWaitedFor()
+    {
+        int said = 0;
+        int pauses = 0;
+        MacApp.WaitForDisplay(() => true, () => said++, () => pauses++);
+        (said, pauses).Should().Be((0, 0));
+    }
+
+    /// <summary>
+    ///  With every display asleep, the app says so once and waits until one wakes.
+    /// </summary>
+    [TestMethod]
+    public void ASleepingDisplayIsWaitedFor()
+    {
+        int said = 0;
+        int pauses = 0;
+        MacApp.WaitForDisplay(() => pauses == 3, () => said++, () => pauses++);
+        (said, pauses).Should().Be((1, 3));
+    }
 }

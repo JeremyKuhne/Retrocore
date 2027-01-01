@@ -233,6 +233,17 @@ internal static class Program
         SdkRomCache.Current = isSealed ? SdkRomCache.In(RetrocorePlaces.Current.LocalData) : SdkRomCache.BesideProgram();
         if (romReport is not null) { return RomReport.Run(romReport); }
 
+        // This is before the settings and the machine are read, so nothing is held, or grows old, while it waits. A run
+        // that ends by itself, such as a smoke run, doesn't wait, as it may be on a Mac that never has a display: with none
+        // awake, Avalonia ends it as it starts.
+        if (OperatingSystem.IsMacOS() && !trial && libraryTour is null && !startupReport)
+        {
+            MacApp.WaitForDisplay(
+                MacApp.HasDisplay,
+                () => Console.Error.WriteLine("No display is awake. Retrocore Desktop opens once one is."),
+                () => Thread.Sleep(250));
+        }
+
         // The libraries' tour has a machine file, as only that has a folder for copies of an archive's images; it and the
         // settings are in the tour's own folders.
         if (libraryTour is not null)

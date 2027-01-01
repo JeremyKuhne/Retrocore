@@ -27,7 +27,7 @@ internal static partial class SymbolsCommand
                 ("Cpc6128", assemble(source, CpcModel.Cpc6128))
             ];
 
-            // The system's RAM is above the programs' last byte, $ABFF. The sources name its parts in capitals, as constants
+            // The system's RAM is from $AC00, after the programs' last byte. The sources name its parts in capitals, as constants
             // are.
             new SymbolFileWriter(folder, CpcSdkModules.RomDirectory)
             {

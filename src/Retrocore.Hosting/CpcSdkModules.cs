@@ -42,9 +42,9 @@ internal static class CpcSdkModules
         ["Cpc464", "Cpc664", "Cpc6128"],
         static directory =>
         [
-            Path.Join(SourceDirectory(directory), s_firmware),
-            Path.Join(SourceDirectory(directory), s_basic),
-            Path.Join(SourceDirectory(directory), s_amsdos)
+            SourcePath(directory, s_firmware),
+            SourcePath(directory, s_basic),
+            SourcePath(directory, s_amsdos)
         ],
         new() { ["cpc464"] = "Cpc464", ["cpc664"] = "Cpc664", ["cpc6128"] = "Cpc6128" });
 
@@ -68,21 +68,21 @@ internal static class CpcSdkModules
     ///  that has them, or null for the SDK's beside the host.
     /// </param>
     /// <returns>The path.</returns>
-    internal static string FirmwarePath(string? directory) => Path.Join(SourceDirectory(directory), s_firmware);
+    internal static string FirmwarePath(string? directory) => SourcePath(directory, s_firmware);
 
     /// <summary>
     ///  Gets the path of Locomotive BASIC's source.
     /// </summary>
     /// <param name="directory">The directory, as for <see cref="FirmwarePath"/>.</param>
     /// <returns>The path.</returns>
-    internal static string BasicPath(string? directory) => Path.Join(SourceDirectory(directory), s_basic);
+    internal static string BasicPath(string? directory) => SourcePath(directory, s_basic);
 
     /// <summary>
     ///  Gets the path of the disk interface's source.
     /// </summary>
     /// <param name="directory">The directory, as for <see cref="FirmwarePath"/>.</param>
     /// <returns>The path.</returns>
-    internal static string AmsdosPath(string? directory) => Path.Join(SourceDirectory(directory), s_amsdos);
+    internal static string AmsdosPath(string? directory) => SourcePath(directory, s_amsdos);
 
     /// <summary>
     ///  Builds a computer's ROMs.
@@ -147,7 +147,6 @@ internal static class CpcSdkModules
         ReadOnlySpan<byte> basic,
         ReadOnlySpan<byte> disk)
     {
-        string folder = SourceDirectory(directory);
         if (Find(s_firmware, path => AssembleFirmware(path, model), CpcMemoryArea.Firmware, firmware, 0) is { } lower)
         {
             debug.Add(new SourceMapModule(lower, CpcMemoryArea.Firmware, range: s_rom));
@@ -165,16 +164,21 @@ internal static class CpcSdkModules
         }
 
         AssemblyResult? Find(string source, Func<string, AssemblyResult> assemble, CpcMemoryArea area, ReadOnlySpan<byte> rom, int origin) =>
-            SdkRomPart.Find(debug, Symbols, folder, source, assemble, area, rom, origin);
+            SdkRomPart.Find(debug, Symbols, SourceDirectory(directory, source), source, assemble, area, rom, origin);
     }
 
-    // The folder with the parts' folders: the one given if it holds them, else its Cpc folder.
-    private static string SourceDirectory(string? directory)
+    // A part's source in the folder given, if that has it, else in its Cpc folder.
+    private static string SourcePath(string? directory, string source) => Path.Join(SourceDirectory(directory, source), source);
+
+    // The folder with the part's folder, or with the symbol files.
+    private static string SourceDirectory(string? directory, string source)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, s_firmware)) || SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder))
-            ? directory
-            : Path.Join(directory, "Cpc");
+        string within = Path.Join(directory, "Cpc");
+        return SdkFiles.Exists(Path.Join(directory, source))
+            || (!SdkFiles.Exists(Path.Join(within, source)) && SdkFiles.DirectoryExists(Path.Join(directory, Symbols.Folder)))
+                ? directory
+                : within;
     }
 
     private static AssemblyResult Assemble(string path, int origin, Dictionary<string, long> symbols)

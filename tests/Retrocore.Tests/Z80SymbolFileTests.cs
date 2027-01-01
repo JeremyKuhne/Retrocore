@@ -465,6 +465,61 @@ public sealed class Z80SymbolFileTests
 
     private static string ListingOf(SourceMapModule module) => Path.GetFileName(module.Documentation.Files.Select(file => file.Path).FirstOrDefault(RomListing.Is) ?? "");
 
+    /// <summary>
+    ///  A folder with some of a machine's sources, such as one that someone edits, has those used, with its symbol files or
+    ///  not; an Altair's others are the SDK's.
+    /// </summary>
+    /// <param name="hasSymbols">Whether the folder has the symbol files too.</param>
+    [TestMethod]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void AFolderWithSomeSourcesHasThoseUsed(bool hasSymbols)
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-partial-").FullName;
+        try
+        {
+            string basic = Path.Join(SdkModules.RomDirectory, "Cpc", "Basic");
+            string amsdos = Path.Join(folder, "Amsdos");
+            Copy(basic, Path.Join(folder, "Cpc", "Basic"));
+            Copy(Path.Join(SdkModules.RomDirectory, "Cpc", "Amsdos"), amsdos);
+            string mbl = Path.Join(folder, "Altair", AltairSdkModules.MblSource);
+            Directory.CreateDirectory(Path.GetDirectoryName(mbl) ?? "");
+            File.Copy(Path.Join(AltairSdkModules.RomDirectory, AltairSdkModules.MblSource), mbl);
+            if (hasSymbols)
+            {
+                Copy(Path.Join(s_withoutSources, "Cpc", SymbolsFolder), Path.Join(folder, "Cpc", SymbolsFolder));
+                Copy(Path.Join(s_withoutSources, "Altair", SymbolsFolder), Path.Join(folder, "Altair", SymbolsFolder));
+            }
+
+            Sources("cpc", "{}").Should().Contain(Path.Join(folder, "Cpc", "Basic", CpcSdkModules.Basic))
+                .And.Contain(Path.Join(amsdos, CpcSdkModules.Amsdos));
+
+            Sources("altair", """{"proms": ["dbl", "mbl"]}""").Should().Contain(mbl)
+                .And.Contain(Path.Join(AltairSdkModules.RomDirectory, AltairSdkModules.DblSource));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        string[] Sources(string machine, string options)
+        {
+            using DebugTargetBase target = Launch(machine, options);
+            DebugInfo debug = new();
+            target.AddSdkModules(debug, folder);
+            return [.. debug.Modules.OfType<SourceMapModule>().SelectMany(module => module.Documentation.Files).Select(file => file.Path)];
+        }
+
+        static void Copy(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string file in Directory.EnumerateFiles(from))
+            {
+                File.Copy(file, Path.Join(to, Path.GetFileName(file)));
+            }
+        }
+    }
+
     private static DebugTargetBase Launch(string machine, string options)
     {
         JsonObject args = JsonNode.Parse(options)?.AsObject() ?? [];

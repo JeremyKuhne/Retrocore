@@ -561,8 +561,9 @@ start at), and `roms` and `romDirectory` (where the PROMs come from).
 A `source` or `program` loads at `$0100` by default and starts there. With neither, the machine starts at a [boot
 PROM](#disks-and-cpm) when one is fitted, [North Star's](#north-stars-disks) among them, and otherwise at `$0000` in
 empty RAM, which executes `NOP`s. MITS's PROMs map to source lines, whether built from the sources or MITS's dumps,
-which the sources assemble to; a PROM the sources do not assemble to has no source map. DBL's loader maps to them too
-once it runs from RAM at `$2C00`, as MDBL's and DBL 3.3's do at `$4C00`, for as long as the RAM holds it.
+which the sources assemble to; a PROM the sources do not assemble to has no source map, unless a source of [your
+own](#proms-with-symbols-and-no-source) is for it. DBL's loader maps to them too once it runs from RAM at `$2C00`, as
+MDBL's and DBL 3.3's do at `$4C00`, for as long as the RAM holds it.
 
 ```asm
 .cpu I8080

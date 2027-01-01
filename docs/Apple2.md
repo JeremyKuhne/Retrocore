@@ -651,7 +651,8 @@ have one.
 `Retrocore.Debug --symbols apple2 <folder>` makes the symbol files from the sources. Make them again after a change to one of
 those sources; `SymbolFilesFollowTheSources` fails until then. `; data:` lines give the ranges that hold no
 instructions, and `; equate:` lines the names that have an address in the ROM but aren't for a statement of its own,
-such as the IIc's other bank's. Addresses are in hexadecimal, and values such as flags are in decimal.
+such as the IIc's other bank's. A `; runs:` line gives a range that is copied elsewhere before it runs, such as the
+IIc's memory card test, and where; `; label:` lines say where its names are in the ROM. Addresses are in hexadecimal, and values such as flags are in decimal.
 
 ## Debugging
 

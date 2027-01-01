@@ -26,7 +26,42 @@
 ; data: $D8C6-$D8C6
 ; data: $D92D-$D930
 ; data: $DAB1-$DB39
-; data: $DB63-$FFFF
+; data: $DB63-$DBFF
+; data: $DE30-$FFFF
+; runs: $DC00-$DF3C at $2000
+; label: $DC00 MemoryCardTest::Run
+; label: $DC4A MemoryCardTest::TestRegisters
+; label: $DC6F MemoryCardTest::TestCarry
+; label: $DC8A MemoryCardTest::TestLines
+; label: $DCEA MemoryCardTest::TestFilled
+; label: $DD37 MemoryCardTest::TestSequence
+; label: $DD97 MemoryCardTest::Fail
+; label: $DDE4 MemoryCardTest::EndBank
+; label: $DDFD MemoryCardTest::MixAddress
+; label: $DE0B MemoryCardTest::StartLine
+; label: $DE11 MemoryCardTest::ClearAddress
+; label: $DE13 MemoryCardTest::SetAddress
+; label: $DE1D MemoryCardTest::PrintMessage
+; label: $DE30 MemoryCardTest::MessageOffsets
+; label: $DE41 MemoryCardTest::Messages
+; label: $DE41 MemoryCardTest::OneMegabyte
+; label: $DE46 MemoryCardTest::Size256K
+; label: $DE4A MemoryCardTest::Size512K
+; label: $DE4E MemoryCardTest::Size768K
+; label: $DE52 MemoryCardTest::Time180
+; label: $DE55 MemoryCardTest::Time45
+; label: $DE57 MemoryCardTest::Time90
+; label: $DE59 MemoryCardTest::Time135
+; label: $DE5C MemoryCardTest::Title
+; label: $DE88 MemoryCardTest::Seconds
+; label: $DE9D MemoryCardTest::Failed
+; label: $DEAE MemoryCardTest::Passed
+; label: $DEB8 MemoryCardTest::BadAddress
+; label: $DEC5 MemoryCardTest::BadData
+; label: $DED0 MemoryCardTest::Dash
+; label: $DED3 MemoryCardTest::Dealer
+; label: $DEEB MemoryCardTest::PassCount
+; label: $DEF4 MemoryCardTest::RegisterValues
 ; equate: AdvanceColumns
 ; equate: BaseAddress
 ; equate: BreakFromFirmware
@@ -49,6 +84,8 @@
 ; equate: MemoryCard::TestProgram
 ; equate: ModelId
 ; equate: Mouse::InputEntry
+; equate: PrintHexByte
+; equate: PrintReturn
 ; equate: ReadKey
 ; equate: ReadPaddle::Timed
 ; equate: ResetEntry
@@ -556,7 +593,7 @@ Code = $47
 
 .scope MemoryCardTest continued
 
-;; The bit of an address, and then what `MemoryCardTest::MixAddress` gives.
+;; The bit of an address, and then what <MemoryCardTest::MixAddress> gives.
 Mixed = $47
 
 .endscope
@@ -1163,6 +1200,140 @@ BootBlock = $0800
 ;; The buffers, in auxiliary memory: 128 characters from the serial port, then 128 from the keyboard.
 ;; Also: THBUF (IICREF84)
 Buffer = $0800
+
+.endscope
+
+.scope MemoryCardTest continued
+
+;; Runs the test.
+;;
+;; It doesn't go back to its caller. At its end it returns to <MemoryCard::CallFromFirst>, but the first bank is in, and
+;; the jump there goes into the middle of that bank's `HandleInterrupt`, which ends at a BRK, in the Monitor.
+;; In: X = <MemoryCard::CARD_SWITCHES>, Y = <MemoryCard::PORT_PAGE>
+;; Also: STATTEST (IICMEM87)
+Run = $2000
+
+;; Step 1: six values that each address register must hold, the last of them $FF.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Also: ADDRESSTEST (IICMEM87)
+TestRegisters = $204A
+
+;; Step 2: from the last address but one, two accesses to the data must bring the address to 0.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Also: ROLLOVERTEST (IICMEM87)
+TestCarry = $206F
+
+;; Step 3: a different byte at each address with a single 1 bit. All of them must come back.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Also: ADDBUSTEST (IICMEM87)
+TestLines = $208A
+
+;; Steps 4 and 5: the whole card filled with zeros, and then with $FF.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Also: CLEARTEST (IICMEM87)
+TestFilled = $20EA
+
+;; Step 6: the whole card filled with a sequence, each byte the sum of the one before, of its address's low byte and of
+;; what <MemoryCardTest::MixAddress> makes of the rest of the address, and of the carry from adding these.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Also: FULLTEST (IICMEM87)
+TestSequence = $2137
+
+;; Reports a failure: before <MemoryCardTest::FIRST_DATA_STEP> only that the address is bad, and from there the address
+;; and which bits of the byte are wrong.
+;; In: A = the byte read, X = <MemoryCard::CARD_SWITCHES>
+Fail = $2197
+
+;; Prints a period at the end of each bank of 64K, and ends the test for ESC.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Out: zero = set at the card's end
+EndBank = $21E4
+
+;; Makes a number of the page of the card's address, for the sequence.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Out: A = 0, MemoryCardTest::Mixed = the number
+;; Also: COMPUTED (IICMEM87)
+MixAddress = $21FD
+
+;; Starts a line, clears it, and makes the card's address 0.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Out: A = 0
+StartLine = $220B
+
+;; Makes the card's address 0.
+;; In: X = <MemoryCard::CARD_SWITCHES>
+;; Out: A = 0
+;; Keeps: X, Y
+ClearAddress = $2211
+
+;; Writes a byte to each of the card's address registers.
+;; In: A = the byte, X = <MemoryCard::CARD_SWITCHES>
+;; Keeps: A, X, Y
+SetAddress = $2213
+
+;; Prints a message. Its last byte has bit 7 set.
+;; In: A = its number
+PrintMessage = $221D
+
+;; Where each message starts in <MemoryCardTest::Messages>, by its number.
+MessageOffsets = $2230
+
+;; The messages.
+Messages = $2241
+
+;; The size for <MemoryCardTest::Banks> 0.
+OneMegabyte = $2241
+
+;; The size of one of the card's four rows of chips.
+Size256K = $2246
+
+;; The size of two rows.
+Size512K = $224A
+
+;; The size of three rows.
+Size768K = $224E
+
+;; The seconds of a pass for 1 megabyte.
+Time180 = $2252
+
+;; The seconds of a pass for 256K.
+Time45 = $2255
+
+;; The seconds of a pass for 512K.
+Time90 = $2257
+
+;; The seconds of a pass for 768K.
+Time135 = $2259
+
+;; <MemoryCardTest::MESSAGE_TITLE>.
+Title = $225C
+
+;; <MemoryCardTest::MESSAGE_SECONDS>.
+Seconds = $2288
+
+;; <MemoryCardTest::MESSAGE_FAILED>, with three bells.
+Failed = $229D
+
+;; <MemoryCardTest::MESSAGE_OK>.
+Passed = $22AE
+
+;; <MemoryCardTest::MESSAGE_ADDRESS>.
+BadAddress = $22B8
+
+;; <MemoryCardTest::MESSAGE_DATA>.
+BadData = $22C5
+
+;; <MemoryCardTest::MESSAGE_DASH>.
+Dash = $22D0
+
+;; <MemoryCardTest::MESSAGE_DEALER>.
+Dealer = $22D3
+
+;; <MemoryCardTest::MESSAGE_PASSES>.
+PassCount = $22EB
+
+;; What <MemoryCardTest::TestRegisters> writes, from the last to the first.
+RegisterValues = $22F4
 
 .endscope
 
@@ -3662,6 +3833,12 @@ KeyboardIn = $FD1B
 ;; Turns escape sequences off again (<MODE_NO_ESCAPES>), until the Monitor next reads or echoes a line.
 ;; Keeps: A, X, Y
 EndEscapes = $FD44
+
+;; Inherit: <Monitor:PrintReturn>
+PrintReturn = $FD8E
+
+;; Inherit: <Monitor:PrintHexByte>
+PrintHexByte = $FDDA
 
 ;; Inherit: <Monitor:CharacterOut>
 CharacterOut = $FDED

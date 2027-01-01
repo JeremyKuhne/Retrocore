@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Machines.Cpc;
 using System.Text.RegularExpressions;
 
 namespace Retrocore.Tests;
@@ -25,6 +26,8 @@ public sealed partial class RomListingTests
     [TestMethod]
     [DataRow("JupiterAce", "Z80", 300)]
     [DataRow("ColorBasic", "M6809", 1900)]
+    [DataRow("AltairDbl", "I8080", 20)]
+    [DataRow("CpcFirmware", "Z80", 900)]
     [DataRow("MacintoshPlus", "M68000", 1600)]
     [DataRow("PcBios", "I8086", 15)]
     [DataRow("Ti99", "TMS9900", 600)]
@@ -50,6 +53,17 @@ public sealed partial class RomListingTests
             }
 
             listing.Sections[0].Bytes.Span.Slice(origin - listing.Sections[0].Origin, size).SequenceEqual(section.Bytes.Span).Should().BeTrue();
+
+            // A place has the same address as in the source, also in code that runs elsewhere.
+            Dictionary<string, long> places = source.SymbolDefinitions
+                .Where(symbol => !symbol.IsConstant)
+                .DistinctBy(symbol => symbol.Name)
+                .ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
+
+            listing.SymbolDefinitions
+                .Where(symbol => !symbol.IsConstant && places.TryGetValue(symbol.Name, out long place) && place != symbol.Value)
+                .Select(symbol => $"{symbol.Name} = {symbol.Value:X}")
+                .Should().BeEmpty();
 
             Dictionary<int, AssemblySourceMapEntry> made = Instructions(listing);
             Dictionary<int, AssemblySourceMapEntry> written = Instructions(source);
@@ -91,6 +105,8 @@ public sealed partial class RomListingTests
         {
             "JupiterAce" => JupiterAceSdkModules.Assemble(Path.Join(roms, "JupiterAce", "JupiterAce.asm")),
             "ColorBasic" => CocoSdkModules.AssembleColorBasic(Path.Join(roms, "Coco", "ColorBasic.asm"), 12),
+            "AltairDbl" => AltairSdkModules.Assemble(Path.Join(roms, "Altair", "Dbl.asm"), 0xFF00, 0x100),
+            "CpcFirmware" => CpcSdkModules.AssembleFirmware(Path.Join(roms, "Cpc", "Firmware", "Firmware.asm"), CpcModel.Cpc6128),
             "MacintoshPlus" => MacDebugTarget.AssemblePlusRom(Path.Join(roms, "Macintosh", "PlusRom.asm")),
             "PcBios" => PcSdkModules.AssembleBios(Path.Join(roms, "Pc")),
             "Ti99" => Ti99SdkModules.AssembleConsole(Path.Join(roms, "Ti99", "Ti99Console.asm")),

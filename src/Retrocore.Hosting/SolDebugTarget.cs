@@ -719,8 +719,8 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                     "disk",
                     "Disk controller",
                     "North Star MDS-A at $E800",
-                    "The launch's diskController option (northStar, northStarDoubleDensity or helios) and disks "
-                        + "(.nsi or .raw images). Boot drive 1 from SOLOS with EXEC E900"
+                    "The launch's diskController option (northStar) and disks (.nsi images). Boot drive 1 from "
+                        + "SOLOS with EXEC E900"
                         + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
                     [.. _northStar.Drives.Select(drive => drive.Id)])
             ];

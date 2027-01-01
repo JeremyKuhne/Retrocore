@@ -255,7 +255,37 @@ internal sealed partial class SolDebugTarget
         string extension = Path.GetExtension(plain);
         if (extension.Equals(".raw", StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                using FileStream file = File.OpenRead(path);
+                using Stream stream = path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
+                    ? new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress)
+                    : file;
+
+                Span<byte> prefix = stackalloc byte[10];
+                int read = 0;
+                while (read < prefix.Length)
+                {
+                    int n = stream.Read(prefix[read..]);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    read += n;
+                }
+
+                return HeliosDiskCodec.IsHeliosRaw(prefix[..read]);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return false;
+            }
         }
 
         if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))

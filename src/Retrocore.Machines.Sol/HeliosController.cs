@@ -483,8 +483,10 @@ public sealed class HeliosController : IS100Card
 
         _headLoaded = false;
         _headSettlePending = false;
-        if (_dmaActive)
+        _erasing = false;
+        if (_dmaActive || _transferPending || _waitingDataCrossover)
         {
+            _transferPending = false;
             _abort = true;
             EndTransfer();
         }

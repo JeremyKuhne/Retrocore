@@ -3833,20 +3833,42 @@ function imageSize(file: string): number | undefined {
     }
 }
 
-/** Whether a Sol-20 launch's first disk is a Helios II image (.raw). */
+/**
+ * Checks whether an existing uncompressed file starts with the `HELIOS raw` signature: true if it matches, false if
+ * the file exists and does not match, or undefined when the file cannot be read directly (such as a `.gz` archive or a
+ * missing path).
+ */
+function hasHeliosSignature(file: string): boolean | undefined {
+    if (file.toLowerCase().endsWith(".gz")) return undefined;
+    try {
+        const opened = openSync(file, "r");
+        try {
+            const header = Buffer.alloc(10);
+            return readSync(opened, header, 0, 10, 0) === 10 && header.toString("ascii") === "HELIOS raw";
+        } finally {
+            closeSync(opened);
+        }
+    } catch {
+        return undefined;
+    }
+}
+
+/** Whether a Sol-20 launch's first disk is a Helios II image (`HELIOS raw`). */
 export function startsWithHeliosDisk(configuration: Record<string, unknown>): boolean {
     const isSol20 = configuration.machine === "sol"
         && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
     if (!isSol20 || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
-    return typeof first === "string" && plainName(first).toLowerCase().endsWith(".raw");
+    if (typeof first !== "string" || !plainName(first).toLowerCase().endsWith(".raw")) return false;
+    return hasHeliosSignature(first) === true;
 }
 
 /**
  * The disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: Helios II when the
- * first disk is a .raw image; MDS-A-D when any disk image is 179,200 bytes (single-sided double density) or more than
- * three drives are listed; undefined when a disk's size cannot be read here (such as a .zip archive, whose image the
- * debug host inspects after unpacking); otherwise MDS-A when any disk is present.
+ * first disk is a `.raw` image with the `HELIOS raw` signature; MDS-A-D when any disk image is 179,200 bytes
+ * (single-sided double density) or more than three drives are listed; undefined when a disk's format or density cannot
+ * be read here (such as a `.zip` or `.raw` whose signature cannot be checked); otherwise MDS-A when any disk is
+ * present.
  */
 export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | typeof heliosController | undefined {
     if (configuration.machine !== "sol"
@@ -3855,7 +3877,12 @@ export function solDiskControllerFor(configuration: Record<string, unknown>): ty
         || configuration.disks.length === 0) {
         return undefined;
     }
-    if (startsWithHeliosDisk(configuration)) return heliosController;
+    const first: unknown = configuration.disks.find(disk => typeof disk === "string");
+    if (typeof first === "string" && plainName(first).toLowerCase().endsWith(".raw")) {
+        const signature = hasHeliosSignature(first);
+        if (signature === true) return heliosController;
+        return undefined;
+    }
     if (configuration.disks.length > 3) return northStarDoubleDensityController;
     let hasZip = false;
     for (const disk of configuration.disks) {

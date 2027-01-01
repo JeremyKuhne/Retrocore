@@ -750,6 +750,50 @@ public sealed partial class SolHeliosTests
         return stream.ToArray();
     }
 
+    /// <summary>
+    ///  Ejecting a disk while a transfer is pending (before sector crossover) clears the pending transfer state so a
+    ///  subsequently inserted disk is not accessed by the stale command, and <see cref="SolDebugTarget.IsHeliosDiskPath"/>
+    ///  requires the <c>HELIOS raw</c> signature on <c>.raw</c> files.
+    /// </summary>
+    [TestMethod]
+    public void EjectClearsPendingTransferAndIsHeliosDiskPathChecksSignature()
+    {
+        SolMachine machine = CreateSol20WithHelios(out HeliosController controller, out _);
+
+        // Select unit 0, load head, and settle.
+        controller.WritePort(HeliosController.DriveCommandPort, 0xDF);
+        _ = controller.ReadPort(HeliosController.StatusPort);
+        AdvanceMachine(machine, SolTiming.ClockHertz * 60 / 1000);
+
+        // Arm a READ HEADER transfer -> _transferPending is now true until next sector boundary.
+        machine.Bus.Poke(0x2000, 0x00);
+        controller.WritePort(HeliosController.LengthLowPort, 13);
+        controller.WritePort(HeliosController.LengthHighPort, 0);
+        controller.WritePort(HeliosController.AddressLowPort, 0x00);
+        controller.WritePort(HeliosController.AddressHighPort, 0x20);
+        controller.WritePort(HeliosController.TransferCommandPort, 0xF7);
+
+        // Eject before the pending transfer starts, then insert a fresh disk and run a full revolution.
+        controller.Drives[0].Eject();
+        byte statusAfterEject = controller.PeekPort(HeliosController.StatusPort);
+        (statusAfterEject & 0x04).Should().NotBe(0, "ejecting during a pending transfer must signal ABORT");
+        (statusAfterEject & 0x02).Should().NotBe(0, "SREADY must be restored once the pending transfer is cleared");
+
+        HeliosDisk disk2 = HeliosDisk.FormatBlank("DISK2");
+        controller.Drives[0].Insert(disk2, "disk2.raw", "RAW");
+        AdvanceMachine(machine, SolTiming.ClockHertz / 4);
+        machine.Bus.Peek(0x2000).Should().Be(0x00, "the stale transfer from disk1 must not run against disk2");
+
+        // Signature check on .raw files.
+        string validRaw = Path.Join(_folder, "valid.raw");
+        string otherRaw = Path.Join(_folder, "other.raw");
+        File.WriteAllText(validRaw, "HELIOS raw\n");
+        File.WriteAllText(otherRaw, "KryoFlux stream\n");
+        SolDebugTarget.IsHeliosDiskPath(validRaw).Should().BeTrue();
+        SolDebugTarget.IsHeliosDiskPath(otherRaw).Should().BeFalse();
+        SolDebugTarget.IsHeliosDiskPath(Path.Join(_folder, "missing.raw")).Should().BeFalse();
+    }
+
     private string WriteSolosFolder(string name = "roms")
     {
         string dir = Directory.CreateDirectory(Path.Join(_folder, name)).FullName;

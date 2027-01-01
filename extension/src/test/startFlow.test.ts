@@ -58,7 +58,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
         "Puts it in drive 1 of the North Star MDS-A (EXEC E900), MDS-A-D (EXEC E800) for a double-density disk, or Helios II (.raw)");
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
-    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["ptdos.raw"] })?.options.diskController, "helios");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["ptdos.raw"] })?.options.diskController, undefined);
     assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, undefined);
     const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
     assert.ok(solDiskChoice);
@@ -71,9 +71,17 @@ test("each machine offers what it can run: itself, sources and binaries, and its
         const ddFile = path.join(solTemp, "cpm-dd.nsi");
         const sdFile = path.join(solTemp, "cpm-sd.nsi");
         const zipFile = path.join(solTemp, "bundle.zip");
+        const heliosFile = path.join(solTemp, "ptdos.raw");
+        const otherRaw = path.join(solTemp, "capture.raw");
         writeFileSync(ddFile, Buffer.alloc(179_200));
         writeFileSync(sdFile, Buffer.alloc(89_600));
         writeFileSync(zipFile, Buffer.alloc(100));
+        writeFileSync(heliosFile, "HELIOS raw\n");
+        writeFileSync(otherRaw, "NOT HELIOS\n");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [heliosFile] }), "helios");
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [heliosFile] })?.options.diskController, "helios");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [otherRaw] }), undefined);
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [otherRaw] })?.options.diskController, undefined);
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [ddFile] }), "northStarDoubleDensity");
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [zipFile, ddFile] }), "northStarDoubleDensity");
         assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, ddFile] }), "northStarDoubleDensity");

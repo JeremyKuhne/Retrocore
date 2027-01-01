@@ -129,7 +129,7 @@ public class Intel8098Tests
     [TestMethod]
     public void TakesAnInterrupt()
     {
-        // LD SP,8000; LDB INT_MASK,80; EI; SKIP; SKIP...
+        // LD SP,8000; LDB INT_MASK,80; EI; NOP; NOP...
         Intel8098<Intel8098Memory> processor = Create("A1 00 80 18 B1 80 08 FB", out int length);
         byte[] memory = processor.Bus.Bytes;
         Array.Fill(memory, (byte)0xFD, 0x2080 + length, 20);

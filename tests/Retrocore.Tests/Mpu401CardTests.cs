@@ -13,8 +13,8 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The MPU-401 card by itself and in the IBM PC, the PC AT and both Tandy 1000s, with BASICA when there are disks, and the
-///  sound modules that it plays on when there are ROMs.
+///  The MPU-401 card by itself and in the IBM PC, the PC AT, the 286 clone and both Tandy 1000s, with BASICA when
+///  there are disks, and the sound modules that it plays on when there are ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>

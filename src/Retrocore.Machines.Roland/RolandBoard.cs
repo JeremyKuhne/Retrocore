@@ -97,7 +97,7 @@ internal struct RolandBoard : IIntel8098Bus
             case < 8:
                 return _firmware[address];
             case < 12:
-                // The window shows a quarter of the firmware's ROM, or of the memory.
+                // The window shows a quarter of the firmware's ROM, or half of the memory.
                 int offset = ((_bank & 3) << 14) | (address & 0x3FFF);
                 return (_bank & 0x10) != 0 ? _memory[((_bank & 1) ^ 1) << 14 | (address & 0x3FFF)] : _firmware[offset];
             default:

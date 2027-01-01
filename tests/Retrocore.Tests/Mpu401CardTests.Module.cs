@@ -20,6 +20,7 @@ public partial class Mpu401CardTests
     [TestMethod]
     [DataRow(Pc, "mpu401", "mt32")]
     [DataRow(At, "lapci", "none")]
+    [DataRow(Clone, "mpu401", "mt32")]
     [DataRow(Tandy, "mpu401", "cm32l")]
     [DataRow(TandySx, "lapci", "mt32")]
     public void NoteIsHeard(string name, string midiCard, string midiOut)

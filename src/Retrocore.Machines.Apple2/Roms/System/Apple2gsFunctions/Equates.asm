@@ -371,7 +371,7 @@ ResetScreenAndHooks = $FE43
 .if ROM_VERSION = 0
 ;; Inherit: <Apple2gsMonitor:Commands::ToggleText>
 ToggleText = $FE4F
-.else
+.elseif ROM_VERSION = 1
 ;; Inherit: <Apple2gsMonitor:Commands::ToggleText>
 ToggleText = $FE4E
 .endif

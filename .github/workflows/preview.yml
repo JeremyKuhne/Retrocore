@@ -92,7 +92,7 @@ jobs:
           npm run compile
           # vsce writes into a folder that is there; it makes none.
           mkdir -p "$RUNNER_TEMP/vsix"
-          npx vsce package --out "$RUNNER_TEMP/vsix/retrocore-preview.${{ github.run_number }}.vsix" --allow-missing-repository --no-rewrite-relative-links
+          npx vsce package --out "$RUNNER_TEMP/vsix/retrocore-preview.${{ github.run_number }}.vsix"
           test "$(dotnet server/Retrocore.Debug.dll --version)" = "0.1.0-$VERSION_SUFFIX"
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Retrocore.Debug.dll
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Sdk/1/templates/6502/template.json

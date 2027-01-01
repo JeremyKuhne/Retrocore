@@ -249,10 +249,10 @@ did not end cleanly, the machine waits, off, with **Recover**, **Review** and **
 another window or in VS Code, a new window opens in the Machine Library instead, with the most recent quick start that
 is free, or a new one, behind it. The library marks a machine that another has as **open in another window**, and
 choosing it, or opening its file, brings that window forward (`WindowCaller`). One that VS Code has is marked the same
-way and does not open from the library. Its file, opened from outside the app, does, with a notice that its changed
-disks and tapes are lost unless they are saved before it stops. The recent images and what each drive held last are
-shared: each window adds its own changes to what the others saved. The places ROMs come from are shared too, and read
-again before each change.
+way and does not open from the library, nor from the Finder on macOS. Its file, opened from Windows' file explorer or
+named on the command line, does, with a notice that its changed disks and tapes are lost unless they are saved before it
+stops. The recent images and what each drive held last are shared: each window adds its own changes to what the others
+saved. The places ROMs come from are shared too, and read again before each change.
 
 **Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
 folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
@@ -402,22 +402,27 @@ daily or weekly, but is **Never** until it is changed. The person starts everyth
 - When there is a newer version, the card offers it, and the status bar says **Update available**. **Later** there puts it
   off until a look in another run of the app finds it again, and **Skip** on the card until there is a newer one.
 - **Update** downloads it while the app goes on. Only what changed is downloaded, when that is possible.
-- **Restart to Update** closes the app, installs the version and opens the app again. It can be pressed once the
-  machine is stopped, no other window has changes to ask about, and, on Windows, no other Retrocore of the same copy is
-  open, as installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
+- **Restart to Update** closes the app, installs the version and opens the app again. It can be pressed once the machine
+  is stopped, no other window has changes to ask about, and, but for an AppImage, no other Retrocore of the same copy is
+  open, as installing would close that one without asking. Changed disks and tapes are asked about first, as on any
+  close.
 
 Only an installed copy or an AppImage updates itself. One that was unpacked from a zip or built from the source says so,
 and looks for nothing.
 
 The `Desktop` workflow makes what people install, and publishes it when it is asked to. An update downloads what changed
 in each release since the copy's; a copy more than ten releases behind downloads the whole app, and so does an AppImage
-the first time.
+or a Mac's app the first time.
 
 - **Windows:** `RetrocoreDesktop-win-Setup.exe` installs as soon as it is run, needs no administrator, and puts the app in
   `%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
   media and settings.
 - **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
   later. It replaces itself when it updates. Deleting it removes the app.
+- **macOS:** `RetrocoreDesktop-osx-Setup.pkg` installs `Retrocore.app` in Applications, for a Mac with Apple silicon and
+  macOS 14 or later. It isn't signed by a developer Apple knows, so macOS says that it was not opened, until **Open
+  Anyway** is chosen in System Settings, Privacy & Security. Moving the app to the Trash removes it, and leaves the
+  machines, media and settings.
 
 ## How it is built
 
@@ -441,25 +446,31 @@ the first time.
   an ordinary `.tar.zst`, but each file is a Zstandard frame of its own with an index at the end, so the app reads a
   source without unpacking the rest (`SdkArchive`). Zstandard is the fastest to decompress of what .NET has built in. To
   edit the sources, extract it beside the program, as Windows' `tar -xf Sdk.tar.zst` does: a real `Sdk` folder is used
-  instead of the archive. So delete the `Sdk` folder of a download from before the archive when extracting a new one over
-  it, or its old sources are used. `tools/SdkArchiver` writes the archive, and the publish runs it.
+  instead of the archive. So delete the `Sdk` folder of a download from before the archive when extracting a new one
+  over it, or its old sources are used. Don't extract it into the Mac app, whose signature would no longer hold.
+  `tools/SdkArchiver` writes the archive, and the publish runs it.
 - **The ROM cache.** The app keeps the ROMs it builds in the `RomCache` folder beside the program, so only a machine's
   first start assembles them. They are used only by the same program with the same archive: an update builds them again
-  and removes the old ones. With an `Sdk` folder, an edited source's ROM is built again too. The folder can be deleted at any
-  time. An AppImage's are in local data, as it can't be written to. Where the app may not write to its folder, nothing
-  is kept. Only the app keeps them, but for
+  and removes the old ones. With an `Sdk` folder, an edited source's ROM is built again too. The folder can be deleted
+  at any time. An AppImage's are in local data, as it can't be written to, and so are a Mac app's, as its signature
+  would no longer hold. Where the app may not write to its folder, nothing is kept. Only the app keeps them, but for
   `--benchmark`; the debugger needs more of an assembly than the ROM.
 - **The catalog** (`MachineCatalog`) is a second copy of the extension's `machines.ts`, as are its media formats and
   what `startFlow.ts` starts a machine with. `DesktopStartMediaTests` reads those files and fails when the two differ.
 - **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
   local data (`%LOCALAPPDATA%\Retrocore\Crashes` on Windows), which keeps the newest 20. One in work that nothing waited
   for is written there too, and the app goes on.
-- **Updates** are [Velopack](https://velopack.io)'s: it installs the app for the user, in a folder of its own, and replaces
-  the program's folder with a newer version's, the ROM cache with it. `AppUpdates` looks for versions in the files of the
-  repository's latest release, or in the folder or at the address that `RETROCORE_UPDATES` names, to try an update. Local
-  data's `updates.json` has when it last looked, what it found and which version to skip.
+- **Updates** are [Velopack](https://velopack.io)'s: it installs the app, and replaces its folder or file with a newer
+  version's, on Windows the ROM cache with it. `AppUpdates` looks for versions in the files of the repository's latest
+  release, or in the folder or at the address that `RETROCORE_UPDATES` names, to try an update. Local data's
+  `updates.json` has when it last looked, what it found and which version to skip.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
-  starts, and is the default only when nothing else is. Uninstalling the app ends that.
+  starts, and is the default only when nothing else is. Uninstalling the app ends that. On macOS the app's
+  `Info.plist` says that it opens them, and the system hands a file to the running app, or to one it starts.
+  A copy that a launcher started takes none.
+- **The Mac app** is put together by `tools/Pack-Desktop.ps1`, from `src/Retrocore.Desktop/Mac/Info.plist` and the icon
+  that `tools/New-MacIcon.swift` draws. Its identifier, `io.github.jeremykuhne.retrocore`, stays as it is, as macOS keeps
+  what it knows of an app under it. The signature is ad hoc: it seals the app, but doesn't say who made it.
 
 ## Command line
 

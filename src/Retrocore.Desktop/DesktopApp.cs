@@ -5,6 +5,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Retrocore.Hosting.Catalog;
@@ -91,6 +92,7 @@ internal sealed class DesktopApp(
             if (launched is null) { updates?.Watch(settings); }
             if (fullScreen) { window.OpenFullScreen(); }
             desktop.MainWindow = window;
+            if (launched is null) { OpenActivatedFiles(window); }
             if (smokeSeconds is not null) { session.Host.Smoke = new(); }
 
             // A machine whose last session did not end cleanly waits, off, for the person to decide about what it kept.
@@ -135,5 +137,34 @@ internal sealed class DesktopApp(
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // macOS hands a file opened from the Finder or dropped on the Dock's icon to the app that is running, or to the one
+    // it starts, as an event and not on the command line.
+    private void OpenActivatedFiles(MainWindow window)
+    {
+        if (!OperatingSystem.IsMacOS() || this.TryGetFeature<IActivatableLifetime>() is not { } lifetime) { return; }
+        MacApp.KeepArguments();
+        string? waiting = null;
+        bool opened = false;
+        lifetime.Activated += (_, e) =>
+        {
+            if (e is not FileActivatedEventArgs activated || activated.Files is not [{ } file, ..]) { return; }
+            waiting = file.TryGetLocalPath();
+            if (opened) { OpenWaiting(); }
+        };
+
+        window.Opened += (_, _) =>
+        {
+            opened = true;
+            OpenWaiting();
+        };
+
+        void OpenWaiting()
+        {
+            if (waiting is not { } path) { return; }
+            waiting = null;
+            window.OpenActivated(path);
+        }
     }
 }

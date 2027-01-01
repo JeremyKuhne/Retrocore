@@ -48,8 +48,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $license -Force
     Push-Location $extension
     try {
-        # The README's links point into the repository, which has no public home yet.
-        npx vsce package --out $output --allow-missing-repository --no-rewrite-relative-links
+        npx vsce package --out $output
         if ($LASTEXITCODE -ne 0) { throw 'vsce could not package the extension.' }
     }
     finally {

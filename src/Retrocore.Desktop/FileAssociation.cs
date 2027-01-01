@@ -19,7 +19,8 @@ namespace Retrocore.Desktop;
 ///   the file, made the extension's default only when nothing else is, and offered in Open With otherwise. Uninstalling
 ///   an installed copy ends its association. A build run from the source tree (not Native AOT) leaves the
 ///   association alone, so it does not take the published app's place.
-///   Linux and macOS have none yet (docs/backlog/Desktop.md).
+///   On macOS the app's bundle says that it opens them (<c>Mac/Info.plist</c>). Linux has none yet
+///   (docs/backlog/Desktop.md).
 ///  </para>
 /// </remarks>
 internal static partial class FileAssociation

@@ -268,38 +268,41 @@ QuarterSecondHook = $E1104A
 NetworkRoutine = $84
 
 .if ROM_VERSION = 3
-;; The jump to the slot page's <Apple2gsSlots:CallNetworkRoutine>, for a routine in <NetworkRoutine>. <PrepareNetwork>
-;; makes it, for slot 1 or 2.
+;; The jump to the slot page's `CallNetworkRoutine`, for a routine in <NetworkRoutine>. <PrepareNetwork> makes it, for
+;; slot 1 or 2.
 NetworkCallRoutine = $E11042
 
 ;; The same for its second entry, which goes to the routine in native mode.
 NetworkCallNative = $E11046
 
-;; The low byte of <Apple2gsSlots:CallNetworkRoutine>'s address in the page.
+;; The low byte of `CallNetworkRoutine`'s address in the page.
 SLOT_CALL_ROUTINE = $A0
 
 ;; That of its second entry.
 SLOT_CALL_NATIVE = $A1
 
-;; That of <Apple2gsSlots:EmptyNetworkRoutine>.
+;; That of `EmptyNetworkRoutine`.
 SLOT_EMPTY_ROUTINE = $A8
 
-;; That of <Apple2gsSlots:NoNetworkPascal>.
+;; That of `NoNetworkPascal`.
 SLOT_NO_PASCAL = $AB
 
 ;; The pages of the slots' ROMs, with the slot's number to add.
 SLOT_PAGES = $00C0
 .else
-;; Inherit: <Apple2gsSlots:CallNetworkRoutine>
+;; The slot page's `CallNetworkRoutine`: goes to the routine at <NetworkRoutine>, with its bank as the data bank.
+;; In: carry = set for emulation mode
+;; In: D = 0
 NetworkCallRoutine = $C7A0
 
-;; Goes to the routine at <NetworkRoutine> in native mode: <Apple2gsSlots:CallNetworkRoutine>'s second entry.
+;; Goes to the routine at <NetworkRoutine> in native mode: the second entry of `CallNetworkRoutine`.
 NetworkCallNative = $C7A1
 
-;; Inherit: <Apple2gsSlots:EmptyNetworkRoutine>
+;; The slot page's `EmptyNetworkRoutine`, for the end of a call, which does nothing but go back to native mode.
 NetworkEmptyRoutine = $C7A8
 
-;; Inherit: <Apple2gsSlots:NoNetworkPascal>
+;; The slot page's `NoNetworkPascal`, Pascal's entry while there is no network.
+;; Out: X = $FF
 NetworkNoPascal = $C7AB
 .endif
 

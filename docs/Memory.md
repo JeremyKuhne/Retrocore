@@ -232,7 +232,7 @@ W65C816 yet.
 
 ## A file's bytes
 
-**Edit Bytes**, on a file in the extension's [Disk Images view](../extension/README.md#disk-images), opens the file's own
+**Edit Bytes**, on a file in the extension's [Disk Images view](VSCode.md#disk-images), opens the file's own
 bytes in the same editor, with no machine running: the hex and text columns, the listing, the inspector, Go to, Find, Fill,
 Copy as, and saving and loading a selection.
 

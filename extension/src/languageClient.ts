@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from "vscode-languageclient/node";
+import { findDotnet, offerDotnet } from "./dotnet";
 import { defaultHost, isBundled } from "./host";
 import type { ActiveTargets } from "./activeTarget";
 import { activeTargetParams } from "./project";
@@ -43,6 +44,11 @@ function queued<T>(work: () => Promise<T>): Promise<T> {
     const next = restarts.then(work, work);
     restarts = next.catch(() => undefined);
     return next;
+}
+
+/** Whether a language server runs now. */
+export function languageServerRuns(): boolean {
+    return client?.isRunning() ?? false;
 }
 
 /** Waits for the starts asked for so far, the first among them, whether a language server runs after them or not. */
@@ -109,6 +115,11 @@ export async function startLanguageClient(context: vscode.ExtensionContext, targ
     const settings = vscode.workspace.getConfiguration("retrocore");
     if (!settings.get<boolean>("languageServer.enabled", true)) return;
     context.subscriptions.push(stopped, startedEvent);
+    if (await findDotnet() === undefined) {
+        // The server starts once the runtime is installed (extension.ts).
+        offerDotnet();
+        return;
+    }
     const host = await hostPath(context);
     if (restartOn !== undefined) return;
     if (host === undefined || !fs.existsSync(host)) {
@@ -304,7 +315,7 @@ async function startFrom(context: vscode.ExtensionContext, host: string, watcher
     }
 
     const serverOptions: ServerOptions = {
-        command: "dotnet",
+        command: await findDotnet() ?? "dotnet",
         // The SDK sources are indexed from the original host's directory, not the copy, so navigation opens them there.
         args: [server, "--language-server", "--sdk-roms", path.join(path.dirname(host), "Sdk", "Roms")],
         options: { env: languageServerEnvironment(process.env) },

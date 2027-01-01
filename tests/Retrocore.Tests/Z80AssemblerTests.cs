@@ -228,10 +228,10 @@ public class Z80AssemblerTests
     }
 
     /// <summary>
-    ///  The extension README's Z80 example assembles to the bytes its comments give.
+    ///  The extension guide's Z80 example assembles to the bytes its comments give.
     /// </summary>
     [TestMethod]
-    public void ReadmeExampleAssembles()
+    public void ExtensionGuideExampleAssembles()
     {
         AssemblyResult result = new NativeAssembler().Assemble(
             new AssemblySource(
@@ -251,7 +251,7 @@ public class Z80AssemblerTests
                         JR   NZ,Loop
                 Table:
                 """,
-                "readme.asm"),
+                "guide.asm"),
             new AssemblyOptions(Z80Isa.Name, 0x8000, 29));
 
         result.Diagnostics.Should().BeEmpty();

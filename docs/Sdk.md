@@ -9,7 +9,7 @@ This page describes a project, its commands and what the SDK promises. Beside it
 - [The SDK's headers and memory maps](../sdk/1/README.md): every header, define, macro, memory map and environment, and
   the boot media each needs.
 - [Project templates](../sdk/1/templates/README.md): what `retrocore new` and `retrocore init` write.
-- [Projects in VS Code](../extension/README.md#projects).
+- [Projects in VS Code](VSCode.md#projects).
 - [The adventure sample](../sample/adventure/README.md), a Scott Adams interpreter for five machines and the first
   project built with the SDK, and the smaller [samples](../sample).
 - [The backlog](backlog/Sdk.md), what is still to do.

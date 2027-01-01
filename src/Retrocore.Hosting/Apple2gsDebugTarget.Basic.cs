@@ -37,19 +37,55 @@ internal sealed partial class Apple2gsDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        string roms = SdkModules.Apple2Directory(directory);
         foreach (Apple2gsRomSource source in Apple2gsRomSource.For(_version, directory))
         {
-            if (!SdkFiles.Exists(source.Path)) { continue; }
-            AssemblyResult result = _roms?.Assembly(source.Path) ?? source.Assemble(source.Path, _version);
+            string part = Path.GetFileNameWithoutExtension(source.Path);
+            AssemblyResult? result = Build(source.Path, source.Bank, path => source.Assemble(path, _version))
+                ?? Listing(part, source.Bank, W65C816Isa.Name);
+
+            if (result is null) { continue; }
             if (source.RunsInBank0) { debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom)); }
             debug.Add(new SourceMapModule(result, Apple2gsMemoryArea.Rom, relocation: source.Bank));
         }
 
-        string path = SdkModules.AppleSoftPath(directory);
-        if (!SdkFiles.Exists(path)) { return; }
-        AssemblyResult basic = _roms?.Assembly(path) ?? SdkModules.AssembleApple2gsAppleSoft(path);
+        const int FirmwareBank = 0xFF_0000;
+        AssemblyResult? basic = Build(SdkModules.AppleSoftPath(directory), FirmwareBank, path => SdkModules.AssembleApple2gsAppleSoft(path))
+            ?? Listing("AppleSoft", FirmwareBank, nameof(ProcessorVariant.Wdc65C02));
+
+        if (basic is null) { return; }
         debug.Add(new SourceMapModule(basic, Apple2gsMemoryArea.Rom, collapseSingleStatementMacros: true));
         _appleSoft.SetSource(basic.SymbolsWithHistoricalNames);
+
+        // The build of a part, from the user's source or the SDK's.
+        AssemblyResult? Build(string path, int bank, Func<string, AssemblyResult> assemble)
+        {
+            RomParts parts = new(
+                debug,
+                SdkModules.Apple2Symbols,
+                roms,
+                Apple2gsMemoryArea.Rom,
+                W65C816Isa.Name,
+                first: (_machine.Bus.RomBank(bank >> 16), 0),
+                second: default);
+
+            return parts.Build(path, source => (source == path ? _roms?.Assembly(path) : null) ?? assemble(source))();
+        }
+
+        // The listing of a part that has no source, from its symbol file.
+        AssemblyResult? Listing(string part, int bank, string cpu) => RomListing.Find(
+            SdkModules.Apple2Symbols,
+            roms,
+            part,
+            _machine.Bus.RomBank(bank >> 16).Span,
+            origin: 0,
+            cpu,
+            _version switch
+            {
+                Apple2gsRomVersion.Rom00 => "IIgs0",
+                Apple2gsRomVersion.Rom01 => "IIgs1",
+                _ => "IIgs3"
+            });
     }
 
     /// <inheritdoc/>

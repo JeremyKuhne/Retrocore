@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Debug;
 using Retrocore.Hosting;
+using Retrocore.Machines.Apple2gs;
 using Retrocore.Machines.Cpc;
 using System.Text.RegularExpressions;
 
@@ -29,6 +30,8 @@ public sealed partial class RomListingTests
     [DataRow("AltairDbl", "I8080", 20)]
     [DataRow("CpcFirmware", "Z80", 900)]
     [DataRow("MacintoshPlus", "M68000", 1600)]
+    [DataRow("Apple2gsMonitor", "W65C816", 400)]
+    [DataRow("Apple2gsToolbox", "W65C816", 500)]
     [DataRow("PcBios", "I8086", 15)]
     [DataRow("Ti99", "TMS9900", 600)]
     public void AListingHasItsSourcesInstructions(string rom, string processor, int names)
@@ -41,7 +44,7 @@ public sealed partial class RomListingTests
         {
             Directory.CreateDirectory(Path.Join(directory, "Symbols"));
             SymbolFileWriter writer = new(Path.Join(directory, "Symbols"), directory);
-            writer.Write(rom, source, origin, size, $"{rom}.Test.asm");
+            writer.Write(rom, source, origin, size, $"{rom}.Test.asm", bank: processor == "W65C816" ? 0xFF : null);
 
             // The file says its CPU, so the editor reads its documents' registers and flags as that one's.
             File.ReadAllLines(Path.Join(directory, "Symbols", $"{rom}.Test.asm")).Should().ContainSingle(line => line == $".cpu {processor}");
@@ -113,7 +116,16 @@ public sealed partial class RomListingTests
             "MacintoshPlus" => MacDebugTarget.AssemblePlusRom(Path.Join(roms, "Macintosh", "PlusRom.asm")),
             "PcBios" => PcSdkModules.AssembleBios(Path.Join(roms, "Pc")),
             "Ti99" => Ti99SdkModules.AssembleConsole(Path.Join(roms, "Ti99", "Ti99Console.asm")),
+            "Apple2gsMonitor" or "Apple2gsToolbox" => Apple2gs(),
             _ => throw new ArgumentOutOfRangeException(nameof(rom))
         };
+
+        AssemblyResult Apple2gs()
+        {
+            Apple2gsRomSource source = Apple2gsRomSource.For(Apple2gsRomVersion.Rom03, directory: null)
+                .First(part => Path.GetFileNameWithoutExtension(part.Path) == rom);
+
+            return source.Assemble(source.Path, Apple2gsRomVersion.Rom03);
+        }
     }
 }

@@ -12,7 +12,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Drawn by tools\New-DesktopIcon.ps1. -->
+    <!-- Drawn by tools\New-DesktopIcon.ps1. The macOS package has Assets\app.icns, by tools\New-MacIcon.swift. -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <RetrocorePgoProfile Condition="'$(RetrocorePgoProfile)' == '' and '$(RuntimeIdentifier)' == 'win-x64'">$(MSBuildThisFileDirectory)Profiles\Apple2-win-x64-net11.mibc</RetrocorePgoProfile>
   </PropertyGroup>

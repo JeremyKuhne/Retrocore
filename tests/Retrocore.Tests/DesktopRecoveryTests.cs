@@ -626,6 +626,23 @@ public sealed class DesktopRecoveryTests
         user.Machines.RomFolders.Should().Equal(Image("more"), Image("games"));
     }
 
+    /// <summary>
+    ///  A copy of the machine shown has its id and its journal, so the one it was copied from is not set aside for it.
+    /// </summary>
+    [TestMethod]
+    public void CopyOfTheMachineShownDoesNotSetItAside()
+    {
+        DesktopUser user = Settings();
+        using MachineSession session = new(user.Settings, user.Machines, named: IIPlus());
+        string shown = session.MachineFile ?? throw new InvalidOperationException("No machine shown.");
+        string copy = Path.Join(Directory.CreateDirectory(Path.Join(user.Places.LocalData, "Copy")).FullName, Path.GetFileName(shown));
+        File.Copy(shown, copy);
+        session.Show(copy);
+        session.Host.HasJournal.Should().BeTrue();
+        user.Machines.MachineFile.Should().Be(copy);
+        user.Machines.SetAside.Should().BeEmpty();
+    }
+
     // The app's machine, the one it showed last, or an enhanced IIe with the WOZ in its first drive, made a quick start,
     // with its journal.
     private static MachineSession Session(string woz, DesktopUser settings)

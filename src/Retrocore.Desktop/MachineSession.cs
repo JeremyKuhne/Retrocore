@@ -239,6 +239,7 @@ internal sealed partial class MachineSession : DisposableBase
                 && !DesktopMachines.PathComparer.Equals(aside, _machines.MachineFile)
                 && File.Exists(aside)
                 && IdOf(aside) is { } id
+                && id != _recoveryId
                 && RecoveryJournal.Keeps(id))
             {
                 _machines.SetAside.Add(aside);

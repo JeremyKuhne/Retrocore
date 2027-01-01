@@ -618,6 +618,7 @@ internal static partial class RomListing
             bool isOwn = string.Equals(Path.GetFileName(symbol.Location?.Path), Path.GetFileName(symbolsPath), StringComparison.OrdinalIgnoreCase);
             return LocationName().IsMatch(inner)
                 || includedNames.Contains(symbol.Name)
+                || equates.Contains(symbol.Name)
                 || (isOwn && locationNames.Contains(inner))
                 || (is68000 && !isOwn && SystemVariableName().IsMatch(inner));
         }

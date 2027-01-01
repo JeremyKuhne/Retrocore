@@ -314,7 +314,7 @@ public sealed class FamilySymbolFileTests
         // The listing leaves the notice out.
         rom.AsSpan(0xFC0, 0x30).Clear();
         string listing = CheckListing(debug, target, "BootRom.Apple3.asm", 0xF000, 0x1000, rom);
-        listing.Should().Contain("sta ENVIRON ").And.Contain("lda MOTOROFF,X ");
+        listing.Should().Contain("sta ZPREG ").And.Contain("lda MOTOROFF,X ");
     }
 
     /// <summary>

@@ -304,6 +304,17 @@ Every routine and variable is named ([the naming log](conversions/Model100.md)):
 the Technical Reference documents, the statements' and functions' keywords for their handlers (`ST_PRINT`),
 Microsoft's where the code matches MBASIC's, and the SDK's own, after what the code does, for the rest.
 
+### The ROM with symbols and no source
+
+Each of the two ROMs also has a **symbol file**, in
+[`Roms/Symbols`](../src/Retrocore.Machines.Trs80Model100/Roms/Symbols), with its names, documentation and addresses but
+none of its instructions. Where the source isn't there, the debugger makes a listing from the file and the installed
+ROM, and stops, steps and sets breakpoints in it. BASIC debugging works as it does with the source. A source of your
+own, `Sdk\Roms\Trs80Model100\Model100.asm` in Retrocore's data folder, is used in place of either. [The Apple II
+guide](Apple2.md#roms-with-symbols-and-no-source) has the rules, which are the same here.
+
+`Retrocore.Debug --symbols model100 <folder>` makes the files again after a change to a source.
+
 ## BASIC
 
 Model 100 BASIC is a dialect of its own, `model100`, with `.model100.bas` source files and `' retrocore model100` as

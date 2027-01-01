@@ -528,20 +528,16 @@ internal sealed partial class AltairDebugTarget
     private void AddNorthStarModule(DebugInfo debug, string? directory)
     {
         if (_machine.Bus.Card is not NorthStarController card
-            || !SdkFiles.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
+            || AltairSdkModules.FindNorthStar(debug, directory, card, AltairMemoryArea.CardRom) is not { } assembly)
         {
             return;
         }
 
         const int Start = NorthStarController.BootAddress;
-        AssemblyResult assembly = AltairSdkModules.AssembleNorthStar(directory);
-        ReadOnlySpan<byte> bytes = assembly.Sections[0].Bytes.Span;
-        for (int offset = 0; offset < bytes.Length; offset++)
-        {
-            if (card.Peek((ushort)(Start + offset)) != bytes[offset]) { return; }
-        }
-
-        debug.Add(new SourceMapModule(assembly, AltairMemoryArea.CardRom, range: (Start, Start + bytes.Length - 1)));
+        debug.Add(new SourceMapModule(
+            assembly,
+            AltairMemoryArea.CardRom,
+            range: (Start, Start + NorthStarController.PromSize - 1)));
     }
 
     /// <inheritdoc/>

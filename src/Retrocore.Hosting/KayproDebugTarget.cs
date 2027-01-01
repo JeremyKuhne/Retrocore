@@ -209,10 +209,17 @@ internal sealed partial class KayproDebugTarget
 
     private void AddMonitor(DebugInfo debug, string sources)
     {
-        string source = Path.Join(sources, KayproSdkModules.MonitorSource);
-        if (!SdkFiles.Exists(source)) { return; }
-        AssemblyResult result = KayproSdkModules.AssembleMonitor(source, _machine.Model);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(MonitorImage)) { return; }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            KayproSdkModules.Symbols,
+            sources,
+            KayproSdkModules.MonitorSource,
+            [_machine.Model],
+            KayproSdkModules.AssembleMonitor,
+            KayproMemoryArea.Rom,
+            MonitorImage);
+
+        if (result is null) { return; }
 
         // Not bound to the ROM's area: the transfer routines run where the ROM copies them, at the top of RAM, and each
         // statement applies wherever memory holds its bytes.

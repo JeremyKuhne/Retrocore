@@ -20,6 +20,15 @@ internal static class SolSdkModules
     internal const string SolosSource = "Solos.asm";
 
     /// <summary>
+    ///  Gets the symbol file of SOLOS.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["SolosRom"],
+        static directory => [Path.Join(SourceDirectory(directory), SolosSource)],
+        new() { ["sol20"] = "SolosRom", ["sol10"] = "SolosRom" });
+
+    /// <summary>
     ///  Gets the SDK's Sol ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Sol");
@@ -33,13 +42,16 @@ internal static class SolSdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        if (SdkFiles.Exists(Path.Join(directory, SolosSource))) { return directory; }
+        if (Holds(directory)) { return directory; }
 
         string sol = Path.Join(directory, "Sol");
-        if (SdkFiles.Exists(Path.Join(sol, SolosSource))) { return sol; }
+        if (Holds(sol)) { return sol; }
 
         string romsSol = Path.Join(directory, "Roms", "Sol");
-        return SdkFiles.Exists(Path.Join(romsSol, SolosSource)) ? romsSol : sol;
+        return Holds(romsSol) ? romsSol : sol;
+
+        static bool Holds(string folder) =>
+            SdkFiles.Exists(Path.Join(folder, SolosSource)) || SdkFiles.DirectoryExists(Path.Join(folder, Symbols.Folder));
     }
 
     /// <summary>
@@ -48,12 +60,15 @@ internal static class SolSdkModules
     /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
     /// <returns>The 2 KB SOLOS assembly result.</returns>
     /// <exception cref="InvalidDataException">The source has assembly errors.</exception>
-    internal static AssemblyResult AssembleSolos(string? directory = null)
+    internal static AssemblyResult AssembleSolos(string? directory = null) =>
+        Assemble(Path.Join(SourceDirectory(directory), SolosSource));
+
+    private static AssemblyResult Assemble(string path)
     {
-        string full = Path.GetFullPath(Path.Join(SourceDirectory(directory), SolosSource));
+        string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, SolBus.PersonalityBase, SolBus.PersonalitySize)
         {
-            SourceResolver = new SdkSourceResolver()
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full))
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(
@@ -76,18 +91,19 @@ internal static class SolSdkModules
     /// <returns><see langword="true"/> when the module matched and was added.</returns>
     internal static bool Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> personality)
     {
-        string source = Path.Join(SourceDirectory(directory), SolosSource);
-        if (personality.Length != SolBus.PersonalitySize || !SdkFiles.Exists(source))
-        {
-            return false;
-        }
+        if (personality.Length != SolBus.PersonalitySize) { return false; }
+        AssemblyResult? result = SdkRomPart.Find(
+            debug,
+            Symbols,
+            SourceDirectory(directory),
+            SolosSource,
+            Assemble,
+            SolMemoryArea.PersonalityRom,
+            personality,
+            SolBus.PersonalityBase,
+            I8080Isa.Name);
 
-        AssemblyResult result = AssembleSolos(directory);
-        if (!result.Sections[0].Bytes.Span.SequenceEqual(personality))
-        {
-            return false;
-        }
-
+        if (result is null) { return false; }
         debug.Add(new SourceMapModule(result, SolMemoryArea.PersonalityRom, equates: I8080Isa.Description));
         return true;
     }
@@ -101,13 +117,7 @@ internal static class SolSdkModules
     /// <param name="card">The fitted North Star controller.</param>
     /// <returns><see langword="true"/> when the module matched and was added.</returns>
     internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarController card) =>
-        AddNorthStar(
-            debug,
-            directory,
-            card,
-            AltairSdkModules.NorthStarSource,
-            NorthStarController.BootAddress,
-            AltairSdkModules.AssembleNorthStar);
+        Add(debug, AltairSdkModules.FindNorthStar(debug, directory, card, SolMemoryArea.CardRom), NorthStarController.BootAddress);
 
     /// <summary>
     ///  Adds North Star MDS-A-D boot PROM symbols and source lines to <paramref name="debug"/> when
@@ -118,39 +128,19 @@ internal static class SolSdkModules
     /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
     /// <param name="card">The fitted North Star double-density controller.</param>
     /// <returns><see langword="true"/> when the module matched and was added.</returns>
-    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarDoubleDensityController card) =>
-        AddNorthStar(
-            debug,
-            directory,
-            card,
-            AltairSdkModules.NorthStarDoubleDensitySource,
-            NorthStarDoubleDensityController.BootAddress,
-            AltairSdkModules.AssembleNorthStarDoubleDensity);
+    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarDoubleDensityController card) => Add(
+        debug,
+        AltairSdkModules.FindNorthStar(debug, directory, card, SolMemoryArea.CardRom),
+        NorthStarDoubleDensityController.BootAddress);
 
-    private static bool AddNorthStar(
-        DebugInfo debug,
-        string? directory,
-        IS100Card card,
-        string source,
-        int start,
-        Func<string?, AssemblyResult> assemble)
+    private static bool Add(DebugInfo debug, AssemblyResult? prom, int start)
     {
-        if (!SdkFiles.Exists(AltairSdkModules.SourceIn(directory, source)))
-        {
-            return false;
-        }
+        if (prom is null) { return false; }
+        debug.Add(new SourceMapModule(
+            prom,
+            SolMemoryArea.CardRom,
+            range: (start, start + prom.Sections[0].Bytes.Length - 1)));
 
-        AssemblyResult assembly = assemble(directory);
-        ReadOnlySpan<byte> bytes = assembly.Sections[0].Bytes.Span;
-        for (int offset = 0; offset < bytes.Length; offset++)
-        {
-            if (card.Peek((ushort)(start + offset)) != bytes[offset])
-            {
-                return false;
-            }
-        }
-
-        debug.Add(new SourceMapModule(assembly, SolMemoryArea.CardRom, range: (start, start + bytes.Length - 1)));
         return true;
     }
 }

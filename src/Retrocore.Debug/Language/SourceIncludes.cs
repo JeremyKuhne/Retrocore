@@ -136,8 +136,9 @@ internal static partial class SourceIncludes
         HashSet<string> included = [with(StringComparer.OrdinalIgnoreCase)];
         foreach (string file in files) { included.UnionWith(IncludesOf(file)); }
         List<string> roots = [.. files.Where(file => !included.Contains(file))];
-        string[] all = [.. roots];
-        roots.RemoveAll(root => all.Any(source => StandsFor(root, source)));
+
+        // A source that another includes stands in its symbol files' place too, as Level2.asm of Model3.asm's does.
+        roots.RemoveAll(root => files.Exists(source => StandsFor(root, source)));
 
         // A project's sources are its targets' members: each target is one root.
         List<string> targets = ProjectSources.RootsIn(folder);

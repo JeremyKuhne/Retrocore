@@ -80,6 +80,17 @@ file sent as its bytes keeps CP/M's CR LF; sent as text, its lines end with CR a
 byte with the dumps in `RETROCORE_KAYPRO` (`81-149c.rom`, `81-232.rom`, `81-146a.bin`, CP/M on `cpm22-rom149.img`, and
 MBASIC.COM on `MBasic.img`) when they are there.
 
+### The ROM with symbols and no source
+
+Each monitor ROM also has a **symbol file**, in [`Roms/Symbols`](../src/Retrocore.Machines.Kaypro/Roms/Symbols), with
+its names, documentation and addresses but none of its instructions. Where the source isn't there, the debugger makes a
+listing from the file and the installed ROM, and stops, steps and sets breakpoints in it. The routines that the ROM
+copies to the top of RAM have their names and lines there. A source of your own, `Sdk\Roms\Kaypro\Kaypro2.asm` in
+Retrocore's data folder, is used in place of either. [The Apple II guide](Apple2.md#roms-with-symbols-and-no-source) has
+the rules, which are the same here.
+
+`Retrocore.Debug --symbols kaypro <folder>` makes the files again after a change to a source.
+
 ## Launching
 
 ```json

@@ -30,6 +30,19 @@ internal static class ImsaiSdkModules
     internal const string VioCharactersSource = "VioCharacters.asm";
 
     /// <summary>
+    ///  Gets the symbol files of the floppy controller's firmware and the VIO's.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["ImsaiVio", "ImsaiFif"],
+        static directory =>
+        [
+            Path.Join(SourceDirectory(directory), VioFirmwareSource),
+            Path.Join(SourceDirectory(directory), FirmwareSource)
+        ],
+        new() { ["imsai"] = "ImsaiVio" });
+
+    /// <summary>
     ///  Gets the folder of the sources in the SDK.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Imsai");
@@ -44,7 +57,9 @@ internal static class ImsaiSdkModules
     {
         if (directory is null) { return RomDirectory; }
         string imsai = Path.Join(directory, "Imsai");
-        return SdkFiles.Exists(Path.Join(imsai, FirmwareSource)) ? imsai : directory;
+        return SdkFiles.Exists(Path.Join(imsai, FirmwareSource)) || SdkFiles.DirectoryExists(Path.Join(imsai, Symbols.Folder))
+            ? imsai
+            : directory;
     }
 
     /// <summary>
@@ -126,7 +141,7 @@ internal static class ImsaiSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(I8080Isa.Name, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = predefined ?? new Dictionary<string, long>()
         };
 

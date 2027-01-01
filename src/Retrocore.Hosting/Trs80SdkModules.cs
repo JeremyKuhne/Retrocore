@@ -53,9 +53,65 @@ internal static class Trs80SdkModules
     private const int MemorySizeMessage = 0x0105;
 
     /// <summary>
+    ///  Gets the versions of the Model II's boot ROM, the SDK's own first, each with whether its $11BE is filled.
+    /// </summary>
+    internal static IReadOnlyList<(int Version, bool Fill11Be)> Model2BootVersions { get; } =
+        [(5, false), (3, false), (3, true), (2, false), (1, false)];
+
+    /// <summary>
+    ///  Gets the symbol files of the models' ROMs.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        [
+            "Level1Model1", "Level1Model3", "Level2Rom12", "Level2Rom13", "Model3RomC", "Model4Rom", "Model4PRom",
+            .. Model2BootVersions.Select(version => Model2BootVariant(version.Version, version.Fill11Be))
+        ],
+        static directory =>
+        [
+            .. ((string[])["Level1.asm", "Level2.asm", "Model3.asm", "Model4PBoot.asm", "Model2Boot.asm"])
+                .Select(source => Path.Join(SourceDirectory(directory), source))
+        ],
+        new()
+        {
+            ["trs80-model1-level1"] = "Level1Model1",
+            ["trs80-model1-level2"] = "Level2Rom13",
+            ["trs80-model3"] = "Model3RomC",
+            ["trs80-model3-level1"] = "Level1Model3",
+            ["trs80-model4"] = "Model4Rom",
+            ["trs80-model4p"] = "Model4PRom",
+            ["trs80-model2"] = Model2BootVariant(version: 5),
+            ["trs80-model12"] = Model2BootVariant(version: 5),
+            ["trs80-model16"] = Model2BootVariant(version: 5)
+        });
+
+    /// <summary>
+    ///  Gets the name that the symbol file of a version of the Model II's boot ROM has for it.
+    /// </summary>
+    /// <param name="version">The source's <c>VERSION</c>.</param>
+    /// <param name="fill11Be">Whether $11BE is filled.</param>
+    /// <returns>The name.</returns>
+    internal static string Model2BootVariant(int version, bool fill11Be = false) =>
+        FormattableString.Invariant($"Model2RomV{version}{(fill11Be ? "Filled" : "")}");
+
+    /// <summary>
     ///  Gets the SDK's Model I ROM source directory beside the host.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Trs80");
+
+    /// <summary>
+    ///  Gets the directory that holds the sources or their symbol files: the one given if it holds them, else its
+    ///  <c>Trs80</c> folder.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The directory.</returns>
+    internal static string SourceDirectory(string? directory)
+    {
+        string root = directory ?? SdkModules.RomDirectory;
+        return SdkFiles.Exists(Path.Join(root, "Level2.asm")) || SdkFiles.DirectoryExists(Path.Join(root, "Symbols"))
+            ? root
+            : Path.Join(root, "Trs80");
+    }
 
     /// <summary>
     ///  Identifies the Level II revision of a ROM image.
@@ -157,29 +213,12 @@ internal static class Trs80SdkModules
     internal static AssemblyResult AssembleModel2CharacterGenerator(string path) =>
         Assemble(path, LargeCharacterGeneratorSize, symbols: null);
 
-    /// <summary>
-    ///  Finds the build of a source that a ROM is, from a list of candidates.
-    /// </summary>
-    /// <param name="rom">The ROM the machine runs.</param>
-    /// <param name="builds">The builds to try, in order.</param>
-    /// <returns>The first build whose bytes are the ROM's, or null.</returns>
-    internal static AssemblyResult? Matching(ReadOnlySpan<byte> rom, IEnumerable<Func<AssemblyResult>> builds)
-    {
-        foreach (Func<AssemblyResult> build in builds)
-        {
-            AssemblyResult result = build();
-            if (result.Sections[0].Bytes.Span.SequenceEqual(rom)) { return result; }
-        }
-
-        return null;
-    }
-
     private static AssemblyResult Assemble(string path, int size, Dictionary<string, long>? symbols)
     {
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new("Z80", 0, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols ?? []
         };
 

@@ -16,8 +16,9 @@ namespace Retrocore.Desktop;
 ///  <para>
 ///   On Windows the published app registers itself under <c>HKEY_CURRENT_USER\Software\Classes</c> each time it starts,
 ///   which needs no installer and follows the app when it moves: a <see cref="ProgId"/> whose open command runs it with
-///   the file, made the extension's default only when nothing else is, and offered in Open With otherwise. A build run
-///   from the source tree (not Native AOT) leaves the association alone, so it does not take the published app's place.
+///   the file, made the extension's default only when nothing else is, and offered in Open With otherwise. Uninstalling
+///   an installed copy ends its association. A build run from the source tree (not Native AOT) leaves the
+///   association alone, so it does not take the published app's place.
 ///   Linux and macOS have none yet (docs/backlog/Desktop.md).
 ///  </para>
 /// </remarks>
@@ -71,7 +72,7 @@ internal static partial class FileAssociation
             using RegistryKey icon = progId.CreateSubKey("DefaultIcon");
             changed |= Set(icon, "", $"\"{app}\",0");
             using RegistryKey command = progId.CreateSubKey(@"shell\open\command");
-            changed |= Set(command, "", $"\"{app}\" \"%1\"");
+            changed |= Set(command, "", Command(app));
         }
 
         using RegistryKey extension = classes.CreateSubKey(Extension);
@@ -89,6 +90,49 @@ internal static partial class FileAssociation
 
         return changed;
     }
+
+    /// <summary>
+    ///  Removes the association as the running app is uninstalled; a failure only leaves it behind.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    internal static void RemoveInstalled()
+    {
+        if (Environment.ProcessPath is not { } app) { return; }
+        try
+        {
+            using RegistryKey classes = Registry.CurrentUser.CreateSubKey(@"Software\Classes");
+            if (Remove(classes, app)) { SHChangeNotify(AssociationChanged, 0, 0, 0); }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Windows asks what opens the files.
+        }
+    }
+
+    /// <summary>
+    ///  Removes the association from a classes key, unless it is another copy's.
+    /// </summary>
+    /// <param name="classes">The classes key: the user's <c>Software\Classes</c>, or a test's own key.</param>
+    /// <param name="app">The app that no longer opens machine files.</param>
+    /// <returns>Whether it was removed, which the shell is told of.</returns>
+    [SupportedOSPlatform("windows")]
+    internal static bool Remove(RegistryKey classes, string app)
+    {
+        using (RegistryKey? command = classes.OpenSubKey($@"{ProgId}\shell\open\command"))
+        {
+            if (command?.GetValue("") as string != Command(app)) { return false; }
+        }
+
+        classes.DeleteSubKeyTree(ProgId);
+        using RegistryKey? extension = classes.OpenSubKey(Extension, writable: true);
+        if (extension is null) { return true; }
+        if (extension.GetValue("") as string == ProgId) { extension.DeleteValue(""); }
+        using RegistryKey? openWith = extension.OpenSubKey("OpenWithProgids", writable: true);
+        openWith?.DeleteValue(ProgId, throwOnMissingValue: false);
+        return true;
+    }
+
+    private static string Command(string app) => $"\"{app}\" \"%1\"";
 
     [SupportedOSPlatform("windows")]
     private static bool Set(RegistryKey key, string name, string value)

@@ -210,7 +210,7 @@ const DOMAIN_MAP = {
         samples: []
     },
     "Retrocore.Machines.Sol": {
-        prefixes: ["Sol"],
+        prefixes: ["Sol", "Solos"],
         dap: ["tools/Test-SolDap.mjs"],
         samples: []
     },

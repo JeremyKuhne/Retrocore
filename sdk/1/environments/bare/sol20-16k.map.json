@@ -1,0 +1,16 @@
+{
+  "description": "The Sol-20 with 16K S-100 RAM, bare: a program loaded into S-100 RAM that calls SOLOS's routines.",
+  "load": "$0100",
+  "free": [
+    { "start": "$0100", "end": "$3FFF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$00FF", "why": "page 0, read from the personality ROM during the first four reads after reset", "writable": true },
+    { "start": "$4000", "end": "$BFFF", "why": "addresses with no S-100 RAM, as the machine has 16K from $0000" },
+    { "start": "$C000", "end": "$C7FF", "why": "the personality module ROM (SOLOS)" },
+    { "start": "$C800", "end": "$CAB3", "why": "SOLOS's variables, file control blocks, buffers and CUTER's area" },
+    { "start": "$CAB4", "end": "$CBFF", "why": "SOLOS's user area and stack, starting at $CBFF", "writable": true },
+    { "start": "$CC00", "end": "$CFFF", "why": "the display RAM (64x16 characters)", "writable": true },
+    { "start": "$D000", "end": "$FFFF", "why": "S-100 expansion address space (cards such as disk controllers)", "writable": true }
+  ]
+}

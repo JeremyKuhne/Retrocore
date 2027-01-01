@@ -310,6 +310,11 @@ internal sealed class DesktopSettings
     };
 
     /// <summary>
+    ///  Gets or sets how often the app looks for a newer version of itself.
+    /// </summary>
+    internal UpdateChecks UpdateChecks { get; set; }
+
+    /// <summary>
     ///  Reads a scaling's name, as the settings and the command line have it.
     /// </summary>
     /// <param name="name">The name: <c>sharp</c>, <c>fit</c> or <c>authentic</c>.</param>
@@ -341,6 +346,7 @@ internal sealed class DesktopSettings
         int volume = DefaultVolume;
         bool controllers = true;
         bool cheatSheets = true;
+        UpdateChecks updateChecks = UpdateChecks.Never;
         bool covers = false;
         bool explorerPreview = false;
         bool explorerMap = false;
@@ -393,6 +399,14 @@ internal sealed class DesktopSettings
             if (desktop["cheatSheets"] is JsonValue sheets && sheets.TryGetValue(out bool opens))
             {
                 cheatSheets = opens;
+            }
+
+            if (desktop["updateChecks"] is JsonValue checks
+                && checks.TryGetValue(out string? often)
+                && Enum.TryParse(often, ignoreCase: true, out UpdateChecks looks)
+                && Enum.IsDefined(looks))
+            {
+                updateChecks = looks;
             }
 
             if (desktop["covers"] is JsonValue pictured && pictured.TryGetValue(out bool showsCovers))
@@ -539,6 +553,7 @@ internal sealed class DesktopSettings
             FastPaste = fastPaste,
             Controllers = controllers,
             CheatSheets = cheatSheets,
+            UpdateChecks = updateChecks,
             Covers = covers,
             ExplorerPreview = explorerPreview,
             ExplorerMap = explorerMap,
@@ -601,6 +616,7 @@ internal sealed class DesktopSettings
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
                 ["cheatSheets"] = CheatSheets,
+                ["updateChecks"] = UpdateChecks.ToString().ToLowerInvariant(),
                 ["covers"] = Covers,
                 ["explorerPreview"] = ExplorerPreview,
                 ["explorerMap"] = ExplorerMap,

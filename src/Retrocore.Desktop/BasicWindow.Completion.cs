@@ -23,8 +23,8 @@ internal sealed partial class BasicWindow
     // All that fits where the word is, when only what starts as the word does is shown.
     private List<BasicSuggestion>? _startings;
 
-    // Whether Escape closed the list for the word being typed.
-    private bool _dismissed;
+    // Where the word starts that Escape closed the list for.
+    private int? _dismissed;
 
     /// <summary>
     ///  Gets what is suggested now, best first, or nothing.
@@ -72,7 +72,10 @@ internal sealed partial class BasicWindow
         if (_diff.IsVisible || BasicDialect.FromName(_colours.Dialect) is not { } dialect) { return; }
         int caret = _editor.CaretOffset;
         AvaloniaEdit.Document.DocumentLine line = _editor.Document.GetLineByOffset(caret);
-        int start = line.Offset + BasicCompletion.WordStart(_editor.Document.GetText(line), caret - line.Offset, dialect);
+        int start = WordStart(dialect);
+
+        // Nothing is typed yet, or only the line's own number.
+        if (!isAsked && start == caret) { return; }
 
         // The word being written isn't one of the program's variables yet.
         string text = _editor.Text.Remove(start, caret - start);
@@ -122,12 +125,19 @@ internal sealed partial class BasicWindow
             || !BasicCompletion.IsWord(text[0], dialect))
         {
             _suggestions?.Hide();
-            _dismissed = false;
+            _dismissed = null;
             return;
         }
 
-        if (_suggestions is not null) { HideWhenDone(); }
-        else if (_settings.BasicSuggestions && !_dismissed) { Suggest(isAsked: false); }
+        if (_suggestions is not null)
+        {
+            HideWhenDone();
+            return;
+        }
+
+        int start = WordStart(dialect);
+        if (start == _editor.CaretOffset - 1) { _dismissed = null; }
+        if (_settings.BasicSuggestions && start != _dismissed) { Suggest(isAsked: false); }
     }
 
     private static List<BasicSuggestion> Starting(List<BasicSuggestion> all, string word) =>
@@ -167,7 +177,7 @@ internal sealed partial class BasicWindow
         if (isModified || e.Key is Key.Home or Key.End or Key.Escape)
         {
             // Nothing more is suggested for a word after Escape.
-            _dismissed = e.Key == Key.Escape;
+            _dismissed = e.Key == Key.Escape ? shown.StartOffset : null;
             shown.Hide();
             return;
         }
@@ -200,6 +210,13 @@ internal sealed partial class BasicWindow
             .OrderByDescending(item => item.Text.StartsWith(word, StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(item => item.Priority)
             .FirstOrDefault();
+    }
+
+    private int WordStart(BasicDialect dialect)
+    {
+        AvaloniaEdit.Document.DocumentLine line = _editor.Document.GetLineByOffset(_editor.CaretOffset);
+        string text = _editor.Document.GetText(line);
+        return line.Offset + BasicCompletion.WordStart(text, _editor.CaretOffset - line.Offset, dialect);
     }
 
     private static bool IsWritten(IReadOnlyList<ICompletionData> fits, string word) =>

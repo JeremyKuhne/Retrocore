@@ -125,6 +125,17 @@ internal static class BasicTour
         await Expect(() => window.Suggestions.Contains("PRINT"), "a word corrected after THEN is suggested");
         window.PressInProgram(Key.Home);
         await Expect(() => window.Suggestions.Count == 0, "Home leaves the list");
+        window.Text = "";
+        window.TypeAtEnd("1");
+        await Expect(() => window.Suggestions.Count == 0, "a line's own number suggests nothing");
+        window.TypeAtEnd("0 PR");
+        await Task.Delay(300);
+        window.PressInProgram(Key.Escape);
+        window.TypeAtEnd("I");
+        await Expect(() => window.Suggestions.Count == 0, "Escape ends it for the word");
+        for (int count = 0; count < 3; count++) { window.PressInProgram(Key.Back); }
+        window.TypeAtEnd("GO");
+        await Expect(() => window.Suggestions.Contains("GOTO"), "but not for the next");
         window.Text = "10END\n20GOTO";
         window.TypeAtEnd("1");
         await Expect(() => window.Suggestions is ["10"], "a line is suggested with no space before it");

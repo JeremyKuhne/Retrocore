@@ -112,6 +112,7 @@ public sealed partial record BasicCompletion(
     public static bool IsWord(char character, BasicDialect dialect) => char.IsAsciiLetterOrDigit(character)
         || character is '$' or '%'
         || (character == '.' && (dialect == BasicDialect.BusinessBasic || dialect == BasicDialect.Mbasic))
+        || (dialect is LocomotiveBasicDialect && LocomotiveBasicDialect.IsNameCharacter(character))
         || (dialect is BbcBasicDialect && BbcBasicDialect.IsNameCharacter(character))
         || (dialect is TiBasicDialect && TiBasicCruncher.IsNameCharacter(character));
 

@@ -74,6 +74,7 @@ public sealed class BasicCompletionTests
     [DataRow("applesoft", "10 A1$", "A1$")]
     [DataRow("applesoft", "10 A.B", "B")]
     [DataRow("mbasic", "10 A.B", "A.B")]
+    [DataRow("locomotive", "10 A.B", "A.B")]
     [DataRow("bbcbasic", "10 my_v", "my_v")]
     public void AWordStarts(string dialect, string text, string word)
     {

@@ -1477,6 +1477,16 @@ const pcSoundCard: MachineChoice = {
     default: "none"
 };
 
+const pcMidiCard: MachineChoice = {
+    option: "midiCard",
+    label: "MIDI card",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32; its output goes to a file", value: "mpu401" }
+    ],
+    default: "none"
+};
+
 const pcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -3584,7 +3594,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
     // build.
@@ -3598,7 +3608,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -3625,7 +3635,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3637,7 +3647,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
     }
 ];
 

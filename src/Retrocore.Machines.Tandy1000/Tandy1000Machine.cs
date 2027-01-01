@@ -25,6 +25,7 @@ public sealed partial class Tandy1000Machine
     /// <param name="serial">The RS-232 board, none unless said.</param>
     /// <param name="soundCard">The sound card, none unless said.</param>
     /// <param name="vgaMonitor">The monitor of a VGA in a slot of the SX's, or null for no such card.</param>
+    /// <param name="hasMidiCard">Whether a slot has Roland's MIDI interface, an MPU-401.</param>
     /// <param name="drives">The floppy drives, or none for two 40-track 5¼-inch ones.</param>
     /// <exception cref="ArgumentOutOfRangeException">There can't be that much RAM or that many drives.</exception>
     /// <exception cref="ArgumentException">
@@ -38,6 +39,7 @@ public sealed partial class Tandy1000Machine
         Tandy1000Serial serial = Tandy1000Serial.None,
         PcSoundCard soundCard = PcSoundCard.None,
         VgaMonitor? vgaMonitor = null,
+        bool hasMidiCard = false,
         params ReadOnlySpan<Upd765DriveKind> drives)
     {
         ArgumentNullException.ThrowIfNull(roms);
@@ -67,7 +69,7 @@ public sealed partial class Tandy1000Machine
         Upd765DriveKind floppy = new(LastCylinder: 41);
         Model = model;
         if (drives.IsEmpty) { drives = new([floppy, floppy]); }
-        Bus = new(model, roms, memory, serial, soundCard, Vga, drives);
+        Bus = new(model, roms, memory, serial, soundCard, hasMidiCard, Vga, drives);
         FloppyDrive[] devices = new FloppyDrive[drives.Length];
         for (int number = 0; number < drives.Length; number++) { devices[number] = Drive(number, drives[number]); }
         Drives = devices;

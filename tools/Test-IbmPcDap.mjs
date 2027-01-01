@@ -123,7 +123,7 @@ async function testPc(client) {
     await request("initialize", { adapterID: "retrocore", linesStartAt1: true, columnsStartAt1: true });
     await request("launch", {
         machine: "ibmpc", romDirectory: folder, source: program, stopOnEntry: true, speed: "max",
-        bootSeconds: 0.1, floppyDrives: "360,360,360", sound: "off", soundCard: "adlib"
+        bootSeconds: 0.1, floppyDrives: "360,360,360", sound: "off", soundCard: "adlib", midiCard: "mpu401"
     });
     await request("setExceptionBreakpoints", { filters: [] });
     const set = await request("setBreakpoints", {
@@ -138,7 +138,7 @@ async function testPc(client) {
 
     const hardware = await hardwareRows(client);
     assert.deepEqual(Object.keys(hardware),
-        ["model", "rom", "memory", "drive0", "drive1", "drive2", "cassette", "printer", "serial", "video", "sound", "soundCard", "joysticks"]);
+        ["model", "rom", "memory", "drive0", "drive1", "drive2", "cassette", "printer", "serial", "video", "sound", "soundCard", "midiCard", "joysticks"]);
     assert.equal(hardware.model.name, "IBM PC");
     assert.equal(hardware.soundCard.value, "Ad Lib, 0 of 9 voices playing");
 

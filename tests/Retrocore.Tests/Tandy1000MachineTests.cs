@@ -594,6 +594,7 @@ public class Tandy1000MachineTests
             Tandy1000Serial.None,
             PcSoundCard.None,
             vgaMonitor: null,
+            hasMidiCard: false,
             new Upd765DriveKind(LastCylinder: 41),
             new Upd765DriveKind(LastCylinder: 81));
 

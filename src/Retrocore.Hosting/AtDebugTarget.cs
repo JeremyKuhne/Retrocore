@@ -256,6 +256,9 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     protected override AdLibCard? SoundCard => _machine.AdLib;
 
     /// <inheritdoc/>
+    protected override Mpu401Card? MidiCard => _machine.Midi;
+
+    /// <inheritdoc/>
     protected override int RamSize => _machine.Bus.Ram.Length;
 
     /// <inheritdoc/>

@@ -258,7 +258,8 @@ public sealed class Trs80Model3Bus : IBus<ushort, byte>, IPortBus<ushort, byte>
     /// </summary>
     /// <param name="address">The address.</param>
     /// <returns>The byte a read would return.</returns>
-    public byte Peek(ushort address) => Read(address);
+    public byte Peek(ushort address) =>
+        Area(address) == Trs80Model3MemoryArea.Keyboard ? Keyboard.Peek(address) : Read(address);
 
     /// <summary>
     ///  Gets the region an address reads from.

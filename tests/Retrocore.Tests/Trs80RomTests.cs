@@ -63,6 +63,34 @@ public class Trs80RomTests
     }
 
     /// <summary>
+    ///  A program pasted in one go arrives whole, though Level II doesn't read the keyboard for 130 ms while it stores
+    ///  a line with numbers and functions, more than twice the gap between keys.
+    /// </summary>
+    [TestMethod]
+    public void LevelTwoTakesAPastedProgram()
+    {
+        byte[] level2 = [.. Chip("rom-a.z1"), .. Chip("rom-b.z2"), .. Chip("rom-c.z3")];
+        Trs80Machine machine = new(new() { DiskController = false }, new(level2, Chip("mcm6670p.z29")));
+        Run(machine, seconds: 1);
+        Type(machine, "\r");
+        Run(machine, seconds: 3);
+
+        string[] program =
+        [
+            "20 FOR X=0 TO 127",
+            "30 SET(X,24-20*SIN(X/10))",
+            "40 SET(X,24-20*COS(X/10))",
+            "50 NEXT X",
+            "60 IF INKEY$=\"\" THEN 60"
+        ];
+
+        Type(machine, string.Join('\r', program) + "\rCLS\rLIST\r");
+        Run(machine, seconds: 1);
+        string screen = Screen(machine);
+        foreach (string line in program) { screen.Should().Contain(line); }
+    }
+
+    /// <summary>
     ///  Level II 1.3 debounces keys and pauses after each one, and typing still reaches it intact, doubled
     ///  letters included.
     /// </summary>

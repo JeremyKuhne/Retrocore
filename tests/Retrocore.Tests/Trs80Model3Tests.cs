@@ -171,6 +171,74 @@ public class Trs80Model3Tests
     }
 
     /// <summary>
+    ///  A typed key waits until the program reads its row after the gap that follows the last key, also when the
+    ///  keyboard's state is captured and restored meanwhile. After 10 seconds without a read, keys go down without one.
+    /// </summary>
+    [TestMethod]
+    public void TypedKeysWaitForTheProgram()
+    {
+        const int Gap = Trs80Model3Timing.ClockHertz / 1000 * 60;
+        Trs80Keyboard keyboard = new(Trs80Model3Timing.ClockHertz);
+        foreach (char character in "A12") { keyboard.Type((byte)character).Should().BeTrue(); }
+        keyboard.Tick();
+        keyboard.IsPressed(Trs80Key.A).Should().BeTrue();
+        while (keyboard.IsPressed(Trs80Key.A)) { keyboard.Tick(); }
+
+        // The read that sees the last key come up doesn't count, nor one of another row.
+        keyboard.Read(0x387F);
+        for (int ticks = 0; ticks < 2 * Gap; ticks++) { keyboard.Tick(); }
+        keyboard.Read(0x3801);
+        keyboard.Tick();
+        keyboard.IsPressed(Trs80Key.D1).Should().BeFalse();
+
+        Trs80Keyboard restored = new(Trs80Model3Timing.ClockHertz);
+        restored.RestoreState(keyboard.CaptureState());
+        foreach (Trs80Keyboard typing in new[] { keyboard, restored })
+        {
+            typing.Tick();
+            typing.IsPressed(Trs80Key.D1).Should().BeFalse();
+            typing.Read(0x3810);
+            typing.Tick();
+            typing.IsPressed(Trs80Key.D1).Should().BeTrue();
+        }
+
+        int waited = 0;
+        while (!keyboard.IsPressed(Trs80Key.D2)) { keyboard.Tick(); waited++; }
+        waited.Should().BeInRange(10 * Trs80Model3Timing.ClockHertz, 11 * Trs80Model3Timing.ClockHertz);
+    }
+
+    /// <summary>
+    ///  The debugger's reads of the keyboard, on either bus, show its keys but are not the read that a typed key waits
+    ///  for.
+    /// </summary>
+    [TestMethod]
+    public void TypedKeysDoNotTakeTheDebuggersReads()
+    {
+        Trs80Bus model1 = Trs80MachineTests.Create(new()).Bus;
+        Trs80Model3Bus model3 = Create(new()).Bus;
+        foreach ((Trs80Keyboard keyboard, Func<ushort, byte> peek, Func<ushort, byte> read) in new[]
+        {
+            (model1.Keyboard, (Func<ushort, byte>)model1.Peek, (Func<ushort, byte>)model1.Read),
+            (model3.Keyboard, model3.Peek, model3.Read)
+        })
+        {
+            keyboard.Type((byte)'A').Should().BeTrue();
+            keyboard.Type((byte)'B').Should().BeTrue();
+            keyboard.Tick();
+            peek(0x3801).Should().Be(1 << (int)Trs80Key.A);
+
+            // A tenth of a second and a little more: A's hold and the gap after it.
+            for (int ticks = 0; ticks < Trs80Model3Timing.ClockHertz / 8; ticks++) { keyboard.Tick(); }
+            peek(0x3801).Should().Be(0);
+            keyboard.Tick();
+            keyboard.IsPressed(Trs80Key.B).Should().BeFalse();
+            read(0x3801).Should().Be(0);
+            keyboard.Tick();
+            keyboard.IsPressed(Trs80Key.B).Should().BeTrue();
+        }
+    }
+
+    /// <summary>
     ///  The clock interrupt does not latch while port <c>$E0</c> masks it, as the Model 4P's technical reference says
     ///  ("If the real time clock is enabled (ENRTC ...), the interrupt is latched"); once enabled it holds until a
     ///  read of <c>$EC</c>-<c>$EF</c> (the Model III's reference names <c>$EC</c>, RTCIN*, and the Model 4's any read

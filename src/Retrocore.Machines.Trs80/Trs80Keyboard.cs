@@ -10,7 +10,9 @@ namespace Retrocore.Machines.Trs80;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Typed characters queue as key presses held long enough for BASIC's scan and debounce, then released.
+///   Typed characters queue as key presses held long enough for BASIC's scan and debounce, then released. The next goes
+///   down once the program reads its row again, as neither BASIC reads the keyboard while it stores a line. Level II
+///   took 130 ms for one with numbers and functions, and either takes longer as the program grows.
 ///  </para>
 ///  <para>
 ///   Letters are typed as the ROM's keyboard driver reads them (<see cref="Trs80TypedLetters"/>). Level II on the
@@ -50,6 +52,12 @@ public sealed partial class Trs80Keyboard
     private bool _leading;
     private int _remaining;
 
+    // The longest that keys wait for the program to read the next one's row, 10 seconds; the clocks they have waited,
+    // from 0 again once it does; and the rows read since the gap after the last key ended, or all before the first key.
+    private readonly int _longestWait;
+    private int _waited;
+    private byte _readRows = 0xFF;
+
     /// <summary>
     ///  Creates the keyboard.
     /// </summary>
@@ -65,6 +73,7 @@ public sealed partial class Trs80Keyboard
     {
         _holdCycles = 40 * (clockHertz / 1000);
         _releaseCycles = 60 * (clockHertz / 1000);
+        _longestWait = 10 * clockHertz;
         _letters = letters;
         _symbols = symbols;
     }
@@ -121,11 +130,22 @@ public sealed partial class Trs80Keyboard
     public bool IsTyping => _current is not null || _typed.Count != 0;
 
     /// <summary>
-    ///  Reads the rows the address selects.
+    ///  Reads the rows the address selects, for the program: a typed key waits for it.
     /// </summary>
     /// <param name="address">The address, whose low byte selects rows.</param>
     /// <returns>The pressed keys of those rows.</returns>
     internal byte Read(ushort address)
+    {
+        _readRows |= (byte)address;
+        return Peek(address);
+    }
+
+    /// <summary>
+    ///  Reads the rows the address selects without side effects, for the debugger.
+    /// </summary>
+    /// <param name="address">The address, whose low byte selects rows.</param>
+    /// <returns>The pressed keys of those rows.</returns>
+    internal byte Peek(ushort address)
     {
         int value = 0;
         for (int row = 0; row < _rows.Length; row++)
@@ -149,7 +169,14 @@ public sealed partial class Trs80Keyboard
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void TickTyping()
     {
-        if (_remaining > 0 && --_remaining > 0) { return; }
+        if (_remaining > 0)
+        {
+            if (--_remaining > 0) { return; }
+
+            // The reads so far may be the program's watching the last key come up before it goes to work.
+            if (_current is null) { _readRows = 0; }
+        }
+
         if (_current is { } held)
         {
             if (_leading)
@@ -168,7 +195,20 @@ public sealed partial class Trs80Keyboard
             return;
         }
 
-        if (!_typed.TryDequeue(out (Trs80Key Key, bool Shift, Trs80Key? Lead) next)) { return; }
+        if (!_typed.TryPeek(out (Trs80Key Key, bool Shift, Trs80Key? Lead) next)) { return; }
+
+        // The key's own row, not its lead's: a program may look at CTRL's only once it has found a key.
+        if ((_readRows & (1 << ((int)next.Key >> 3))) != 0)
+        {
+            _waited = 0;
+        }
+        else if (_waited < _longestWait)
+        {
+            _waited++;
+            return;
+        }
+
+        _typed.Dequeue();
         _current = next;
         if (next.Lead is { } first)
         {

@@ -45,5 +45,15 @@ public sealed partial class Trs80Keyboard
         ///  Whether only <see cref="TypingLead"/> is down yet.
         /// </summary>
         public bool Leading;
+
+        /// <summary>
+        ///  The rows the program read since the gap after the last typed key ended, or all before the first key.
+        /// </summary>
+        public byte ReadRows;
+
+        /// <summary>
+        ///  The cycles the next key has waited for its row to be read.
+        /// </summary>
+        public int Waited;
     }
 }

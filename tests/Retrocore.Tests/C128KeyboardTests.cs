@@ -40,4 +40,35 @@ public class C128KeyboardTests
         Assert.AreEqual(0xFB, keyboard.ReadRows(0xFD, 0b111));
         Assert.AreEqual(0xFF, keyboard.ReadRows(0xFE, 0b000));
     }
+
+    /// <summary>
+    ///  A typed key waits while the kernal's buffer is full, though STOP goes down at once; after 10 seconds keys go
+    ///  down without room.
+    /// </summary>
+    [TestMethod]
+    public void TypedKeysWaitForRoomInTheBuffer()
+    {
+        const int Hertz = 1_022_727;
+        C128Keyboard keyboard = new(Hertz);
+        keyboard.Main.Type((byte)'A');
+        for (int cycle = 0; cycle < Hertz; cycle++) { keyboard.Tick(z80: false, full: true); }
+        Assert.IsFalse(keyboard.Main.IsPressed(CommodoreKey.A));
+        keyboard.Tick(z80: false, full: false);
+        Assert.IsTrue(keyboard.Main.IsPressed(CommodoreKey.A));
+
+        while (keyboard.Main.IsTyping) { keyboard.Tick(z80: false, full: false); }
+        keyboard.Main.Type(3);
+        keyboard.Main.Type((byte)'B');
+        for (int cycle = 0; cycle < Hertz / 15; cycle++) { keyboard.Tick(z80: false, full: true); }
+        Assert.IsTrue(keyboard.Main.IsPressed(CommodoreKey.Stop));
+
+        int waited = 0;
+        while (!keyboard.Main.IsPressed(CommodoreKey.B))
+        {
+            keyboard.Tick(z80: false, full: true);
+            Assert.IsLessThan(11 * Hertz, ++waited);
+        }
+
+        Assert.IsGreaterThan(9 * Hertz, waited);
+    }
 }

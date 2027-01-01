@@ -294,6 +294,18 @@ public class C128MachineTests
     }
 
     /// <summary>
+    ///  A line typed while BASIC is busy, longer than the kernal's ten-key buffer, arrives whole.
+    /// </summary>
+    [TestMethod]
+    public void ALongLineTypedWhileBasicIsBusyArrives()
+    {
+        C128Machine machine = ReadyMachine();
+        foreach (char c in "FORI=1TO3000:NEXT\rPRINT123456789+1\r") { machine.Bus.Keyboard.Main.Type((byte)c); }
+        Assert.IsTrue(machine.RunUntil(static m => !m.Bus.Keyboard.Main.IsTyping && ReadyCount(m) == 3, 20_000_000));
+        Assert.Contains(static line => line.StartsWith(" 123456790", StringComparison.Ordinal), machine.ReadTextScreen());
+    }
+
+    /// <summary>
     ///  With the 40/80 key down at power-on, the kernal starts on the 80-column screen (<em>Mapping</em>'s
     ///  <c>$D505</c>: bit 7 reads the key) and BASIC's banner and <c>READY.</c> appear in the VDC's RAM, drawn from the
     ///  character set the kernal copies there. Both ROM years.

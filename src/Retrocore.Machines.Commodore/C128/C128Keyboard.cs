@@ -104,5 +104,6 @@ public sealed class C128Keyboard
     ///  Advances typing by one bus cycle.
     /// </summary>
     /// <param name="z80">Whether the Z80 runs, for CP/M, which reads the keyboard less often than the kernal.</param>
-    internal void Tick(bool z80) => Main.Tick(slowly: z80);
+    /// <param name="full">Whether the kernal's buffer is full, so that a typed key waits.</param>
+    internal void Tick(bool z80, bool full) => Main.Tick(slowly: z80, full);
 }

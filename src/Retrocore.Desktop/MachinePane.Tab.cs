@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -150,6 +151,9 @@ internal sealed partial class MachinePane
         IReadOnlyList<DeviceState> devices)
     {
         List<TreeNode> nodes = [];
+        DeviceState[] printers = [.. devices.Where(device => device.Kind == DeviceKind.Printer)];
+        TreeAction? removePrinter = null;
+        string? printerTip = null;
         foreach ((HardwareRow row, List<DeviceState> on) in rows)
         {
             if (row.Id == "auxiliary" || (ExpansionCatalog.IsPlace(row.Id) && !IsEmpty(row)))
@@ -165,6 +169,15 @@ internal sealed partial class MachinePane
                 object value = MachineCatalog.Value(choice, _session.Configuration);
                 if (ExpansionCatalog.IsNone(value)) { continue; }
                 List<DeviceState> on = [.. rows.Where(entry => option.Rows.Contains(entry.Row.Id)).SelectMany(entry => entry.Devices)];
+                if (option.Option == "printer" && printers.Length == 1)
+                {
+                    // The printer's own row, below, has what it does as well.
+                    TreeNode setting = OptionRow(option, choice, value, hardware, on);
+                    removePrinter = setting.Inline[0];
+                    printerTip = setting.Tooltip;
+                    continue;
+                }
+
                 nodes.Add(OptionRow(option, choice, value, hardware, on));
             }
         }
@@ -193,7 +206,11 @@ internal sealed partial class MachinePane
             });
         }
 
-        nodes.AddRange(devices.Where(IsOutput).Select(OutputRow));
+        foreach (DeviceState device in devices.Where(IsOutput))
+        {
+            nodes.Add(device.Kind == DeviceKind.Printer ? OutputRow(device, removePrinter, printerTip) : OutputRow(device));
+        }
+
         return nodes;
     }
 
@@ -275,8 +292,9 @@ internal sealed partial class MachinePane
         };
     }
 
-    // A printer or serial port, whose output goes to a file.
-    private TreeNode OutputRow(DeviceState device)
+    // A printer or serial port, whose output goes to a file. If a setting added it, its row also takes it out, and has
+    // the setting's tooltip.
+    private TreeNode OutputRow(DeviceState device, TreeAction? remove = null, string? settingTip = null)
     {
         string warning = device.Media?.Warning is { } text ? $"\n\n⚠ {Tip.Escape(text)}" : "";
         List<TreeAction> inline = [];
@@ -300,9 +318,13 @@ internal sealed partial class MachinePane
 
         if (device.Media is not null && device.Can(MediaOperations.Eject))
         {
-            inline.Add(new("eject", "Close the File", () => Act(device, "eject")));
+            inline.Add(new("eject", "Close the File", () => Act(device, "eject"))
+            {
+                Hint = HasPages(RecordFormats(device)) ? PaperWindow.CloseTip : null,
+            });
         }
 
+        if (remove is not null) { inline.Add(remove); }
         return new TreeNode
         {
             Id = device.Id,
@@ -311,7 +333,7 @@ internal sealed partial class MachinePane
             RefreshKey = device.Generation?.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Icon = device.Can(MediaOperations.NextPage) ? "printer" : device.Kind == DeviceKind.Printer ? "output" : "plug",
             IconColour = Palette.OfDrive(device, Palette.Icon, Palette.Icon),
-            Tooltip = $"{DeviceTooltip(device)}{warning}",
+            Tooltip = $"{DeviceTooltip(device)}{warning}{(settingTip is null ? "" : $"\n\n{settingTip}")}",
             Inline = inline,
             Menu = device.Can(MediaOperations.NextPage) ? [[new(Icon: null, "Printer Fonts", () => _ = _window.OpenPrinterFonts())]] : [],
         };
@@ -419,7 +441,11 @@ internal sealed partial class MachinePane
     private ComboBox SettingList(MachineChoice choice, ChoiceValue chosen)
     {
         // A launch can give a value that isn't among the choice's, such as 13.2 for a density, which goes first in the list.
-        List<ChoiceValue> values = [.. choice.Values];
+        // The catalog's order has the usual one first, but an amount of memory is easier to find among them by size.
+        List<ChoiceValue> values = choice.Option == "ramKilobytes"
+            ? [.. choice.Values.OrderBy(value => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture))]
+            : [.. choice.Values];
+
         if (!values.Contains(chosen)) { values.Insert(0, chosen); }
         ComboBox list = Options.Choice([.. values.Select(value => value.Label)], values.IndexOf(chosen));
         list.Margin = new(8, 0, 8, 0);

@@ -38,6 +38,12 @@ internal sealed class PaperWindow : Window
     private readonly TextBlock _file = StatusText();
     private MachineHost _host;
 
+    /// <summary>
+    ///  What closing a printer's file does, which its name doesn't say all of.
+    /// </summary>
+    internal const string CloseTip =
+        "Close the file: also takes the paper out. To have these pages in another kind of file too, save them first";
+
     // Whether the window goes along with the head: until somebody scrolls away from it.
     private bool _isFollowing = true;
     private double _followedTo;
@@ -62,6 +68,7 @@ internal sealed class PaperWindow : Window
         Show(host, watch, printer);
         _next.Tip = "Form feed: moves the paper to the top of the next blank page";
         _record.Tip = "Save pages as: saves what is printed, and what prints next, to a file such as a PDF";
+        _eject.Tip = CloseTip;
         _follow.Tip = "Scroll with printing: keeps the page being printed in view";
         _next.Click += (_, _) => _pane.PrinterAction(_host, Printer.Id, "nextPage");
         _record.Click += (_, _) => _ = _pane.RecordPrinter(_host, Printer.Id);

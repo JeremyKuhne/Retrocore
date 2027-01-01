@@ -22,7 +22,7 @@ internal sealed record TreeAction(string? Icon, string Title, Action Run, KeyGes
     internal string? Blocked { get; init; }
 
     /// <summary>
-    ///  Gets what a menu's tooltip says that it does, or null when its title says enough.
+    ///  Gets what its tooltip says that it does, or null when its title says enough.
     /// </summary>
     internal string? Hint { get; init; }
 

@@ -207,6 +207,18 @@ internal sealed record DeviceState(
     }
 
     /// <summary>
+    ///  Gets the device as it is while the machine is off. A drive is built as it starts, with its motor on and its head
+    ///  on some track, and neither says anything until then.
+    /// </summary>
+    /// <returns>The device, doing nothing.</returns>
+    internal DeviceState WithPowerOff() => this with
+    {
+        Head = null,
+        Activity = DeviceActivity.Idle,
+        Transport = Transport is { } transport ? transport with { Motor = false } : null
+    };
+
+    /// <summary>
     ///  Gets whether the disk spins or the tape moves.
     /// </summary>
     internal bool IsMoving => Activity != DeviceActivity.Idle || Head?.Motor == true || Transport?.Motor == true;

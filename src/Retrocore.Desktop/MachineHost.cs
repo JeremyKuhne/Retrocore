@@ -1173,7 +1173,7 @@ internal sealed partial class MachineHost : DisposableBase
         RecoveryJournal? checkpointed = _checkpoints?.Journal;
         using (Gate())
         {
-            return [.. _target.Devices.Installed.Select(device => DeviceState.Of(device) with
+            return [.. _target.Devices.Installed.Select(device => (Running ? DeviceState.Of(device) : DeviceState.Of(device).WithPowerOff()) with
             {
                 Kept = device is IMediumSlot { Medium: { IsDirty: true } medium } && MediaActions.IsKept(medium),
                 Recovery = checkpointed is null ? null : MediaActions.RecoveryOf(device, checkpointed, JournalCheckpoints.Interval),

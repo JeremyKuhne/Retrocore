@@ -1087,14 +1087,14 @@ internal sealed partial class MachinePane : ScrollViewer
         List<string> kept = KeptMedia(out int tapes);
         if (kept.Count == 0) { return; }
         string machine = _session.Name;
-        string media = $"{kept.Count} {MediaNoun(kept.Count, tapes)}";
+        string media = $"{kept.Count} unsaved {MediaNoun(kept.Count, tapes)}";
         MachineHost off = _session.Host;
         string after = _session.KeptAll
             ? "Changes are kept for next start."
             : "Latest changes could not be journaled; save them now.";
 
         _window.Notify(
-            $"{machine} stopped with unsaved {media}: {string.Join(", ", kept)}. {after}",
+            $"{machine} stopped with {media}: {string.Join(", ", kept)}. {after}",
             "info",
             [
                 ("Save All", () => _ = WhileOff(off, SaveAll)),

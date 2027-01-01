@@ -206,6 +206,10 @@ internal static partial class MediaActions
 
                     device.AttachStaged(output, path, OutputFormat(path), contents.Length);
                     file = null;
+
+                    // A page that isn't full has not come out yet, and a file without it can look empty, as if the save
+                    // had failed. What is printed on it later replaces it.
+                    device.Finish();
                     if (backup is not null)
                     {
                         try

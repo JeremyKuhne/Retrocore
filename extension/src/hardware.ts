@@ -86,7 +86,7 @@ export const cards: Card[] = [
     },
     {
         label: "Super Serial Card and ImageWriter",
-        detail: "Apple's dot matrix printer on its serial card; PR# prints, and Record saves the pages as a PDF, Word or text file",
+        detail: "Apple's dot matrix printer on its serial card; PR# prints, and its pages can be saved as a PDF, Word or text file",
         args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
     },
     {
@@ -100,7 +100,7 @@ export const cards: Card[] = [
         args: { action: "addGrappler" }, machines: ["apple2", "apple2gs"]
     },
     {
-        label: "Grappler+ and Epson MX-80", detail: "PR# prints, and Record saves the pages: PDF, Word or text",
+        label: "Grappler+ and Epson MX-80", detail: "PR# prints, and its pages can be saved: PDF, Word or text",
         args: { action: "addGrappler", printer: "mx80" }, machines: ["apple2", "apple2gs"]
     },
     {

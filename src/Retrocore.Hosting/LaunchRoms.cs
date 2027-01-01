@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting.Project;
+using Retrocore.Hosting.Roms;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -39,6 +40,9 @@ internal static class LaunchRoms
     // only asks if its folder holds the dumps.
     private const string UserFoldersKey = "romFolders";
     private const string AsksKey = "asksForRoms";
+    private const string MayMissKey = "missingRoms";
+    private const string PlacesKey = "romPlaces";
+    private const string SetsKey = "romSets";
 
     /// <summary>
     ///  Gives a launch the folders the user keeps ROM files in, for any machine.
@@ -76,6 +80,110 @@ internal static class LaunchRoms
         {
             return false;
         }
+    }
+
+    /// <summary>
+    ///  Gives a launch the user's list of places to look for ROMs in.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <param name="places">The places, in order.</param>
+    internal static void WithPlaces(JsonObject args, IReadOnlyList<RomPlace> places)
+    {
+        args[PlacesKey] = new JsonArray([.. places.Select(place => (JsonNode)place.ToJson())]);
+        WithFolders(args, FoldersOf(places));
+    }
+
+    /// <summary>
+    ///  Gives a launch the person's own ROM sets.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <param name="path">The file they are in (<see cref="RomSetFile"/>), or null for none.</param>
+    internal static void WithSets(JsonObject args, string? path) => args[SetsKey] = path;
+
+    /// <summary>
+    ///  Gives a launch the person's ROM library, as the Desktop keeps it: where ROMs come from, and their own sets.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <param name="places">The places, whose settings and local data hold it.</param>
+    /// <returns>What is wrong with <c>locations.json</c>, so that only the SDK is looked in, or null.</returns>
+    internal static string? WithLibrary(JsonObject args, RetrocorePlaces places)
+    {
+        // Only the machines whose ROMs are in the library look in these places so far.
+        IReadOnlyList<RomPlace> found = RomPlace.Read(list: null);
+        string? problem = null;
+        try
+        {
+            found = Locations.Load(places.LocationsFile).RomPlaces;
+        }
+        catch (Exception exception) when (IsUnreadable(exception))
+        {
+            problem = $"The ROM library looks only in the SDK: {exception.Message}";
+        }
+
+        args[PlacesKey] = new JsonArray([.. found.Select(place => (JsonNode)place.ToJson())]);
+        WithSets(args, RomSetFile.For(places));
+        return problem;
+    }
+
+    /// <summary>
+    ///  Gets the ROMs and sets a launch chooses from.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <returns>Retrocore's own catalog, with the person's sets.</returns>
+    internal static RomCatalog Catalog(JsonObject args) => RomCatalog.With(args.String(SetsKey));
+
+    /// <summary>
+    ///  Gets the folders among some places that are looked in, for the machines whose ROMs aren't in the library yet.
+    /// </summary>
+    /// <param name="places">The places.</param>
+    /// <returns>The folders, in order.</returns>
+    internal static IReadOnlyList<string> FoldersOf(IReadOnlyList<RomPlace> places) =>
+        [.. places.Where(place => place.IsOn).Select(place => place.Path).OfType<string>().Where(path => !File.Exists(path))];
+
+    /// <summary>
+    ///  Gets the places a launch looks for the library's ROMs in.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <returns>Those that are on, in order: the user's list, or the user's folders and then Retrocore's SDK.</returns>
+    internal static IReadOnlyList<RomPlace> Places(JsonObject args)
+    {
+        List<RomPlace> folders = [.. UserFolders(args).Select(folder => new RomPlace(folder))];
+        if (Asks(args)) { return folders; }
+        return args.Array(PlacesKey) is { } list ? [.. RomPlace.Read(list).Where(place => place.IsOn)] : [.. folders, new(Path: null)];
+    }
+
+    /// <summary>
+    ///  Lets a launch build its machine with empty sockets for the ROMs it is missing, for one that isn't started yet.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    internal static void AllowMissing(JsonObject args) => args[MayMissKey] = true;
+
+    /// <summary>
+    ///  Gets whether a launch builds its machine with empty sockets for the ROMs it is missing.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool MayMiss(JsonObject args) => args.Bool(MayMissKey) == true;
+
+    /// <summary>
+    ///  Gets whether a launch only asks if its folder holds the machine's ROMs.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool Asks(JsonObject args) => args.Bool(AsksKey) == true;
+
+    /// <summary>
+    ///  Refuses a launch whose ROMs from the library are not all there, unless it allows that.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <param name="roms">The ROMs, or null when they don't come from the library.</param>
+    /// <exception cref="MissingRomsException">One is missing.</exception>
+    /// <exception cref="RomsFoundException">The launch only asks for them, and they are there.</exception>
+    internal static void Require(JsonObject args, RomSelection? roms)
+    {
+        if (roms is null) { return; }
+        if (!MayMiss(args) && roms.Missing() is { } missing) { throw new MissingRomsException(missing); }
+        Found(args);
     }
 
     /// <summary>

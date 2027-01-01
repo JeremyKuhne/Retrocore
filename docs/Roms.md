@@ -1,0 +1,127 @@
+# The ROM library
+
+The ROM library knows ROMs by their bytes: a file's size and SHA-256 say which ROM it is, whatever its name. It ties each
+ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folders of ROM files, in SDK folders and in
+Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
+
+The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it. The other machines still follow
+[the older rule](Development.md#roms-dumps-or-the-sdks-build).
+
+## Where ROMs come from
+
+`romPlaces` in local data's `locations.json` ([settings and locations](MachineFiles.md#settings-and-locations)) lists
+the places, which are looked in from the top. Each ROM comes from the first place that has it:
+
+```json
+"romPlaces": [
+  { "path": "D:\\MAME\\roms" },
+  { "path": "C:\\src\\my-iie-fixes" },
+  { "path": "E:\\Old ROMs", "off": true },
+  { "sdk": true }
+]
+```
+
+- **A folder of ROM files** is looked through with the folders below it and the `.zip` files in them. Nothing in it is
+  changed or copied. A file, or one in a `.zip`, is read only when a known ROM has its size, and again when its size or
+  date changes. A path can also be one file's.
+- **An SDK folder** has a `retrocore.json` that [builds ROMs](#building-a-rom). It can have ROM files too.
+- **Retrocore's SDK** (`"sdk": true`) builds every ROM of the IIe and the Disk II from source, with the chips' own bytes. It
+  is last until it is moved, and comes back at the end of a list that doesn't have it, so switch it off with
+  `"off": true` rather than take it out.
+
+A machine whose ROMs are not all found doesn't start. The message names each socket, its ROM's id, usual file name,
+size and hash, and the places that were looked in. No other ROM is put in its place. In VS Code, a saved machine
+starts without the ROMs of a Disk II card that was added to it, and gives the same message.
+
+In the Desktop, **Settings → ROMs** opens the **ROM Library** window, as does the button beside **ROMs** in a machine's
+pane. It has the hardware, the places, every set and ROM, where each was found, and which machines use a set. Folders
+are added there, moved up and down, switched off and taken out.
+
+## Sets
+
+A set has a ROM for each socket of a piece of hardware. Retrocore has four: **Original IIe**, **Enhanced IIe**, and the
+Disk II's **16-sector** and **13-sector**. Hardware with no set of its own has its default one, which **Make Default** in
+the library window changes. A Disk II card for disks of the other kind than the default **16-sector** or **13-sector**
+set, or than the one yours is based on, has the set for its own.
+
+In the Desktop, a machine's **ROMs** section chooses its sets, and a ROM for any one socket: one of the library's, one
+that an SDK folder builds, or a file. **Save as Set** makes a set of a machine's changed ROMs. Your sets and defaults
+are in `roms.retrocore` beside your `settings.json`. A set is based on another, and has only the ROMs that differ:
+
+```json
+{
+  "sets": {
+    "my-title": {
+      "name": "My Title",
+      "hardware": ["apple2-iie-enhanced"],
+      "basedOn": "apple2-iie-enhanced",
+      "roms": { "ef": { "sdk": "my-iie-fixes/firmware" } }
+    }
+  },
+  "defaults": { "apple2-iie-enhanced": "my-title" }
+}
+```
+
+A set is a choice of ROMs alone. The machine decides its processor, so the original IIe's set in an enhanced IIe runs
+on the 65C02.
+
+## In a launch
+
+A launch or a machine file chooses ROMs with `roms`. Without it, each piece of hardware has its default set.
+
+```json
+"roms": {
+  "sets": { "apple2-iie-enhanced": "apple2-iie-original", "disk2@5": "disk2-13" },
+  "chips": {
+    "apple2-iie-enhanced/video": { "file": "D:\\ROMs\\my-video.bin" },
+    "apple2-iie-enhanced/ef": { "sdk": "my-iie-fixes/firmware" }
+  }
+}
+```
+
+| Hardware | Id | Sockets |
+| --- | --- | --- |
+| Apple IIe | `apple2-iie` | `cd`, `ef`, `video` |
+| Apple IIe, enhanced | `apple2-iie-enhanced` | `cd`, `ef`, `video` |
+| Disk II, in any slot, or in one as `disk2@6` | `disk2` | `p5` (the boot ROM), `p6` (the sequencer) |
+
+A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
+size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
+
+A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library.
+[Apple2.md](Apple2.md#roms) has those options.
+
+## Building a ROM
+
+A target of `retrocore.json` whose `kind` is `rom` builds one:
+
+```json
+{
+  "sdk": "1", "name": "my-iie-fixes", "cpu": "6502",
+  "targets": {
+    "firmware": {
+      "kind": "rom",
+      "title": "Enhanced IIe EF ROM with my title",
+      "fits": ["apple2-iie/ef"],
+      "sources": [
+        "<Roms/Apple2/AppleSoft/AppleSoft.asm>",
+        { "path": "<Roms/Apple2/System/Monitor.asm>", "address": "$F800" }
+      ],
+      "defines": { "ENHNCD": 1, "ENHANCED": 1, "MONITOR": 2 }
+    }
+  }
+}
+```
+
+The folder needs only the files it changes, at the paths they have in the SDK, such as
+`Roms/Apple2/System/Monitor/Commands.asm`. The others come from Retrocore's SDK. Each source is assembled by itself. What the
+sources have at the chip's addresses is the ROM, and the rest of it is `$FF`.
+
+A machine that has the ROM by name builds it again each time it starts: it is **live**. With a `sha256`, the target
+also supplies the ROM of that size and hash to any set that has it, for as long as its sources build exactly that.
+
+Add the folder to the list of places, and choose its ROM for a socket, or start it from VS Code:
+
+- The debugger stops and steps in the folder's files, and in the SDK's for the rest.
+- The editor checks each file as part of the ROM it is in, so a file that is only a piece of a larger source has no
+  false errors.

@@ -5,10 +5,8 @@
 #   .\tools\Start-SelfHost.ps1                        # opens sample\trs80\hello.asm
 #   .\tools\Start-SelfHost.ps1 -File sample\iie\main.s
 #   .\tools\Start-SelfHost.ps1 -SkipBuild             # relaunch without building
-#   .\tools\Start-SelfHost.ps1 -RomDirectory <dir>    # IIe launches use these ROM dumps, not the SDK-built ROMs
 param(
     [string[]] $File = @('sample\trs80\hello.asm'),
-    [string] $RomDirectory = $env:RETROCORE_IIE_ROMS,
     [switch] $SkipBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -43,11 +41,6 @@ try {
         (Resolve-Path -LiteralPath $path).Path
     }
 
-    if ($RomDirectory) {
-        if (-not (Test-Path -LiteralPath $RomDirectory)) { throw "The ROM directory $RomDirectory does not exist." }
-        $env:RETROCORE_IIE_ROMS = $RomDirectory
-    }
-
     $selfHost = Join-Path $root 'artifacts\self-host'
     $userData = Join-Path $selfHost 'profile'
     $extensions = Join-Path $selfHost 'extensions'
@@ -65,6 +58,6 @@ try {
     & $code.Source @arguments
     if ($LASTEXITCODE -ne 0) { throw 'VS Code did not start the development window.' }
     "Opened a VS Code window self-hosting the Retrocore extension on $($files -join ', ')."
-    if (-not $RomDirectory) { 'Every machine debugs with ROMs built from the SDK sources; -RomDirectory or RETROCORE_IIE_ROMS gives the IIe dumps instead.' }
+    'An IIe takes its ROMs from your ROM library (docs\Roms.md), and from the SDK sources when it has no others.'
 }
 finally { Pop-Location }

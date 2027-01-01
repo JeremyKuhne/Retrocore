@@ -195,9 +195,15 @@ not a setting; `RETROCORE_CHECKPOINT_SECONDS` changes them for tests.
   ],
   "libraries": [
     { "path": "D:\\Mirrors\\asimov", "readOnly": true }
+  ],
+  "romPlaces": [
+    { "path": "D:\\MAME\\roms" },
+    { "sdk": true }
   ]
 }
 ```
+
+`romPlaces` is the order in which [the ROM library](Roms.md#where-roms-come-from) looks for ROMs.
 
 New machines go in the default data folder. Each data folder's `Software\` is a library without being listed;
 `libraries` has the others. Retrocore Desktop's **Settings** changes both lists.

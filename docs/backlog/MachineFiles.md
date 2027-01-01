@@ -7,8 +7,8 @@ and [Libraries.md](../Libraries.md) the libraries.
 - **ROM libraries.** Libraries of ROM dumps (`"kind": "roms"` in `library.retrocore`; a data folder's would be `ROMs\`),
   with each dump found by its SHA-256. A machine that needs a dump would look in them before `RETROCORE_CACHE`, and a
   launch's explicit paths would still win. Done when a machine whose dumps are only in a ROM library, under other names,
-  starts with them. Until then Retrocore Desktop's **Settings** lists folders of original ROM files, which it searches
-  by the files' names, and VS Code has no such list.
+  starts with them. The Apple IIe and its Disk II cards do so from folders, with [the ROM library](../Roms.md). For the
+  others, Retrocore Desktop searches those folders by the files' names, and VS Code doesn't look in them.
 - **Whole-machine snapshots**: the processor, memory and devices, in a `Snapshots\` folder beside the machine file. One
   could name versions in the [media history](../Devices.md#the-media-history) rather than copy the disks.
 - **A copied machine keeps its id.** The plan was to give the copy a new one the first time Retrocore sees both. Now the

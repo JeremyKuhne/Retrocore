@@ -306,7 +306,7 @@ internal sealed partial class LanguageWorkspace
         // as in the middle of an edit, its targets are kept, showing why.
         List<string> roots =
         [
-            .. dropped.Where(root => ProjectSources.Target(root) is not null || ProjectSources.ErrorOf(root) is not null),
+            .. dropped.Where(root => ProjectSources.Target(root) is not null || ProjectSources.ErrorOf(root) is not null || RomSources.Of(root) is not null),
             .. _open.Keys.Where(InProject).Select(RootOf)
         ];
 

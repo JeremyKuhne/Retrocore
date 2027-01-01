@@ -8,8 +8,8 @@ import { readFileSync, writeFileSync, unlinkSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const root = resolve(import.meta.dirname, "..");
-// The ROMs are the debug host's choice: the dumps in RETROCORE_IIE_ROMS or the cache's apple2-roms/APPLE IIe, else
-// ROMs assembled from the SDK's sources, which are byte-identical to them.
+// The ROMs come from the ROM library: the places in this user's locations.json, or ROMs assembled from the SDK's sources,
+// which are byte-identical to the chips.
 const { request, event, events, fail, close, failure: failed } = startDap(root);
 const timeout = setTimeout(() => fail(new Error("DAP integration timed out.")), 60000);
 try {

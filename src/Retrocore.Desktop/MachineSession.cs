@@ -3,8 +3,10 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Touki;
 
@@ -61,7 +63,7 @@ internal sealed partial class MachineSession : DisposableBase
     private string? _recoveryId;
 
     // The ROM folders of an app that keeps no machines.
-    private readonly List<string> _romFolders = [];
+    private readonly List<RomPlace> _romPlaces = RomPlace.Read(list: null);
 
     /// <summary>
     ///  Sets up a launch configuration, off, kept nowhere and with no recovery journal, as a smoke run and a tour show
@@ -163,7 +165,7 @@ internal sealed partial class MachineSession : DisposableBase
 
         if (!_machines.Save(current))
         {
-            _outputNotes.Add($"Could not save session state to {DesktopMachines.FileFor(Places)}.");
+            _outputNotes.Add($"Could not save session state in {Places.LocalData}.");
         }
     }
 
@@ -1150,11 +1152,12 @@ internal sealed partial class MachineSession : DisposableBase
     internal void Start()
     {
         if (Host.Running) { return; }
+        _machines?.ReadRomPlaces();
 
-        // The ROM folders may have changed since it was built. It keeps the ROMs it has while a disk's changes would be lost.
-        if (!Host.RomFolders.SequenceEqual(RomFolders) && !Host.HasUnsavedToLose)
+        // The places its ROMs come from may have changed since it was built, and so may what is in them.
+        if (!Host.RomPlaces.SequenceEqual(RomPlaces) || Host.MissingRoms is not null || Host.HasLiveRoms || AreRomSetsChanged)
         {
-            Replace(MachineFile, Configuration, Host.Capture());
+            LookForRoms();
         }
 
         StartupScript? script = StartupScript.Read(Configuration);
@@ -1366,8 +1369,8 @@ internal sealed partial class MachineSession : DisposableBase
         HashSet<string> ejected = [.. Host.UnsavedEjected().Select(disk => disk.Drive.Id)];
         List<DeviceState> held = [.. devices.Where(device => device.Media is not null || ejected.Contains(device.Id))];
         if (held.Count == 0) { return []; }
-        using MachineHost now = new(Configuration, romFolders: RomFolders);
-        using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value), romFolders: RomFolders);
+        using MachineHost now = new(Configuration, romPlaces: RomPlaces, romSets: RomSetsPath);
+        using MachineHost next = new(MachineCatalog.WithSetting(Configuration, choice, value), romPlaces: RomPlaces, romSets: RomSetsPath);
         HashSet<string> gone = [.. now.DeviceStates().Select(device => device.Id)];
         gone.ExceptWith(next.DeviceStates().Select(device => device.Id));
         return [.. held.Where(device => gone.Contains(device.Id))];
@@ -1413,12 +1416,261 @@ internal sealed partial class MachineSession : DisposableBase
         Reconfigure(next, "cartridge");
     }
 
+    /// <summary>
+    ///  Chooses a ROM set, or one ROM, while the machine is off.
+    /// </summary>
+    /// <param name="kind"><c>sets</c> or <c>chips</c>, the part of the configuration's <c>roms</c> it is in.</param>
+    /// <param name="key">The hardware, or the hardware and its socket.</param>
+    /// <param name="value">The set or ROM, or null for the usual one.</param>
+    /// <exception cref="InvalidOperationException">The machine runs, or its file cannot be written.</exception>
+    internal void SetRoms(string kind, string key, JsonNode? value)
+    {
+        if (Host.Running)
+        {
+            throw new InvalidOperationException("Stop the machine before changing its ROMs.");
+        }
+
+        JsonObject next = (JsonObject)Configuration.DeepClone();
+        JsonObject roms = next.Object("roms")?.DeepClone() as JsonObject ?? [];
+        JsonObject chosen = Slotted(roms.Object(kind));
+        if (value is null) { chosen.Remove(key); }
+        else { chosen[key] = value; }
+
+        if (chosen.Count == 0) { roms.Remove(kind); }
+        else { roms[kind] = chosen; }
+
+        if (roms.Count == 0) { next.Remove("roms"); }
+        else { next["roms"] = roms; }
+
+        Reconfigure(next, "roms");
+    }
+
+    // A copy of a configuration's sets or chips, in which a choice for a kind of card in any slot is one for each such card
+    // there is, so that one card's can be changed.
+    private JsonObject Slotted(JsonObject? chosen)
+    {
+        JsonObject slotted = chosen?.DeepClone() as JsonObject ?? [];
+        foreach ((string key, JsonNode? value) in slotted.ToArray())
+        {
+            string id = key.Split('/')[0];
+            RomSelection[] cards = [.. Host.Roms.Where(roms => roms.Slot is not null && roms.Hardware.Id == id)];
+            if (cards.Length == 0) { continue; }
+            slotted.Remove(key);
+            foreach (RomSelection card in cards)
+            {
+                string own = $"{card.Key}{key[id.Length..]}";
+                slotted.TryAdd(own, value?.DeepClone());
+            }
+        }
+
+        return slotted;
+    }
+
+    /// <summary>
+    ///  Gets whether an exception says why something could not be done, rather than that the app is wrong.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>Whether it does.</returns>
+    internal static bool IsRefusal(Exception exception) => exception is ArgumentException
+        or InvalidOperationException
+        or IOException
+        or UnauthorizedAccessException
+        or NotSupportedException
+        or InvalidDataException;
+
+    /// <summary>
+    ///  Gets the file the person's own ROM sets are in, beside their settings, or null for a configuration kept nowhere,
+    ///  unless the tour gives it one.
+    /// </summary>
+    internal string? RomSetsPath
+    {
+        get => field ?? (_machines is null ? null : RomSetFile.For(Places));
+        set;
+    }
+
+    /// <summary>
+    ///  Saves the ROMs the machine has changed as a set of the person's own, and gives the machine that set.
+    /// </summary>
+    /// <param name="roms">The hardware's ROMs.</param>
+    /// <param name="name">The set's name. One of the person's own with the same name is replaced.</param>
+    /// <param name="description">What it is, or null.</param>
+    /// <exception cref="InvalidOperationException">The machine runs, or has a ROM that isn't there.</exception>
+    internal void SaveRomSet(RomSelection roms, string name, string? description)
+    {
+        if (Host.Running) { throw new InvalidOperationException("Stop the machine before changing its ROMs."); }
+        if (RomSetsPath is not { } path || Host.RomCatalog is not { } catalog) { return; }
+        if (roms.IsSetGone) { throw new InvalidOperationException($"Choose a set for the {roms.Name} first."); }
+
+        string id = catalog.SetsFor(roms.Hardware).FirstOrDefault(set => set.IsOwn && set.Name == name)?.Id ?? RomSetFile.NewId(catalog, name);
+        string? basis = roms.Set.IsOwn ? roms.Set.BasedOn : roms.Set.Id;
+        if (catalog.IsBasedOn(basis, id))
+        {
+            throw new InvalidOperationException($"{roms.Set.Name} is based on {name}, so it can't replace it.");
+        }
+
+        // Based on Retrocore's own set, so that deleting one of the person's leaves the others whole.
+        Dictionary<string, RomChoice> chosen = roms.Set.IsOwn ? new(roms.Set.Roms) : [];
+        List<RomEntry> added = [];
+        foreach (RomChip chip in roms.Chips.Where(chip => chip.IsOverride))
+        {
+            if (chip.Live is { } live) { chosen[chip.Socket.Id] = new(live.Id, IsLive: true); }
+            else if (chip.Rom is { } rom) { chosen[chip.Socket.Id] = new(rom.Id, IsLive: false); }
+            else if (chip is { Found: { } found, File: { } file })
+            {
+                RomEntry entry = KnownOrNew(found.Read(), file, $"{roms.Hardware.Board}/{chip.Socket.Id}");
+                chosen[chip.Socket.Id] = new(entry.Id, IsLive: false);
+                IEnumerable<string> looked = RomPlaces.Where(place => place.IsOn).Select(place => place.Path).OfType<string>();
+                if (looked.All(at => new RomFolderSource(at, RomScanner.BuiltIn).Find(entry) is null))
+                {
+                    AddRomPlace(file);
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException($"The {chip.Socket.Name} ROM, {chip.Name}, isn't there, so the set can't be saved.");
+            }
+        }
+
+        new RomSetFile(path).Save(new(id, name, description, [roms.Hardware.Id], basis, chosen, IsOwn: true), added);
+
+        JsonObject next = (JsonObject)Configuration.DeepClone();
+        JsonObject options = next.Object("roms")?.DeepClone() as JsonObject ?? [];
+        JsonObject sets = Slotted(options.Object("sets"));
+        sets[roms.Key] = id;
+        options["sets"] = sets;
+        JsonObject chips = Slotted(options.Object("chips"));
+        foreach (RomChip chip in roms.Chips) { chips.Remove($"{roms.Key}/{chip.Socket.Id}"); }
+        if (chips.Count == 0) { options.Remove("chips"); }
+        else { options["chips"] = chips; }
+
+        next["roms"] = options;
+        Reconfigure(next, "roms");
+
+        RomEntry KnownOrNew(byte[] bytes, string file, string fit)
+        {
+            RomKey key = RomKey.Of(bytes);
+            if (catalog.Identify(key, out string? order) is { } known && order is null) { return known; }
+            int same = added.FindIndex(entry => entry.Key == key);
+            if (same >= 0)
+            {
+                string[] fits = [.. added[same].Fits, fit];
+                return added[same] = added[same] with { Fits = fits };
+            }
+
+            string plain = Path.GetFileNameWithoutExtension(file);
+            bool isTaken = catalog.TryGetRom(plain, out _) || added.Any(entry => entry.Id == plain);
+            string id = isTaken ? $"{plain} {key.Sha256[..8]}" : plain;
+            RomEntry entry = new(id, key, plain, Description: null, [fit], [Path.GetFileName(file)], Sdk: null, []);
+            added.Add(entry);
+            return entry;
+        }
+    }
+
+    /// <summary>
+    ///  Names one of the person's ROM sets again.
+    /// </summary>
+    /// <param name="set">The set.</param>
+    /// <param name="name">Its new name.</param>
+    internal void RenameRomSet(RomSet set, string name)
+    {
+        if (RomSetsPath is not { } path) { return; }
+        new RomSetFile(path).Rename(set.Id, name);
+        LookForRoms();
+    }
+
+    /// <summary>
+    ///  Deletes one of the person's ROM sets. This machine goes back to its default set if it had it.
+    /// </summary>
+    /// <param name="set">The set.</param>
+    /// <exception cref="InvalidOperationException">The machine runs with it.</exception>
+    internal void DeleteRomSet(RomSet set)
+    {
+        if (RomSetsPath is not { } path) { return; }
+        foreach (RomSelection roms in Host.Roms.Where(roms => roms.Set.Id == set.Id).ToArray())
+        {
+            SetRoms("sets", roms.Key, value: null);
+        }
+
+        new RomSetFile(path).Delete(set.Id);
+        LookForRoms();
+    }
+
+    // Whether the person's sets, or their defaults, have changed since the machine was built.
+    private bool AreRomSetsChanged => Host.RomCatalog is { } catalog && catalog != RomCatalog.With(RomSetsPath);
+
+    /// <summary>
+    ///  Makes a ROM set the default of the hardware it is for, from each machine's next start.
+    /// </summary>
+    /// <param name="set">The set.</param>
+    internal void MakeDefaultRomSet(RomSet set)
+    {
+        if (RomSetsPath is not { } path) { return; }
+        new RomSetFile(path).MakeDefault(set, RomCatalog.With(path));
+        LookForRoms();
+    }
+
+    /// <summary>
+    ///  Gets the names of the person's other machines that have a ROM set.
+    /// </summary>
+    /// <param name="set">The set.</param>
+    /// <returns>Their names.</returns>
+    internal IReadOnlyList<string> MachinesWith(RomSet set) =>
+        [.. MachinesUsing(set).Where(machine => !DesktopMachines.PathComparer.Equals(machine.File, MachineFile)).Select(machine => machine.Name)];
+
+    /// <summary>
+    ///  Gets the person's machines that a ROM set was chosen for.
+    /// </summary>
+    /// <param name="set">The set.</param>
+    /// <returns>Their names and files.</returns>
+    internal IReadOnlyList<(string Name, string File)> MachinesUsing(RomSet set)
+    {
+        if (Library is not { } library) { return []; }
+        Dictionary<string, string> found = [with(DesktopMachines.PathComparer)];
+        Look(library.List([]));
+        return [.. found.Select(machine => (machine.Value, machine.Key))];
+
+        void Look(JsonNode? node)
+        {
+            if (node is JsonArray list)
+            {
+                foreach (JsonNode? each in list) { Look(each); }
+            }
+            else if (node is JsonObject entry)
+            {
+                if (entry.String("path") is { } file && File.Exists(file) && Has(file))
+                {
+                    found[file] = entry.String("name") ?? Path.GetFileName(file);
+                }
+
+                foreach ((string _, JsonNode? each) in entry) { Look(each); }
+            }
+        }
+
+        bool Has(string file)
+        {
+            try
+            {
+                string text = File.ReadAllText(file);
+                return text.Contains($"\"{set.Id}\"", StringComparison.Ordinal) && Chosen(JsonNode.Parse(text));
+            }
+            catch (Exception exception) when (exception is JsonException || IsRefusal(exception))
+            {
+                return false;
+            }
+        }
+
+        // The sets chosen are in the configuration's "roms", which is inside the machine's file.
+        bool Chosen(JsonNode? node) => node is JsonObject entry
+            && ((entry.Object("roms").Object("sets") is { } sets && sets.Any(each => (each.Value as JsonValue)?.ToString() == set.Id))
+                || entry.Any(each => Chosen(each.Value)));
+    }
+
     // Sets the off machine up again with a changed configuration, keeping its cards and media.
     private void Reconfigure(JsonObject next, string changed)
     {
         JsonObject saved = Host.Capture();
         JsonObject changes;
-        using (MachineHost plain = new(Configuration, romFolders: Host.RomFolders))
+        using (MachineHost plain = new(Configuration, romPlaces: Host.RomPlaces, romSets: RomSetsPath))
         {
             changes = ChangesFrom(saved, plain.Capture());
         }
@@ -1669,12 +1921,26 @@ internal sealed partial class MachineSession : DisposableBase
     // The places the machines are in: the user's, or a test's.
     private RetrocorePlaces Places => _machines?.Places ?? RetrocorePlaces.Current;
 
-
     /// <summary>
     ///  Gets the folders kept for ROM files to use in place of the SDK's, in the order they are looked in: a machine
     ///  takes its ROMs from the first that has them.
     /// </summary>
-    internal IReadOnlyList<string> RomFolders => _machines?.RomFolders ?? _romFolders;
+    internal IReadOnlyList<string> RomFolders => LaunchRoms.FoldersOf(KeptPlaces);
+
+    /// <summary>
+    ///  Gets the places ROMs are looked for in, in order.
+    /// </summary>
+    internal IReadOnlyList<RomPlace> RomPlaces => [.. KeptPlaces];
+
+    private List<RomPlace> KeptPlaces => _machines?.RomPlaces ?? _romPlaces;
+
+    /// <summary>
+    ///  Looks for the ROMs of a machine that is off again. It keeps those it has while a disk's changes would be lost.
+    /// </summary>
+    internal void LookForRoms()
+    {
+        if (!Host.Running && !Host.HasUnsavedToLose) { Replace(MachineFile, Configuration, Host.Capture()); }
+    }
 
     /// <summary>
     ///  Gets or sets the folder the person chose for ES-DE, or null to look where its installer puts it.
@@ -1707,11 +1973,39 @@ internal sealed partial class MachineSession : DisposableBase
     internal IReadOnlyList<CatalogMachine> AddRomFolder(string folder)
     {
         IReadOnlyList<CatalogMachine> found = MachineRoms.In(folder);
-        List<string> folders = _machines?.RomFolders ?? _romFolders;
-        if (found.Count == 0 || folders.Contains(folder, DesktopMachines.PathComparer)) { return found; }
-        folders.Add(folder);
-        SaveMachines();
+        bool builds = RomProject.In(folder) is { Problem: null };
+        if (found.Count == 0 && !builds && KnownRoms(folder) == 0) { return found; }
+        AddRomPlace(folder);
         return found;
+    }
+
+    /// <summary>
+    ///  Counts the ROMs in a folder that the ROM library knows.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <returns>How many there are.</returns>
+    internal static int KnownRoms(string folder) => RomScanner.BuiltIn.Scan(folder)
+        .Keys
+        .Select(key => RomCatalog.BuiltIn.Identify(key, out _))
+        .OfType<RomEntry>()
+        .Distinct()
+        .Count();
+
+    /// <summary>
+    ///  Adds a place to look for ROMs in, just before the SDK, or switches on one that is there.
+    /// </summary>
+    /// <param name="path">The folder or file.</param>
+    internal void AddRomPlace(string path)
+    {
+        _machines?.ReadRomPlaces();
+        if (KeptPlaces.Find(place => DesktopMachines.PathComparer.Equals(place.Key, path)) is { } known)
+        {
+            if (!known.IsOn) { SwitchRomPlace(known.Key, on: true); }
+            return;
+        }
+
+        KeptPlaces.Insert(KeptPlaces.FindIndex(place => place.Path is null), new(path));
+        SaveMachines();
     }
 
     /// <summary>
@@ -1720,22 +2014,38 @@ internal sealed partial class MachineSession : DisposableBase
     /// <param name="folder">The folder.</param>
     internal void RemoveRomFolder(string folder)
     {
-        (_machines?.RomFolders ?? _romFolders).Remove(folder);
+        _machines?.ReadRomPlaces();
+        KeptPlaces.RemoveAll(place => place.Path == folder);
         SaveMachines();
     }
 
     /// <summary>
-    ///  Moves a folder kept for ROM files up or down the order they are looked in.
+    ///  Moves a place ROMs are looked for in up or down their order.
     /// </summary>
-    /// <param name="folder">The folder.</param>
+    /// <param name="key">The place's key.</param>
     /// <param name="by">How many places, up when negative; it stops at either end.</param>
-    internal void MoveRomFolder(string folder, int by)
+    internal void MoveRomFolder(string key, int by)
     {
-        List<string> folders = _machines?.RomFolders ?? _romFolders;
-        int from = folders.IndexOf(folder);
+        _machines?.ReadRomPlaces();
+        int from = KeptPlaces.FindIndex(place => place.Key == key);
         if (from < 0) { return; }
-        folders.RemoveAt(from);
-        folders.Insert(Math.Clamp(from + by, 0, folders.Count), folder);
+        RomPlace moved = KeptPlaces[from];
+        KeptPlaces.RemoveAt(from);
+        KeptPlaces.Insert(Math.Clamp(from + by, 0, KeptPlaces.Count), moved);
+        SaveMachines();
+    }
+
+    /// <summary>
+    ///  Switches a place ROMs are looked for in on or off.
+    /// </summary>
+    /// <param name="key">The place's key.</param>
+    /// <param name="on">Whether to look in it.</param>
+    internal void SwitchRomPlace(string key, bool on)
+    {
+        _machines?.ReadRomPlaces();
+        int at = KeptPlaces.FindIndex(place => place.Key == key);
+        if (at < 0) { return; }
+        KeptPlaces[at] = KeptPlaces[at] with { IsOn = on };
         SaveMachines();
     }
 
@@ -1747,7 +2057,7 @@ internal sealed partial class MachineSession : DisposableBase
     // Builds a configuration kept nowhere, with no journal.
     private MachineHost BuildConfiguration(JsonObject configuration, JsonObject? saved)
     {
-        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romFolders: RomFolders);
+        MachineHost host = new(configuration, saved, recoveryId: null, NameOf(configuration), romPlaces: RomPlaces, romSets: RomSetsPath);
         Finish(host, saved, []);
         _missing = [];
         return host;
@@ -1771,7 +2081,7 @@ internal sealed partial class MachineSession : DisposableBase
 
         string id = start.File.Id;
         JsonObject? crashed = id == _recoveryId ? Crashed : RecoveryJournal.Crashed(id);
-        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomFolders, start.Home);
+        MachineHost host = new(configuration, saved, id, NameOf(configuration), start.Path, RomPlaces, start.Home, romSets: RomSetsPath);
         List<string> problems = [.. start.Problems];
         if (start.NotWritten() is { } notWritten) { problems.Add(notWritten); }
         Finish(host, saved, problems);

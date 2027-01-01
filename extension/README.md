@@ -92,9 +92,7 @@ a separate VS Code window running the in-repo extension, on
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
 without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. `-RomDirectory` (or
-`RETROCORE_IIE_ROMS`) lets the IIe launch configurations use your IIe dumps instead, and
-`tools\Start-IIeDevelopment.ps1 <rom directory>` opens the IIe sample with them.
+from theirs. An IIe uses your own ROM files when their folder is in [the ROM library](../docs/Roms.md)'s places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -916,8 +914,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/Apple2/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
-dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one whose ROMs are in no
+other place of [the ROM library](../docs/Roms.md),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -929,7 +927,8 @@ a sequencer source lists its reading table in logical order, each entry a comman
 the next state, and `Sequencer.asm` holds the shared writing table and lays both out as
 the chip is wired. [DiskII.md](../docs/DiskII.md) explains the card and its sources.
 A WOZ, NIB, `.dsk` or `.do`
-`diskImage` boots through the 16-sector card built from them, or the older 13-sector card
+`diskImage` boots through the 16-sector card, whose ROMs are built from them unless an IIe's
+[ROM library](../docs/Roms.md) has others, or the older 13-sector card
 where the disk needs it: a `.d13` image, 13-sector sectors in order, or a WOZ or NIB of a DOS 3.1 to
 3.2.1 disk (`diskSectors` chooses either card), and the boot
 ROM debugs at source level in slot 6. A `.po`, `.hdv` or `.2mg` image still goes
@@ -2650,8 +2649,7 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
-`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs of your [ROM library](../docs/Roms.md), which the SDK builds unless you chose others. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

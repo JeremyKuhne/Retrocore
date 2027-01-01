@@ -4,6 +4,7 @@
 
 using Retrocore.Desktop;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
@@ -255,6 +256,122 @@ public sealed class DesktopMachineFileTests
     }
 
     /// <summary>
+    ///  A machine's changed ROMs, one of them a file, are saved as a set that its machine file keeps, and a machine whose
+    ///  set was deleted is there to be given another.
+    /// </summary>
+    [TestMethod]
+    public void ChangedRomsAreSavedAsASet()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, $"sets-{Guid.NewGuid():N}"));
+        string rom = Path.Join(s_root, $"changed-{Guid.NewGuid():N}.bin");
+        File.WriteAllBytes(rom, [.. Enumerable.Repeat((byte)0xEA, 8192)]);
+        string sets;
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            Quiet(session);
+            sets = session.RomSetsPath ?? "";
+            session.SetRoms("chips", $"{session.Host.Roms[0].Key}/ef", new JsonObject { ["file"] = rom });
+            session.SaveRomSet(session.Host.Roms[0], "Mine", "All NOPs");
+            session.RomPlaces.Should().Contain(place => place.Path == rom, "the set finds the file by its hash");
+            session.MachinesWith(session.Host.Roms[0].Set).Should().BeEmpty("only other machines are named");
+        }
+
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            Quiet(session);
+            RomSelection roms = session.Host.Roms[0];
+            roms.Set.Name.Should().Be("Mine");
+            roms.Chips.Should().OnlyContain(chip => !chip.IsOverride && !chip.IsMissing);
+            roms.Read("ef").Should().OnlyContain(value => value == 0xEA);
+        }
+
+        File.Delete(sets);
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            Quiet(session);
+            session.Host.MissingRoms.Should().Contain("isn't in your ROM library");
+            session.SetRoms("sets", session.Host.Roms[0].Key, value: null);
+            session.Host.MissingRoms.Should().BeNull();
+        }
+    }
+
+    /// <summary>
+    ///  Two different files of one name, saved as a set, stay two ROMs.
+    /// </summary>
+    [TestMethod]
+    public void FilesOfOneNameAreSavedApart()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, $"sets-{Guid.NewGuid():N}"));
+        using MachineSession session = new(user.Settings, user.Machines);
+        Quiet(session);
+        foreach ((string socket, byte value) in ((string, byte)[])[("cd", 0x11), ("ef", 0x22)])
+        {
+            string folder = Directory.CreateDirectory(Path.Join(s_root, $"rom-{Guid.NewGuid():N}")).FullName;
+            string rom = Path.Join(folder, "rom.bin");
+            File.WriteAllBytes(rom, [.. Enumerable.Repeat(value, 8192)]);
+            session.SetRoms("chips", $"{session.Host.Roms[0].Key}/{socket}", new JsonObject { ["file"] = rom });
+        }
+
+        session.SaveRomSet(session.Host.Roms[0], "Two", description: null);
+        session.Host.Roms[0].Read("cd").Should().OnlyContain(value => value == 0x11);
+        session.Host.Roms[0].Read("ef").Should().OnlyContain(value => value == 0x22);
+    }
+
+    /// <summary>
+    ///  A choice for the cards in any slot, as a machine file can have, can be changed for the one there is.
+    /// </summary>
+    [TestMethod]
+    public void AChoiceForAnySlotCanBeUndone()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, $"slots-{Guid.NewGuid():N}"));
+        using MachineSession session = new(user.Settings, user.Machines);
+        Quiet(session);
+        RomSelection Disk() => session.Host.Roms.Single(roms => roms.Hardware.Id == "disk2");
+        session.Hardware("slot6", new JsonObject { ["action"] = "addDiskII" });
+        session.SetRoms("sets", "disk2", "disk2-13");
+        session.SetRoms("chips", "disk2/p6", "341-0028");
+        Disk().Set.Id.Should().Be("disk2-13");
+        session.SetRoms("chips", $"{Disk().Key}/p6", value: null);
+        Disk().Chips.Should().OnlyContain(chip => !chip.IsOverride);
+        session.SetRoms("sets", Disk().Key, value: null);
+        Disk().Set.Id.Should().Be(Disk().Usual);
+    }
+
+    /// <summary>
+    ///  Places ROMs come from that were changed elsewhere are used, and a file of them that can't be read is left alone and
+    ///  doesn't keep the rest from being saved.
+    /// </summary>
+    [TestMethod]
+    public void PlacesChangedElsewhereAreKept()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, $"places-{Guid.NewGuid():N}"));
+        string first = Path.Join(s_root, "first"), second = Path.Join(s_root, "second");
+        using (MachineSession session = new(user.Settings, user.Machines))
+        {
+            Quiet(session);
+            Locations locations = Locations.Load(user.Places.LocationsFile);
+            locations.RomPlaces.Insert(0, new(first));
+            locations.Save(user.Places.LocationsFile);
+            session.AddRomPlace(second);
+            Locations.Load(user.Places.LocationsFile).RomPlaces.Select(place => place.Path).Should().Equal(first, second, null);
+
+            // One that is switched off is switched on.
+            session.SwitchRomPlace(second, on: false);
+            session.AddRomPlace(second);
+            Locations.Load(user.Places.LocationsFile).RomPlaces.Should().Equal(new RomPlace(first), new RomPlace(second), new RomPlace(Path: null));
+        }
+
+        File.WriteAllText(user.Places.LocationsFile, "{");
+        File.Delete(DesktopMachines.FileFor(user.Places));
+        DesktopMachines machines = user.Machines;
+        machines.AddRecentImage(first);
+        machines.RomPlaces.Insert(0, new(second));
+        machines.Save(user.Machines).Should().BeFalse("the places can't be written");
+        File.ReadAllText(user.Places.LocationsFile).Should().Be("{");
+        user.Machines.RecentImages.Should().Equal(first);
+    }
+
+    /// <summary>
     ///  The folders of ROM files move up and down the order they are looked in, and stop at either end.
     /// </summary>
     [TestMethod]
@@ -265,7 +382,7 @@ public sealed class DesktopMachineFileTests
         string b = Path.Join(s_root, "b");
         string c = Path.Join(s_root, "c");
         DesktopMachines machines = user.Machines;
-        machines.RomFolders.AddRange([a, b, c]);
+        machines.RomPlaces.InsertRange(0, [new(a), new(b), new(c)]);
         using MachineSession session = new(user.Settings, machines);
         Quiet(session);
         session.MoveRomFolder(c, by: -1);

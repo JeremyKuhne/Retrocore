@@ -240,10 +240,12 @@ internal static class SdkModules
         AssemblyResult? basic = null;
         monitorImage = firmwareImage = null;
         string roms = Apple2Directory(directory);
-        Apple2RomParts parts = new(
+        RomParts parts = new(
             debug,
+            Apple2Symbols,
             roms,
-            model == Apple2Model.IIeEnhanced ? ProcessorVariant.Wdc65C02 : ProcessorVariant.Mos6502,
+            Apple2MemoryArea.SystemRom,
+            model == Apple2Model.IIeEnhanced ? nameof(ProcessorVariant.Wdc65C02) : nameof(ProcessorVariant.Mos6502),
             (systemRom, SystemRomOrigin),
             (cardRom, BoardRomOrigin));
 
@@ -552,21 +554,41 @@ internal static class SdkModules
         Path.Join(Apple2Directory(directory), "IntegerBasic", "IntegerBasic.asm");
 
     /// <summary>
-    ///  Gets the sources of the II, II Plus, IIe and IIc's system ROMs, in place of which a user can have their own (<see cref="SdkFiles.UserFolder"/>).
+    ///  Gets the symbol files of the II, II Plus, IIe and IIc's system ROMs.
     /// </summary>
-    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
-    /// <returns>The source paths.</returns>
-    internal static string[] SystemSources(string? directory = null) =>
-    [
-        Path.Join(Apple2Directory(directory), "System", "Monitor.asm"),
-        FirmwarePath(Apple2Model.IIe, directory),
-        FirmwarePath(Apple2Model.IIeEnhanced, directory),
-        AppleSoftPath(directory),
-        IntegerBasicPath(directory),
-        ProgrammersAidPath(directory),
-        Apple2cFirmwarePath(directory),
-        Apple2cSecondBankPath(directory)
-    ];
+    internal static RomSymbolSet Apple2Symbols { get; } = new(
+        Path.Join("System", "Symbols"),
+        ["II", "IIPlus", "Original", "Enhanced", "IIc255", "IIc0", "IIc3", "IIc4", "IIcPlus"],
+        static directory =>
+        [
+            Path.Join(Apple2Directory(directory), "System", "Monitor.asm"),
+            FirmwarePath(Apple2Model.IIe, directory),
+            FirmwarePath(Apple2Model.IIeEnhanced, directory),
+            AppleSoftPath(directory),
+            IntegerBasicPath(directory),
+            ProgrammersAidPath(directory),
+            Apple2cFirmwarePath(directory),
+            Apple2cSecondBankPath(directory)
+        ],
+        new()
+        {
+            ["apple2-ii"] = "II",
+            ["apple2-iiplus"] = "IIPlus",
+            ["apple2-iie"] = "Original",
+            ["apple2-iie-enhanced"] = "Enhanced",
+            ["apple2-iic"] = "IIc4",
+            ["apple2-iic-plus"] = "IIcPlus"
+        })
+    {
+        // The original IIe's AppleSoft is the II Plus's too, and the IIc's version 4's Monitor is version 3's too.
+        Nearness = static (other, variant) => other switch
+        {
+            "Original" when variant is "II" or "IIPlus" => 1,
+            "IIc4" when variant.StartsWith("IIc", StringComparison.Ordinal) => 1,
+            _ when other.StartsWith("IIc", StringComparison.Ordinal) && variant.StartsWith("IIc", StringComparison.Ordinal) => 2,
+            _ => 3
+        }
+    };
 
     /// <summary>
     ///  Gets the native AppleSoft source or the selectable MACRO-10 overlay.
@@ -650,6 +672,20 @@ internal static class SdkModules
 
         return new(built[0].Sections[0].Bytes.Span, built[1].Sections[0].Bytes.Span, P6PromLayout.Raw);
     }
+
+    /// <summary>
+    ///  Builds one of the Disk II controller's chips from its source.
+    /// </summary>
+    /// <param name="sectors">16 or 13.</param>
+    /// <param name="boot">Whether it is the boot ROM (P5) rather than the sequencer (P6).</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>Its 256 bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] AssembleDiskIIChip(int sectors, bool boot, string? directory = null) =>
+        AssembleDiskII(DiskIIPath($"{(boot ? "Boot" : "Sequencer")}{sectors}.asm", directory), boot ? DiskIIOrigin : 0)
+            .Sections[0]
+            .Bytes
+            .ToArray();
 
     /// <summary>
     ///  Builds the EPROM of Apple's 3.5 controller (341-0438-A), from the source that assembles to the same bytes.
@@ -1584,8 +1620,13 @@ internal static class SdkModules
         return AssembleRomText(full, origin: 0, AddressSpaceSize, resolver, predefined, launchAssembly);
     }
 
-    // Assembles source for processors that SourceBuild.AssembleForMachine refuses, the 65816.
-    private static AssemblyResult AssembleAnyCpu(AssemblySource source, AssemblyOptions options) => SdkRomImageScope.Assemble(
+    /// <summary>
+    ///  Assembles a source directly, as <see cref="SourceBuild.AssembleForMachine"/> is for machines without the W65C816.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The assembly.</returns>
+    internal static AssemblyResult AssembleAnyCpu(AssemblySource source, AssemblyOptions options) => SdkRomImageScope.Assemble(
         source,
         options,
         static (source, settings) => new Assembler.Assembler().Assemble(source, settings),

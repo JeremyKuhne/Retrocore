@@ -66,6 +66,13 @@ test("a root file's projects each give their targets, and a name they share need
     assert.deepEqual(loadTargets(broken), [], "a root whose projects are not a list has no targets, as the host refuses it");
 });
 
+test("a target that builds a ROM is no launch's", () => {
+    const root = scratch({ "retrocore.json": `{ "sdk": "1", "name": "fixes", "cpu": "6502", "targets": {
+        "firmware": { "kind": "rom", "fits": ["apple2-iie/ef"], "sources": ["a.asm"] },
+        "iie": { "machine": "apple2-iie", "environment": "bare" } } }` });
+    assert.deepEqual(loadTargets(root).map(target => target.name), ["iie"]);
+});
+
 test("a project launch gets its target's machine, and every target of one configuration keeps its own saved machine", () => {
     const launch = { type: "retrocore", request: "launch", name: "Debug project", project: sample, machine: "pet" };
     const plus = withProjectMachine({ ...launch, target: "apple2-iiplus" });

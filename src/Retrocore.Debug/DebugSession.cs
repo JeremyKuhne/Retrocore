@@ -1343,6 +1343,11 @@ internal sealed partial class DebugSession
         }
     }
 
+    /// <summary>
+    ///  Gets the places whose ROM library launches use, or null for Retrocore's own alone, as a test's do.
+    /// </summary>
+    internal RetrocorePlaces? RomLibrary { get; init; }
+
     private JsonObject Launch(JsonObject args, out bool configured)
     {
         // The launch takes a configurationDone that came before it, even if it fails.
@@ -1374,6 +1379,8 @@ internal sealed partial class DebugSession
             _machineFile = MachineFileStart.From(args, PlaceFolders.System, project: built is not null);
             args = _machineFile.Arguments;
         }
+
+        if (RomLibrary is { } library && LaunchRoms.WithLibrary(args, library) is { } unread) { Say(unread); }
 
         CheckForth(args);
 

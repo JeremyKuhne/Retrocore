@@ -104,9 +104,9 @@ internal sealed class DesktopApp(
                 {
                     session.Start();
                 }
-                catch (ArgumentException exception)
+                catch (Exception exception) when (MachineSession.IsRefusal(exception))
                 {
-                    // Its startup script cannot be understood: it is shown, off.
+                    // Its startup script cannot be understood, or a ROM is missing: it is shown, off.
                     window.Opened += (_, _) => window.Notify(exception.Message);
                 }
             }

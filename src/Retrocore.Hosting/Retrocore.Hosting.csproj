@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="PrinterFontPage.html" LogicalName="Retrocore.Hosting.PrinterFontPage.html" />
+    <!-- The ROM library's own catalog, a file for each machine family. -->
+    <EmbeddedResource Include="Roms\*.roms.retrocore" LogicalName="Retrocore.Hosting.%(Filename)%(Extension)" />
     <Using Include="Retrocore.Cpu" />
     <Using Include="Retrocore.Cpu.M6502" />
     <ProjectReference Include="..\Retrocore.Assembler\Retrocore.Assembler.csproj" />

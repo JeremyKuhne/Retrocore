@@ -1485,7 +1485,8 @@ const pcMidiCard: MachineChoice = {
     label: "MIDI card",
     values: [
         { label: "None", value: "none" },
-        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" }
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" },
+        { label: "Roland LAPC-I", detail: "The MPU-401 and a CM-32L sound module on one card. It needs Roland's ROMs", value: "lapci" }
     ],
     default: "none"
 };
@@ -1495,6 +1496,8 @@ const pcMidiOut: MachineChoice = {
     label: "MIDI out",
     values: [
         { label: "File only", detail: "What the MIDI card sends goes to the file that its device names", value: "none" },
+        { label: "Roland MT-32", detail: "A sound module of 1987. It needs Roland's ROMs", value: "mt32" },
+        { label: "Roland CM-32L", detail: "The MT-32's successor of 1989, with more sounds. It needs Roland's ROMs", value: "cm32l" },
         { label: "MIDI device", detail: "Plays on a MIDI device of this computer: one named MT-32, or the first. Windows only", value: "auto" }
     ],
     default: "none"
@@ -1532,6 +1535,16 @@ const cloneClock: MachineChoice = {
         { label: "25 MHz", detail: "The fastest 80286 that was made", value: 25 }
     ],
     default: 16
+};
+
+const cloneBios: MachineChoice = {
+    option: "bios",
+    label: "BIOS",
+    values: [
+        { label: "Retrocore's", detail: "Our own, which starts in a second or two", value: "retrocore" },
+        { label: "IBM's", detail: "The AT's of November 15, 1985, with its tests, changed to take any speed", value: "ibm" }
+    ],
+    default: "retrocore"
 };
 
 const atRam: MachineChoice = {
@@ -3652,7 +3665,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.

@@ -5,6 +5,7 @@
 using Avalonia;
 using Retrocore.Basic;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices.Documents;
@@ -152,11 +153,13 @@ internal sealed partial class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
+    /// <param name="romPlaces">The places to look for its ROMs in, in order, or null for the SDK alone.</param>
     /// <param name="home">The machine's own folder, for its copies of archives' disks, or null for none.</param>
     /// <param name="openAudio">An optional playback device opener for tests.</param>
+    /// <param name="romSets">The file the person's own ROM sets are in, or null for none.</param>
     internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null,
-        string? machineFile = null, IReadOnlyList<string>? romFolders = null, MachineHome? home = null, Func<int, int, IntPtr>? openAudio = null)
+        string? machineFile = null, IReadOnlyList<RomPlace>? romPlaces = null, MachineHome? home = null,
+        Func<int, int, IntPtr>? openAudio = null, string? romSets = null)
     {
         _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
@@ -169,12 +172,13 @@ internal sealed partial class MachineHost : DisposableBase
         JsonObject launch = LaunchMedia.WithSaved(LaunchMedia.Unpacked(configuration), saved);
 
         // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
-        RomFolders = [.. romFolders ?? []];
-        if (RomFolders.Count != 0)
-        {
-            launch = (JsonObject)launch.DeepClone();
-            LaunchRoms.WithFolders(launch, RomFolders);
-        }
+        RomPlaces = [.. romPlaces ?? RomPlace.Read(list: null)];
+        launch = (JsonObject)launch.DeepClone();
+        LaunchRoms.WithPlaces(launch, RomPlaces);
+        LaunchRoms.WithSets(launch, romSets);
+
+        // One whose ROMs are missing is still shown, off, with what is missing; starting it says so.
+        LaunchRoms.AllowMissing(launch);
 
         if (recoveryId is not null)
         {
@@ -235,9 +239,40 @@ internal sealed partial class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the folders its ROM files were looked for in as it was built.
+    ///  Gets the places its ROMs were looked for in as it was built.
     /// </summary>
-    internal IReadOnlyList<string> RomFolders { get; }
+    internal IReadOnlyList<RomPlace> RomPlaces { get; }
+
+    /// <summary>
+    ///  Gets the folders among <see cref="RomPlaces"/>.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders => LaunchRoms.FoldersOf(RomPlaces);
+
+    /// <summary>
+    ///  Gets the ROMs of the machine's hardware, or none when they don't come from the ROM library.
+    /// </summary>
+    internal IReadOnlyList<RomSelection> Roms
+    {
+        get
+        {
+            using (Gate()) { return (_target as IRomHost)?.RomSelections ?? []; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets what is said of the ROMs it is missing, or null when it has them all.
+    /// </summary>
+    internal string? MissingRoms => Roms.Select(roms => roms.Missing()).FirstOrDefault(missing => missing is not null);
+
+    /// <summary>
+    ///  Gets whether it has a ROM built from an SDK folder's sources as they are, which may have changed since.
+    /// </summary>
+    internal bool HasLiveRoms => Roms.Any(roms => roms.Chips.Any(chip => chip.Live is not null));
+
+    /// <summary>
+    ///  Gets the known ROMs and sets the machine's come from, or null when they don't come from the ROM library.
+    /// </summary>
+    internal RomCatalog? RomCatalog => (_target as IRomHost)?.RomCatalog;
 
     /// <summary>
     ///  Gets the launch configuration the machine was built from.
@@ -572,6 +607,8 @@ internal sealed partial class MachineHost : DisposableBase
     internal void Start()
     {
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
+        if (MissingRoms is { } gone) { throw new MissingRomsException(gone); }
+
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
 
         // The machine was built off, which reads no game controllers. Don't wait for device enumeration on the window.

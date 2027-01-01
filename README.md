@@ -220,7 +220,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 - [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
 - [Retrocore Desktop](docs/Desktop.md) and [machine files](docs/MachineFiles.md)
 - [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)
-- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md), [Ad Lib card](docs/AdLib.md) and [MIDI card](docs/Mpu401.md)
+- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md), [Ad Lib card](docs/AdLib.md), [MIDI card](docs/Mpu401.md), and [MT-32 and LAPC-I](docs/Mt32.md)
 
 **Writing programs**
 
@@ -232,6 +232,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 **How the machines work**
 
+- [The ROM library](docs/Roms.md): where ROMs come from, ROM sets, and building and debugging ROMs of your own
 - [Cycles and bus arbitration](docs/MachineTiming.md) and the [Disk II controller](docs/DiskII.md)
 - Processors: [8080 and 8085](docs/I8080.md), [6809 and 6309](docs/M6809.md)
 - Hardware documents and findings: [Apple IIc](docs/Apple2cHardware.md), [Apple IIgs](docs/AppleIIgsHardware.md),

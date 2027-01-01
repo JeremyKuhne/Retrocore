@@ -16,6 +16,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices.Documents;
@@ -48,6 +49,7 @@ internal sealed partial class MainWindow : Window
     private readonly DockPanel _root = new();
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
+    private RomLibraryWindow? _romLibrary;
     private CompareWindow? _comparison;
     private FrontPanelWindow? _frontPanel;
     private SolKeyboardWindow? _solKeyboard;
@@ -286,6 +288,7 @@ internal sealed partial class MainWindow : Window
             _caller?.Dispose();
             _mediaLibrary?.Close();
             _explorer?.Close();
+            _romLibrary?.Close();
             _comparison?.Close();
             _frontPanel?.Close();
             _solKeyboard?.Close();
@@ -821,6 +824,22 @@ internal sealed partial class MainWindow : Window
         InputBox.Show(_overlay, title, prompt, value, validate);
 
     /// <summary>
+    ///  Asks what to save a machine's ROMs as.
+    /// </summary>
+    /// <param name="name">The name to offer.</param>
+    /// <param name="description">The description to offer, or null.</param>
+    /// <param name="basis">The name of the set it is based on.</param>
+    /// <param name="changes">The sockets it changes, and the ROM in each.</param>
+    /// <param name="sets">The sets there are.</param>
+    /// <returns>Its name and description, or null when it is cancelled.</returns>
+    internal Task<(string Name, string? Description)?> SaveRomSet(
+        string name,
+        string? description,
+        string basis,
+        IReadOnlyList<(string Socket, string Rom)> changes,
+        IReadOnlyList<RomSet> sets) => SaveRomSetForm.Show(_overlay, name, description, basis, changes, sets);
+
+    /// <summary>
     ///  Asks what to save a machine as, and where.
     /// </summary>
     /// <param name="name">The name it has.</param>
@@ -985,6 +1004,32 @@ internal sealed partial class MainWindow : Window
         media.Drives = _machinePane.DrivesToFill;
         media.Show();
         return media;
+    }
+
+    /// <summary>
+    ///  Gets the ROM library's window, for the tour, or null while it is closed.
+    /// </summary>
+    internal RomLibraryWindow? RomLibrary => _romLibrary;
+
+    /// <summary>
+    ///  Shows the ROM library, making its window the first time and after it is closed.
+    /// </summary>
+    /// <returns>The window.</returns>
+    internal RomLibraryWindow ShowRomLibrary()
+    {
+        if (Raise(_romLibrary) is { } open) { return open; }
+        RomLibraryWindow library = _romLibrary = new(_session, _settings);
+        library.Closed += (_, _) => _romLibrary = null;
+        library.ZoomAsked += (_, zoom) => ZoomTo(zoom);
+        library.AddFolder = notify => _machinePane.AddRomFolder(library, notify);
+        library.MachineAsked += (_, file) =>
+        {
+            ComeForward();
+            _ = _machinePane.OpenMachine(file, start: false);
+        };
+
+        library.Show();
+        return library;
     }
 
     /// <summary>
@@ -1251,6 +1296,7 @@ internal sealed partial class MainWindow : Window
         ApplyZoom();
         _mediaLibrary?.ApplyZoom();
         _explorer?.ApplyZoom();
+        _romLibrary?.ApplyZoom();
         _comparison?.ApplyZoom();
         _paper?.ApplyZoom();
         _basic?.ApplyZoom();
@@ -1579,7 +1625,7 @@ internal sealed partial class MainWindow : Window
                     new ViewSection("Speed", _controls.SpeedSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
-                    new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("ROMs", RomSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Launchers", new LauncherSettings(this, _session))
                     {
                         IsVisible = _session.KeepsMachines
@@ -1813,49 +1859,14 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    // The folders of ROM files to use in place of the SDK's.
+    // The way to the ROM library, whose window has the places ROMs come from.
     private StackPanel RomSettings()
     {
-        TextBlock note = Options.Note("");
-        FolderList list = new("Folders of ROM files", "Add a folder of ROM files. Nothing is copied from it.");
-
-        list.Add = () => _ = AddFolder();
-        list.Open = folder => _ = OpenFolder(folder.Path);
-        list.Remove = folder => Change(() => _session.RemoveRomFolder(folder.Path));
-        list.Move = (folder, by) => Change(() => _session.MoveRomFolder(folder.Path, by));
-
-        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
-        Show();
-
-        // Again each time the settings are shown, as a folder can have gone since.
-        roms.AttachedToVisualTree += (_, _) => Show();
-        return roms;
-
-        void Show()
-        {
-            IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with the ROMs of every machine. " + folders.Count switch
-            {
-                0 => "To use original ROM files instead, add a folder that has them.",
-                1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",
-                _ => "A machine uses original ROM files instead, from the first of these folders that has its own, from its next start.",
-            };
-
-            list.Show([.. folders.Select(folder => Directory.Exists(folder)
-                ? new FolderItem(folder)
-                : new FolderItem(folder, Missing: true, Note: "unavailable"))]);
-        }
-
-        async Task AddFolder()
-        {
-            if (await _machinePane.AddRomFolder()) { Show(); }
-        }
-
-        void Change(Action change)
-        {
-            change();
-            Show();
-        }
+        FlatButton open = FlatButton.Text("Open ROM Library...", primary: false, "Show ROM sets, the ROMs in them, and where ROMs come from");
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        open.Margin = new Thickness(20, 4, 12, 4);
+        open.Click += (_, _) => ShowRomLibrary();
+        return new() { Margin = new Thickness(0, 2, 0, 8), Children = { open } };
     }
 
     /// <summary>
@@ -1978,7 +1989,7 @@ internal sealed partial class MainWindow : Window
                 _session.Start();
                 _screen.Focus();
             }
-            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (MachineSession.IsRefusal(exception))
             {
                 Notify(exception.Message);
             }

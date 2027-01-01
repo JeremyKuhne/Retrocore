@@ -138,8 +138,10 @@ internal static class ProjectSources
     internal static string? RootOf(string path)
     {
         if (path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) { return path; }
-        if (ProjectFileOf(path) is not { } file || Projects(file) is not { } projects) { return null; }
+        if (ProjectFileOf(path) is not { } file) { return null; }
         string full = Path.GetFullPath(path);
+        if (RomSources.RootOf(file, full) is { } rom) { return rom; }
+        if (Projects(file) is not { } projects) { return null; }
         (string File, string Target)? active = Active;
         ProjectTarget? first = null;
         foreach (RetrocoreProject project in projects)

@@ -4,16 +4,18 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Retrocore.Hosting.Roms;
 
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  <c>locations.json</c>, in local data: this PC's data folders and the libraries outside them.
+///  <c>locations.json</c>, in local data: this PC's data folders, the libraries outside them, and the places ROMs come from.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   Paths are one PC's, so they are kept here rather than in the roaming settings. What a later version writes and
-///   this one does not know, at the top or in an entry, is kept as it was when the file is written again.
+///   this one does not know, at the top or in an entry, is kept as it was when the file is written again; in
+///   <c>romPlaces</c>, until that list is changed.
 ///  </para>
 ///  <code>
 ///   {
@@ -21,7 +23,8 @@ namespace Retrocore.Hosting;
 ///       { "path": "C:\\Users\\pat\\Documents\\Retrocore", "default": true },
 ///       { "path": "\\\\nas\\retro" }
 ///     ],
-///     "libraries": [ { "path": "D:\\Mirrors\\asimov", "readOnly": true } ]
+///     "libraries": [ { "path": "D:\\Mirrors\\asimov", "readOnly": true } ],
+///     "romPlaces": [ { "path": "D:\\MAME\\roms" }, { "sdk": true } ]
 ///   }
 ///  </code>
 /// </remarks>
@@ -34,17 +37,24 @@ internal sealed class Locations
 
     // The file as it was read, for the keys this version does not know.
     private readonly JsonObject _read;
+    private readonly List<RomPlace> _readRomPlaces;
 
     /// <summary>
     ///  Initializes empty locations, as for a PC with no <c>locations.json</c>.
     /// </summary>
-    internal Locations() : this([], [], []) { }
+    internal Locations() : this([], [], [], RomPlace.Read(list: null)) { }
 
-    private Locations(JsonObject read, List<DataFolderLocation> dataFolders, List<LibraryLocation> libraries)
+    private Locations(
+        JsonObject read,
+        List<DataFolderLocation> dataFolders,
+        List<LibraryLocation> libraries,
+        List<RomPlace> romPlaces)
     {
         _read = read;
         DataFolders = dataFolders;
         Libraries = libraries;
+        RomPlaces = romPlaces;
+        _readRomPlaces = [.. romPlaces];
     }
 
     /// <summary>
@@ -56,6 +66,11 @@ internal sealed class Locations
     ///  Gets the libraries outside the data folders, in the order they are listed.
     /// </summary>
     internal List<LibraryLocation> Libraries { get; }
+
+    /// <summary>
+    ///  Gets the places ROMs are looked for in, in order: the folders the person chose, and the SDK.
+    /// </summary>
+    internal List<RomPlace> RomPlaces { get; }
 
     /// <summary>
     ///  Reads the locations, or none when there is no file.
@@ -84,7 +99,8 @@ internal sealed class Locations
                 [.. Entries(read, "libraries", path).Select(entry => new LibraryLocation(
                     Text(entry, "path", path),
                     Flag(entry, "readOnly", path),
-                    entry))]);
+                    entry))],
+                RomPlace.Read(read["romPlaces"] as JsonArray));
         }
         catch (JsonException exception)
         {
@@ -104,6 +120,11 @@ internal sealed class Locations
         JsonObject root = (JsonObject)_read.DeepClone();
         root["dataFolders"] = new JsonArray([.. DataFolders.Select(folder => (JsonNode)folder.ToJson())]);
         root["libraries"] = new JsonArray([.. Libraries.Select(library => (JsonNode)library.ToJson())]);
+        if (!RomPlaces.SequenceEqual(_readRomPlaces))
+        {
+            root["romPlaces"] = new JsonArray([.. RomPlaces.Select(place => (JsonNode)place.ToJson())]);
+        }
+
         AtomicFile.WriteAllText(path, root.ToJsonString(s_indented));
     }
 

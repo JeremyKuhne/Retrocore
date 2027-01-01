@@ -60,13 +60,13 @@ public sealed class Apple2SymbolFileTests
         string folder = Directory.CreateTempSubdirectory("retrocore-symbols-").FullName;
         try
         {
-            SymbolsCommand.Run([folder]).Should().Be(0);
+            SymbolsCommand.Run(["apple2", folder]).Should().Be(0);
             string[] made = [.. Directory.EnumerateFiles(folder).Select(file => Path.GetFileName(file)).Order()];
             made.Should().Equal(Directory.EnumerateFiles(s_symbols).Select(file => Path.GetFileName(file)).Order());
             foreach (string file in made)
             {
                 Lines(Path.Join(s_symbols, file)).SequenceEqual(Lines(Path.Join(folder, file))).Should().BeTrue(
-                    $"{file} must be made again: Retrocore.Debug --symbols src/Retrocore.Machines.Apple2/Roms/System/Symbols");
+                    $"{file} must be made again: Retrocore.Debug --symbols apple2 src/Retrocore.Machines.Apple2/Roms/System/Symbols");
             }
         }
         finally
@@ -407,7 +407,7 @@ public sealed class Apple2SymbolFileTests
 
         // Version 3 of the IIc's ROM has version 4's Monitor.
         string[] models = ["Enhanced", "IIc0", "IIc4", "IIc3"];
-        models.OrderBy(other => LanguageWorkspace.ModelOrder(other, "IIc3")).Should().Equal("IIc3", "IIc4", "IIc0", "Enhanced");
+        models.OrderBy(other => RomSymbolSet.Order(other, "IIc3")).Should().Equal("IIc3", "IIc4", "IIc0", "Enhanced");
     }
 
     /// <summary>

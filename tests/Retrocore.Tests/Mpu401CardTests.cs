@@ -13,16 +13,18 @@ using Retrocore.Media.Floppy;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The MPU-401 card by itself and in the IBM PC, the PC AT and both Tandy 1000s, with BASICA when there are disks.
+///  The MPU-401 card by itself and in the IBM PC, the PC AT, the 286 clone and both Tandy 1000s, with BASICA when
+///  there are disks, and the sound modules that it plays on when there are ROMs.
 /// </summary>
 /// <remarks>
 ///  <para>
 ///   <c>RETROCORE_IBMPC_MEDIA</c> names a folder with PC DOS 3.30 (the plans repository's
-///   <c>RetroCore/assets/ibmpc-media</c>).
+///   <c>RetroCore/assets/ibmpc-media</c>), and <c>RETROCORE_ROLAND_ROMS</c> one with Roland's ROMs (its
+///   <c>RetroCore/assets/roland-roms/mame-versioned</c>).
 ///  </para>
 /// </remarks>
 [TestClass]
-public class Mpu401CardTests
+public partial class Mpu401CardTests
 {
     private const string Pc = "pc";
     private const string At = "at";

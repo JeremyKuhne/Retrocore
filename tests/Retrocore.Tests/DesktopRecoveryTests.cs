@@ -583,7 +583,7 @@ public sealed class DesktopRecoveryTests
 
     /// <summary>
     ///  A second window takes a machine of its own while the first has the last one, and neither's save loses the
-    ///  images, drives and ROM folders that the other kept.
+    ///  images, drives and folder of ES-DE that the other kept.
     /// </summary>
     [TestMethod]
     public void SecondWindowHasItsOwnMachineAndKeepsTheFirstsLists()
@@ -609,21 +609,17 @@ public sealed class DesktopRecoveryTests
 
         DesktopMachines one = user.Machines;
         DesktopMachines other = user.Machines;
-        other.RomFolders.Add(Image("more"));
-        one.RomFolders.Add(Image("roms"));
         one.LastMedia.Remember("a", "s6d1", Image("one.dsk"));
         one.Save(user.Machines).Should().BeTrue();
         other.LastMedia.Remember("b", "s6d1", Image("two.dsk"));
         other.Save(user.Machines).Should().BeTrue();
-        user.Machines.RomFolders.Should().Equal(Image("roms"), Image("more"));
         user.Machines.LastMedia.Paths().Should().Equal(Image("two.dsk"), Image("one.dsk"));
 
         DesktopMachines launcher = DesktopMachines.ForLauncher(user.Places);
-        other.RomFolders.Remove(Image("roms"));
+        other.EsDeFolder = Image("es-de");
         other.Save(user.Machines).Should().BeTrue();
-        launcher.RomFolders.Add(Image("games"));
         launcher.Save(user.Machines).Should().BeTrue();
-        user.Machines.RomFolders.Should().Equal(Image("more"), Image("games"));
+        user.Machines.EsDeFolder.Should().Be(Image("es-de"));
     }
 
     /// <summary>

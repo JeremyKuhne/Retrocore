@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -30,8 +31,10 @@ internal sealed class DesktopMachines
     private string? _readText;
     private bool _isRead;
 
-    // The ROM folders and ES-DE's as they were last read or written, which tells what was changed here since.
-    private List<string> _romFoldersBefore = [];
+    // The places as they were last read or written.
+    private List<RomPlace> _romPlacesBefore = RomPlace.Read(list: null);
+
+    // ES-DE's folder as it was last read or written, which tells whether it was changed here since.
     private string? _esDeFolderBefore;
 
     // The images opened here since the last save, the latest first, and the folders that moved, to put in a file that
@@ -75,10 +78,14 @@ internal sealed class DesktopMachines
     internal List<string> RecentImages { get; } = [];
 
     /// <summary>
-    ///  Gets the folders the person chose for ROM files to use in place of the SDK's, in the order they are looked in, by
-    ///  full path.
+    ///  Gets the places ROMs are looked for in, in order: the folders the person chose, and the SDK.
     /// </summary>
-    internal List<string> RomFolders { get; } = [];
+    internal List<RomPlace> RomPlaces { get; } = RomPlace.Read(list: null);
+
+    /// <summary>
+    ///  Gets the folders among <see cref="RomPlaces"/> that are looked in, by full path.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders => LaunchRoms.FoldersOf(RomPlaces);
 
     /// <summary>
     ///  Gets or sets the folder the person chose for ES-DE, or null to look where its installer puts it.
@@ -139,13 +146,20 @@ internal sealed class DesktopMachines
         }
 
         machines.RecentImages.AddRange(Paths("recentImages").Take(MaximumRecentImages));
-        machines.RomFolders.AddRange(Paths("romFolders"));
+        try
+        {
+            machines.TakeRomPlaces(Locations.Load(places.LocationsFile).RomPlaces);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // The media libraries say what is wrong with it. The usual places are used, and nothing is written over it.
+        }
+
         if (root?["esDeFolder"] is JsonValue folder && folder.TryGetValue(out string? chosen) && Path.IsPathFullyQualified(chosen))
         {
             machines.EsDeFolder = chosen;
         }
 
-        machines._romFoldersBefore = [.. machines.RomFolders];
         machines._esDeFolderBefore = machines.EsDeFolder;
         machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
@@ -174,8 +188,7 @@ internal sealed class DesktopMachines
         DesktopMachines kept = Load(places);
         DesktopMachines machines = new(kept._path, places) { IsForLauncher = true };
         machines.RecentImages.AddRange(kept.RecentImages);
-        machines.RomFolders.AddRange(kept.RomFolders);
-        machines._romFoldersBefore = [.. kept.RomFolders];
+        machines.TakeRomPlaces(kept.RomPlaces);
         machines.EsDeFolder = machines._esDeFolderBefore = kept.EsDeFolder;
         machines.LastMedia.Read(kept.LastMedia.ToJson());
         return machines;
@@ -241,7 +254,8 @@ internal sealed class DesktopMachines
     /// </summary>
     /// <param name="current">The most recent read, also used to pick up machines set aside by another instance.</param>
     /// <returns>
-    ///  Whether the state is on disk: false when local data cannot be written and they are kept in memory.
+    ///  Whether the state is on disk: false when it, or a change to where ROMs come from, cannot be written and is kept in
+    ///  memory.
     /// </returns>
     internal bool Save(DesktopMachines current)
     {
@@ -250,7 +264,9 @@ internal sealed class DesktopMachines
         if (current._isRead)
         {
             if (!IsForLauncher) { Merge(current); }
-            MergeFolders(current);
+
+            // A launcher's window can choose ES-DE's folder too.
+            if (PathComparer.Equals(EsDeFolder, _esDeFolderBefore)) { EsDeFolder = current.EsDeFolder; }
         }
 
         foreach ((string from, string to) in _moved)
@@ -264,7 +280,6 @@ internal sealed class DesktopMachines
             ["machineFile"] = shown.MachineFile,
             ["setAside"] = new JsonArray([.. SetAside.Select(path => (JsonNode)path)]),
             ["recentImages"] = new JsonArray([.. shown.RecentImages.Select(path => (JsonNode)path)]),
-            ["romFolders"] = new JsonArray([.. RomFolders.Select(path => (JsonNode)path)]),
             ["lastMedia"] = shown.LastMedia.ToJson(),
         };
 
@@ -272,19 +287,20 @@ internal sealed class DesktopMachines
 
         try
         {
+            // The places go last, as what is wrong with their file is no reason to lose the rest.
             string text = root.ToJsonString(s_indented);
             if (text != current._readText) { AtomicFile.WriteAllText(_path, text); }
             _moved.Clear();
             _movedFolders.Clear();
             _newImages.Clear();
             LastMedia.Saved();
-            _romFoldersBefore = [.. RomFolders];
             _esDeFolderBefore = EsDeFolder;
+            SaveRomPlaces();
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            // Kept in memory: the next change tries again.
+            // What isn't written is kept in memory: the next change tries again.
             return false;
         }
     }
@@ -298,20 +314,39 @@ internal sealed class DesktopMachines
         LastMedia.Merge(current.LastMedia);
     }
 
-    // The same for the ROM folders and ES-DE's, which a launcher's window can change too.
-    private void MergeFolders(DesktopMachines current)
+    /// <summary>
+    ///  Reads the places ROMs are looked for in again, as they can be changed by hand or in another window. Those changed
+    ///  here and not written yet stay.
+    /// </summary>
+    internal void ReadRomPlaces()
     {
-        // When both changed the ROM folders, the other's list has this one's added and taken out.
-        if (!current.RomFolders.SequenceEqual(_romFoldersBefore))
+        if (_path is null || !RomPlaces.SequenceEqual(_romPlacesBefore)) { return; }
+        try
         {
-            List<string> added = [.. RomFolders.Except(_romFoldersBefore, PathComparer)];
-            List<string> removed = [.. _romFoldersBefore.Except(RomFolders, PathComparer)];
-            List<string> merged = [.. current.RomFolders.Except(removed, PathComparer).Union(added, PathComparer)];
-            RomFolders.Clear();
-            RomFolders.AddRange(merged);
+            TakeRomPlaces(Locations.Load(Places.LocationsFile).RomPlaces);
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // Those read last are still used.
+        }
+    }
 
-        if (PathComparer.Equals(EsDeFolder, _esDeFolderBefore)) { EsDeFolder = current.EsDeFolder; }
+    private void TakeRomPlaces(IReadOnlyList<RomPlace> places)
+    {
+        RomPlaces.Clear();
+        RomPlaces.AddRange(places);
+        _romPlacesBefore = [.. places];
+    }
+
+    // The places are in the file that VS Code and the command line read too, so they are written only when changed here.
+    private void SaveRomPlaces()
+    {
+        if (RomPlaces.SequenceEqual(_romPlacesBefore)) { return; }
+        Locations locations = Locations.Load(Places.LocationsFile);
+        locations.RomPlaces.Clear();
+        locations.RomPlaces.AddRange(RomPlaces);
+        locations.Save(Places.LocationsFile);
+        _romPlacesBefore = [.. RomPlaces];
     }
 
     /// <summary>

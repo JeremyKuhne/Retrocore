@@ -2031,10 +2031,10 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  The services of the PC AT's BIOS keep the registers that the SDK's source says they do, with its settings, its
-    ///  diskettes and a fixed disk, in both of the versions that a launch without dumps runs.
+    ///  The services of the PC AT's BIOS, and of Retrocore's own, keep the registers that the SDK's source says they do,
+    ///  with its settings, its diskettes and a fixed disk, in both of the versions that an AT without dumps runs.
     /// </summary>
-    /// <param name="megahertz">The machine's speed, which chooses the BIOS.</param>
+    /// <param name="megahertz">The machine's speed, which chooses the BIOS: Retrocore's from 12 MHz.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="modes">The video modes to call the display's services in.</param>
     [TestMethod]
@@ -2043,6 +2043,9 @@ public sealed class ProjectLaunchTests
     [DataRow(8, "cga", new[] { 4, 6, 3 })]
     [DataRow(8, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
     [DataRow(8, "vga", new[] { 4, 7, 14, 18, 19, 3 })]
+    [DataRow(16, "cga", new[] { 0, 4, 6, 3 })]
+    [DataRow(16, "mda", new[] { 7 })]
+    [DataRow(16, "vga", new[] { 4, 3 })]
     public void TheAtsServicesKeepWhatTheySay(int megahertz, string adapter, int[] modes)
     {
         string diskette = Path.Join(_folder, "blank.img");
@@ -2078,7 +2081,7 @@ public sealed class ProjectLaunchTests
             new()
             {
                 ["machine"] = "ibmpc",
-                ["model"] = "5170",
+                ["model"] = megahertz < 12 ? "5170" : "clone286",
                 ["source"] = Path.Join(_folder, "main.s"),
                 ["processorMegahertz"] = megahertz,
                 ["displayAdapter"] = adapter,

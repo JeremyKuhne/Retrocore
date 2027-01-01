@@ -121,11 +121,12 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
-  speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
+  speeds, whether to keep a history and its size, the libraries, and the ROM library. They are kept in
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
-  data's: the libraries in `locations.json`, and the ROM files and ES-DE's folder in `desktop.json`. **Launchers** adds
-  Retrocore to ES-DE ([below](#es-de)). **About Retrocore** has the app's version, and [newer ones](#updates).
+  data's: the libraries and the places ROMs come from in `locations.json`, and ES-DE's folder in `desktop.json`.
+  **Launchers** adds Retrocore to ES-DE ([below](#es-de)). **About Retrocore** has the app's version, and
+  [newer ones](#updates).
 
 ## The picture
 
@@ -262,7 +263,8 @@ folder moves only while it is off. An image that is not where the file says is n
 **Disks open in the image explorer.** Putting an image with unsaved changes there into a machine asks to save it first.
 Saving one there that a drive holds says that the drive still has it as it was, with **Read It Again**.
 
-**ROM files.** **Settings** lists folders of original ROM files, in the order they are looked in. A machine uses the
+**ROM files.** The **ROM Library** window, which **Settings → ROMs** opens, lists the places ROMs come from, in the order
+they are looked in. An Apple IIe and its Disk II cards get each ROM from [the library](Roms.md). Another machine uses the
 first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
 sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folder it uses, then in the others in order,
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the

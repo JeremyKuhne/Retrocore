@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Hosting.Roms;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -491,30 +492,59 @@ internal sealed partial class MachinePane
     /// <summary>
     ///  Asks for a folder of ROM files, and keeps it when it has those of a machine.
     /// </summary>
+    /// <param name="owner">The window that asks.</param>
+    /// <param name="notify">Says what came of it, with the kind of note.</param>
     /// <returns>Whether it was kept.</returns>
-    internal async Task<bool> AddRomFolder()
+    internal async Task<bool> AddRomFolder(TopLevel owner, Action<string, string> notify)
     {
-        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        IReadOnlyList<IStorageFolder> folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose a Folder with ROM Files",
+            Title = "Choose a Folder of ROM Files or an SDK Folder",
             AllowMultiple = false,
         });
 
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
-        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
+        if (_session.RomPlaces.Any(place => DesktopMachines.PathComparer.Equals(place.Key, folder)))
         {
-            _window.Notify($"{folder} is already one of the ROM folders.", "info");
+            notify($"{folder} is already one of the ROM folders.", "info");
             return false;
         }
 
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
-        if (found.Count == 0)
+        int known = MachineSession.KnownRoms(folder);
+        RomProject? sdk = RomProject.In(folder);
+        if (found.Count == 0 && known == 0 && sdk?.Problem is { } problem)
         {
-            _window.Notify($"{folder} doesn't have all the ROM files of any machine.", "warning");
+            notify($"{folder} can't be used as an SDK folder. {problem}", "warning");
             return false;
         }
 
-        _window.Notify($"Added {folder}. It has the ROM files of {Named(found)}.", "info");
+        if (found.Count == 0 && known == 0 && sdk is null)
+        {
+            notify($"{folder} doesn't have any known ROMs, or a retrocore.json that builds one.", "warning");
+            return false;
+        }
+
+        string has = found.Count != 0 ? $"the ROM files of {Named(found)}" : $"{known} known {(known == 1 ? "ROM" : "ROMs")}";
+        if (sdk is { Targets.Count: > 0 and int builds })
+        {
+            string built = $"{sdk.Name} builds {builds} {(builds == 1 ? "ROM" : "ROMs")}";
+            notify($"Added {folder}. {built}: choose one from a chip's menu in a machine's ROMs section.", "info");
+        }
+        else
+        {
+            notify($"Added {folder}. It has {has}.", "info");
+        }
+
+        try
+        {
+            _session.LookForRoms();
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            notify(exception.Message, "error");
+        }
+
         return true;
 
         // All by name up to four, else three, as a folder of every machine's would fill the window.

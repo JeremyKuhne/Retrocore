@@ -101,6 +101,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 new PaneFit(this, _problems, widens: false),
                 _mediaSection,
                 _expansions,
+                RomSection,
                 _builtIn,
             }
         };
@@ -231,6 +232,7 @@ internal sealed partial class MachinePane : ScrollViewer
         _expansions.SetMessage(_expansionBox.IsVisible ? null : "Nothing added.");
         int added = _expansionTree.Shown.Count(row => row.Depth == 0);
         _expansions.SetHint(added == 0 ? "none" : $"{added} added");
+        ShowRoms(host);
         List<TreeNode> own = BuiltInRows(hardware, devices, snapshot.Basic);
         _builtInTree.Show(own);
         _builtIn.SetHint(string.Join(", ", own.Take(3).Select(row => row.Label.ToLowerInvariant())));
@@ -717,12 +719,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             action();
         }
-        catch (Exception exception) when (exception is ArgumentException
-            or InvalidOperationException
-            or IOException
-            or UnauthorizedAccessException
-            or NotSupportedException
-            or InvalidDataException)
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
         {
             _window.Notify(exception.Message);
         }

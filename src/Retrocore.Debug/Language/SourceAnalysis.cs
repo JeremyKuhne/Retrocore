@@ -6,6 +6,7 @@ using Retrocore.Assembler;
 using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Project;
 using Retrocore.Isa;
 using System.Collections.Concurrent;
@@ -76,7 +77,7 @@ internal sealed partial class SourceAnalysis
     {
         Root = root;
         _module = ModuleOf(root);
-        _model = ModelOf(root);
+        _model = RomSymbolSet.VariantOf(root);
         Result = result;
         InstructionSet? current = null;
         foreach (AssemblyStatement statement in project.Statements)
@@ -513,7 +514,9 @@ internal sealed partial class SourceAnalysis
         files ??= new();
         if (root.EndsWith(ProjectSources.Extension, StringComparison.OrdinalIgnoreCase))
         {
-            return AssembleTarget(root, openText, files);
+            return RomSources.Of(root) is { } built
+                ? AssembleRom(root, built.Target, built.Source, openText, files)
+                : AssembleTarget(root, openText, files);
         }
 
         string text = openText(root) ?? files.Read(root);
@@ -605,6 +608,33 @@ internal sealed partial class SourceAnalysis
         static bool Hex(ReadOnlySpan<char> value, out int number) =>
             int.TryParse(value.StartsWith('$') ? value[1..] : default, NumberStyles.AllowHexSpecifier,
                 CultureInfo.InvariantCulture, out number);
+    }
+
+    // One source of a ROM that an SDK folder builds, assembled as the ROM library does.
+    private static SourceAnalysis AssembleRom(
+        string root,
+        RomTarget target,
+        RomSource source,
+        Func<string, string?> openText,
+        SourceFileCache files)
+    {
+        WorkspaceSourceResolver resolver = new(openText, files, target.Folder);
+        AssemblyOptions options = target.Options(source, resolver);
+        string path = RomSourceResolver.PathOf(target.Folder, source.Path);
+        AssemblySource input = new(openText(path) ?? files.Read(path), path);
+        AssemblyParseResult parsed = Assembler.Assembler.Parse(input, options);
+        AssemblyResult result = parsed.Success
+            ? new Assembler.Assembler().Assemble(parsed.Project, options)
+            : Assembler.Assembler.Failed(parsed);
+
+        return new(
+            root,
+            result,
+            parsed.Project,
+            options.Cpu,
+            [path, .. resolver.Resolved],
+            TextOf(openText),
+            file => openText(file) is { } open ? SourceText.Lines(open) : files.ReadLinesIfExists(file));
     }
 
     // A project's target, assembled as retrocore build assembles it: its platform folders' and sources' files as one
@@ -1342,21 +1372,6 @@ internal sealed partial class SourceAnalysis
         int dot = name.IndexOf('.');
         string module = dot < 0 ? name : name[..dot];
         return module.Equals("applesoft", StringComparison.OrdinalIgnoreCase) ? "AppleSoft" : module;
-    }
-
-    /// <summary>
-    ///  Gets the Apple II model a root file is written for, from a name such as <c>Firmware.Enhanced.asm</c>.
-    /// </summary>
-    /// <param name="path">The root's path.</param>
-    /// <returns>
-    ///  <c>Enhanced</c> or <c>Original</c> for the IIe's, <c>II</c>, <c>IIPlus</c>, <c>IIcPlus</c>, <c>IIc4</c> and such for a IIc's ROM
-    ///  version, or null.
-    /// </returns>
-    internal static string? ModelOf(string path)
-    {
-        string[] parts = Path.GetFileName(path).Split('.');
-        return ((string[])["Enhanced", "Original", "II", "IIPlus", "IIc255", "IIc0", "IIc3", "IIc4", "IIcPlus"])
-            .FirstOrDefault(model => parts.Skip(1).Any(part => part.Equals(model, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void Add(SymbolSite site)

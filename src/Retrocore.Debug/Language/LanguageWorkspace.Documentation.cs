@@ -144,7 +144,7 @@ internal sealed partial class LanguageWorkspace
         string model = ModelFor(analysis);
         return new(
             analysis.Documentation,
-            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).OrderBy(set => ModelOrder(set.Model, model)),
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).OrderBy(set => RomSymbolSet.Order(set.Model, model)),
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic,
             readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
@@ -161,43 +161,19 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
-    ///  Gets the Apple II model whose symbol files a source's names are looked up in first, where several models' have them: its
+    ///  Gets the model, or version of its ROM, whose symbol files a source's names are looked up in first, where several models' have them: its
     ///  own, or its target's machine's, or the active target's.
     /// </summary>
     /// <param name="analysis">The source's analysis, or null for one not analyzed yet.</param>
-    /// <returns>The name the model's symbol files have; <c>Enhanced</c> for any other machine.</returns>
+    /// <returns>
+    ///  The name the model's symbol files have; <c>Enhanced</c>, an Enhanced IIe's, for any other machine.
+    /// </returns>
     internal static string ModelFor(SourceAnalysis? analysis)
     {
-        if (analysis is not null && SourceAnalysis.ModelOf(analysis.Root) is { } own) { return own; }
+        if (analysis is not null && RomSymbolSet.VariantOf(analysis.Root) is { } own) { return own; }
         ProjectTarget? target = (analysis is null ? null : ProjectSources.Target(analysis.Root)) ?? ProjectSources.ActiveTarget;
-        return target?.Machine.Id switch
-        {
-            "apple2-ii" => "II",
-            "apple2-iiplus" => "IIPlus",
-            "apple2-iie" => "Original",
-            "apple2-iic" => "IIc4",
-            "apple2-iic-plus" => "IIcPlus",
-            _ => "Enhanced"
-        };
+        return RomSymbolSet.VariantFor(target?.Machine.Id) ?? "Enhanced";
     }
-
-    /// <summary>
-    ///  Gets the place of a model's symbol files among those a name is looked up in: the source's own model's first, and
-    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too, and for a IIc its other ROMs',
-    ///  version 4's first, whose Monitor is version 3's too.
-    /// </summary>
-    /// <param name="other">The model of a source, or null for a source for every model.</param>
-    /// <param name="model">The model the name is looked up for, as <see cref="ModelFor"/> gives it.</param>
-    /// <returns>The place, from 0.</returns>
-    internal static int ModelOrder(string? other, string model) => other switch
-    {
-        null => 0,
-        _ when other == model => 0,
-        "Original" when model is "II" or "IIPlus" => 1,
-        "IIc4" when model.StartsWith("IIc", StringComparison.Ordinal) => 1,
-        _ when other.StartsWith("IIc", StringComparison.Ordinal) && model.StartsWith("IIc", StringComparison.Ordinal) => 2,
-        _ => 3
-    };
 
     /// <summary>
     ///  Finds the documentation of a definition.

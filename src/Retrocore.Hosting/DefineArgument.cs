@@ -4,7 +4,7 @@
 
 using System.Globalization;
 
-namespace Retrocore.Debug;
+namespace Retrocore.Hosting;
 
 /// <summary>
 ///  A command line's symbol definition, as <c>--define</c> takes it: <c>NAME</c>, which is 1, or <c>NAME=value</c>.

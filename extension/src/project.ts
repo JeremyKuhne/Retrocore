@@ -106,6 +106,8 @@ function targetsOf(file: string, root: Record<string, unknown>): ProjectTarget[]
     return Object.entries(targets as Record<string, unknown>).flatMap(([name, value]) => {
         if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
         const definition = value as Record<string, unknown>;
+        // The ROM library builds these, and no machine starts them.
+        if (definition.kind === "rom") return [];
         const cpu = definition.cpu ?? root.cpu;
         return [{
             file, project, name, machine: typeof definition.machine === "string" ? definition.machine : "",

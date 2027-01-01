@@ -397,9 +397,16 @@ internal sealed partial class SourceMapModule : IDebugModule
     /// </summary>
     /// <param name="result">The assembly, for a CPU with a flat address space.</param>
     /// <returns>The addresses.</returns>
-    internal static HashSet<uint> AddressedBy(AssemblyResult result)
+    internal static HashSet<uint> AddressedBy(AssemblyResult result) =>
+        [.. AddressedOperands(result).Select(operand => operand.Address)];
+
+    /// <summary>
+    ///  Gets the addresses that an assembly's instructions access, each with the operand as the source has it.
+    /// </summary>
+    /// <param name="result">The assembly.</param>
+    /// <returns>The addresses and operands.</returns>
+    internal static IEnumerable<(uint Address, string Operand)> AddressedOperands(AssemblyResult result)
     {
-        HashSet<uint> addresses = [];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.Size == 0 || entry.InstructionSet is not { } isa || string.IsNullOrEmpty(entry.AddressMode))
@@ -408,10 +415,9 @@ internal sealed partial class SourceMapModule : IDebugModule
             }
 
             ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
-            if (EncodedAddress(bytes, (uint)entry.Address, isa) is { } encoded) { addresses.Add(encoded.Address); }
+            if (EncodedAddress(bytes, (uint)entry.Address, isa) is not { } encoded) { continue; }
+            yield return (encoded.Address, entry.Operand);
         }
-
-        return addresses;
     }
 
     // The address an instruction's bytes give it to access: a memory or pointer operand, or a postbyte's pointer or

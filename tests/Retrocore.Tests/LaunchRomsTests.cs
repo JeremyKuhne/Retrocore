@@ -469,7 +469,7 @@ public sealed class LaunchRomsTests
 
             Dumps(Launch("iiplus")).Should().Be(Path.GetFullPath(plus));
             Dumps(Launch("ii")).Should().BeNull("the II's Monitor is missing");
-            Dumps(Launch("iie-enhanced")).Should().BeNull("there is no APPLE IIe folder");
+            Dumps(Launch("iie-enhanced", "auto")).Should().BeNull("there is no APPLE IIe folder");
 
             // The enhanced IIe's set: whole, it runs; without its video ROM or with a CD ROM of the wrong size, the
             // SDK's build runs, and dumps refuses.
@@ -480,15 +480,15 @@ public sealed class LaunchRomsTests
             File.WriteAllBytes(cd, new byte[8192]);
             File.WriteAllBytes(Path.Join(iie, "APPLE IIe - EF ENHANCED - 342-0303 - A - 2764.bin"), new byte[8192]);
             File.WriteAllBytes(video, new byte[4096]);
-            Dumps(Launch("iie-enhanced")).Should().Be(Path.GetFullPath(iie));
-            Dumps(Launch("iie")).Should().BeNull("the folder holds the enhanced IIe's chips, not the original's");
+            Dumps(Launch("iie-enhanced", "auto")).Should().Be(Path.GetFullPath(iie));
+            Dumps(Launch("iie", "auto")).Should().BeNull("the folder holds the enhanced IIe's chips, not the original's");
             File.Delete(video);
-            Dumps(Launch("iie-enhanced")).Should().BeNull("the video ROM is missing");
+            Dumps(Launch("iie-enhanced", "auto")).Should().BeNull("the video ROM is missing");
             Action iieDumps = () => Launch("iie-enhanced", "dumps");
             iieDumps.Should().Throw<ArgumentException>().WithMessage("APPLE IIe - VIDEO ENHANCED*is missing; *");
             File.WriteAllBytes(video, new byte[4096]);
             File.WriteAllBytes(cd, new byte[100]);
-            Dumps(Launch("iie-enhanced")).Should().BeNull("the CD ROM is the wrong size");
+            Dumps(Launch("iie-enhanced", "auto")).Should().BeNull("the CD ROM is the wrong size");
 
             Action refused = () => Launch("ii", "dumps");
             refused.Should().Throw<ArgumentException>()

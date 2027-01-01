@@ -383,13 +383,19 @@ internal sealed partial class MainWindow : Window
             _screen.ForgetPicture();
         };
 
-        _caller = new(ComeForward);
+        // Called by another window, this one may be the active one already, and so is not activated.
+        _caller = new(() =>
+        {
+            ComeForward();
+            RefreshLibrary();
+        });
 
         // Another window may have opened or closed a machine meanwhile.
-        Activated += (_, _) =>
+        Activated += (_, _) => RefreshLibrary();
+        void RefreshLibrary()
         {
             if (_pane.IsVisible && _view == PaneView.Library) { _machinePane.RefreshMachines(); }
-        };
+        }
 
         _caller.Listen(session.ListensAs);
         session.Changed += (_, _) =>

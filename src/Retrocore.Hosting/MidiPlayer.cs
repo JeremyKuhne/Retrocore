@@ -23,10 +23,10 @@ namespace Retrocore.Hosting;
 ///   stands still, as one that is stopped in the debugger.
 ///  </para>
 ///  <para>
-///   The thread and the device are left until <see cref="Prepare"/> or the first message, as many a device serves one
-///   program at a time: a machine that is off, or that is only looked at, doesn't hold it, nor does the next machine
-///   miss it while the last one still has it. A device that can't be opened is tried again now and then, and what it
-///   would have played is lost.
+///   The thread and the device are left until <see cref="Prepare"/> or the first message that isn't a clock, as many a
+///   device serves one program at a time: a machine that is off, or whose card no program uses, doesn't hold it, nor does
+///   the next machine miss it while the last one still has it. A device that can't be opened is tried again now and
+///   then, and what it would have played is lost.
 ///  </para>
 /// </remarks>
 internal sealed class MidiPlayer : DisposableBase
@@ -68,7 +68,11 @@ internal sealed class MidiPlayer : DisposableBase
     {
         _open = open;
         _machineSeconds = machineSeconds;
-        _parser = new(message => Enqueue(message));
+        _parser = new(message =>
+        {
+            // The unit sends its clock with no program asking for it, which is no reason to take the device.
+            if (_thread is not null || message is not [0xF8]) { Enqueue(message); }
+        });
     }
 
     /// <summary>

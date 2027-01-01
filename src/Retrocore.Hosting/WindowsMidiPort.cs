@@ -27,6 +27,7 @@ internal sealed unsafe partial class WindowsMidiPort : DisposableBase, IMidiPort
     // How long a device may take over an exclusive message, beside a millisecond for each byte, which is three times
     // what a cable needs.
     private const int LongestSendMilliseconds = 5000;
+    private const int ResetMilliseconds = 1000;
 
     private readonly nint _handle;
 
@@ -78,27 +79,44 @@ internal sealed unsafe partial class WindowsMidiPort : DisposableBase, IMidiPort
             return;
         }
 
-        fixed (byte* data = message)
+        // The memory is the device's until it is done, so one that never is keeps it.
+        Header* header = (Header*)NativeMemory.AllocZeroed((nuint)(sizeof(Header) + message.Length));
+        byte* data = (byte*)(header + 1);
+        message.CopyTo(new(data, message.Length));
+        header->Data = data;
+        header->Length = (uint)message.Length;
+        header->Recorded = (uint)message.Length;
+        if (PrepareHeader(_handle, header, (uint)sizeof(Header)) == 0)
         {
-            Header header = new() { Data = data, Length = (uint)message.Length, Recorded = (uint)message.Length };
-            if (PrepareHeader(_handle, &header, (uint)sizeof(Header)) != 0) { return; }
-            if (LongMessage(_handle, &header, (uint)sizeof(Header)) == 0)
+            if (LongMessage(_handle, header, (uint)sizeof(Header)) == 0 && !WaitUntilDone(header, message.Length))
             {
-                // The memory is the device's until it is done. A reset makes it give up one that it is stuck on.
-                long end = Environment.TickCount64 + LongestSendMilliseconds + message.Length;
-                while ((Volatile.Read(ref header.Flags) & Done) == 0)
-                {
-                    if (Environment.TickCount64 > end)
-                    {
-                        _ = ResetDevice(_handle);
-                        end = long.MaxValue;
-                    }
-
-                    Thread.Sleep(1);
-                }
+                return;
             }
 
-            _ = UnprepareHeader(_handle, &header, (uint)sizeof(Header));
+            _ = UnprepareHeader(_handle, header, (uint)sizeof(Header));
+        }
+
+        NativeMemory.Free(header);
+    }
+
+    private bool WaitUntilDone(Header* header, int length)
+    {
+        if (Wait(LongestSendMilliseconds + length)) { return true; }
+
+        // A reset makes a device give up a message that it is stuck on.
+        _ = ResetDevice(_handle);
+        return Wait(ResetMilliseconds);
+
+        bool Wait(long milliseconds)
+        {
+            long end = Environment.TickCount64 + milliseconds;
+            while ((Volatile.Read(ref header->Flags) & Done) == 0)
+            {
+                if (Environment.TickCount64 > end) { return false; }
+                Thread.Sleep(1);
+            }
+
+            return true;
         }
     }
 

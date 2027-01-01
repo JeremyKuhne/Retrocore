@@ -69,7 +69,8 @@ public partial class MidiPlayerTests
             () => 1);
 
         player.Silence();
-        Thread.Sleep(20);
+        player.Send(0xF8);
+        Thread.Sleep((int)(MidiPlayer.Delay * 5000));
         opens.Should().Be(0);
         player.Send(0xFA);
         SpinWait.SpinUntil(() => player.Error is not null, TimeSpan.FromSeconds(20)).Should().BeTrue();

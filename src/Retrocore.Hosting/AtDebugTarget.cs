@@ -11,7 +11,7 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an IBM PC AT: its 80286, memory and ports, screen, disks and speaker.
+///  Debugs an IBM PC AT, or a clone of one: its 80286, memory and ports, screen, disks and speaker.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -33,7 +33,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="bios">The date of its BIOS.</param>
+    /// <param name="bios">The date of its BIOS, or the name of its file.</param>
     internal AtDebugTarget(AtMachine machine, string bios)
         : base(
             machine,
@@ -56,7 +56,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     internal AtMachine Machine => _machine;
 
     /// <inheritdoc/>
-    public override string ThreadName => "IBM PC AT 80286";
+    public override string ThreadName => $"{Name} 80286";
 
     /// <inheritdoc/>
     public override string Cpu => I80286Isa.Name;
@@ -214,8 +214,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs, Cassette BASIC's, and that of an Enhanced
-    ///   Graphics Adapter's BIOS, in a machine that has one.
+    ///   The BIOS's source, whichever of its versions the machine runs, a clone's too, Cassette BASIC's, and that of an
+    ///   Enhanced Graphics Adapter's BIOS, in a machine that has one.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -229,15 +229,21 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     [
         new(
             "model",
-            "IBM PC AT",
+            Name,
             $"80286 at {_machine.ClockHertz / 1_000_000} MHz",
-            "IBM's Personal Computer AT, the 5170 (1984). The launch's processorMegahertz option: 6 or 8."),
+            _machine.IsClone
+                ? "A PC AT as other makers built it later, with its cards at 8 MHz. The launch's processorMegahertz option: 12, "
+                    + "16, 20 or 25."
+                : "IBM's Personal Computer AT, the 5170 (1984). The launch's processorMegahertz option: 6 or 8."),
         new(
             "rom",
             "ROM",
             $"BIOS {_bios}",
-            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same."),
+            _machine.IsClone
+                ? "The SDK's build of the AT's BIOS without its check of the speed. The launch's biosImage option: a file with "
+                    + "another."
+                : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                    + "build of the same."),
         new(
             "memory",
             "Memory",
@@ -250,7 +256,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     ];
 
     /// <inheritdoc/>
-    protected override string Name => "IBM PC AT";
+    protected override string Name => _machine.IsClone ? "286 clone" : "IBM PC AT";
 
     /// <inheritdoc/>
     protected override AdLibCard? SoundCard => _machine.AdLib;

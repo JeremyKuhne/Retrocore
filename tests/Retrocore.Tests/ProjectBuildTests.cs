@@ -121,6 +121,7 @@ public sealed class ProjectBuildTests
     [DataRow("ti99-4qi", "tms9900", "idle", 0x8300, 2)]
     [DataRow("ibmpc", "8088", "ret", 0x0100)]
     [DataRow("ibmpcat", "8088", "ret", 0x0100)]
+    [DataRow("clone286", "8088", "ret", 0x0100)]
     [DataRow("pcjr", "8088", "ret", 0x0100)]
     [DataRow("tandy1000", "8088", "ret", 0x0100)]
     [DataRow("tandy1000sx", "8088", "ret", 0x0100)]

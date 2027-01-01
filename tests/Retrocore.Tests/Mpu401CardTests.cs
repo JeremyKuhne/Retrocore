@@ -28,6 +28,7 @@ public partial class Mpu401CardTests
 {
     private const string Pc = "pc";
     private const string At = "at";
+    private const string Clone = "clone286";
     private const string Tandy = "tandy1000";
     private const string TandySx = "tandy1000sx";
 
@@ -50,6 +51,7 @@ public partial class Mpu401CardTests
     [TestMethod]
     [DataRow(Pc)]
     [DataRow(At)]
+    [DataRow(Clone)]
     [DataRow(Tandy)]
     [DataRow(TandySx)]
     public void MachinesReachTheCard(string name)
@@ -104,12 +106,13 @@ public partial class Mpu401CardTests
         card.Unit.IsUart.Should().BeFalse();
         card.Unit.Interrupt.Should().BeFalse();
 
-        // The AT joins the channel's IRQ 2 to its second controller's line 1.
+        // The AT and its clone join the channel's IRQ 2 to its second controller's line 1.
         bool IsRequested()
         {
-            int port = name == At ? 0xA0 : 0x20;
+            bool isAt = name is At or Clone;
+            int port = isAt ? 0xA0 : 0x20;
             WritePort(machine, port, 0x0A);
-            return (ReadPort(machine, port) & (name == At ? 0x02 : 0x04)) != 0;
+            return (ReadPort(machine, port) & (isAt ? 0x02 : 0x04)) != 0;
         }
     }
 
@@ -203,6 +206,10 @@ public partial class Mpu401CardTests
 
                 AtMachine at = new(roms, new() { RamKilobytes = 512, Adapter = PcAdapter.Cga, HasMidiCard = hasCard });
                 return (at, at.Midi);
+            case Clone:
+                AtRoms empty = new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);
+                AtMachine clone = new(empty, AtMachineTests.CloneOptions(25_000_000) with { HasMidiCard = hasCard });
+                return (clone, clone.Midi);
             default:
                 Tandy1000Machine tandy = new(
                     new(new byte[Tandy1000Roms.BiosSpace / 2], new byte[Tandy1000Video.CharacterSize]),

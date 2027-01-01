@@ -63,6 +63,7 @@ recorded on 2026-12-18 with:
   `sample/vga` uses both.
 - **The PC AT:** `bare` and `msdos` targets for `ibmpcat`, with the IBM PC's headers and maps and PC DOS 3.30, for
   programs whose CPU is the 8088, which its 80286 runs. `<rc.inc>` and the `8088` template serve it.
+- **The 286 clone:** `bare` and `msdos` targets for `clone286`, a PC AT at 12 to 25 MHz, with all that the PC AT's have.
 - **The IBM PCjr:** `bare` and `msdos` targets for `pcjr`, on PC DOS 2.10, with a map of its 128K, `pcjr`, whose segment
   is `$0800`. Its `machine.inc` has the IBM PC's names but `CGA_MODE` and `CGA_COLOR`, ports that it hasn't got, a
   `SCREEN_COLUMNS` of 40, and its own video modes, BIOS functions and chips. `<rc.inc>` and the `8088` template serve it.

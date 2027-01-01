@@ -142,7 +142,7 @@
     {
       "id": "pcdos330",
       "title": "PC DOS 3.30's first disk",
-      "for": "a PC AT msdos target's disk, which has that disk's DOS and the program, and for an IBM PC's where PC DOS 2.10's is not found",
+      "for": "a PC AT or 286 clone msdos target's disk, which has that disk's DOS and the program, and for an IBM PC's where PC DOS 2.10's is not found",
       "source": "MAME's ibm5150 software list, pcdos33's Ibm330_1.img, which the IBM PC's tests use as pcdos330-disk1.img in RETROCORE_IBMPC_MEDIA",
       "variable": "RETROCORE_IBMPC_MEDIA",
       "folder": "ibmpc-media",

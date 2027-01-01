@@ -616,6 +616,15 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_atClock = new("processorMegahertz", "Processor",
         [new("6 MHz", 6, "The AT of 1984"), new("8 MHz", 8, "The AT of 1986, with the BIOS of November 15, 1985")], 6);
 
+    // The 286 clone's.
+    private static readonly MachineChoice s_cloneClock = new("processorMegahertz", "Processor",
+    [
+        new("12 MHz", 12, "As many clones of about 1988 ran"),
+        new("16 MHz", 16, "Twice the last AT's"),
+        new("20 MHz", 20, "What the fastest of the chipset's boards ran at"),
+        new("25 MHz", 25, "The fastest 80286 that was made"),
+    ], 16);
+
     private static readonly MachineChoice s_atRam = new("ramKilobytes", "Memory",
     [
         new("640 KB", 640, "The most below the first megabyte"),
@@ -1397,6 +1406,10 @@ internal static class MachineCatalog
                         "North Star MDS-A",
                         AltairDebugTarget.NorthStar,
                         "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)"),
+                    new(
+                        "North Star MDS-A-D",
+                        SolDebugTarget.NorthStarDoubleDensity,
+                        "5.25-inch double-density S-100 disk controller at $E800, 4 drives (boot with EXEC E800)"),
                 ], Default: false),
                 .. s_printing,
             ]),
@@ -1581,6 +1594,10 @@ internal static class MachineCatalog
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
             [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+        new("clone286", "286 clone",
+            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+            Options(("machine", "ibmpc"), ("model", "clone286")),
+            [s_cloneClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
@@ -1747,6 +1764,7 @@ internal static class MachineCatalog
         ["cpc6128"] = new(s_threeInchDisks, s_cpcTapes, [], []),
         ["ibmpc"] = new(s_pcDisks, ["wav"], [], []),
         ["ibmpcat"] = new(s_pcDisks, [], [], []),
+        ["clone286"] = new(s_pcDisks, [], [], []),
         ["pcjr"] = new(s_pcDisks, ["wav"], ["rom", "bin"], []),
         ["tandy1000"] = new(s_pcDisks, [], [], []),
         ["tandy1000sx"] = new(s_pcDisks, [], [], []),
@@ -1917,7 +1935,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
-                "sol" => "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it",
+                "sol" => "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk",
                 "spectrum" when media == s_spectrumMedia => "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
                 "apple2" when media.Disks == s_iicPlusDisks => "Boots it from the first drive of its size",
@@ -1937,9 +1955,9 @@ internal static class MachineCatalog
 
         // Their hard disk ports, the PC AT's adapter and the Tandy 1000's card (docs/Macintosh.md, docs/AtariST.md,
         // docs/IbmPcAt.md and docs/Tandy1000.md). An .img is a floppy's more often, and goes in the hard disk's row.
-        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id == "ibmpcat")
+        if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcat" or "clone286")
         {
-            string from = machine.Id == "ibmpcat" || kind == "tandy1000"
+            string from = machine.Id is "ibmpcat" or "clone286" || kind == "tandy1000"
                 ? "Boots it as fixed disk 0, drive C"
                 : "Boots it from its hard disk port";
 
@@ -2076,6 +2094,15 @@ internal static class MachineCatalog
                 AltairDebugTarget.NorthStar => $"{name} starts with a North Star disk, so it keeps the North Star MDS-A.",
                 _ => $"{name} starts with an 8-inch disk, so it keeps the 88-DCDD."
             };
+        }
+
+        if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "sol"
+            && configuration["disks"] is JsonArray solDisks
+            && Equals(value, AltairDebugTarget.NorthStar)
+            && SolDebugTarget.ImpliedController(solDisks) == SolDebugTarget.NorthStarDoubleDensity)
+        {
+            return $"{name} starts with a double-density disk or more than three drives, so it keeps the North Star MDS-A-D.";
         }
 
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
@@ -2476,7 +2503,9 @@ internal static class MachineCatalog
 
         if (IsSol20DiskController(choice, configuration) && StartsWithDisks(configuration))
         {
-            return AltairDebugTarget.NorthStar;
+            return configuration["disks"] is JsonArray solDisks
+                ? SolDebugTarget.ImpliedController(solDisks) ?? AltairDebugTarget.NorthStar
+                : AltairDebugTarget.NorthStar;
         }
 
         if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration))

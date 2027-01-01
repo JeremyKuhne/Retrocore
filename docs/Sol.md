@@ -119,9 +119,9 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | `cassette1` / `cassette` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 1. |
 | `cassette2` | | `.wav`, `.svt`, or `.ent` tape mounted on Recorder 2. |
 | `fastCassette` | `true` | Run unthrottled while a cassette motor is on. |
-| `diskController` | `none` | Sol-20 only: `northStar` (or `true`) fits the North Star MDS-A controller at `$E800`–`$EBFF` (default when `disks` is given). |
-| `disks` | | Sol-20 only: up to three single-density North Star `.nsi` disk images for `northStar1`–`northStar3`. |
-| `fastDisk` | `true` | Sol-20 only: run unthrottled while the North Star MDS-A controller is active. |
+| `diskController` | `none` | Sol-20 only: `northStar` (or `true`) fits the single-density MDS-A controller (`$E800`–`$EBFF`, 3 drives, `EXEC E900`); `northStarDoubleDensity` fits the double-density MDS-A-D controller (`$E800`–`$EBFF`, 4 drives, `EXEC E800`). When omitted with `disks`, any 179,200-byte `.nsi` image or more than 3 drives selects `northStarDoubleDensity`; anything else selects `northStar`. |
+| `disks` | | Sol-20 only: up to 3 `.nsi` images on MDS-A (`northStar1`–`northStar3`, single density only) or up to 4 on MDS-A-D (`northStar1`–`northStar4`, double or single density). |
+| `fastDisk` | `true` | Sol-20 only: run unthrottled while the North Star MDS-A or MDS-A-D controller is active. |
 | `serialBaudRate` / `baudRate` | `9600` | `S3` baud rate (`0`–`9600`). |
 | `serialDataBits` | `8` | `S4` data bits (`5`–`8`). |
 | `serialParity` | `none` | `none`, `even`, or `odd`. |
@@ -134,16 +134,30 @@ The debug target exposes `sol/key` (optional `key` integer `0x100`–`0x154` and
 `upperCase`, `shiftLock`, and `local`) and accepts `SolKey` codes `0x100`–`0x154` on `retro/key` as momentary pulses
 (with `SolKey.Break` emitting a single serial break pulse).
 
-## North Star MDS-A disk controller (Sol-20)
+## North Star MDS-A and MDS-A-D disk controllers (Sol-20)
 
-On the Sol-20, setting `diskController: "northStar"` (or passing any `.nsi` image in `disks`) fits the shared
-single-density [`NorthStarController`](../src/Retrocore.Machines.S100/NorthStarController.cs) at `$E800`–`$EBFF` with
-its own 2 MHz clock paced against the Sol's 2.045455 MHz 8080A and three Shugart SA-400 drives (`northStar1`–
-`northStar3`). The 256-byte MDC-A4 boot PROM at `$E900`–`$E9FF` loads from `mds-a-boot.bin`, the two inverted 4-bit
-PROM halves `mdc-a4/LE8-20-3.BIN` (high nibble) and `mdc-a4/RE8-20-3.BIN` (low nibble), or falls back to the SDK's
-[`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm) source (and maps its symbols in the
-debugger when the bytes match). The Sol-20 still resets to `$0000` with `PHANTOM` armed into SOLOS; type `EXEC E900` at
-the `>` prompt to boot drive 1.
+On the Sol-20, two shared North Star S-100 floppy controllers are supported at `$E800`–`$EBFF` with their own 2 MHz
+clock paced against the Sol's 2.045455 MHz 8080A:
+
+- **MDS-A (single density, `diskController: "northStar"` or `true`)** — the
+  [`NorthStarController`](../src/Retrocore.Machines.S100/NorthStarController.cs) with three Shugart SA-400 drives
+  (`northStar1`–`northStar3`, 89,600-byte `.nsi` images only). The 256-byte MDC-A4 boot PROM at `$E900`–`$E9FF` loads
+  from `mds-a-boot.bin`, the two inverted 4-bit PROM halves `mdc-a4/LE8-20-3.BIN` (high nibble) and
+  `mdc-a4/RE8-20-3.BIN` (low nibble), or falls back to the SDK's
+  [`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm) source (mapping its symbols when the
+  bytes match). Type `EXEC E900` at the SOLOS `>` prompt to boot drive 1.
+- **MDS-A-D (double density, `diskController: "northStarDoubleDensity"`)** — the
+  [`NorthStarDoubleDensityController`](../src/Retrocore.Machines.S100/NorthStarDoubleDensityController.cs) with four
+  Shugart SA-400 drives (`northStar1`–`northStar4`), accepting both 179,200-byte double-density (512-byte sectors) and
+  89,600-byte single-density (256-byte sectors) `.nsi` images. The 256-byte boot PROM at `$E800`–`$E8FF` loads from
+  `mds-a-d-boot.bin` or `dpgm-e8-1.bin`, or falls back to the SDK's clean-room
+  [`NorthStarDoubleDensityBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarDoubleDensityBoot.asm) source
+  (mapping its symbols at `$E800` when the bytes match). Type `EXEC E800` at the SOLOS `>` prompt to boot drive 1
+  (verified with `CPM-223DQ-48K-SSDD.NSI`).
+
+When `diskController` is omitted and `disks` is provided, Retrocore scans the disk list: any 179,200-byte image or
+more than three drives selects `northStarDoubleDensity`, and anything else selects `northStar`. In both cases the
+Sol-20 still resets to `$0000` with `PHANTOM` armed into SOLOS.
 
 The Sol-10 has no S-100 expansion slots and refuses `diskController` or `disks`.
 
@@ -211,7 +225,6 @@ at the program's entry address with source symbols mapped.
 
 ## Not emulated yet
 
-- **North Star MDS-A-D double-density floppy controller** (Phase 6).
 - **Helios II disk memory system** (Phase 8).
 
 ## Documents

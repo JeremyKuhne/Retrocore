@@ -299,7 +299,7 @@ ClockFunctions:
 ;; Also: UPD_IPR (PCAT86)
 .proc WaitForClock
     push cx
-    mov cx, 800
+    mov cx, 800*WAIT_SCALE
     ;; Also: UPD_10 (PCAT86)
     Wait:
     mov al, ClockStatusA

@@ -136,7 +136,8 @@ internal sealed partial class PcDebugTarget
     {
         if (args.String("model") is { Length: > 0 } model && model != Model5150)
         {
-            throw new ArgumentException($"model must be {Model5150} or {AtDebugTarget.Model}, not {model}.");
+            throw new ArgumentException(
+                $"model must be {Model5150}, {AtDebugTarget.Model} or {AtDebugTarget.CloneModel}, not {model}.");
         }
     }
 

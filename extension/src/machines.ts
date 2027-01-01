@@ -321,6 +321,9 @@ const model2Ram: MachineChoice = {
 /** The Altair's disk controller that takes North Star's disks. */
 export const northStarController = "northStar";
 
+/** The Sol-20's disk controller value that fits North Star's double-density MDS-A-D controller. */
+export const northStarDoubleDensityController = "northStarDoubleDensity";
+
 const model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
 
 const cocoSound: MachineChoice = {
@@ -1521,6 +1524,19 @@ const atClock: MachineChoice = {
     default: 6
 };
 
+// The 286 clone's.
+const cloneClock: MachineChoice = {
+    option: "processorMegahertz",
+    label: "Processor",
+    values: [
+        { label: "12 MHz", detail: "As many clones of about 1988 ran", value: 12 },
+        { label: "16 MHz", detail: "Twice the last AT's", value: 16 },
+        { label: "20 MHz", detail: "What the fastest of the chipset's boards ran at", value: 20 },
+        { label: "25 MHz", detail: "The fastest 80286 that was made", value: 25 }
+    ],
+    default: 16
+};
+
 const atRam: MachineChoice = {
     option: "ramKilobytes",
     label: "Memory",
@@ -1931,6 +1947,11 @@ const solDiskController: MachineChoice = {
             label: "North Star MDS-A",
             detail: "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)",
             value: northStarController
+        },
+        {
+            label: "North Star MDS-A-D",
+            detail: "5.25-inch double-density S-100 disk controller at $E800, 4 drives (boot with EXEC E800)",
+            value: northStarDoubleDensityController
         }
     ],
     default: false
@@ -3623,6 +3644,19 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
+    // A clone of the PC AT, always on the SDK's build of the ROMs, but for a biosImage.
+    {
+        id: "clone286",
+        label: "286 clone",
+        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+        configuration: { machine: "ibmpc", model: "clone286" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+    },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
     {
@@ -3779,6 +3813,47 @@ function imageSize(file: string): number | undefined {
     } finally {
         closeSync(opened);
     }
+}
+
+/**
+ * The North Star disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: MDS-A-D
+ * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; undefined
+ * when a disk's size cannot be read here (such as a .zip archive, whose image the debug host inspects after
+ * unpacking); otherwise MDS-A when any disk is present.
+ */
+export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | undefined {
+    if (configuration.machine !== "sol"
+        || ["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase())
+        || !Array.isArray(configuration.disks)
+        || configuration.disks.length === 0) {
+        return undefined;
+    }
+    if (configuration.disks.length > 3) return northStarDoubleDensityController;
+    let hasZip = false;
+    for (const disk of configuration.disks) {
+        if (typeof disk !== "string") continue;
+        if (/\.zip$/i.test(disk)) {
+            hasZip = true;
+            continue;
+        }
+        try {
+            if (imageSize(disk) === 179_200) return northStarDoubleDensityController;
+        } catch {
+            // Missing or unreadable path; keep checking remaining disks.
+        }
+    }
+    return hasZip ? undefined : northStarController;
+}
+
+/**
+ * Why a Sol-20 launch with a double-density disk or more than three drives cannot switch its disk controller to the
+ * single-density MDS-A.
+ */
+export function solDiskRefusal(label: string, configuration: Record<string, unknown>, option: string, value: unknown): string | undefined {
+    if (option !== "diskController" || configuration.machine !== "sol" || value !== northStarController) return undefined;
+    return solDiskControllerFor(configuration) === northStarDoubleDensityController
+        ? `${label} starts with a double-density disk or more than three drives, so it keeps the North Star MDS-A-D.`
+        : undefined;
 }
 
 /** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */
@@ -3945,7 +4020,9 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
-    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) return northStarController;
+    if (isSol20DiskController(choice, configuration)) {
+        return solDiskControllerFor(configuration) ?? choice.default;
+    }
     if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // An Amstrad CPC 464's disks bring its disk interface.

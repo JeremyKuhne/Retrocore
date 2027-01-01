@@ -534,13 +534,38 @@ public class AtMachineTests
     public void RefreshTakesTheBus()
     {
         AtMachine machine = new(EmptyRoms, Options);
+        CheckRefresh(machine, clocks: 5);
+
+        Write(machine, 0x43, 0x90);
+        (Read(machine, 0x61) & 0x2F).Should().Be(0);
+        Write(machine, 0x61, 0x01);
+        Write(machine, 0x42, 5);
+        machine.Run(1000);
+        (Read(machine, 0x61) & 0x2F).Should().Be(0x21);
+    }
+
+    /// <summary>
+    ///  A clone's refresh takes as long as an AT's at 8 MHz, which is more of its processor's clocks.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <param name="clocks">The clocks of a refresh.</param>
+    [TestMethod]
+    [DataRow(12_000_000, 8)]
+    [DataRow(16_000_000, 10)]
+    [DataRow(20_000_000, 13)]
+    [DataRow(25_000_000, 16)]
+    public void AClonesRefreshKeepsTheChannelsTime(int hertz, int clocks) =>
+        CheckRefresh(new(EmptyRoms, CloneOptions(hertz)), clocks);
+
+    private static void CheckRefresh(AtMachine machine, int clocks)
+    {
         Write(machine, 0x43, 0x54);
         Write(machine, 0x41, 18);
         machine.Run(1000);
         int refreshes = 0;
         int held = 0;
         bool last = (machine.Bus.PortB & 0x10) != 0;
-        for (int clock = 0; clock < 60_000; clock++)
+        for (int clock = 0; clock < machine.ClockHertz / 100; clock++)
         {
             machine.StepCycle();
             if (machine.Processor.IsHoldAcknowledged) { held++; }
@@ -551,14 +576,7 @@ public class AtMachineTests
 
         // 10 ms at 1,193,182 Hz over 18.
         refreshes.Should().BeInRange(661, 665);
-        held.Should().BeInRange((refreshes - 1) * 5, (refreshes + 1) * 5);
-
-        Write(machine, 0x43, 0x90);
-        (Read(machine, 0x61) & 0x2F).Should().Be(0);
-        Write(machine, 0x61, 0x01);
-        Write(machine, 0x42, 5);
-        machine.Run(1000);
-        (Read(machine, 0x61) & 0x2F).Should().Be(0x21);
+        held.Should().BeInRange((refreshes - 1) * clocks, (refreshes + 1) * clocks);
     }
 
     /// <summary>
@@ -576,9 +594,50 @@ public class AtMachineTests
     [DataRow("EC", 0x0061, 6)]
     [DataRow("ED", 0x0278, 12)]
     [DataRow("ED", 0x01F0, 3)]
-    public void WaitStates(string code, int address, int clocks)
+    public void WaitStates(string code, int address, int clocks) =>
+        CheckWaitStates(new(EmptyRoms, Options), code, address, clocks);
+
+    /// <summary>
+    ///  A clone's board memory has one wait state too, and a cycle of its channel takes an 8 MHz AT's time: 750 ns for a
+    ///  byte, 1,500 for a word, and 375 for a word of the fixed disk's data.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <param name="code">The instruction, as for <see cref="WaitStates"/>.</param>
+    /// <param name="address">The address that SI has with DS.</param>
+    /// <param name="clocks">The clocks of the bus cycle.</param>
+    [TestMethod]
+    [DataRow(16_000_000, "8A04", 0x30000, 3)]
+    [DataRow(16_000_000, "8B04", 0x30000, 3)]
+    [DataRow(16_000_000, "8A04", 0xC0000, 12)]
+    [DataRow(16_000_000, "8B04", 0xC0000, 24)]
+    [DataRow(16_000_000, "EC", 0x0061, 12)]
+    [DataRow(16_000_000, "ED", 0x0278, 24)]
+    [DataRow(16_000_000, "ED", 0x01F0, 6)]
+    [DataRow(12_000_000, "EC", 0x0061, 9)]
+    [DataRow(20_000_000, "ED", 0x0278, 30)]
+    [DataRow(25_000_000, "8B04", 0x30000, 3)]
+    [DataRow(25_000_000, "EC", 0x0061, 19)]
+    [DataRow(25_000_000, "ED", 0x0278, 38)]
+    [DataRow(25_000_000, "ED", 0x01F0, 10)]
+    public void AClonesChannelKeepsItsTime(int hertz, string code, int address, int clocks) =>
+        CheckWaitStates(new(EmptyRoms, CloneOptions(hertz)), code, address, clocks);
+
+    /// <summary>
+    ///  A clone's channel is no faster than its processor, and no slower than the PC's.
+    /// </summary>
+    /// <param name="channel">The channel's clock.</param>
+    [TestMethod]
+    [DataRow(16_000_001)]
+    [DataRow(4_000_000)]
+    public void ImpossibleChannelsAreRefused(int channel)
     {
-        AtMachine machine = new(EmptyRoms, Options);
+        AtOptions options = CloneOptions(16_000_000) with { ChannelClockHertz = channel };
+        Action create = () => _ = new AtMachine(EmptyRoms, options);
+        create.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    private static void CheckWaitStates(AtMachine machine, string code, int address, int clocks)
+    {
         byte[] bytes = Convert.FromHexString(code + "F4");
         Poke(machine, 0x500, bytes);
         while (!machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
@@ -833,6 +892,104 @@ public class AtMachineTests
             SdkRoms(version, adapter),
             Options with { ClockHertz = hertz, Adapter = adapter, RamKilobytes = 512, ExtendedKilobytes = 512 });
 
+        CheckStartsADisk(machine);
+    }
+
+    /// <summary>
+    ///  A clone starts a disk with its BIOS at each of its speeds, and IBM's BIOS halts there after its test of the speed.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    [TestMethod]
+    [DataRow(12_000_000)]
+    [DataRow(16_000_000)]
+    [DataRow(20_000_000)]
+    [DataRow(25_000_000)]
+    public void AClonesBiosStartsADisk(int hertz)
+    {
+        AtOptions options = CloneOptions(hertz) with { RamKilobytes = 512, ExtendedKilobytes = 512 };
+        CheckStartsADisk(new(
+            PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga),
+            options));
+
+        AtMachine refused = new(SdkRoms(3, PcAdapter.Cga), options);
+        refused.Run((ulong)hertz * 5);
+        refused.Processor.IsHalted.Should().BeTrue();
+        refused.Bus.Checkpoint.Should().Be(0x11, "the test of the speed is the BIOS's test 11h");
+    }
+
+    /// <summary>
+    ///  A clone's BIOS waits as long as a drive's seek and a disk's turn take, at the fastest speed too, where IBM's counts
+    ///  of loops end before the drive is done, and the clock ends its timed wait, and not a count of loops.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    [TestMethod]
+    [DataRow(12_000_000)]
+    [DataRow(25_000_000)]
+    public void AClonesBiosWaitsLongEnough(int hertz)
+    {
+        AtMachine machine = new(
+            PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga),
+            CloneOptions(hertz));
+
+        // The boot sector reads the first sector of cylinders 0 and 39 in turn with INT 13h, eight times, and keeps each
+        // error at 610h. Then it waits 100,000 microseconds with INT 15h, function 86h, and writes 618h before and after.
+        byte[] image = new byte[360 * 1024];
+        string program = string.Concat(
+            "31C08ED88EC0BB0080BE0000FB",
+            "B90100F7C601007402B527BA0000B80102CD137302EB02B40088A410064683FE0875DD",
+            "C606180601B80086B90100BAA086CD15C606180602EBFE");
+
+        Convert.FromHexString(program).CopyTo(image, 0);
+
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        Insert(machine, image);
+        Poke(machine, 0x618, 0);
+        for (int step = 0; step < 600_000 && machine.Bus.Peek(0x618) != 1; step++)
+        {
+            machine.Run((ulong)hertz / 10_000);
+        }
+
+
+        machine.Bus.Peek(0x618).Should().BeInRange(1, 2, string.Join('\n', Screen(machine)));
+        int tenths = 0;
+        for (; tenths < 2000 && machine.Bus.Peek(0x618) != 2; tenths++) { machine.Run((ulong)hertz / 10_000); }
+        Enumerable.Range(0x610, 8).Select(address => machine.Bus.Peek((uint)address)).Should().OnlyContain(error => error == 0);
+        tenths.Should().BeInRange(980, 1010, "the BIOS waits for 103 of the clock's 1,024ths of a second, the first early");
+    }
+
+    /// <summary>
+    ///  A clone's BIOS sets the time of day by the clock chip wherever in the chip's second it starts, though it may have
+    ///  to wait a whole one for the update.
+    /// </summary>
+    [TestMethod]
+    public void AClonesBiosSetsTheTimeOfDay()
+    {
+        const int Hertz = 25_000_000;
+        AtRoms roms = PcSdkModules.BuildAtClone(Path.Join(AppContext.BaseDirectory, "Inputs", "Pc"), PcAdapter.Cga);
+        byte[] image = new byte[360 * 1024];
+        Convert.FromHexString("31C08ED8C60609065AEBFE").CopyTo(image, 0);
+        image[510] = 0x55;
+        image[511] = 0xAA;
+        for (int quarter = 0; quarter < 4; quarter++)
+        {
+            AtMachine machine = new(roms, CloneOptions(Hertz));
+            machine.Run((ulong)Hertz / 4 * (ulong)quarter);
+            machine.Reset();
+            Insert(machine, image);
+            Poke(machine, 0x609, 0);
+            for (int step = 0; step < 600 && machine.Bus.Peek(0x609) != 0x5A; step++) { machine.Run(Hertz / 10); }
+            machine.Bus.Peek(0x609).Should().Be(0x5A, string.Join('\n', Screen(machine)));
+
+            // The clock starts at 05:06:07, and a day has 1,573,040 ticks.
+            int ticks = machine.Bus.Peek(0x46C) | (machine.Bus.Peek(0x46D) << 8) | (machine.Bus.Peek(0x46E) << 16);
+            double seconds = ticks * 86_400.0 / 1_573_040;
+            seconds.Should().BeInRange((5 * 3600) + (6 * 60) + 7, (5 * 3600) + (6 * 60) + 67, $"it started {quarter} quarters into a second");
+        }
+    }
+
+    private static void CheckStartsADisk(AtMachine machine)
+    {
         // The version of 1984 takes the memory above the first megabyte for the next after 512K or 640K, and finds an error
         // where there is less, so the machine has 512K. The boot sector writes the memory above the first megabyte, from
         // INT 15h with AH 88h, to 600h: MOV AH,88h; INT 15h; MOV [600h],AX; MOV BYTE PTR [609h],5Ah; JMP $.
@@ -850,7 +1007,7 @@ public class AtMachineTests
         bool hasCounted = false;
         for (int step = 0; step < 900 && machine.Bus.Peek(0x609) != 0x5A; step++)
         {
-            machine.Run((ulong)hertz / 10);
+            machine.Run((ulong)machine.ClockHertz / 10);
             hasCounted |= Screen(machine).Any(line => line.Contains("01024 KB OK", StringComparison.Ordinal));
         }
 
@@ -929,6 +1086,14 @@ public class AtMachineTests
         Adapter = PcAdapter.Cga,
         StartTime = new(1986, 3, 4, 5, 6, 7)
     };
+
+    /// <summary>
+    ///  Gets the options of a 286 clone, whose channel runs at 8 MHz.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <returns>The options.</returns>
+    internal static AtOptions CloneOptions(int hertz) =>
+        Options with { ClockHertz = hertz, ChannelClockHertz = 8_000_000 };
 
     private static AtRoms EmptyRoms =>
         new(new byte[AtRoms.HalfSize], new byte[AtRoms.HalfSize], new byte[PcRoms.CharacterSize]);

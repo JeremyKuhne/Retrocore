@@ -25,6 +25,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
 
     private readonly SolMachine _machine;
     private readonly NorthStarController? _northStar;
+    private readonly NorthStarDoubleDensityController? _northStarDoubleDensity;
     private readonly byte[] _pixels = new byte[SolTiming.ActiveWidth * SolTiming.ActiveHeight * 4];
     private readonly string _personality;
     private string _screen = DebugScreens.White;
@@ -39,6 +40,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     {
         _machine = machine;
         _northStar = machine.Cards.OfType<NorthStarController>().FirstOrDefault();
+        _northStarDoubleDensity = machine.Cards.OfType<NorthStarDoubleDensityController>().FirstOrDefault();
         _personality = personality;
         Stepper = new(new Core(machine), this, is8085: false);
         Chips = CreateChips();
@@ -116,8 +118,8 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     internal bool SdkRoms { get; init; }
 
     /// <summary>
-    ///  Gets whether the fitted North Star MDS-A boot PROM was built from the SDK's source rather than loaded from a
-    ///  dump; <see langword="false"/> without the controller.
+    ///  Gets whether the fitted North Star MDS-A or MDS-A-D boot PROM was built from the SDK's source rather than
+    ///  loaded from a dump; <see langword="false"/> without a controller.
     /// </summary>
     internal bool SdkCardProm { get; init; }
 
@@ -132,15 +134,25 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     {
         get
         {
-            if (_northStar is not { IsBusy: true, MotorOn: true } card)
+            if (_northStarDoubleDensity is { IsBusy: true, MotorOn: true } dd)
             {
-                return null;
+                NorthStarDrive drive = dd.Selected ?? dd.Drives[0];
+                return drive.Disk is null ? null : drive;
             }
 
-            NorthStarDrive drive = card.Selected ?? card.Drives[0];
-            return drive.Disk is null ? null : drive;
+            if (_northStar is { IsBusy: true, MotorOn: true } sd)
+            {
+                NorthStarDrive drive = sd.Selected ?? sd.Drives[0];
+                return drive.Disk is null ? null : drive;
+            }
+
+            return null;
         }
     }
+
+    private bool HasNorthStar => _northStar is not null || _northStarDoubleDensity is not null;
+
+    private IReadOnlyList<NorthStarDrive> DiskDrives => _northStarDoubleDensity?.Drives ?? _northStar?.Drives ?? [];
 
     /// <inheritdoc/>
     public override bool Accelerated =>
@@ -242,7 +254,17 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 "video",
                 DebugRegion.Rows(SolTiming.ActiveColumns)));
 
-            if (_northStar is not null)
+            if (_northStarDoubleDensity is not null)
+            {
+                regions.Add(new(
+                    "North Star PROM",
+                    NorthStarDoubleDensityController.BootAddress,
+                    NorthStarDoubleDensityController.PromSize,
+                    "rom"));
+
+                regions.Add(new("North Star I/O", NorthStarDoubleDensityController.WritePage, 0x300, "io"));
+            }
+            else if (_northStar is not null)
             {
                 regions.Add(new("North Star empty PROM", NorthStarController.Address, 0x0100, "rom"));
                 regions.Add(new(
@@ -330,7 +352,11 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         SolSdkModules.Add(debug, directory, _machine.Roms.Personality.Span);
-        if (_northStar is not null)
+        if (_northStarDoubleDensity is not null)
+        {
+            SolSdkModules.AddNorthStar(debug, directory, _northStarDoubleDensity);
+        }
+        else if (_northStar is not null)
         {
             SolSdkModules.AddNorthStar(debug, directory, _northStar);
         }
@@ -569,7 +595,10 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     {
         string full = Path.GetFullPath(path ?? throw new ArgumentException("path is required."));
         byte[] bytes = File.ReadAllBytes(full);
-        (NorthStarDisk disk, NorthStarDiskCodec codec) = NorthStarDiskCodec.Load(bytes);
+        (NorthStarDisk disk, NorthStarDiskCodec codec) = drive.AllowsDoubleDensity
+            ? NorthStarDiskCodec.LoadAny(bytes)
+            : NorthStarDiskCodec.Load(bytes);
+
         drive.Eject();
         drive.Insert(disk, full, codec.Format);
         MediaActions.Register(disk, full, codec, bytes);
@@ -594,17 +623,38 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     }
 
     private HardwareRow[] DiskRow(SolConfiguration configuration) => configuration.Model == SolModel.Sol20
-        ?
-        [
-            new(
-                "disk",
-                "Disk controller",
-                _northStar is not null ? "North Star MDS-A at $E800" : "none",
-                "The launch's diskController option (northStar) and disks (.nsi images). Boot drive 1 from SOLOS with "
-                    + "EXEC E900"
-                    + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
-                _northStar is not null ? [.. _northStar.Drives.Select(drive => drive.Id)] : null)
-        ]
+        ? _northStarDoubleDensity is not null
+            ?
+            [
+                new(
+                    "disk",
+                    "North Star MDS-A-D",
+                    "Floppy controller at $E800-$EBFF, 4 5.25-inch drives",
+                    "Its boot PROM at $E800 starts drive 1 (EXEC E800)"
+                        + (SdkCardProm ? ", from the SDK's source." : "."),
+                    [.. _northStarDoubleDensity.Drives.Select(drive => drive.Id)])
+            ]
+            : _northStar is not null
+                ?
+                [
+                    new(
+                        "disk",
+                        "Disk controller",
+                        "North Star MDS-A at $E800",
+                        "The launch's diskController option (northStar or northStarDoubleDensity) and disks (.nsi "
+                            + "images). Boot drive 1 from SOLOS with EXEC E900"
+                            + (SdkCardProm ? " (PROM built from the SDK's source)." : "."),
+                        [.. _northStar.Drives.Select(drive => drive.Id)])
+                ]
+                :
+                [
+                    new(
+                        "disk",
+                        "Disk controller",
+                        "none",
+                        "The launch's diskController option (northStar with EXEC E900, or northStarDoubleDensity with "
+                            + "EXEC E800) and disks (.nsi images).")
+                ]
         : [];
 
     private static void InsertTape(SolCassetteDrive drive, string? path)
@@ -807,7 +857,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         return state;
     }
 
-    // retro/media: cassette1 (default, or cassette alias), cassette2, northStar1-northStar3 (or disk with 1-based
+    // retro/media: cassette1 (default, or cassette alias), cassette2, northStar1-northStar4 (or disk with 1-based
     // drive, matching DriveState), printer, or serial.
     private JsonObject Media(JsonObject args)
     {
@@ -816,9 +866,11 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         if (id == "cassette") { id = "cassette1"; }
         if (id == "disk") { id = $"northStar{args.Int("drive") ?? 1}"; }
         IDevice device = _machine.Devices.FirstOrDefault(candidate => candidate.Id == id)
-            ?? throw new ArgumentException(_northStar is not null
-                ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, printer or serial."
-                : "device must be cassette1, cassette2, printer or serial.");
+            ?? throw new ArgumentException(_northStarDoubleDensity is not null
+                ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, northStar4, printer or serial."
+                : _northStar is not null
+                    ? "device must be cassette1, cassette2, northStar1, northStar2, northStar3, printer or serial."
+                    : "device must be cassette1, cassette2, printer or serial.");
 
         JsonObject? answer = MediaActions.Device(
             device,
@@ -847,9 +899,9 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
             ["cassette2"] = CassetteState(_machine.Cassette2, _machine.Cassette.Tape2Motor)
         };
 
-        if (_northStar is not null)
+        if (HasNorthStar)
         {
-            state["disks"] = _northStar.Drives.Select(drive => (JsonNode)DriveState(drive)).ToJsonArray();
+            state["disks"] = DiskDrives.Select(drive => (JsonNode)DriveState(drive)).ToJsonArray();
         }
 
         return state;

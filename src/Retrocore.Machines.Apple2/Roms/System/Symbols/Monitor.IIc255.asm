@@ -268,6 +268,9 @@ Mode = $04FB
 .endscope
 
 
+;; Which serial port owns the serial buffer in auxiliary memory. The IIc has it in port 7's screen holes until its
+;; third ROM ($03), where it is in port 4's.
+;; Also: ACIABUF (IICREF84)
 SerialBufferOwner = $04FF
 
 .scope EightyColumns continued

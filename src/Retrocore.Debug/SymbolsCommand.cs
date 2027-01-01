@@ -185,7 +185,8 @@ internal static partial class SymbolsCommand
         AssemblyResult[]? twins = null)
     {
         IEnumerable<string> roms = ((AssemblyResult[])[result, .. twins ?? []])
-            .Select(rom => $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n");
+            .Select(rom => $"; rom: ${origin:X4}-${origin + size - 1:X4} sha256={Digest(rom, origin, size)}\n")
+            .Distinct();
 
         File.WriteAllText(output, string.Concat(roms) + Text(title, result, origin, size, linked));
         Console.WriteLine(Path.GetFileName(output));
@@ -439,15 +440,23 @@ internal static partial class SymbolsCommand
     private static List<string> Comment(string[] lines, AssemblyLocation location, AssemblyResult result)
     {
         List<string> found = [];
+
+        // How many whole conditional blocks the line is in, each between the definition and its comment.
+        int blocks = 0;
         for (int line = location.Line - 1; line >= 0; line--)
         {
             string text = lines[line].Trim();
+            if (text.StartsWith(".endif", StringComparison.OrdinalIgnoreCase)) { blocks++; }
+            if (blocks > 0 && text.StartsWith(".if", StringComparison.OrdinalIgnoreCase)) { blocks--; }
             if (text.StartsWith(";;", StringComparison.Ordinal))
             {
                 if (result.SkippedLines?.IsAssembled(location.Path, line) != false) { found.Insert(0, text); }
             }
-            else if (!Conditional().IsMatch(text))
+            else if (!Conditional().IsMatch(text)
+                && (blocks > 0 || result.SkippedLines?.IsAssembled(location.Path, line) != false))
             {
+                // The comment of a name that each branch of a condition defines is above them all, so the definitions in
+                // the other branches are passed over.
                 break;
             }
         }

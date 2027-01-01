@@ -183,7 +183,8 @@ internal sealed partial class LanguageWorkspace
 
     /// <summary>
     ///  Gets the place of a model's symbol files among those a name is looked up in: the source's own model's first, and
-    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too, and for a IIc its other ROMs'.
+    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too, and for a IIc its other ROMs',
+    ///  version 4's first, whose Monitor is version 3's too.
     /// </summary>
     /// <param name="other">The model of a source, or null for a source for every model.</param>
     /// <param name="model">The model the name is looked up for, as <see cref="ModelFor"/> gives it.</param>
@@ -193,8 +194,9 @@ internal sealed partial class LanguageWorkspace
         null => 0,
         _ when other == model => 0,
         "Original" when model is "II" or "IIPlus" => 1,
-        _ when other.StartsWith("IIc", StringComparison.Ordinal) && model.StartsWith("IIc", StringComparison.Ordinal) => 1,
-        _ => 2
+        "IIc4" when model.StartsWith("IIc", StringComparison.Ordinal) => 1,
+        _ when other.StartsWith("IIc", StringComparison.Ordinal) && model.StartsWith("IIc", StringComparison.Ordinal) => 2,
+        _ => 3
     };
 
     /// <summary>

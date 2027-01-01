@@ -1310,6 +1310,9 @@ GotoXYColumn = $06FB
 
 .scope Serial continued
 
+;; What emptying the keyboard's buffer sets besides <KeyWritePosition>: <KeyReadPosition>, but for the third ROM ($03),
+;; where it is still the first two ROMs' address of that. So <KeyReadPosition> stays as it was, and the buffer isn't
+;; empty but has what lies between the two. The fourth ROM has it right.
 FlushedReadPosition = $06FC
 
 ;; Where the next key comes from in <Buffer>, $80-$FF.
@@ -1354,6 +1357,9 @@ MaximumHigh = $077D
 
 .scope Serial continued
 
+;; The number typed in a command. The later ROMs have it in port 6's screen holes, as `AppleTalk::DriverPage` and then
+;; the mouse are in port 7's.
+;; Also: NUMBER (IICREF84)
 CommandNumber = $077E
 
 .endscope

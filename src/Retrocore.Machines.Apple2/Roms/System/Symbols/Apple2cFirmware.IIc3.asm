@@ -170,6 +170,8 @@ FIRST_PRODOS_CALL = 20
 ;; The page of the port.
 PORT_PAGE = 196
 
+;; The page of the port where a power-up goes on when the card has no program: the disk drives', port 6, or in the IIc
+;; Plus port 5, whose firmware runs its built-in 3.5-inch drive.
 NEXT_PAGE = 198
 
 .endscope
@@ -854,6 +856,9 @@ MaximumHigh = $077D
 
 .scope Serial continued
 
+;; The number typed in a command. The later ROMs have it in port 6's screen holes, as `AppleTalk::DriverPage` and then
+;; the mouse are in port 7's.
+;; Also: NUMBER (IICREF84)
 CommandNumber = $077E
 
 .endscope
@@ -2214,6 +2219,7 @@ WaitLow = $C6AA
 
 .scope SecondBank continued
 
+;; Starts the program on the memory card.
 StartMemoryCard = $C6B4
 
 .endscope

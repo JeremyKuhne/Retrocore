@@ -397,6 +397,9 @@ PositionY = $04FC
 .endscope
 
 
+;; Which serial port owns the serial buffer in auxiliary memory. The IIc has it in port 7's screen holes until its
+;; third ROM ($03), where it is in port 4's.
+;; Also: ACIABUF (IICREF84)
 SerialBufferOwner = $04FF
 
 .scope Serial continued
@@ -560,6 +563,9 @@ GotoXYColumn = $06FB
 
 .scope Serial continued
 
+;; What emptying the keyboard's buffer sets besides <KeyWritePosition>: <KeyReadPosition>, but for the third ROM ($03),
+;; where it is still the first two ROMs' address of that. So <KeyReadPosition> stays as it was, and the buffer isn't
+;; empty but has what lies between the two. The fourth ROM has it right.
 FlushedReadPosition = $06FF
 
 ;; Where the next key comes from in <Buffer>, $80-$FF.

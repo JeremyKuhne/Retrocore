@@ -1079,6 +1079,9 @@ MaximumHigh = $077D
 
 .scope Serial continued
 
+;; The number typed in a command. The later ROMs have it in port 6's screen holes, as `AppleTalk::DriverPage` and then
+;; the mouse are in port 7's.
+;; Also: NUMBER (IICREF84)
 CommandNumber = $077E
 
 .endscope
@@ -1982,6 +1985,7 @@ Start = $C6B4
 
 .scope SecondBank continued
 
+;; Starts the program on the memory card.
 StartMemoryCard = $C6B4
 
 .endscope
@@ -3519,6 +3523,7 @@ PascalDirectory = $DB20
 ;; Copies the card's test to <MemoryCardTest::PROGRAM> and runs it, in the first bank.
 StartTest = $DB30
 
+;; Where the test is in the ROM.
 TestProgram = $DC00
 
 .endscope

@@ -382,6 +382,10 @@ public sealed class Apple2SymbolFileTests
             string path = Path.GetFullPath(file);
             LanguageWorkspace.ModelFor(SourceAnalysis.Assemble(path, member => member == path ? "A = 1\n" : null)).Should().Be(model);
         }
+
+        // Version 3 of the IIc's ROM has version 4's Monitor.
+        string[] models = ["Enhanced", "IIc0", "IIc4", "IIc3"];
+        models.OrderBy(other => LanguageWorkspace.ModelOrder(other, "IIc3")).Should().Equal("IIc3", "IIc4", "IIc0", "Enhanced");
     }
 
     /// <summary>

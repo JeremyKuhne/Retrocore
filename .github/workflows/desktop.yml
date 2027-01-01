@@ -262,6 +262,37 @@ jobs:
           timeout 300 appimage/RetrocoreDesktop.AppImage --benchmark 1 | tee check.txt
           grep -qF 'RunCycles ends where stepping does: yes' check.txt
 
+      # And its window, on a display of its own: an IBM PC XT runs, and the window is walked through its views. The
+      # libraries are what a Linux desktop has and a server may not.
+      - name: Check the AppImage's window
+        shell: bash
+        timeout-minutes: 15
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          RETROCORE_LOCAL_DATA: ${{ runner.temp }}/check/local
+          RETROCORE_SETTINGS: ${{ runner.temp }}/check/settings.json
+          RETROCORE_DATA_FOLDER: ${{ runner.temp }}/check/data
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends xvfb xauth libice6 libsm6 libfontconfig1
+          cd "$RUNNER_TEMP"
+          mkdir pictures
+          xvfb-run -a -s '-screen 0 1600x1000x24' timeout 120 appimage/RetrocoreDesktop.AppImage \
+            --machine '{"machine": "ibmpc", "model": "5160"}' --start --smoke-seconds 10 | tee check.txt
+          grep -qxF 'machine: IBM PC XT' check.txt
+          grep -qE 'emulated speed: (1|0\.[1-9])' check.txt
+          xvfb-run -a -s '-screen 0 1600x1000x24' timeout 600 appimage/RetrocoreDesktop.AppImage \
+            --tour "$RUNNER_TEMP/pictures"
+
+      - name: Keep the window's pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: retrocore-desktop-${{ env.VERSION }}-linux-pictures
+          path: ${{ runner.temp }}/pictures/*.png
+          if-no-files-found: ignore
+          overwrite: true
+
       - name: Keep the AppImage
         uses: actions/upload-artifact@v7
         with:

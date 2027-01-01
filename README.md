@@ -99,9 +99,9 @@ extension Node.js with npm too. Those commands are written for Windows; run them
 [Retrocore Desktop](src/Retrocore.Desktop) is the quickest way to try a machine. Its files in a
 [release](https://github.com/JeremyKuhne/Retrocore/releases/latest) are:
 
-- **Windows:** `RetrocoreDesktop-win-Setup.exe`, for an x64 computer.
+- **Windows:** `RetrocoreDesktop-win-Setup.exe`, for an x64 computer with AVX2.
 - **macOS:** `RetrocoreDesktop-osx-Setup.pkg`, for a Mac with Apple silicon.
-- **Linux:** `RetrocoreDesktop.AppImage`, for an x64 computer. Make it executable, then run it.
+- **Linux:** `RetrocoreDesktop.AppImage`, for an x64 computer with AVX2. Make it executable, then run it.
 
 They aren't signed yet, so Windows and macOS warn about them. [Desktop.md](docs/Desktop.md#updates) says how to open them
 and how the app updates itself. Once it is open:

@@ -1,10 +1,10 @@
 # Retrocore Desktop
 
 Retrocore Desktop is the standalone app that runs Retrocore's machines, with the machine views, drives and display
-options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to build and run it. The
-machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library, and both open
-the same [machine files](MachineFiles.md). Its media library is in [Libraries.md](Libraries.md#in-the-media-library) and
-its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
+options that the VS Code extension has. The [README](../README.md#retrocore-desktop) says how to install, build and
+run it. The machines, their media and the recovery journal are the same in both, from the `Retrocore.Hosting` library,
+and both open the same [machine files](MachineFiles.md). Its media library is in
+[Libraries.md](Libraries.md#in-the-media-library) and its image explorer in [DiskImages.md](DiskImages.md#the-image-explorer).
 
 ## The window
 
@@ -432,7 +432,8 @@ or a Mac's app the first time.
   PC: choose **More info**, then **Run anyway**. Windows' Installed apps removes the app, and leaves the machines, media
   and settings.
 - **Linux:** `RetrocoreDesktop.AppImage` is one file, which runs once it is made executable, on a system with glibc 2.38 or
-  later. It replaces itself when it updates. Deleting it removes the app.
+  later and X11's `libICE` and `libSM`, which a Linux desktop has. It replaces itself when it updates. Deleting it
+  removes the app.
 - **macOS:** `RetrocoreDesktop-osx-Setup.pkg` installs `Retrocore.app` in Applications, for a Mac with Apple silicon and
   macOS 14 or later. It isn't signed by a developer Apple knows, so macOS says that it was not opened, until **Open
   Anyway** is chosen in System Settings, Privacy & Security. Moving the app to the Trash removes it, and leaves the

@@ -8,8 +8,8 @@ What is left of the plan for the standalone app. [Desktop.md](../Desktop.md) des
   rate, with a 99th percentile within 0.7 ms of the median. At 60 Hz the goal is 60 frames a second with a 99th
   percentile under 20 ms, and the machine keeping its clock (`--smoke-seconds`).
 - **The Memory row** and its banks, which open Retrocore Memory in VS Code, an editor of its own.
-- **Completion in the BASIC program's window**, as the extension's editor has, and **opening it from the Machine view's
-  BASIC row**, which shows only its summary. **Open** there doesn't read a program from a disk image.
+- **Opening the BASIC program's window from the Machine view's BASIC row**, which shows only its
+  summary. **Open** there doesn't read a program from a disk image.
 - **The beam overlay**, which marks the beam while a debugger has the machine stopped, and so has nothing to show here.
 - **A program, source or BASIC file to start with**, or a source on a fresh DOS 3.3 disk, which need the debugger's
   assembly and loading. The app builds machines through `OffMachine.Build`, which does not run them.

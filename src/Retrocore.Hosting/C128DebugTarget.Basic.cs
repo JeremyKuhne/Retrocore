@@ -12,7 +12,8 @@ namespace Retrocore.Hosting;
 // the text pointer before the statement, as in the 64's BASIC; but the program is in RAM bank 0 and its variables,
 // arrays and strings in bank 1, and FOR, GOSUB and DO keep their entries on BASIC's own stack, from TOS up to STKBOT,
 // not on the 8502's. Every address comes from the SDK's assembly of BASIC 7.0, C128/Basic7.asm, when it builds the
-// machine's ROM. In C64 mode the 64's BASIC takes over (C128DebugTarget.Basic64.cs): each member follows the mode.
+// machine's ROM, else from the ROM's symbol file. In C64 mode the 64's BASIC takes over (C128DebugTarget.Basic64.cs):
+// each member follows the mode.
 internal sealed partial class C128DebugTarget
 {
     private const byte RtiOpcode = 0x40;
@@ -249,7 +250,7 @@ internal sealed partial class C128DebugTarget
     /// <summary>
     ///  Assembles the SDK's source of BASIC 7.0 for the machine's ROMs and, when it builds the BASIC the machine runs,
     ///  takes BASIC's addresses from it: its page zero, and where it runs statements, stops and reports errors.
-    ///  Another BASIC, or none in the SDK, gets no BASIC thread.
+    ///  Otherwise they are from the ROM's symbol file. A BASIC with neither gets no BASIC thread.
     /// </summary>
     /// <param name="sdk">The 128's sources' directory.</param>
     internal void SetBasicSymbols(string sdk)
@@ -258,13 +259,14 @@ internal sealed partial class C128DebugTarget
         _basicAssembly = null;
         _basicSymbols = null;
         _basicRom = null;
-        if (!SdkFiles.Exists(Path.Join(sdk, "Basic7.asm"))) { return; }
         int revision = RomYear == 1985 ? 2 : 4;
-        if (Build(() => C128SdkModules.AssembleBasicSource(sdk, revision)) is not { } basic
-            || !Matches(basic, C128MemoryArea.Basic, 0))
+        AssemblyResult? basic = Build(() => C128SdkModules.AssembleBasicSource(sdk, revision));
+        if (basic is null || !Matches(basic, C128MemoryArea.Basic, 0))
         {
-            return;
+            basic = Listing(sdk, "Basic7", C128MemoryArea.Basic);
         }
+
+        if (basic is null) { return; }
 
         _basicAssembly = basic;
         SetBasicSymbols(basic.SymbolsWithHistoricalNames);
@@ -323,8 +325,8 @@ internal sealed partial class C128DebugTarget
         return symbols?.TryGetValue(name, out long value) == true
             ? (ushort)value
             : throw new InvalidOperationException(c64
-                ? $"BASIC's {name} is not known without the SDK's source of the 64's BASIC, C64/Basic.asm."
-                : $"BASIC's {name} is not known without the SDK's source of BASIC 7.0, C128/Basic7.asm.");
+                ? $"BASIC's {name} is not known without the source of the 64's BASIC, C64/Basic.asm, or the ROM's symbol file."
+                : $"BASIC's {name} is not known without the source of BASIC 7.0, C128/Basic7.asm, or the ROM's symbol file.");
     }
 
     // A RAM bank's address in the machine's RAM: bank 1's but in common RAM, which is bank 0's.

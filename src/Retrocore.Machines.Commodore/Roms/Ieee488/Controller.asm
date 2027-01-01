@@ -926,7 +926,7 @@ ZoneStarts:
 ;; whose track it isn't then fails to find its header, and the DOS's retry steps there. When the drive's track was
 ;; unknown (<HeadTrack> 0), no job's track matches it, so <TakeNearestSector> goes back to the scan, which steps the
 ;; head with no failure. The 2040 takes the track's low six bits, and checks bits 6-7 of the track byte with the ID.
-;; In: X = the drive, HeaderPointer = the job's header on the 4040, JobType = its type on the 4040,
+;; In: X = the drive, HeaderPointer = the job's header on the 4040, where `JobType` has its type,
 ;;   JobSlot = the job on the 2040
 ;; Out: DiskHeader = the header read; for a seek, the job's header = the same
 ;; Errors: RESULT_NO_HEADER, RESULT_NO_SYNC, RESULT_HEADER_CHECKSUM, RESULT_ID_MISMATCH, through <FinishJob>

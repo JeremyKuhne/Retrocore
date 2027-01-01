@@ -108,7 +108,7 @@ internal static class Vic20SdkModules
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
             // The shared Microsoft modules, from the SDK's copy beside the host or from the repository's layout.
-            SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic")),
+            SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic"), SdkFiles.IsUsers(full)),
             PredefinedSymbols = standard is { } given
                 ? new Dictionary<string, long> { ["PAL"] = given == VicVideoStandard.Pal ? 1 : 0 }
                 : []

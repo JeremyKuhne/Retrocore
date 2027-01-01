@@ -36,6 +36,7 @@ internal sealed record RomSymbolSet(
     internal static RomSymbolSet[] All { get; } =
     [
         SdkModules.Apple2Symbols,
+        .. CommodoreSymbols.All,
         LisaDebugTarget.Symbols,
         MacDebugTarget.Symbols,
         PcSdkModules.Symbols,

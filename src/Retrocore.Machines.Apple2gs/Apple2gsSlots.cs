@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Apple2;
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 
@@ -178,7 +179,7 @@ public sealed class Apple2gsSlots
     /// <param name="switches">
     ///  Its switches that are on, such as <see cref="Apple2SuperSerialCard.SwitchesFor"/> gives.
     /// </param>
-    /// <param name="imageWriter">Whether an ImageWriter is on its cable.</param>
+    /// <param name="imageWriter">The ImageWriter on its cable, or null for none.</param>
     /// <returns>The card.</returns>
     /// <exception cref="ArgumentException">The ROM is not 2K.</exception>
     /// <exception cref="InvalidOperationException">The slot is not free.</exception>
@@ -186,7 +187,7 @@ public sealed class Apple2gsSlots
         int slot,
         ReadOnlySpan<byte> rom,
         SuperSerialSwitches switches,
-        bool imageWriter = false)
+        ImageWriterModel? imageWriter = null)
     {
         Apple2SuperSerialCard card = new(slot, rom, switches, imageWriter);
         Install(slot, card, card.Device);

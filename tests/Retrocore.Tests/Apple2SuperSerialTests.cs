@@ -7,6 +7,7 @@ using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 using System.Text;
 using ImageWriter = Retrocore.Machines.Chips.ImageWriter;
+using ImageWriterModel = Retrocore.Machines.Chips.ImageWriterModel;
 
 namespace Retrocore.Tests;
 
@@ -220,7 +221,7 @@ public sealed class Apple2SuperSerialTests
             slot: 1,
             s_firmware.Value,
             Apple2SuperSerialCard.SwitchesFor(communications: false),
-            imageWriter: true);
+            ImageWriterModel.ImageWriter);
 
         ImageWriter printer = card.ImageWriter ?? throw new AssertFailedException("The card has no ImageWriter.");
         machine.Devices.Should().Contain(printer.Device);

@@ -292,7 +292,8 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         Dictionary<string, List<string>> scopeComments = [with(StringComparer.Ordinal)];
-        foreach (string path in paths) { ScopeComments(Lines(path), path, result, scopeComments); }
+        Dictionary<string, string> scopeUses = [with(StringComparer.Ordinal)];
+        foreach (string path in paths) { ReadScopes(Lines(path), path, result, scopeComments, scopeUses); }
 
         StringBuilder text = new();
         if (bank is null && HasGaps) { Ranges("gap", Gaps(result, origin, size)); }
@@ -370,11 +371,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     {
                         foreach (string line in about)
                         {
-                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path))).Append('\n');
+                            text.Append(Link().Replace(line, match => Linked(match, known, entries, path, scopeUses))).Append('\n');
                         }
                     }
 
                     text.Append(CultureInfo.InvariantCulture, $".scope {part}{(opened.Add(path) ? "" : " continued")}\n");
+                }
+
+                // The documents in the scope name what it uses of another.
+                if (scopeUses.TryGetValue(own, out string? other) && kept.Exists(item => item.Name.StartsWith($"{other}::", StringComparison.Ordinal)))
+                {
+                    text.Append(CultureInfo.InvariantCulture, $".using {other}\n");
                 }
 
                 text.Append('\n');
@@ -400,7 +407,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     line = Also + string.Join(", ", items);
                 }
 
-                text.Append(Link().Replace(line, match => Linked(match, known, entries, own))).Append('\n');
+                text.Append(Link().Replace(line, match => Linked(match, known, entries, own, scopeUses))).Append('\n');
             }
 
             // A value is written in decimal, which tells it from a location.
@@ -590,8 +597,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     // A name with the one scope it is in, which is enough to tell the documents' links apart.
     private static string Tail(string name) => string.Join("::", name.Split("::")[^Math.Min(2, name.Split("::").Length)..]);
 
-    // The documentation of a file's scopes, by the scopes' names.
-    private void ScopeComments(string[] lines, string path, AssemblyResult result, Dictionary<string, List<string>> comments)
+    // The documentation of a file's scopes, and the scope that each uses from its start (.using), by the scopes' names.
+    private void ReadScopes(
+        string[] lines,
+        string path,
+        AssemblyResult result,
+        Dictionary<string, List<string>> comments,
+        Dictionary<string, string> uses)
     {
         List<string> open = [];
         for (int line = 0; line < lines.Length; line++)
@@ -608,6 +620,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
                     && Comment(lines, new AssemblyLocation(path, line, 0), result) is { Count: > 0 } comment)
                 {
                     comments.TryAdd(string.Join("::", open), comment);
+                }
+
+                if (text.StartsWith(".scope", StringComparison.Ordinal)
+                    && line + 1 < lines.Length
+                    && Using().Match(lines[line + 1]) is { Success: true } use)
+                {
+                    uses.TryAdd(string.Join("::", open), use.Groups[1].Value);
                 }
             }
         }
@@ -755,13 +774,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         return ranges;
     }
 
-    // The ranges that hold no instructions: tables, text and filler.
+    // The ranges that hold no instructions of the CPU the file is for: tables, text, filler and code of another CPU.
     private static List<(int From, int To)> Data(AssemblyResult result, int origin, int size)
     {
+        string? cpu = Cpu(result);
         bool[] code = new bool[size + 1];
         foreach (AssemblySourceMapEntry entry in result.SourceMap)
         {
             if (entry.AddressMode.Length == 0) { continue; }
+
+            // A listing has one CPU, so another's code, such as the 8502's in the C128's Z80 BIOS, is data in it.
+            if (cpu is not null && entry.InstructionSet is { } set && set.Name != cpu) { continue; }
             int place = result.Sections[entry.Section].Origin + entry.Offset;
             for (int at = place; at < place + entry.Size; at++)
             {
@@ -826,19 +849,32 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     }
 
     // A link to a name the file has stays; another becomes the name alone.
-    private string Linked(Match match, HashSet<string> known, HashSet<string> entries, string scope)
+    private string Linked(
+        Match match,
+        HashSet<string> known,
+        HashSet<string> entries,
+        string scope,
+        Dictionary<string, string> scopeUses)
     {
         if (match.Groups[1].Value.EndsWith(".asm", StringComparison.Ordinal)) { return $"`{match.Groups[1].Value}`"; }
         string name = match.Groups[1].Value.TrimStart(':');
         for (string at = scope; ; at = at.Contains("::", StringComparison.Ordinal) ? at[..at.LastIndexOf("::", StringComparison.Ordinal)] : "")
         {
             if (known.Contains(at.Length == 0 ? name : $"{at}::{name}")) { return match.Value; }
+            if (scopeUses.TryGetValue(at, out string? used) && known.Contains($"{used}::{name}"))
+            {
+                return match.Value;
+            }
+
             if (at.Length == 0) { break; }
         }
 
         if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
+
+    [GeneratedRegex(@"^\s*\.using\s+([\w:]+)")]
+    private static partial Regex Using();
 
     // Removes the Also: section.
     private static void RemoveHistoricalNames(List<string> comment)

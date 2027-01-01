@@ -333,7 +333,7 @@ internal sealed partial class MainWindow : Window
         Content = new Panel { Children = { _root, _overlayZoom } };
 
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
-        // are the machine's. Ctrl with the wheel always zooms: no machine takes the wheel.
+        // are the machine's. No machine gets a Mac's keys with Command, or the wheel, so those always zoom.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 
@@ -366,6 +366,7 @@ internal sealed partial class MainWindow : Window
         _screen.ContextMenu.Opening += (_, _) => ViewTree.Fill(_screen.ContextMenu, ScreenMenu());
         _screen.ContextMenu.PlacementTarget = _overlay;
         _screen.PasteRequested += Paste;
+        _screen.CopyRequested += () => _ = CopyText();
 
         // A click in the screen collapses the side pane, so the whole picture is the machine's.
         _screen.AddHandler(
@@ -542,7 +543,7 @@ internal sealed partial class MainWindow : Window
         _keysPanel.IsOpen = false;
         ShowScreen();
         WindowState = WindowState.FullScreen;
-        Notify("Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
+        Notify(AppKeys.IsMac ? "⌃⌘F leaves full screen." : "Alt+Enter leaves full screen.", "info", brief: true, about: FullScreenNote);
     }
 
     // What leaves a launcher's game from a controller, or null for the app's own window.
@@ -612,7 +613,11 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private async Task CopyPicture()
+    /// <summary>
+    ///  Copies the machine's picture to the clipboard.
+    /// </summary>
+    /// <returns>A task that completes once it is copied.</returns>
+    internal async Task CopyPicture()
     {
         if (_screen.Picture() is { } picture && Clipboard is { } clipboard)
         {
@@ -636,12 +641,16 @@ internal sealed partial class MainWindow : Window
     private IReadOnlyList<IReadOnlyList<TreeAction>> ScreenMenu() =>
     [
         [
-            new(Icon: null, "Paste", () => Paste(fast: false), new(Key.Insert, KeyModifiers.Shift)),
-            new(Icon: null, "Paste (fast)", () => Paste(fast: true), new(Key.Insert, KeyModifiers.Control | KeyModifiers.Shift)),
-            new(Icon: null, "Copy Screen Text", () => _ = CopyText()),
+            new(Icon: null, "Paste", () => Paste(fast: false), AppKeys.IsMac ? new(Key.V, KeyModifiers.Meta) : new(Key.Insert, KeyModifiers.Shift)),
+            new(Icon: null, "Paste (fast)", () => Paste(fast: true), AppKeys.IsMac
+                ? new(Key.V, KeyModifiers.Meta | KeyModifiers.Shift)
+                : new(Key.Insert, KeyModifiers.Control | KeyModifiers.Shift)),
+            new(Icon: null, "Copy Screen Text", () => _ = CopyText(), AppKeys.IsMac ? new(Key.C, KeyModifiers.Meta) : null),
             new(Icon: null, "Copy Picture", () => _ = CopyPicture()),
         ],
-        [new(Icon: null, IsFullScreen ? "Leave Full Screen" : "Full Screen", ToggleFullScreen, new(Key.Enter, KeyModifiers.Alt))],
+        [new(Icon: null, IsFullScreen ? "Leave Full Screen" : "Full Screen", ToggleFullScreen, AppKeys.IsMac
+            ? new(Key.F, KeyModifiers.Meta | KeyModifiers.Control)
+            : new(Key.Enter, KeyModifiers.Alt))],
     ];
 
     /// <summary>
@@ -920,7 +929,7 @@ internal sealed partial class MainWindow : Window
             "Go to a machine, title or image",
             Task.Run(() => GoTo.Items(_session.ListMachines, drives, recent)),
             answer,
-            "Enter opens it    Ctrl+Enter starts or continues it");
+            AppKeys.Say("Enter opens it    Ctrl+Enter starts or continues it"));
 
         if (picked?.Value is not { } choice) { return; }
         try
@@ -1415,7 +1424,7 @@ internal sealed partial class MainWindow : Window
     {
         // Ctrl+Shift+E moves the keyboard from the screen to the pane and back, as it does between VS Code's editor
         // and its side bar, so the keyboard alone can reach the pane while the machine has it.
-        if (e.Key == Key.E && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        if (e.Key == Key.E && e.AppModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             if (FocusManager?.GetFocusedElement() == _screen)
             {
@@ -1433,7 +1442,7 @@ internal sealed partial class MainWindow : Window
         }
 
         // Ctrl+P is a key of the machines', so Go To takes VS Code's other one, also while the screen has the keyboard.
-        if (e.Key == Key.P && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        if (e.Key == Key.P && e.AppModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             _ = GoToAsync();
             e.Handled = true;
@@ -1441,7 +1450,7 @@ internal sealed partial class MainWindow : Window
         }
 
         // The next disk of a launcher's game on several. In any other the machine has the keys.
-        if (_leave is not null && e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+        if (_leave is not null && e.Key == Key.D && e.AppModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
             // Held down, it repeats, which would go through the disks.
             if (_diskKeyDown || _machinePane.NextDisk())
@@ -1454,22 +1463,26 @@ internal sealed partial class MainWindow : Window
 
         // Alt+F4 leaves a launcher's game, also on a machine that is given the PC's own keys, which would take it. In the
         // app's own window it is that machine's.
-        if (_leave is not null && e.Key == Key.F4 && e.KeyModifiers == KeyModifiers.Alt)
+        if (_leave is not null && e.Key == Key.F4 && e.AppModifiers == KeyModifiers.Alt)
         {
             e.Handled = true;
             Close();
             return;
         }
 
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
+        // A Mac's own keys for it are Control+Command+F.
+        if ((e.Key == Key.Enter && e.AppModifiers == KeyModifiers.Alt)
+            || (e.Key == Key.F && e.KeyModifiers == (KeyModifiers.Meta | KeyModifiers.Control) && AppKeys.IsMac))
         {
             ToggleFullScreen();
             e.Handled = true;
             return;
         }
 
-        if (FocusManager?.GetFocusedElement() == _screen) { return; }
-        if (_settings.ZoomFor(e.Key, e.KeyModifiers) is not { } zoom) { return; }
+        // The screen's keys are the machine's, but for those with a Mac's Command, which no machine gets.
+        bool isCommand = AppKeys.IsMac && e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        if (FocusManager?.GetFocusedElement() == _screen && !isCommand) { return; }
+        if (_settings.ZoomFor(e.Key, e.AppModifiers) is not { } zoom) { return; }
         ZoomTo(zoom);
         e.Handled = true;
     }
@@ -1488,7 +1501,7 @@ internal sealed partial class MainWindow : Window
 
     private void OnZoomWheel(object? sender, PointerWheelEventArgs e)
     {
-        if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
+        if ((e.AppModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) { return; }
         ZoomTo(_settings.NextZoom(larger: e.Delta.Y > 0));
         e.Handled = true;
     }
@@ -1587,7 +1600,7 @@ internal sealed partial class MainWindow : Window
             RoutingStrategies.Tunnel);
 
         appearance.Children.Add(Options.Row("Zoom", _zoomChoice, $"Pick a size, or type one from {DesktopSettings.MinimumZoom}% to {DesktopSettings.MaximumZoom}%"));
-        appearance.Children.Add(Options.Hint("Ctrl+Mouse Wheel also zooms."));
+        appearance.Children.Add(Options.Hint(AppKeys.Say("Ctrl+Mouse Wheel also zooms.")));
 
         TextBlock opacityText = new TextBlock
         {
@@ -2085,6 +2098,10 @@ internal sealed partial class MainWindow : Window
     private Border StatusBar()
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
+
+        // A Mac's window has a much rounder corner than Windows', which the last icon would otherwise sit in.
+        if (AppKeys.IsMac) { right.Margin = new Thickness(0, 0, 8, 0); }
+
         right.Children.Add(_keys);
         right.Children.Add(_updateStatus);
         right.Children.Add(_updatePanel);
@@ -2161,6 +2178,78 @@ internal sealed partial class MainWindow : Window
         _machinePane.StopTyping();
         _ = _screen.PasteAsync(fast);
     }
+
+    /// <summary>
+    ///  Pastes in the box being typed in, or else in the machine, as the menu bar's Paste does.
+    /// </summary>
+    /// <param name="fast">Whether the machine takes the text as fast as it can.</param>
+    internal void PasteFocused(bool fast)
+    {
+        if (FocusManager?.GetFocusedElement() is TextBox box) { box.Paste(); }
+        else if (TakesCommands) { Paste(fast); }
+    }
+
+    /// <summary>
+    ///  Copies what is selected in the box or the text that has the keyboard, or else the text on the machine's screen.
+    /// </summary>
+    internal void CopyFocused()
+    {
+        switch (FocusManager?.GetFocusedElement())
+        {
+            case TextBox box:
+                box.Copy();
+                break;
+            case SelectableTextBlock { SelectedText.Length: > 0 } text:
+                text.Copy();
+                break;
+            default:
+                _ = CopyText();
+                break;
+        }
+    }
+
+    /// <summary>
+    ///  Gets whether the menu bar's commands can act: not while a dialog waits for an answer, or closing waits on the
+    ///  machine's history, when the window's own buttons can't be reached either.
+    /// </summary>
+    internal bool TakesCommands => !Asking && _root.IsEnabled;
+
+    /// <summary>
+    ///  Shows the settings, which have what the app is at their end.
+    /// </summary>
+    internal void ShowSettings() => Reveal(PaneView.Settings);
+
+    /// <summary>
+    ///  Starts the machine, or stops it when it runs.
+    /// </summary>
+    internal void StartOrStop()
+    {
+        if (_session.Running) { _ = _machinePane.PowerOff(); }
+        else { _machinePane.PowerOn(); }
+    }
+
+    /// <summary>
+    ///  Resets the machine, as Ctrl+F12 does.
+    /// </summary>
+    internal void ResetMachine()
+    {
+        if (_session.Running) { _session.Host.Reset(); }
+    }
+
+    /// <summary>
+    ///  Zooms the app as a key pressed with Ctrl does.
+    /// </summary>
+    /// <param name="key">The key, such as <see cref="Key.OemPlus"/>.</param>
+    internal void ZoomBy(Key key)
+    {
+        if (_settings.ZoomFor(key, KeyModifiers.Control) is { } zoom) { ZoomTo(zoom); }
+    }
+
+    /// <summary>
+    ///  Gets what the menu bar's Machine menu can do now.
+    /// </summary>
+    internal (bool Running, bool Paused, bool Prints, bool HasBasic) MenuState =>
+        (_session.Running, _session.Host.Paused, _session.Host.PagePrinters.Count != 0, _session.Host.HasBasic);
 
     // The display a machine with more than one shows, as the 128's monitor switch picks it.
     private static string ShownLabel(MachineHost host) => $"Display: {host.Displays[host.ShownDisplay]}";
@@ -2324,7 +2413,7 @@ internal sealed partial class MainWindow : Window
                 "ti99-4a" => "Power Cycle",
                 _ => "Reset",
             },
-            machine is "ibmpc" or "pcjr" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break",
+            AppKeys.NameKeys(machine is "ibmpc" or "pcjr" or "tandy1000" ? "Ctrl+F12" : "Ctrl+F12 or Ctrl+Break", AppKeys.IsMac),
             host.Reset);
 
         _keysPanel.Show(host.Name, KeyShortcuts.For(machine, host.Model, host.HoldsKeys), keys);
@@ -2382,7 +2471,7 @@ internal sealed partial class MainWindow : Window
         string hostName = _session.Name;
         _offText.Text = $"{hostName} is off.";
 
-        string state = !running ? "off" : host.Stopped is not null ? "crashed: press Ctrl+F12" : host.Paused ? "paused" : "running";
+        string state = !running ? "off" : host.Stopped is not null ? $"crashed: press {AppKeys.NameKeys("Ctrl+F12", AppKeys.IsMac)}" : host.Paused ? "paused" : "running";
         List<string> parts = [hostName, state];
         if (running && !host.Paused)
         {

@@ -44,6 +44,28 @@ internal static class PetSdkModules
     internal const int EditorSize = 0x800;
 
     /// <summary>
+    ///  Gets the address the editor's own code starts at, after the end of BASIC 1 or 2 in the same chip.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <returns>The address.</returns>
+    internal static int EditorStart(PetModel model) => Version(model) switch
+    {
+        1 => 0xE1E1,
+        2 => 0xE1DE,
+        _ => EditorOrigin
+    };
+
+    /// <summary>
+    ///  Gets the address of BASIC 1's patch among the editor's unused bytes.
+    /// </summary>
+    internal const int Basic1Patch = 0xE7F3;
+
+    /// <summary>
+    ///  Gets the address after BASIC 1's patch.
+    /// </summary>
+    internal const int Basic1PatchEnd = 0xE7F9;
+
+    /// <summary>
     ///  Gets the address the kernal starts at.
     /// </summary>
     internal const int KernalOrigin = 0xF000;
@@ -101,7 +123,7 @@ internal static class PetSdkModules
         if (Version(model) != 2) { symbols["REVISD"] = original ? 0 : 1; }
         AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
         {
-            SourceResolver = new OverlayBaseResolver(Path.Join(directory, "..", "Microsoft6502Basic")),
+            SourceResolver = new OverlayBaseResolver(Path.Join(directory, "..", "Microsoft6502Basic"), SdkFiles.IsUsers(path)),
             PredefinedSymbols = symbols
         };
 
@@ -163,13 +185,7 @@ internal static class PetSdkModules
     {
         byte[] image = editor.Sections[0].Bytes.ToArray();
         ReadOnlySpan<byte> all = basic.Sections[0].Bytes.Span;
-        (int Start, int End)[] ranges = Version(model) switch
-        {
-            1 => [(0xE000, 0xE1E1), (0xE7F3, 0xE7F9)],
-            2 => [(0xE000, 0xE1DE)],
-            _ => []
-        };
-
+        (int Start, int End)[] ranges = [(EditorOrigin, EditorStart(model)), .. Version(model) == 1 ? [(Basic1Patch, Basic1PatchEnd)] : ((int, int)[])[]];
         foreach ((int start, int end) in ranges)
         {
             all[start..end].CopyTo(image.AsSpan(start - EditorOrigin));
@@ -237,7 +253,7 @@ internal static class PetSdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

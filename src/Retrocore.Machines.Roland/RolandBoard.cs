@@ -182,7 +182,10 @@ internal struct RolandBoard : IIntel8098Bus
 
             case OutputRegister:
                 _output = value;
-                if (((value << ReverbShift) & 2) != 0) { Reverb.Clear(); }
+
+                // The CM-32L has no such bit: its bit 0 lights the MIDI message lamp.
+                if (!_hasByteRegisters && (value & 2) != 0) { Reverb.Clear(); }
+
                 SelectReverb();
                 break;
 
@@ -227,6 +230,6 @@ internal struct RolandBoard : IIntel8098Bus
         int mode = (((_output << up) & 4) >> 1) | ((modeBits & 8) >> 3);
         int time = (timeBits >> 1) & 7;
         int level = (modeBits & 6) | ((timeBits >> 4) & 1);
-        Reverb.Select(mode, time, level);
+Console.WriteLine($"S{mode} {time} {level} O{_output:X2} {_reverbTime:X2} {_reverbMode:X2}");         Reverb.Select(mode, time, level);
     }
 }

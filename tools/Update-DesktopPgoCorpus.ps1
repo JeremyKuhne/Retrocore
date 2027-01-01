@@ -146,6 +146,39 @@ Add-Recording 'atarist-desktop' {
         -OutputProfile $recording -Configuration $configuration -Media @($disk) -Seconds 1
 }
 
+# An optional color desktop using GEM's saved medium-resolution setting (#E, video mode 2).
+if ('atarist-desktop-medium' -in $Train) {
+    Add-Recording 'atarist-desktop-medium' {
+        param($recording)
+        $disk = Join-Path $output 'AtariST-medium.st'
+        $settings = Join-Path $output 'DESKTOP.INF'
+        $preferences = @(
+            '#a000000'
+            '#b000000'
+            '#c7770007000600070055200505552220770557075055507703111103'
+            '#d                                             '
+            '#E 18 12 '
+            '#W 00 00 00 07 26 0C 08 @'
+            '#M 00 00 00 FF A FLOPPY DISK@ @ '
+            '#M 00 01 00 FF B FLOPPY DISK@ @ '
+            '#T 00 03 02 FF   TRASH@ @ '
+            '#F FF 04   @ *.*@ '
+            '#D FF 01   @ *.*@ '
+            '#G 03 FF   *.APP@ @ '
+            '#G 03 FF   *.PRG@ @ '
+        )
+        [IO.File]::WriteAllText($settings, ($preferences -join "`r`n") + "`r`n", [Text.Encoding]::ASCII)
+        $debug = Join-Path $root 'src\Retrocore.Debug'
+        dotnet run --project $debug -c Release -- media new $disk atarist
+        if ($LASTEXITCODE -ne 0) { throw 'Making the Atari ST''s medium-resolution training disk failed.' }
+        dotnet run --project $debug -c Release --no-build -- media put $disk $settings
+        if ($LASTEXITCODE -ne 0) { throw 'Saving the Atari ST''s medium-resolution desktop settings failed.' }
+        $configuration = [ordered]@{ machine = 'atarist'; disks = @($disk.Replace('\', '/')) } | ConvertTo-Json -Compress
+        & (Join-Path $PSScriptRoot 'Update-DesktopPgo.ps1') -OutputDirectory (Join-Path $output 'atarist-desktop-medium') `
+            -PgoTool $PgoTool -OutputProfile $recording -Configuration $configuration -Media @($disk) -Seconds 1
+    }
+}
+
 # The other machines shipped in the same binary, idling as a launch builds them, so that code they share is tuned for
 # them too and code of their own is tuned at all. Each needs only what its launch does without a disk or tape. The
 # machines slowest against their own clocks train for less of it. The CoCo 3 is left out: it shares the CoCo 2's code

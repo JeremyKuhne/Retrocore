@@ -72,9 +72,15 @@ public sealed class MemoryMapTests
     [DataRow("apple2gs", 4352, "UserIrqVector", "the vectors")]
     [DataRow("apple2gs", 4352, "MemoryState", "the soft switches")]
     [DataRow("apple2gs-rom03", 5248, "CharacterOut", "the ROM: Applesoft")]
+    [DataRow("sol20", 48, "CharacterOut", "the personality module ROM")]
+    [DataRow("sol20", 48, "ScreenMemory", "the display RAM")]
+    [DataRow("sol10", 1, "SystemRam", "SOLOS's variables")]
+    [DataRow("sol10", 1, "StackTop", "the top of SOLOS's stack")]
     public void MapsKeepWhatTheRomSourcesUse(string machine, int kilobytes, string symbol, string why)
     {
-        TargetBuild build = Build(machine, kilobytes, ".include <machine.inc>\n    rts\n");
+        string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";
+        string end = cpu == "8080" ? "ret" : "rts";
+        TargetBuild build = Build(machine, kilobytes, $".include <machine.inc>\n    {end}\n", cpu: cpu);
         build.Result.Symbols.TryGetValue(symbol, out long value).Should().BeTrue($"{machine}'s header gives {symbol}");
         MemoryMap map = build.Map ?? throw new AssertFailedException($"{machine} has no memory map.");
         map.Reserved.Should().Contain(area => area.Contains((int)value) && (area.Why ?? "").StartsWith(why, StringComparison.Ordinal),
@@ -97,12 +103,22 @@ public sealed class MemoryMapTests
     [DataRow("bbca", new[] { 16 })]
     [DataRow("apple2gs", new[] { 4352, 256 })]
     [DataRow("apple2gs-rom03", new[] { 5248, 1152 })]
+    [DataRow("sol20", new[] { 48, 32, 16, 8, 0 })]
     public void MapsCoverTheRamSizes(string machine, int[] sizes)
     {
+        string cpu = CatalogMachine.Find(machine)?.Cpu?.Name ?? "6502";
+        string end = cpu == "8080" ? "ret" : "rts";
         foreach (int kilobytes in sizes)
         {
-            TargetBuild build = Build(machine, kilobytes, "    rts\n");
+            TargetBuild build = Build(machine, kilobytes, $"    {end}\n", cpu: cpu);
             MemoryMap map = build.Map ?? throw new AssertFailedException($"{machine} with {kilobytes}K has no memory map.");
+
+            if (machine == "sol20" && kilobytes == 0)
+            {
+                map.Free.Should().OnlyContain(area => area.Start >= 0xCAB4 && area.End < 0xCC00, "0K Sol-20 uses onboard user RAM");
+                map.Load.Should().Be(0xCAB4);
+                continue;
+            }
 
             // The Apple III's RAM above 48K is banked; a bare program's addresses reach bank 0 and the system bank.
             int top = Math.Min(kilobytes * 1024, 0xC000) - 1;
@@ -218,6 +234,7 @@ public sealed class MemoryMapTests
     [DataRow("ibmpc", 640, "$9000", 0x9000)]
     [DataRow("ibmpc", 640, "$9001", 0)]
     [DataRow("ibmpcat", 256, null, 0x1000)]
+    [DataRow("clone286", 256, null, 0x1000)]
     [DataRow("pcjr", 128, null, 0x0800)]
     [DataRow("pcjr", 64, null, 0)]
     [DataRow("tandy1000", 640, null, 0x1000)]
@@ -381,8 +398,8 @@ public sealed class MemoryMapTests
         {
             // The Apple II at 3 sizes, the Apple-1 at 4, the Apple III, the PET at 4, the BBC Micro at 2,
             // the TI-99/4A without the memory expansion and with it, the Apple IIgs, the IBM PC,
-            // the PCjr, and the Tandy 1000 at 2 sizes.
-            ["bare"] = 21,
+            // the PCjr, the Tandy 1000 at 2 sizes, the Sol-20 at 5 sizes, and the Sol-10.
+            ["bare"] = 27,
 
             // The Apple-1 at 4 sizes.
             ["wozmon"] = 4,
@@ -419,7 +436,10 @@ public sealed class MemoryMapTests
             ["cpm"] = 5,
 
             // The IBM PC, the PCjr and the Tandy 1000.
-            ["msdos"] = 3
+            ["msdos"] = 3,
+
+            // The Sol-20 at 5 sizes and the Sol-10 under SOLOS.
+            ["solos"] = 6
         };
 
         string environments = Path.Join(SdkModules.SdkDirectory, "1", "environments");

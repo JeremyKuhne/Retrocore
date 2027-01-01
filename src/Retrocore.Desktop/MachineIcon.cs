@@ -55,6 +55,7 @@ internal static class MachineIcon
         ["trs80-model4"] = ("#2C2C2A", "#E6F1FB"),
         ["altair"] = ("#2C2C2A", "#E6F1FB"),
         ["imsai"] = ("#2C2C2A", "#E6F1FB"),
+        ["sol"] = ("#2C2C2A", "#E6F1FB"),
         ["osi400"] = ("#2C2C2A", "#E6F1FB"),
         ["jupiterace"] = ("#2C2C2A", "#E6F1FB"),
 

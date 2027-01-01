@@ -163,7 +163,8 @@ internal sealed class MemoryMap
         }
 
         if (Directory.Exists(folder)
-            && Directory.EnumerateFiles(folder, $"{target.Machine.Family}-*{Extension}").Any())
+            && (Directory.EnumerateFiles(folder, $"{target.Machine.Family}-*{Extension}").Any()
+                || Directory.EnumerateFiles(folder, $"{target.Machine.Id}-*{Extension}").Any()))
         {
             throw new ProjectException(
                 $"{target.Project.File}: target {target.Name}: the SDK has no memory map for {target.Machine.Id} with {kilobytes}K in the '{target.Environment}' environment.");

@@ -288,6 +288,15 @@ internal static class KeyShortcuts
             new("Left, Down, Up, Right", "^H, ^J, ^K, ^L"),
             new("Ctrl+F12", "Reset")
         ],
+        "sol" =>
+        [
+            new("Ctrl+Letter", "Control character"),
+            new("Backspace, Delete", "DEL"),
+            new("Home, Page Up", "HOME, CLEAR"),
+            new("End, Insert", "MODE, LOAD"),
+            new("Arrows", "Cursor keys"),
+            new("Ctrl+F12", "Reset")
+        ],
         "vic20" =>
         [
             new("Esc", "Run/Stop"),

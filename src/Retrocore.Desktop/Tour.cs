@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Hosting.Roms;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -30,6 +32,25 @@ namespace Retrocore.Desktop;
 /// </summary>
 internal static class Tour
 {
+    // An SDK folder with one changed file of the Enhanced IIe's Monitor.
+    private const string SampleSdk = """
+        {
+          "sdk": "1", "name": "my-iie-fixes", "cpu": "6502",
+          "targets": {
+            "firmware": {
+              "kind": "rom",
+              "title": "Enhanced IIe EF ROM with my title",
+              "fits": ["apple2-iie/ef"],
+              "sources": [
+                "<Roms/Apple2/AppleSoft/AppleSoft.asm>",
+                { "path": "<Roms/Apple2/System/Monitor.asm>", "address": "$F800" }
+              ],
+              "defines": { "ENHNCD": 1, "ENHANCED": 1, "MONITOR": 2 }
+            }
+          }
+        }
+        """;
+
     /// <summary>
     ///  Starts the tour.
     /// </summary>
@@ -58,6 +79,91 @@ internal static class Tour
             ("01a-keys", () => CheckKeys(window, Path.Join(folder, "01a-keys-panel.png"), "Ctrl-Reset")),
             ("02-selected", () => window.Pane.BuiltIn.Open = true),
             ("03-off", session.Stop),
+            ("03a-roms", () =>
+            {
+                window.Pane.BuiltIn.Open = false;
+                window.Pane.RomSection.Open = true;
+            }),
+            ("03b-rom-chosen", () =>
+            {
+                RomSelection board = session.Host.Roms[0];
+                session.SetRoms("chips", $"{board.Key}/ef", "342-0134-A");
+                window.Pane.RomTree.Expand($"roms/{board.Key}");
+            }),
+            ("03c-roms-back", () => session.SetRoms("chips", $"{session.Host.Roms[0].Key}/ef", value: null)),
+            ("03d-rom-missing", () =>
+            {
+                session.SwitchRomPlace(RomPlace.SdkKey, on: false);
+                session.LookForRoms();
+                window.Pane.PowerOn();
+            }),
+            ("03e-rom-places", () => window.ShowRomLibrary()),
+            ("03f-roms-found", () =>
+            {
+                session.SwitchRomPlace(RomPlace.SdkKey, on: true);
+                session.LookForRoms();
+                Expect(session.Host.MissingRoms is null, "the SDK's ROMs are found once it is switched on");
+            }),
+            ("03g-sdk-folder", () =>
+            {
+                string monitor = Path.Join("Roms", "Apple2", "System", "Monitor", "Commands.asm");
+                string changed = Path.Join(folder, "my-iie-fixes", monitor);
+                Directory.CreateDirectory(Path.GetDirectoryName(changed) ?? folder);
+                string source = SdkFiles.ReadAllText(Path.Join(SdkModules.SdkDirectory, monitor));
+                File.WriteAllText(changed, source.Replace("\"Apple //e\"", "\"My II //e\"", StringComparison.Ordinal));
+                File.WriteAllText(Path.Join(folder, "my-iie-fixes", RomProject.FileName), SampleSdk);
+                session.AddRomPlace(Path.Join(folder, "my-iie-fixes"));
+                session.LookForRoms();
+            }),
+            ("03h-live-rom", () =>
+            {
+                JsonObject live = new() { ["sdk"] = "my-iie-fixes/firmware" };
+                session.SetRoms("chips", $"{session.Host.Roms[0].Key}/ef", live);
+                window.Reveal(PaneView.Machine);
+                window.Pane.RomSection.Open = true;
+                window.Pane.RomTree.Expand($"roms/{session.Host.Roms[0].Key}");
+                window.Pane.PowerOn();
+                Expect(session.Host.HasLiveRoms && session.Host.Running, "the machine runs with an SDK folder's ROM");
+            }),
+            ("03i-save-as-set", () =>
+            {
+                session.Stop();
+                session.RomSetsPath = Path.Join(folder, RomSetFile.FileName);
+                _ = window.Pane.SaveRomSet(session.Host, session.Host.Roms[0]);
+            }),
+            ("03j-saved-set", () =>
+            {
+                Press(window.FocusManager?.GetFocusedElement() as Control, Key.Escape);
+                session.SaveRomSet(session.Host.Roms[0], "My Enhanced IIe", description: null);
+                RomSelection board = session.Host.Roms[0];
+                Expect(board.Set.IsOwn && board.Set.IsLive, "the machine has the set saved from its changes");
+                Expect(!board.Chips.Any(chip => chip.IsOverride || chip.IsMissing), "the set has every ROM");
+            }),
+            ("03ja-rom-library", () => window.ShowRomLibrary().Select($"set/{session.Host.Roms[0].Set.Id}")),
+            ("03jb-made-default", () =>
+            {
+                RomSet own = session.Host.Roms[0].Set;
+                session.SetRoms("sets", session.Host.Roms[0].Key, value: null);
+                Expect(session.Host.Roms[0].Set.Id != own.Id, "the machine is back to its usual set");
+                session.MakeDefaultRomSet(own);
+                RomSelection now = session.Host.Roms[0];
+                Expect(now.IsDefault && now.Set.Id == own.Id, "a new default set applies to a machine with no set of its own");
+                window.ShowRomLibrary().Select("rom/342-0303-A");
+            }),
+            ("03jc-disk2", () => window.ShowRomLibrary().ShowHardware("disk2")),
+            ("03jd-settings", () =>
+            {
+                window.ShowRomLibrary().Close();
+                window.Reveal(PaneView.Settings);
+            }),
+            ("03k-set-deleted", () =>
+            {
+                RomSet set = session.Host.Roms[0].Set;
+                session.RenameRomSet(set, "Renamed");
+                Expect(session.Host.Roms[0].Set.Name == "Renamed", "the machine keeps a set that is named again");
+                session.DeleteRomSet(set);
+                Expect(session.Host.Roms[0].IsDefault, "the machine has its default set once its own is deleted");
+            }),
             ("04-new", () =>
             {
                 window.Reveal(PaneView.Library);
@@ -551,6 +657,11 @@ internal static class Tour
 
                 Console.Out.WriteLine($"checked: {waiting.What}");
                 wait = null;
+            }
+
+            if (step > 0 && window.RomLibrary is { } library)
+            {
+                SavePicture(library, Path.Join(folder, steps[step - 1].Name + "-library.png"));
             }
 
             if (step > 0 && !Save(window, Path.Join(folder, steps[step - 1].Name + ".png")))

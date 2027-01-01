@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="PrinterFontPage.html" LogicalName="Retrocore.Hosting.PrinterFontPage.html" />
+    <!-- The ROM library's own catalog, a file for each machine family. -->
+    <EmbeddedResource Include="Roms\*.roms.retrocore" LogicalName="Retrocore.Hosting.%(Filename)%(Extension)" />
     <Using Include="Retrocore.Cpu" />
     <Using Include="Retrocore.Cpu.M6502" />
     <ProjectReference Include="..\Retrocore.Assembler\Retrocore.Assembler.csproj" />
@@ -26,6 +28,7 @@
     <ProjectReference Include="..\Retrocore.Machines.Commodore\Retrocore.Machines.Commodore.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Altair\Retrocore.Machines.Altair.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />
+    <ProjectReference Include="..\Retrocore.Machines.Sol\Retrocore.Machines.Sol.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Msx\Retrocore.Machines.Msx.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Spectrum\Retrocore.Machines.Spectrum.csproj" />
     <ProjectReference Include="..\Retrocore.Machines.Zx81\Retrocore.Machines.Zx81.csproj" />
@@ -58,7 +61,7 @@
     <None Include="..\..\docs\Bibliography.md" Link="Sdk\Bibliography.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- Each machine's ROM sources, in the folder of its project's name, with every folder in it. Only sources: a dump
          kept beside them must not ship. The Atari's .rom.asm files and the 850's handler they include are left out, as
-         no host assembles them: they are built into the machine. The Sol-20 has no host yet, so no line. -->
+         no host assembles them: they are built into the machine. -->
     <None Include="..\Retrocore.Machines.Acorn\Roms\**\*.asm;..\Retrocore.Machines.Acorn\Roms\**\*.mac;..\Retrocore.Machines.Acorn\Roms\**\*.cfg" Link="Sdk\Roms\Acorn\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Altair\Roms\**\*.asm;..\Retrocore.Machines.Altair\Roms\**\*.mac;..\Retrocore.Machines.Altair\Roms\**\*.cfg" Link="Sdk\Roms\Altair\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Apple1\Roms\**\*.asm;..\Retrocore.Machines.Apple1\Roms\**\*.mac;..\Retrocore.Machines.Apple1\Roms\**\*.cfg" Link="Sdk\Roms\Apple1\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -79,6 +82,7 @@
     <None Include="..\Retrocore.Machines.Osi\Roms\**\*.asm;..\Retrocore.Machines.Osi\Roms\**\*.mac;..\Retrocore.Machines.Osi\Roms\**\*.cfg" Link="Sdk\Roms\Osi\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Pc\Roms\**\*.asm;..\Retrocore.Machines.Pc\Roms\**\*.mac;..\Retrocore.Machines.Pc\Roms\**\*.cfg" Link="Sdk\Roms\Pc\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.S100\Roms\**\*.asm;..\Retrocore.Machines.S100\Roms\**\*.mac;..\Retrocore.Machines.S100\Roms\**\*.cfg" Link="Sdk\Roms\S100\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Retrocore.Machines.Sol\Roms\**\*.asm;..\Retrocore.Machines.Sol\Roms\**\*.mac;..\Retrocore.Machines.Sol\Roms\**\*.cfg" Link="Sdk\Roms\Sol\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Spectrum\Roms\**\*.asm;..\Retrocore.Machines.Spectrum\Roms\**\*.mac;..\Retrocore.Machines.Spectrum\Roms\**\*.cfg" Link="Sdk\Roms\Spectrum\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Tandy1000\Roms\**\*.asm;..\Retrocore.Machines.Tandy1000\Roms\**\*.mac;..\Retrocore.Machines.Tandy1000\Roms\**\*.cfg" Link="Sdk\Roms\Tandy1000\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Retrocore.Machines.Ti99\Roms\**\*.asm;..\Retrocore.Machines.Ti99\Roms\**\*.mac;..\Retrocore.Machines.Ti99\Roms\**\*.cfg" Link="Sdk\Roms\Ti99\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

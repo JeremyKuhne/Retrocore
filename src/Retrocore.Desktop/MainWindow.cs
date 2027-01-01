@@ -16,10 +16,12 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Sol;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
@@ -41,12 +43,18 @@ internal sealed partial class MainWindow : Window
     private readonly DesktopSettings _settings;
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
+
+    // Listens for another copy of the app that is asked for the machine this window has.
+    private readonly WindowCaller _caller;
     private readonly DockPanel _root = new();
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
+    private RomLibraryWindow? _romLibrary;
     private CompareWindow? _comparison;
     private FrontPanelWindow? _frontPanel;
+    private SolKeyboardWindow? _solKeyboard;
     private PaperWindow? _paper;
+    private BasicWindow? _basic;
 
     // The machine file the joystick on the keys was turned on for.
     private string? _joystickFor;
@@ -147,7 +155,12 @@ internal sealed partial class MainWindow : Window
 
     private readonly StackPanel _keys = new() { Orientation = Orientation.Horizontal };
     private readonly FlatButton _keyboardStatus;
+    private readonly FlatButton _basicStatus;
     private readonly KeysPanel _keysPanel;
+    private readonly AppUpdates _updates;
+    private readonly TextBlock _updateText = new();
+    private readonly FlatButton _updateStatus;
+    private readonly StatusPanel _updatePanel;
     private readonly ComboBox _zoomChoice = Options.Choice([.. DesktopSettings.Zooms.Select(zoom => $"{zoom}%")], selected: -1);
     private readonly MachineControls _controls;
 
@@ -178,10 +191,12 @@ internal sealed partial class MainWindow : Window
     ///  The view the side pane opens with; the Machine Library falls back to the machine's view when the app keeps no
     ///  machines, as a smoke run or a tour does.
     /// </param>
-    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine)
+    /// <param name="updates">The newer versions of the app, or null for none.</param>
+    internal MainWindow(MachineSession session, DesktopSettings settings, PaneView first = PaneView.Machine, AppUpdates? updates = null)
     {
         _session = session;
         _settings = settings;
+        _updates = updates ?? new(manager: null, record: null);
         _screen = new ScreenView(session)
         {
             Scaling = settings.Scaling,
@@ -270,17 +285,25 @@ internal sealed partial class MainWindow : Window
         _mediaButton.Click += (_, _) => ShowMediaLibrary();
         Closed += (_, _) =>
         {
+            _caller?.Dispose();
             _mediaLibrary?.Close();
             _explorer?.Close();
+            _romLibrary?.Close();
             _comparison?.Close();
             _frontPanel?.Close();
+            _solKeyboard?.Close();
             _paper?.Close();
+            _basic?.Close(asks: false);
         };
 
         _settingsButton.Click += (_, _) => ShowView(PaneView.Settings);
         _keyboardStatus = StatusItem(Codicon.Create("keyboard", Palette.StatusText), "Keyboard shortcuts", ShowKeys);
         _keysPanel = new(_keyboardStatus);
         _keysPanel.Closed += (_, _) => _screen.Focus();
+        _basicStatus = StatusItem(Codicon.Create("basic-edit", Palette.StatusText), "BASIC program", () => ShowBasic());
+        _updateStatus = StatusItem(_updateText, "A newer version of Retrocore", () => _updatePanel?.Toggle(PanelRoom));
+        _updatePanel = new(_updateStatus, 300, "Update");
+        BuildUpdate();
         _titleStatus = StatusItem(Codicon.Create("file-text", Palette.StatusText), "Cheat sheet", ToggleTitle);
         _titleStatus.Blocked = NoTitle;
         _controls = new(this, session, settings, _machinePane);
@@ -363,18 +386,36 @@ internal sealed partial class MainWindow : Window
             _screen.ForgetPicture();
         };
 
+        // Called by another window, this one may be the active one already, and so is not activated.
+        _caller = new(() =>
+        {
+            ComeForward();
+            RefreshLibrary();
+        });
+
+        // Another window may have opened or closed a machine meanwhile.
+        Activated += (_, _) => RefreshLibrary();
+        void RefreshLibrary()
+        {
+            if (_pane.IsVisible && _view == PaneView.Library) { _machinePane.RefreshMachines(); }
+        }
+
+        _caller.Listen(session.ListensAs);
         session.Changed += (_, _) =>
         {
+            _caller.Listen(session.ListensAs);
             UpdateTitle();
             Refresh();
             FollowFrontPanel();
+            FollowSolKeyboard();
             FollowPaper();
+            FollowBasic();
         };
 
         ApplyZoom();
         UpdateActivity();
         UpdateTitle();
-        using Stream icon = AssetLoader.Open(new Uri("avares://retrocore-desktop/Assets/app.ico"));
+        using Stream icon = AssetLoader.Open(AboutCard.AppIcon);
         Icon = new WindowIcon(icon);
 
         // Sharp sizing follows the window, never the pane or the zoom; Fit and Authentic use the screen's actual bounds.
@@ -783,6 +824,22 @@ internal sealed partial class MainWindow : Window
         InputBox.Show(_overlay, title, prompt, value, validate);
 
     /// <summary>
+    ///  Asks what to save a machine's ROMs as.
+    /// </summary>
+    /// <param name="name">The name to offer.</param>
+    /// <param name="description">The description to offer, or null.</param>
+    /// <param name="basis">The name of the set it is based on.</param>
+    /// <param name="changes">The sockets it changes, and the ROM in each.</param>
+    /// <param name="sets">The sets there are.</param>
+    /// <returns>Its name and description, or null when it is cancelled.</returns>
+    internal Task<(string Name, string? Description)?> SaveRomSet(
+        string name,
+        string? description,
+        string basis,
+        IReadOnlyList<(string Socket, string Rom)> changes,
+        IReadOnlyList<RomSet> sets) => SaveRomSetForm.Show(_overlay, name, description, basis, changes, sets);
+
+    /// <summary>
     ///  Asks what to save a machine as, and where.
     /// </summary>
     /// <param name="name">The name it has.</param>
@@ -950,6 +1007,32 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    ///  Gets the ROM library's window, for the tour, or null while it is closed.
+    /// </summary>
+    internal RomLibraryWindow? RomLibrary => _romLibrary;
+
+    /// <summary>
+    ///  Shows the ROM library, making its window the first time and after it is closed.
+    /// </summary>
+    /// <returns>The window.</returns>
+    internal RomLibraryWindow ShowRomLibrary()
+    {
+        if (Raise(_romLibrary) is { } open) { return open; }
+        RomLibraryWindow library = _romLibrary = new(_session, _settings);
+        library.Closed += (_, _) => _romLibrary = null;
+        library.ZoomAsked += (_, zoom) => ZoomTo(zoom);
+        library.AddFolder = notify => _machinePane.AddRomFolder(library, notify);
+        library.MachineAsked += (_, file) =>
+        {
+            ComeForward();
+            _ = _machinePane.OpenMachine(file, start: false);
+        };
+
+        library.Show();
+        return library;
+    }
+
+    /// <summary>
     ///  Shows the image explorer, making its window the first time and after it is closed. What to show in it is asked
     ///  of it then.
     /// </summary>
@@ -1053,6 +1136,34 @@ internal sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    ///  Opens the window of the Sol-20's or Sol-10's capacitive keyboard, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a Sol keyboard.</returns>
+    internal SolKeyboardWindow? ShowSolKeyboard()
+    {
+        if (_solKeyboard is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (!_session.Host.HasSolKeyboard) { return null; }
+        SolKeyboardWindow window = _solKeyboard = new(_session.Host);
+        window.Closed += (_, _) => _solKeyboard = null;
+        window.Show();
+        return window;
+    }
+
+    // The Sol keyboard window shows the session's Sol machine, or closes when switching to another machine.
+    private void FollowSolKeyboard()
+    {
+        if (_solKeyboard is not { } window || window.Host == _session.Host) { return; }
+        if (_session.Host.HasSolKeyboard) { window.Show(_session.Host); }
+        else { window.Close(); }
+    }
+
+    /// <summary>
     ///  Opens the window of the paper in a printer, or brings it to the front with that printer's paper.
     /// </summary>
     /// <param name="id">The printer's device, or null for the one it shows or else the machine's first.</param>
@@ -1100,6 +1211,35 @@ internal sealed partial class MainWindow : Window
 
         if (Paper(window.Printer.Id) is { } paper) { window.Show(_session.Host, paper.Watch, paper.Printer); }
         else { window.Close(); }
+    }
+
+    /// <summary>
+    ///  Opens the editor of the machine's BASIC program beside the window, or brings it to the front.
+    /// </summary>
+    /// <returns>The window, or null for a machine without a BASIC.</returns>
+    internal BasicWindow? ShowBasic()
+    {
+        if (_basic is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            open.Activate();
+            return open;
+        }
+
+        if (!_session.Host.HasBasic) { return null; }
+        BasicWindow window = _basic = new(_session, _settings, _machinePane.StopTyping);
+        window.ZoomAsked += (_, percent) => ZoomTo(percent);
+        window.Closed += (_, _) => _basic = null;
+        window.PlaceBeside(this);
+        window.Show();
+        return window;
+    }
+
+    // The editor is for the machine that is shown, whose icon is there while it can have a BASIC.
+    private void FollowBasic()
+    {
+        _basicStatus.IsVisible = _session.Host.HasBasic;
+        _basic?.Follow();
     }
 
     /// <summary>
@@ -1156,8 +1296,10 @@ internal sealed partial class MainWindow : Window
         ApplyZoom();
         _mediaLibrary?.ApplyZoom();
         _explorer?.ApplyZoom();
+        _romLibrary?.ApplyZoom();
         _comparison?.ApplyZoom();
         _paper?.ApplyZoom();
+        _basic?.ApplyZoom();
         _settings.Save();
     }
 
@@ -1483,15 +1625,87 @@ internal sealed partial class MainWindow : Window
                     new ViewSection("Speed", _controls.SpeedSettings()),
                     new ViewSection("Media", MediaSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Libraries", LibrarySettings()) { IsVisible = _session.KeepsMachines },
-                    new ViewSection("ROM Files", RomSettings()) { IsVisible = _session.KeepsMachines },
+                    new ViewSection("ROMs", RomSettings()) { IsVisible = _session.KeepsMachines },
                     new ViewSection("Launchers", new LauncherSettings(this, _session))
                     {
                         IsVisible = _session.KeepsMachines
                     },
+                    new ViewSection("About Retrocore", AboutSettings()),
                 }
             },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+    }
+
+    // What the app is and where to read more, a newer version of it, and how often to look for one.
+    private AboutCard AboutSettings()
+    {
+        ComboBox checks = Options.Choice(["Never", "Daily", "Weekly"], (int)_settings.UpdateChecks);
+        checks.Width = 110;
+        AutomationProperties.SetName(checks, "Automatically check");
+        ToolTip.SetTip(checks, "How often to look for a newer version");
+        checks.SelectionChanged += (_, _) =>
+        {
+            _settings.UpdateChecks = (UpdateChecks)checks.SelectedIndex;
+            _settings.Save();
+        };
+
+        return new AboutCard(
+            new UpdateView(_updates, isPanel: false, KeepsFromRestart, RestartToUpdate),
+            _updates.State == UpdateState.NotInstalled ? null : checks);
+    }
+
+    // The status bar's note of a newer version, and its panel.
+    private void BuildUpdate()
+    {
+        UpdateView view = new(_updates, isPanel: true, KeepsFromRestart, RestartToUpdate)
+        {
+            Margin = new Thickness(12, 10)
+        };
+
+        view.Done += (_, _) => _updatePanel.IsOpen = false;
+        _updatePanel.SetContent(view);
+        _updatePanel.Opened += (_, _) => _updateStatus.Down = true;
+        _updatePanel.Closed += (_, _) =>
+        {
+            _updateStatus.Down = false;
+            _screen.Focus();
+        };
+
+        _updates.Changed += (_, _) => ShowNote();
+        ShowNote();
+
+        void ShowNote()
+        {
+            _updateStatus.IsVisible = _updates.IsNoted;
+            if (!_updates.IsNoted) { _updatePanel.IsOpen = false; }
+            _updateText.Text = _updates.State switch
+            {
+                UpdateState.Downloading => "Downloading update",
+                UpdateState.Ready => "Update ready",
+                _ => "Update available"
+            };
+        }
+    }
+
+    // Installing closes other copies of the app without asking, and a machine that runs would lose what it is doing. A
+    // window that would ask something as it closes could stay open, and the app with it.
+    private string? KeepsFromRestart()
+    {
+        if (_session.Running) { return "Stop the machine first."; }
+        if (_closing || _machinePane.Busy) { return "Finish what the machine asks first."; }
+        if (_basic is { IsUnsaved: true }) { return "Close the BASIC window first."; }
+        if (_mediaLibrary is { AsksToClose: true }) { return "Close the Media Library first."; }
+        if (_explorer is { AsksToClose: true }) { return "Close the image explorer first."; }
+        return AppUpdates.IsOpenElsewhere() ? "Close the other window first." : null;
+    }
+
+    private void RestartToUpdate()
+    {
+        Close();
+
+        // It may ask something first, and closes once that is answered.
+        _updates.InstallsOnExit = !IsVisible || _closing || _historyClose.Pending;
     }
 
     // How loud every machine is, which the status bar's volume is too, and whether they read game controllers.
@@ -1645,49 +1859,14 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    // The folders of ROM files to use in place of the SDK's.
+    // The way to the ROM library, whose window has the places ROMs come from.
     private StackPanel RomSettings()
     {
-        TextBlock note = Options.Note("");
-        FolderList list = new("Folders of ROM files", "Add a folder of ROM files. Nothing is copied from it.");
-
-        list.Add = () => _ = AddFolder();
-        list.Open = folder => _ = OpenFolder(folder.Path);
-        list.Remove = folder => Change(() => _session.RemoveRomFolder(folder.Path));
-        list.Move = (folder, by) => Change(() => _session.MoveRomFolder(folder.Path, by));
-
-        StackPanel roms = new() { Margin = new Thickness(0, 2, 0, 8), Children = { note, list } };
-        Show();
-
-        // Again each time the settings are shown, as a folder can have gone since.
-        roms.AttachedToVisualTree += (_, _) => Show();
-        return roms;
-
-        void Show()
-        {
-            IReadOnlyList<string> folders = _session.RomFolders;
-            note.Text = "Retrocore comes with the ROMs of every machine. " + folders.Count switch
-            {
-                0 => "To use original ROM files instead, add a folder that has them.",
-                1 => "A machine whose original ROM files are in this folder uses them instead, from its next start.",
-                _ => "A machine uses original ROM files instead, from the first of these folders that has its own, from its next start.",
-            };
-
-            list.Show([.. folders.Select(folder => Directory.Exists(folder)
-                ? new FolderItem(folder)
-                : new FolderItem(folder, Missing: true, Note: "unavailable"))]);
-        }
-
-        async Task AddFolder()
-        {
-            if (await _machinePane.AddRomFolder()) { Show(); }
-        }
-
-        void Change(Action change)
-        {
-            change();
-            Show();
-        }
+        FlatButton open = FlatButton.Text("Open ROM Library...", primary: false, "Show ROM sets, the ROMs in them, and where ROMs come from");
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        open.Margin = new Thickness(20, 4, 12, 4);
+        open.Click += (_, _) => ShowRomLibrary();
+        return new() { Margin = new Thickness(0, 2, 0, 8), Children = { open } };
     }
 
     /// <summary>
@@ -1810,7 +1989,7 @@ internal sealed partial class MainWindow : Window
                 _session.Start();
                 _screen.Focus();
             }
-            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (MachineSession.IsRefusal(exception))
             {
                 Notify(exception.Message);
             }
@@ -1896,7 +2075,10 @@ internal sealed partial class MainWindow : Window
     {
         StackPanel right = new() { Orientation = Orientation.Horizontal };
         right.Children.Add(_keys);
+        right.Children.Add(_updateStatus);
+        right.Children.Add(_updatePanel);
         right.Children.Add(_controls);
+        right.Children.Add(_basicStatus);
         right.Children.Add(_titleStatus);
         right.Children.Add(_keyboardStatus);
         right.Children.Add(_keysPanel);
@@ -1927,7 +2109,7 @@ internal sealed partial class MainWindow : Window
         item.Click += (_, _) =>
         {
             press();
-            if (!_keysPanel.IsOpen) { _screen.Focus(); }
+            if (!_keysPanel.IsOpen && !_updatePanel.IsOpen) { _screen.Focus(); }
         };
 
         return item;
@@ -2031,6 +2213,18 @@ internal sealed partial class MainWindow : Window
             case "imsai":
                 if (host.CanClearScreen) { Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen); }
                 _keys.Children.Add(KeyItem("Front Panel", "Open the front panel's window", () => ShowFrontPanel()));
+                break;
+            case "sol":
+                Code("Mode", 0x80, "MODE SELECT ($80)");
+                Code("Clear", 0x8B, "CLEAR ($8B)");
+                Code("Home", 0x8E, "HOME ($8E)");
+                Code("Load", 0x8C, "LOAD ($8C)");
+                Code("LF", 0x0A, "LINE FEED ($0A)");
+                Code("Break", (int)SolKey.Break, "BREAK (spacing pulse on serial line)");
+                Lock("Local", (int)SolKey.Local, "Toggle LOCAL loopback");
+                Lock("Upper Case", (int)SolKey.UpperCase, "Toggle UPPER CASE");
+                Lock("Shift Lock", (int)SolKey.ShiftLock, "Engage SHIFT LOCK");
+                _keys.Children.Add(KeyItem("Keyboard", "Open the Sol capacitive keyboard window", () => ShowSolKeyboard()));
                 break;
             case "osi400":
                 Press("Clear Screen", "Clear screen (^Z)", host.ClearScreen);
@@ -2245,6 +2439,14 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        if (_basic is { IsUnsaved: true } basic)
+        {
+            // The editor asks, and then this window closes if it did.
+            e.Cancel = true;
+            basic.CloseThen(Close);
+            return;
+        }
+
         _machinePane.Hold();
         _session.SaveLaunched();
         if (!_machinePane.HasUnsavedToLose)
@@ -2262,7 +2464,12 @@ internal sealed partial class MainWindow : Window
         _closing = true;
         try
         {
-            if (!await _machinePane.ReleaseMedia("closing", keeping: true)) { return; }
+            if (!await _machinePane.ReleaseMedia("closing", keeping: true))
+            {
+                _updates.InstallsOnExit = false;
+                return;
+            }
+
             _mayClose = true;
         }
         finally
@@ -2322,6 +2529,7 @@ internal sealed partial class MainWindow : Window
         {
             if (!_historyClose.KeepOpen(attempt, _session.Host)) { return; }
             _mayClose = false;
+            _updates.InstallsOnExit = false;
             _root.IsEnabled = true;
             _session.Host.Resume();
         }
@@ -2355,6 +2563,7 @@ internal sealed partial class MainWindow : Window
     private bool InvalidateCloseForHost(MachineHost host)
     {
         if (!_historyClose.InvalidateFor(host)) { return false; }
+        _updates.InstallsOnExit = false;
         _root.IsEnabled = true;
         Notification.Clear(_notifications);
         return true;

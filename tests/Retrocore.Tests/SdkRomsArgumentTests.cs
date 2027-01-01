@@ -106,6 +106,7 @@ public sealed class SdkRomsArgumentTests
             "msx" => "Msx",
             "osi400" => "Osi",
             "pet" => "Commodore",
+            "sol" => "Sol",
             "spectrum" => "Spectrum",
             "tandy1000" => "Tandy1000",
             "ti99-4a" => "Ti99",

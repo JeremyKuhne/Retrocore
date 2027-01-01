@@ -138,8 +138,10 @@ internal static class ProjectSources
     internal static string? RootOf(string path)
     {
         if (path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) { return path; }
-        if (ProjectFileOf(path) is not { } file || Projects(file) is not { } projects) { return null; }
+        if (ProjectFileOf(path) is not { } file) { return null; }
         string full = Path.GetFullPath(path);
+        if (RomSources.RootOf(file, full) is { } rom) { return rom; }
+        if (Projects(file) is not { } projects) { return null; }
         (string File, string Target)? active = Active;
         ProjectTarget? first = null;
         foreach (RetrocoreProject project in projects)
@@ -194,16 +196,17 @@ internal static class ProjectSources
     ///  The target, or null when the root names none, its project no longer has it, or its project gets it wrong
     ///  (<see cref="ErrorOf"/>).
     /// </returns>
-    internal static ProjectTarget? Target(string root)
-    {
-        if (!root.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) || !s_roots.TryGetValue(root, out var named))
-        {
-            return null;
-        }
+    internal static ProjectTarget? Target(string root) =>
+        root.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) && s_roots.TryGetValue(root, out var named) ? Find(named) : null;
 
-        return Projects(named.File)?.FirstOrDefault(project => string.Equals(project.File, named.File, StringComparison.OrdinalIgnoreCase))
+    /// <summary>
+    ///  Gets the active target, or null when there is none or its project no longer has it.
+    /// </summary>
+    internal static ProjectTarget? ActiveTarget => Active is { } active ? Find(active) : null;
+
+    private static ProjectTarget? Find((string File, string Target) named) =>
+        Projects(named.File)?.FirstOrDefault(project => string.Equals(project.File, named.File, StringComparison.OrdinalIgnoreCase))
             ?.Targets.FirstOrDefault(target => target.Name == named.Target);
-    }
 
     /// <summary>
     ///  Gets the target root of a target.

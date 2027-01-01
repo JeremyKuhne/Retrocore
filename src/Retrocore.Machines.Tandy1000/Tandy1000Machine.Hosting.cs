@@ -39,7 +39,8 @@ public sealed partial class Tandy1000Machine
         .. Drives,
         .. Bus.FixedDisks?.Drives ?? [],
         Bus.PrinterPort.Device,
-        .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
+        .. Bus.Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : [],
+        .. Bus.Midi is { } midi ? (IDevice[])[midi.Device] : []
     ];
 
     /// <summary>
@@ -158,11 +159,11 @@ public sealed partial class Tandy1000Machine
         return true;
     }
 
-    int IAudioSource.Channels => 1;
+    int IAudioSource.Channels => Bus.Midi is { Modules.Count: > 0 } ? 2 : 1;
 
     int IAudioSource.SampleRate => Bus.Sound.SampleRate;
 
-    void IAudioSource.Attach(IAudioSink? sink) => Bus.Sound.Sink = sink;
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Sound.Sink = Bus.Midi is { } midi ? midi.Join(sink) : sink;
 
     void IAudioSource.Flush() => Bus.Sound.Flush();
 

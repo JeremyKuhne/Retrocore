@@ -6,6 +6,7 @@ using Retrocore.Machines.Coco;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Altair;
+using Retrocore.Media.NorthStar;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -471,7 +472,32 @@ internal static class OffMachine
             without["diskController"] = AltairDebugTarget.ControllerFor(layout);
         }
 
+        // A Sol-20's disk size chooses between MDS-A and MDS-A-D when diskController is omitted; check the journal for
+        // any gone image whose baseline was 179,200 bytes so off-machine recovery mounts it on MDS-A-D.
+        if (!JsonNode.DeepEquals(without, configuration)
+            && DebugMachines.Require(configuration.String("machine")) == DebugMachines.Sol
+            && configuration["diskController"] is null
+            && configuration["disks"] is JsonArray solDisks
+            && solDisks.Any(disk => DiskLength(disk, journal) == NorthStarDisk.DoubleDensityImageBytes))
+        {
+            without["diskController"] = SolDebugTarget.NorthStarDoubleDensity;
+        }
+
         return without;
+    }
+
+    // A disk image's byte length, from disk if present or from its recovery journal baseline if gone.
+    private static long? DiskLength(JsonNode? disk, RecoveryJournal journal)
+    {
+        if (disk is not JsonValue value || !value.TryGetValue(out string? path)) { return null; }
+        if (File.Exists(path)) { return PackedImage.LengthOf(path); }
+        path = Path.GetFullPath(path);
+        JsonObject? source = journal.Named
+            .Select(entry => entry.Object("source"))
+            .FirstOrDefault(source =>
+                source?.String("path") is { } kept && (s_files.Equals(kept, path) || IsCopyOf(kept, path)));
+
+        return source?.Object("baseline")?["length"]?.GetValue<long>();
     }
 
     // Whether a kept disk was read from the copy of a .gz image that is gone, by the image's name: the copy is still there, and
@@ -572,6 +598,10 @@ internal static class OffMachine
                     if (machine == DebugMachines.Altair && name == "disks" && configuration["diskController"] is null)
                     {
                         without["diskController"] = AltairDebugTarget.ImpliedController(list) ?? true;
+                    }
+                    else if (machine == DebugMachines.Sol && name == "disks" && configuration["diskController"] is null)
+                    {
+                        without["diskController"] = SolDebugTarget.ImpliedController(list) ?? AltairDebugTarget.NorthStar;
                     }
                 }
 
@@ -776,6 +806,7 @@ internal static class OffMachine
                 args,
                 loads: args.String("source") is not null || args.String("program") is not null || args.String("project") is not null),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
+            DebugMachines.Sol => SolDebugTarget.Launch(args),
             DebugMachines.Osi400 => Osi400Launch.Launch(args),
             DebugMachines.Bbc => BbcDebugTarget.Launch(args),
             DebugMachines.Atari => AtariDebugTarget.Launch(args),

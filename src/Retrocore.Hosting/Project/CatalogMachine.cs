@@ -145,6 +145,8 @@ internal sealed record CatalogMachine(
         Of("megaste", "atarist", "atarist", ProjectCpu.M68000, 0x1_0000, model: "megaste", ram: 2048, screen: (40, 25)),
         Of("altair", "altair", "altair", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
         Of("imsai", "imsai", "imsai", ProjectCpu.I8080, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
+        Of("sol20", "sol", "sol", ProjectCpu.I8080, 0x0100, model: "sol20", ram: 48, screen: (64, 16), environments: ["solos"], header: true),
+        Of("sol10", "sol", "sol", ProjectCpu.I8080, 0xCAB4, model: "sol10", ram: 1, screen: (64, 16), environments: ["solos"], header: true),
         Of("osi400-6502", "osi400", "osi", ProjectCpu.Mos6502, 0x0200, model: "6502", ram: 1, screen: (80, 24)),
         Of("osi400-6800", "osi400", "osi", ProjectCpu.M6800, 0x0200, model: "6800", ram: 1, screen: (80, 24)),
         Of("kaypro2", "kaypro2", "kaypro", ProjectCpu.Z80, 0x0100, ram: 64, screen: (80, 24), environments: ["cpm"]),
@@ -201,6 +203,7 @@ internal sealed record CatalogMachine(
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // Its 80286 runs the 8088's programs in real mode. No project names the 80286 itself yet.
         Of("ibmpcat", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "5170", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        Of("clone286", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "clone286", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("pcjr", "pcjr", "pcjr", ProjectCpu.I8088, 0x0100, ram: 128, screen: (40, 25), environments: ["msdos"], header: true),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)
@@ -265,7 +268,7 @@ internal sealed record CatalogMachine(
     /// </summary>
     internal string TapeOption => Machine switch
     {
-        "pet" or "ti99-4a" => "cassette1",
+        "pet" or "ti99-4a" or "sol" => "cassette1",
         "adam" => "dataPack1",
         _ => "cassette",
     };

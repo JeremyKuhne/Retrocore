@@ -158,7 +158,9 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
                 IDevice device = devices[i];
                 if (device.Activity != DeviceActivity.Idle
                     && (device is ITapeDrive ? _tape is MediaSpeed.Fast or MediaSpeed.Skip
-                        : IsDisk(device) && target is not AltairDebugTarget && _disk is MediaSpeed.Fast or MediaSpeed.Skip))
+                        : IsDisk(device)
+                            && target is not (AltairDebugTarget or SolDebugTarget)
+                            && _disk is MediaSpeed.Fast or MediaSpeed.Skip))
                 {
                     return true;
                 }
@@ -188,6 +190,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case AtDebugTarget at when !tape: at.FastDisk = fast; break;
             case PcjrDebugTarget pcjr when !tape: pcjr.FastDisk = fast; break;
             case Tandy1000DebugTarget tandy when !tape: tandy.FastDisk = fast; break;
+            case SolDebugTarget sol when !tape: sol.FastDisk = fast; break;
             case Apple1DebugTarget apple when tape: apple.FastCassette = fast; break;
             case CocoDebugTarget coco when tape: coco.FastCassette = fast; break;
             case PetDebugTarget pet when tape: pet.FastCassette = fast; break;
@@ -196,6 +199,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             case Trs80Model3DebugTarget trs when tape: trs.FastCassette = fast; break;
             case AltairDebugTarget altair when tape: altair.FastCassette = fast; break;
             case ImsaiDebugTarget imsai when tape: imsai.FastCassette = fast; break;
+            case SolDebugTarget sol when tape: sol.FastCassette = fast; break;
             case BbcDebugTarget bbc when tape: bbc.FastCassette = fast; break;
             case AtariDebugTarget atari when tape: atari.FastCassette = fast; break;
             case Trs80Model100DebugTarget trs when tape: trs.FastCassette = fast; break;
@@ -285,6 +289,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal IDevice? Active(bool tape)
     {
         if (!tape && target is AltairDebugTarget altair) { return altair.ActiveDisk; }
+        if (!tape && target is SolDebugTarget sol) { return sol.ActiveDisk; }
         IReadOnlyList<IDevice> devices = target.Devices.Installed;
         for (int i = 0; i < devices.Count; i++)
         {

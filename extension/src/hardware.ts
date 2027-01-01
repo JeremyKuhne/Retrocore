@@ -224,8 +224,10 @@ const addedHardwareOptions = [
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "vgaMonitor", "cartridge2",
-    "cartridge2Board", "processorMegahertz", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
-    "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard", "interface1", "interface1Rom", "microdrives"
+    "cartridge2Board", "processorMegahertz", "bios", "biosImage", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
+    "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard", "midiCard", "midiOut", "interface1", "interface1Rom", "microdrives",
+    "personality", "characterSet", "blankControlCharacters", "reverseVideo", "cursor", "upperCase", "senseSwitches",
+    "switches", "serialBaudRate", "baudRate", "serialDataBits", "serialParity", "serialStopBits", "serialHalfDuplex"
 ] as const;
 
 /**

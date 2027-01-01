@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Hosting.Roms;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Desktop;
@@ -86,13 +87,23 @@ internal sealed partial class MachinePane
         Dispatcher.UIThread.Post(() => _ = ReadMachines(version), DispatcherPriority.Background);
     }
 
+    // The ids of the machines that other windows or VS Code had as the list was read.
+    private HashSet<string> _elsewhere = [];
+
     private async Task ReadMachines(int version)
     {
         if (!_windowOpen || version != _listVersion) { return; }
         JsonObject list;
+        HashSet<string> elsewhere;
+        HashSet<string> keeping;
+        IReadOnlyList<string> aside = _session.SetAsideFiles;
         try
         {
-            list = await Task.Run(_session.ListMachines);
+            (list, elsewhere, keeping) = await Task.Run(() =>
+            {
+                JsonObject read = _session.ListMachines();
+                return (read, _session.ElsewhereIn(read), MachineSession.Keeping(aside));
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -104,10 +115,14 @@ internal sealed partial class MachinePane
             return;
         }
 
-        if (_windowOpen && version == _listVersion) { ShowMachines(list); }
+        if (_windowOpen && version == _listVersion)
+        {
+            _elsewhere = elsewhere;
+            ShowMachines(list, keeping);
+        }
     }
 
-    private void ShowMachines(JsonObject list)
+    private void ShowMachines(JsonObject list, HashSet<string> setAside)
     {
         List<JsonObject> recent = [.. Entries(list["recent"])];
         List<(JsonObject Folder, List<JsonObject> Machines)> folders = [.. (list["dataFolders"] as JsonArray ?? [])
@@ -118,7 +133,6 @@ internal sealed partial class MachinePane
         List<JsonObject> every = [.. folders.SelectMany(folder => folder.Machines), .. recent, .. launched];
         List<JsonObject> starred = [.. every.Where(entry => entry["starred"]?.GetValue<bool>() == true)];
         _starred = [.. starred.Select(entry => Text(entry["id"])).OfType<string>()];
-        HashSet<string> setAside = [with(DesktopMachines.PathComparer), .. _session.SetAsideFiles];
         HashSet<string> quick = [with(DesktopMachines.PathComparer), .. recent.Select(entry => Text(entry["path"])).OfType<string>().Select(Path.GetFullPath)];
 
         List<JsonObject> opened = [.. Entries(list["opened"])];
@@ -325,7 +339,7 @@ internal sealed partial class MachinePane
         bool unsaved = quick.Contains(path);
         string? machine = Text(entry["machine"]) is { } catalogId ? MachineCatalog.ById(catalogId)?.Label ?? catalogId : null;
         bool? retired = LaunchedGame.Read(entry[LaunchedGame.Key])?.Retired;
-        string? state = shown ? (_session.Running ? "running" : "current") : setAside.Contains(path) ? "unsaved media" : under == "launched" && retired == true ? "not used now" : null;
+        string? state = shown ? (_session.Running ? "running" : "current") : id is not null && _elsewhere.Contains(id) ? "open in another window" : setAside.Contains(path) ? "unsaved media" : under == "launched" && retired == true ? "not used now" : null;
 
         List<TreeAction> show = problem is null ? [new("play", "Open Machine", () => _ = ShowFromLibrary(path))] : [];
         List<TreeAction> keep = !unsaved || problem is not null ? [] : [new("save", "Save as Machine...", () => _ = SaveAsMachine(path, name))];
@@ -435,10 +449,27 @@ internal sealed partial class MachinePane
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }
+
+        // A copy of the machine shown has its id, and is this window's to open.
+        if (MachineSession.ElsewhereId(path) is { } id && id != _session.Id)
+        {
+            await CallElsewhere(id, Path.GetFileName(path));
+            return;
+        }
+
         if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.Show(path), keeping: true);
         if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+    }
+
+    // Brings the window that has a machine forward, or says that none answers, as for one that VS Code has.
+    private async Task CallElsewhere(string id, string name)
+    {
+        if (!await WindowCaller.Call(id))
+        {
+            _window.Notify($"{name} is open in VS Code or another window. Close it there first.", "info");
+        }
     }
 
     // Whether the machine shown can go for another: one that is off can, and one that runs asks, as its program ends.
@@ -461,30 +492,59 @@ internal sealed partial class MachinePane
     /// <summary>
     ///  Asks for a folder of ROM files, and keeps it when it has those of a machine.
     /// </summary>
+    /// <param name="owner">The window that asks.</param>
+    /// <param name="notify">Says what came of it, with the kind of note.</param>
     /// <returns>Whether it was kept.</returns>
-    internal async Task<bool> AddRomFolder()
+    internal async Task<bool> AddRomFolder(TopLevel owner, Action<string, string> notify)
     {
-        IReadOnlyList<IStorageFolder> folders = await _window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        IReadOnlyList<IStorageFolder> folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose a Folder with ROM Files",
+            Title = "Choose a Folder of ROM Files or an SDK Folder",
             AllowMultiple = false,
         });
 
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) { return false; }
-        if (_session.RomFolders.Contains(folder, DesktopMachines.PathComparer))
+        if (_session.RomPlaces.Any(place => DesktopMachines.PathComparer.Equals(place.Key, folder)))
         {
-            _window.Notify($"{folder} is already one of the ROM folders.", "info");
+            notify($"{folder} is already one of the ROM folders.", "info");
             return false;
         }
 
         IReadOnlyList<CatalogMachine> found = _session.AddRomFolder(folder);
-        if (found.Count == 0)
+        int known = MachineSession.KnownRoms(folder);
+        RomProject? sdk = RomProject.In(folder);
+        if (found.Count == 0 && known == 0 && sdk?.Problem is { } problem)
         {
-            _window.Notify($"{folder} doesn't have all the ROM files of any machine.", "warning");
+            notify($"{folder} can't be used as an SDK folder. {problem}", "warning");
             return false;
         }
 
-        _window.Notify($"Added {folder}. It has the ROM files of {Named(found)}.", "info");
+        if (found.Count == 0 && known == 0 && sdk is null)
+        {
+            notify($"{folder} doesn't have any known ROMs, or a retrocore.json that builds one.", "warning");
+            return false;
+        }
+
+        string has = found.Count != 0 ? $"the ROM files of {Named(found)}" : $"{known} known {(known == 1 ? "ROM" : "ROMs")}";
+        if (sdk is { Targets.Count: > 0 and int builds })
+        {
+            string built = $"{sdk.Name} builds {builds} {(builds == 1 ? "ROM" : "ROMs")}";
+            notify($"Added {folder}. {built}: choose one from a chip's menu in a machine's ROMs section.", "info");
+        }
+        else
+        {
+            notify($"Added {folder}. It has {has}.", "info");
+        }
+
+        try
+        {
+            _session.LookForRoms();
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            notify(exception.Message, "error");
+        }
+
         return true;
 
         // All by name up to four, else three, as a folder of every machine's would fill the window.

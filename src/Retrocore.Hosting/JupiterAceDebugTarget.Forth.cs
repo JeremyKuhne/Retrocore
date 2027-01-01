@@ -13,7 +13,7 @@ internal sealed partial class JupiterAceDebugTarget
     private IReadOnlyList<DebugMemoryBank>? _banks;
 
     /// <summary>
-    ///  Gets FORTH's view, or null when the ROM isn't the one that the SDK's source assembles to.
+    ///  Gets FORTH's view, or null when the ROM isn't the one that the SDK has the names of.
     /// </summary>
     internal JupiterAceForthProcessor? Forth { get; private set; }
 
@@ -48,15 +48,15 @@ internal sealed partial class JupiterAceDebugTarget
     /// <param name="poll">Runs before each line, and throws to stop.</param>
     /// <returns>The file's lines.</returns>
     /// <exception cref="ArgumentException">
-    ///  The ROM isn't the one that the SDK's source assembles to, or doesn't come to wait for a line.
+    ///  The ROM isn't the one that the SDK has the names of, or doesn't come to wait for a line.
     /// </exception>
     /// <exception cref="InvalidDataException">The file has an error, which the message gives with its line.</exception>
     /// <exception cref="IOException">The file doesn't read.</exception>
     internal JupiterAceForthModule Compile(string path, string? directory, Action poll)
     {
-        if (JupiterAceSdkModules.Module(directory, _machine) is not { } rom)
+        if (JupiterAceSdkModules.Names(directory, _machine) is not { } rom)
         {
-            throw new ArgumentException("forth needs the Jupiter Ace's own ROM, as the SDK's source has it.");
+            throw new ArgumentException("forth needs the Jupiter Ace's own ROM, the one the SDK has the names of.");
         }
 
         if (!WaitForForth(LongestStart * JupiterAceMachine.ClockHertz))
@@ -76,19 +76,23 @@ internal sealed partial class JupiterAceDebugTarget
         return module;
     }
 
-    // Makes FORTH's thread, and adds the names of the words in RAM and then the ROM's source, whose names those hide.
-    private void AddForth(DebugInfo debug, (SourceMapModule Module, AssemblyResult Assembly)? rom)
+    // Makes FORTH's thread from the ROM's own names, and adds those of the words in RAM and then the ROM's module, whose names
+    // those hide.
+    private void AddForth(DebugInfo debug, (SourceMapModule Module, AssemblyResult Assembly)? names, SourceMapModule? rom)
     {
-        if (rom is not { } source) { return; }
-        JupiterAceDictionary dictionary = new(Peek, source.Assembly.Symbols, source.Module.Labels);
-        if (Forth is null)
+        if (names is { } own)
         {
-            Forth = new(this, source.Assembly.Symbols, dictionary);
-            _processors = [this, Forth];
-            _banks = [Forth.Bank];
+            JupiterAceDictionary dictionary = new(Peek, own.Assembly.Symbols, own.Module.Labels);
+            if (Forth is null)
+            {
+                Forth = new(this, own.Assembly.Symbols, dictionary);
+                _processors = [this, Forth];
+                _banks = [Forth.Bank];
+            }
+
+            debug.Add(new JupiterAceWordsModule(dictionary, RamEnd));
         }
 
-        debug.Add(new JupiterAceWordsModule(dictionary, RamEnd));
-        debug.Add(source.Module);
+        if (rom is not null) { debug.Add(rom); }
     }
 }

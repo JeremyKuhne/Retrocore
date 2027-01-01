@@ -68,6 +68,12 @@ if (args.Length > 0 && args[0] == "--assemble")
     return;
 }
 
+if (args.Length > 0 && args[0] == "--symbols")
+{
+    Environment.ExitCode = SymbolsCommand.Run(args[1..]);
+    return;
+}
+
 if (args.Length > 0 && args[0] == "--basic")
 {
     Environment.ExitCode = BasicCommand.Run(args[1..]);
@@ -189,7 +195,7 @@ if (args.Length > 0 && args[0] is "--boot-probe" or "--boot-state")
 }
 
 // The debugger: the Debug Adapter Protocol on standard input and output, until VS Code disconnects or closes the pipe.
-DebugSession session = new();
+DebugSession session = new() { RomLibrary = RetrocorePlaces.Current };
 using Stream input = Console.OpenStandardInput();
 using Stream output = DapStandardIo.OpenOutput();
 DapTransport transport = new(input, output, DapStandardIo.Reader(input));

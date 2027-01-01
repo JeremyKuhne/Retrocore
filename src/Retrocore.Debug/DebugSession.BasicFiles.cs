@@ -4,7 +4,6 @@
 
 using Retrocore.Basic;
 using Retrocore.Hosting;
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
@@ -172,15 +171,7 @@ internal sealed partial class DebugSession
     }
 
     // The version the program in memory would have were it this program, at BASIC's program pointer.
-    private string VersionOf(BasicProgram program)
-    {
-        int start = Basic.ProgramBounds(Interpreter.Memory).Start;
-        byte[] image = Basic.MemoryImage(program, start);
-        ulong hash = HashBasis;
-        hash = (hash ^ (ulong)start) * HashPrime;
-        foreach (byte value in image) { hash = (hash ^ value) * HashPrime; }
-        return hash.ToString("X16", CultureInfo.InvariantCulture);
-    }
+    private string VersionOf(BasicProgram program) => BasicStore.VersionOf(program);
 
     // Says once when the program in memory stops matching the launched file, as the frames move to the machine's.
     private void NoteLaunchedFile()

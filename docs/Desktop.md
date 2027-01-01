@@ -96,7 +96,7 @@ closing or dragging it never moves or resizes the machine's picture.
 - **The status bar** runs the whole width: the machine and its state, its speed and frame rate, the busy drive, and on
   the right buttons to start, stop and restart it, its speed, sound (with mute) and display, each opening a small panel,
   and full screen, and what shows a setting or opens a window: the keyboard joystick, the 128's display and locking
-  keys, and an Altair's or IMSAI's front panel. The keyboard icon opens the machine's keys over the bar: what the
+  keys, an Altair's or IMSAI's front panel, and [the BASIC program](#the-basic-program). The keyboard icon opens the machine's keys over the bar: what the
   person's keyboard does in it, a key to a line, and buttons for the keys a PC's keyboard lacks, such as the 64's
   Restore, and for reset. A click elsewhere or Esc closes it.
 - **The screen** takes the keyboard when clicked or when the pane is closed, and gives it back with Ctrl+Shift+E (to
@@ -121,11 +121,12 @@ closing or dragging it never moves or resizes the machine's picture.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
   Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
   how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
-  speeds, whether to keep a history and its size, the libraries, and the folders of ROM files. They are kept in
+  speeds, whether to keep a history and its size, the libraries, and the ROM library. They are kept in
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local
-  data's: the libraries in `locations.json`, and the ROM files and ES-DE's folder in `desktop.json`. **Launchers** adds
-  Retrocore to ES-DE ([below](#es-de)).
+  data's: the libraries and the places ROMs come from in `locations.json`, and ES-DE's folder in `desktop.json`.
+  **Launchers** adds Retrocore to ES-DE ([below](#es-de)). **About Retrocore** has the app's version, and
+  [newer ones](#updates).
 
 ## The picture
 
@@ -159,11 +160,13 @@ chosen, for each kind of machine, needs two pixels to a line, and is left out wh
 **Aperture grille**'s stripes or **Shadow mask**'s dots. Each pixel shows more of one or two of red, green and blue and
 less of the rest, so that a triad has the picture's color and light; bright colors have less room, so the mask is
 fainter there and white keeps about 87% of its light, and two bright colors of different hues within about 13% of each
-other's light can change places. A triad is a whole number of pixels, two or more and about 600 to a picture, and fits a
-whole number of times in a dot that is whole pixels where one is near that size (`PictureMaskShape`), so the mask makes
-no moiré with the display's pixels. Where dots are not whole pixels, as in Fit, narrow ones differ in tint, in a faint
-repeating pattern. It is left out where a dot is under two pixels wide and on a monochrome screen, is off unless chosen,
-and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
+other's light can change places. As on a tube, the mask belongs to the glass, the largest 4:3 picture the space has room
+for, and stays where it is whatever the machine shows (`PictureMaskShape`): modes with other dots, lines or picture
+sizes don't change it. A triad is a whole number of pixels, two or more, so the mask makes no moiré with the display's
+pixels: the number nearest to what puts 757 across the glass for a VGA, as on IBM's 8513, and 600 for the other
+machines. In a small window both round to the same number. The picture's dots don't line up with it, so narrow ones
+differ a little in tint. It is left out where a triad would be under a pixel and a half wide and on a monochrome screen,
+is off unless chosen, and is kept for each kind of machine; `--mask grille` or `--mask shadow` chooses it.
 
 **Persistence** there is made on the CPU, in the machine's own frame before it is scaled (`PictureAfterglow`), so it
 works with every scale and with the scan lines, and Copy Picture has it. **Steady** shows a dot that has gone back and
@@ -242,6 +245,15 @@ the person decides. Stop, Restart and closing the app keep the changed disks and
 about what it cannot keep. Stop then says what it kept, with **Save All**, **Review** and **Discard**. After a run that
 did not end cleanly, the machine waits, off, with **Recover**, **Review** and **Discard**.
 
+**Several windows.** Each copy of the app that is open has a machine of its own. When the machine shown last is open in
+another window or in VS Code, a new window opens in the Machine Library instead, with the most recent quick start that
+is free, or a new one, behind it. The library marks a machine that another has as **open in another window**, and
+choosing it, or opening its file, brings that window forward (`WindowCaller`). One that VS Code has is marked the same
+way and does not open from the library. Its file, opened from outside the app, does, with a notice that its changed
+disks and tapes are lost unless they are saved before it stops. The recent images and what each drive held last are
+shared: each window adds its own changes to what the others saved. The places ROMs come from are shared too, and read
+again before each change.
+
 **Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
 folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
 The machine's **...** menu has **Check Out Disks...** for later. The file then names them relative to its folder, so the
@@ -252,7 +264,8 @@ folder moves only while it is off. An image that is not where the file says is n
 **Disks open in the image explorer.** Putting an image with unsaved changes there into a machine asks to save it first.
 Saving one there that a drive holds says that the drive still has it as it was, with **Read It Again**.
 
-**ROM files.** **Settings** lists folders of original ROM files, in the order they are looked in. A machine uses the
+**ROM files.** The **ROM Library** window, which **Settings → ROMs** opens, lists the places ROMs come from, in the order
+they are looked in. An Apple IIe and its Disk II cards get each ROM from [the library](Roms.md). Another machine uses the
 first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
 sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folder it uses, then in the others in order,
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the
@@ -336,6 +349,34 @@ LaunchBox yet.
   LaunchBox's emulators and delete the plugin's folder.
 - Retrocore Desktop is started as a program, and the plugin has none of its code, so either can be replaced alone.
 
+## The BASIC program
+
+On a machine with a BASIC, the listing and pencil in the status bar opens the program in the machine's memory in a
+window of its own, with the highlighting and the checks the extension's editor has.
+
+- **Sync** (Ctrl+S) puts what is written there in the machine; until then it is only in the editor. A program that runs
+  is stopped first, and BASIC goes back to its prompt. A paused machine has to be resumed first. A program with an error
+  isn't put in the machine; the error is shown under the text, and a click goes to it.
+- **Run** (F5) syncs and types `RUN`, or presses the ZX Spectrum's or ZX81's key for it. While a program runs, **Stop**
+  (Shift+F5) is in its place, and presses the machine's own break key; F5 then does something only when there is a
+  change to sync.
+- **Open a Program File...** (Ctrl+O) reads a listing, a program stored as the machine's BASIC keeps it, or a TRS-80
+  `.cas` tape into the editor. **Save to a File...** (Ctrl+Shift+S) writes the listing. **Find** is Ctrl+F.
+- **Suggest Words as You Type**, the wand, is on at first. As a word is typed, the editor lists the BASIC's words that
+  start with it, with their help, and the program's variables; after `GOTO` and the like it lists the program's lines.
+  Tab takes the one chosen, and so does Enter once the arrow keys have chosen one; until then Enter starts a new line.
+  Ctrl+Space lists them at any time, also with the wand off, and then finds what is typed inside words too.
+
+The editor follows the machine: a line typed at BASIC's prompt, or a program loaded, shows there, and can be undone. The
+dot at Sync says that the editor has changes the machine doesn't. When both changed, the window asks: **Compare** shows
+them side by side, **Keep Mine** puts the editor's in the machine, and **Use the Machine's** shows the machine's. After
+NEW, a reset or a restart, a program written in the editor stays there, to sync again. Closing the window or the app with
+changes that aren't in the machine asks about them.
+
+The machine waits for about half a second the first time the window looks at it, and after a restart, while the app
+reads the source of its BASIC's ROM, for where BASIC waits for a command. A TI-99/4A has a program only once TI BASIC is
+chosen from its menu, and a machine whose BASIC is a program, such as an Altair, once that is loaded.
+
 ## Keys, joysticks and the mouse
 
 The person's own keys, by machine, are listed in the panel that the status bar's keyboard icon opens. The Alt keys are
@@ -352,6 +393,27 @@ The arrow keys and numeric keypad, and game controllers, are also the joysticks 
 switches, and leaves them the arrows on a Color Computer, a Dragon, a BBC Micro, the IBM PCs, the PCjr and the Tandy
 1000s, as most programs there read the arrows as keys. On the VIC-20, the 128, the Color Computers, the Dragons and the
 BBC Micro B only Desktop reads game controllers; a debug session's `controllers` doesn't.
+
+## Updates
+
+**Settings → About Retrocore** shows the version, and **Check Now** looks for a newer one. **Automatically check** does so
+daily or weekly, but is **Never** until it is changed. The person starts everything else:
+
+- When there is a newer version, the card offers it, and the status bar says **Update available**. **Later** there puts it
+  off until a look in another run of the app finds it again, and **Skip** on the card until there is a newer one.
+- **Update** downloads it while the app goes on. Only what changed is downloaded, when that is possible.
+- **Restart to Update** closes the app, installs the version and opens the app again. It can be pressed once the
+  machine is stopped, no other window has changes to ask about, and no other Retrocore of the same copy is open, as
+  installing would close that one without asking. Changed disks and tapes are asked about first, as on any close.
+
+Only an installed copy updates itself. One that was unpacked from a zip or built from the source says so, and looks for
+nothing.
+
+The `Desktop` workflow makes the installer, `RetrocoreDesktop-win-Setup.exe`, beside the zip, and publishes both when it
+is asked to. It installs as soon as it is run, needs no administrator, and puts the app in
+`%LOCALAPPDATA%\RetrocoreDesktop` and in the Start menu. Windows' Installed apps removes it, and leaves the machines,
+media and settings. An update downloads what changed in each release since the copy's; a copy more than ten releases
+behind downloads the whole app.
 
 ## How it is built
 
@@ -387,8 +449,12 @@ BBC Micro B only Desktop reads game controllers; a debug session's `controllers`
 - **Crash reports.** An exception that ends the app is first written, with its stack, to a file in the `Crashes` folder of
   local data (`%LOCALAPPDATA%\Retrocore\Crashes` on Windows), which keeps the newest 20. One in work that nothing waited
   for is written there too, and the app goes on.
+- **Updates** are [Velopack](https://velopack.io)'s: it installs the app for the user, in a folder of its own, and replaces
+  the program's folder with a newer version's, the ROM cache with it. `AppUpdates` looks for versions in the files of the
+  repository's latest release, or in the folder or at the address that `RETROCORE_UPDATES` names, to try an update. Local
+  data's `updates.json` has when it last looked, what it found and which version to skip.
 - **`.retrocore` files** open in the published app on Windows: it associates them with itself for the user each time it
-  starts, and is the default only when nothing else is.
+  starts, and is the default only when nothing else is. Uninstalling the app ends that.
 
 ## Command line
 
@@ -420,6 +486,7 @@ These check and measure the app, and then it exits:
 | `--benchmark <n>` | Measures the machine without the window, and checks that `RunCycles` ends where stepping does |
 | `--tour <folder>` | Walks the window through its views and saves a picture of each, so the look can be checked without a person at the keyboard. It also checks printing to a file on a TRS-80, and a `.d64` opened, crashed and restarted on a 64. `--tour-disk <image>` adds a disk inserted, booted from and stopped |
 | `--media-tour <folder>` | Does the same with the image explorer |
+| `--basic-tour <folder>` | Does the same with [the BASIC program's window](#the-basic-program), on a machine with a BASIC |
 | `--library-tour <folder>` | Does the same with the [libraries](Devices.md#adding-a-library), with a data folder and settings of its own in `places` in that folder |
 
 A failed check ends a tour with exit code 1. Smoke runs neither read nor write the settings. To keep any other run away

@@ -88,8 +88,10 @@ internal static class Codicon
         ["split-horizontal"] = '\uEB56',
         ["settings-gear"] = '\uEB51',
         ["symbol-text"] = '\uEA93',
+        ["sync"] = '\uEA77',
         ["star-empty"] = '\uEA6A',
         ["star-full"] = '\uEB59',
+        ["wand"] = '\uEBCF',
         ["triangle-down"] = '\uEB6E',
         ["trash"] = '\uEA81',
         ["whitespace"] = '\uEB7D',
@@ -248,6 +250,18 @@ internal static class Codicon
             + "M8.5,7.5 H14.5 A1,1 0 0 1 15.5,8.5 V12.5 A1,1 0 0 1 14.5,13.5 H8.5 A1,1 0 0 1 7.5,12.5 V8.5 A1,1 0 0 1 8.5,7.5 Z "
             + "M9.75,15.5 H13.25",
 
+        // A chip on its side with its notch, which the library's has with fewer legs, as it is smaller.
+        ["rom"] = "M2.5,4.5 H13.5 A1,1 0 0 1 14.5,5.5 V6.5 A1.5,1.5 0 0 0 14.5,9.5 V10.5 A1,1 0 0 1 13.5,11.5 H2.5 "
+            + "A1,1 0 0 1 1.5,10.5 V5.5 A1,1 0 0 1 2.5,4.5 Z M3.5,4.5 V2.5 M3.5,11.5 V13.5 M6.5,4.5 V2.5 M6.5,11.5 V13.5 "
+            + "M9.5,4.5 V2.5 M9.5,11.5 V13.5 M12.5,4.5 V2.5 M12.5,11.5 V13.5",
+
+        // The library books with a ROM chip in front.
+        ["library-rom"] = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
+            + "M5.75,13.5 H5.5 A1,1 0 0 1 4.5,12.5 V3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V6.9 "
+            + "M8.765,5.4 L8.37,3.82 A0.8,0.8 0 0 1 8.96,2.85 L10.31,2.51 A0.8,0.8 0 0 1 11.28,3.09 L11.8575,5.4 "
+            + "M8.5,8.5 H14.5 A1,1 0 0 1 15.5,9.5 V10 A1,1 0 0 0 15.5,12 V12.5 A1,1 0 0 1 14.5,13.5 H8.5 A1,1 0 0 1 7.5,12.5 "
+            + "V9.5 A1,1 0 0 1 8.5,8.5 Z M9.5,8.5 V7 M9.5,13.5 V15 M11.5,8.5 V7 M11.5,13.5 V15 M13.5,8.5 V7 M13.5,13.5 V15",
+
         // A library of disks: the same books, cut away around a 3½-inch disk whose side goes on from the second's too.
         ["library-disk"] = "M4.5,3.5 A1,1 0 0 0 3.5,2.5 H2.5 A1,1 0 0 0 1.5,3.5 V12.5 A1,1 0 0 0 2.5,13.5 H3.5 A1,1 0 0 0 4.5,12.5 "
             + "M5.75,13.5 H5.5 A1,1 0 0 1 4.5,12.5 V3.5 A1,1 0 0 1 5.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V5.9 "
@@ -269,6 +283,10 @@ internal static class Codicon
 
         // Three lines, the top one with a band of its own behind it, and an arrow that goes up to it from the last.
         ["moves"] = "M8.5,3.5 H14.5 M8.5,8.5 H14.5 M8.5,13.5 H14.5 M6,13.5 H3.5 A2,2 0 0 1 1.5,11.5 V5.5 A2,2 0 0 1 3.5,3.5 H6 M4,1.5 L6,3.5 L4,5.5",
+
+        // A BASIC program to edit: numbered lines, the last two cut short by a pencil.
+        ["basic-edit"] = "M1.5,3.5 H3 M5.5,3.5 H13.5 M1.5,7.5 H3 M5.5,7.5 H8.5 M1.5,11.5 H3 M5.5,11.5 H6 "
+            + "M8.5,12 L13,7.5 A1.06,1.06 0 0 1 14.5,9 L10,13.5 L8,14 Z",
 
         // A keyboard with fewer and larger keys than the Codicon's, which blur in the status bar.
         ["keyboard"] = "M3,3.5 H13 A1.5,1.5 0 0 1 14.5,5 V11 A1.5,1.5 0 0 1 13,12.5 H3 A1.5,1.5 0 0 1 1.5,11 V5 A1.5,1.5 0 0 1 3,3.5 Z "

@@ -6,6 +6,7 @@ using Retrocore.Machines.Msx;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.NorthStar;
 using Retrocore.Media.Sinclair;
 using Retrocore.Media.Volumes;
 using System.IO.Compression;
@@ -374,7 +375,9 @@ internal static class StartFile
             case "pdd2":
                 return "tandy102";
             case "nsi":
-                return "altair";
+                return image.Length == NorthStarDisk.DoubleDensityImageBytes ? "sol20" : "altair";
+            case "ent" or "svt":
+                return "sol20";
             case "do" when image.Length != AppleFloppy:
                 return "trs80-model100";
         }

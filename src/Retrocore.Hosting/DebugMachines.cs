@@ -90,6 +90,11 @@ internal static class DebugMachines
     internal const string Imsai = "imsai";
 
     /// <summary>
+    ///  The Processor Technology Sol-20 or Sol-10; the launch's <c>model</c> says which.
+    /// </summary>
+    internal const string Sol = "sol";
+
+    /// <summary>
     ///  The Ohio Scientific Model 400 Superboard, with a 6502 or a 6800; the launch's <c>model</c> says which.
     /// </summary>
     internal const string Osi400 = "osi400";
@@ -192,7 +197,8 @@ internal static class DebugMachines
     internal const string Cpc = "cpc";
 
     /// <summary>
-    ///  An IBM PC, the 5150, or with the launch's <c>model</c> <c>5170</c> a PC AT.
+    ///  An IBM PC, the 5150, or with the launch's <c>model</c> <c>5170</c> a PC AT, or with
+    ///  <c>clone286</c> a clone of one.
     /// </summary>
     internal const string IbmPc = "ibmpc";
 
@@ -234,6 +240,7 @@ internal static class DebugMachines
         C128 => C128,
         Altair => Altair,
         Imsai => Imsai,
+        Sol => Sol,
         Osi400 => Osi400,
         Kaypro2 => Kaypro2,
         Trs80Model100 => Trs80Model100,
@@ -261,7 +268,7 @@ internal static class DebugMachines
         _ => throw new ArgumentException(
             $"Unknown machine \"{machine}\"; the known machines are \"{Apple2}\", \"{Apple2gs}\", \"{Apple1}\", \"{Apple3}\", \"{Trs80Model1}\", "
                 + $"\"{Trs80Model2}\", \"{Trs80Model3}\", \"{Trs80Model4}\", \"{Trs80Model100}\", \"{Coco}\", \"{Dragon}\", "
-                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
+                + $"\"{Pet}\", \"{Vic20}\", \"{C64}\", \"{C128}\", \"{Altair}\", \"{Imsai}\", \"{Sol}\", \"{Osi400}\", \"{Kaypro2}\", \"{Bbc}\", "
                 + $"\"{Atari}\", \"{AtariSt}\", \"{Lisa}\", \"{Mac128K}\", \"{Mac512K}\", \"{MacPlus}\", \"{MacSE}\", \"{ColecoVision}\", "
                 + $"\"{Adam}\", \"{Alto}\", \"{Ti99}\", \"{Msx}\", \"{Spectrum}\", \"{Zx81}\", \"{JupiterAce}\", \"{Cpc}\", \"{IbmPc}\", "
                 + $"\"{Pcjr}\" and \"{Tandy1000}\".")

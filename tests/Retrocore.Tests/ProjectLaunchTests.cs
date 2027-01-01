@@ -693,6 +693,178 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
+    ///  A <c>solos</c> target's launch builds a 1200-baud CUTS <c>.wav</c> tape, mounts it in Recorder 1, boots SOLOS
+    ///  from the SDK's <c>Solos.asm</c> source with no ROM dump, types <c>XEQ</c>, and stops cleanly at the entry on
+    ///  both Sol-20 and Sol-10 with source symbols mapped and no memory guard warnings.
+    /// </summary>
+    /// <param name="machine">The catalog machine (<c>sol20</c> or <c>sol10</c>).</param>
+    /// <param name="expectedLoad">The expected default load address.</param>
+    /// <param name="expectedModel">The expected model name reported by <c>retro/machine</c>.</param>
+    [TestMethod]
+    [DataRow("sol20", 0x0100, "Sol-20")]
+    [DataRow("sol10", 0xCAB4, "Sol-10")]
+    public void SolosLaunchBootsItsTape(string machine, int expectedLoad, string expectedModel)
+    {
+        Write("retrocore.json", $$"""
+            { "sdk": "1", "name": "solhi", "cpu": "8080", "sources": ["src/main.asm"], "entry": "Main",
+              "targets": {
+                "tape": { "machine": "{{machine}}", "environment": "solos" },
+                "own": { "machine": "{{machine}}", "environment": "solos", "options": { "cassette1": "x.wav" } },
+                "alias": { "machine": "{{machine}}", "environment": "solos", "options": { "cassette": "x.wav" } },
+                "romOpt": { "machine": "{{machine}}", "environment": "solos", "options": { "rom": "solos.bin" } },
+                "consol": { "machine": "{{machine}}", "environment": "solos", "options": { "personality": "consol" } },
+                "dpmon": { "machine": "{{machine}}", "environment": "solos", "options": { "personality": "dpmon" } }
+              } }
+            """);
+
+        string main = Write("src/main.asm", """
+            .include <machine.inc>
+            .include <environment.inc>
+            Main:
+                lxi h,Message
+            Next:
+                mov a,m
+                ora a
+                jz Done
+                mov b,a
+                call CharacterOut
+                inx h
+                jmp Next
+            Done:
+                jmp Done
+            Message:
+                .byte "SOLOS OK", 0
+            """);
+
+        string bare = Write("src/bare.asm", """
+            .include <machine.inc>
+            Main:
+                lxi h,Message
+            Next:
+                mov a,m
+                ora a
+                jz Done
+                mov b,a
+                call CharacterOut
+                inx h
+                jmp Next
+            Done:
+                jmp Done
+            Message:
+                .byte "BARE OK", 0
+            """);
+
+        using DapTestClient client = new();
+        client.Request("initialize", []);
+        client.Fails("launch", Launch("own")).Should().EndWith(
+            "a solos target loads its own tape with XEQ, so its options and its launch cannot give 'cassette1'.");
+
+        client.Fails("launch", Launch("alias")).Should().EndWith(
+            "a solos target loads its own tape with XEQ, so its options and its launch cannot give 'cassette'.");
+
+        client.Fails("launch", Launch("romOpt")).Should().Contain("cannot give 'rom'");
+        client.Fails("launch", Launch("consol")).Should().Contain("cannot give a 'personality' other than 'solos'");
+        client.Fails("launch", Launch("dpmon")).Should().Contain("cannot give a 'personality' other than 'solos'");
+
+        JsonObject launch = Launch("tape");
+        launch["roms"] = "sdk";
+        launch["memoryGuard"] = "stop";
+        JsonObject started = client.Request("launch", launch);
+        started["project"]?["entry"]?.GetValue<int>().Should().Be(expectedLoad);
+        started["project"]?["model"]?.GetValue<string>().Should().Be(machine);
+        client.Request("sol/key", []).String("model").Should().Be(expectedModel);
+        client.Request("threads", [])["threads"]?[0]?["name"]?.GetValue<string>().Should().Be($"{expectedModel} 8080A");
+        started["mediaSpeedResult"]?.String("kind").Should().Be("tape");
+        string entry = "$" + expectedLoad.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+        client.Request("evaluate", new JsonObject { ["expression"] = "PC" })
+            .String("result").Should().Be($"{entry} ({expectedLoad})");
+
+        JsonObject set = client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = main },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 14 })
+        });
+
+        (set["breakpoints"]?[0]?["verified"]?.GetValue<bool>()).Should().BeTrue();
+        client.Request("configurationDone", []);
+        client.Event("stopped").String("reason").Should().Be("entry");
+        client.Request("continue", new JsonObject { ["threadId"] = 1 });
+        client.Event("stopped").String("reason")
+            .Should().Be("breakpoint", "the program prints its message and stops at Done without tripping memoryGuard");
+
+        JsonObject memory = client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = "0xCC00",
+            ["count"] = 64 * 16
+        });
+
+        byte[] screenBytes = Convert.FromBase64String(memory.String("data") ?? "");
+        string screen = new([.. screenBytes.Select(value => (char)(value & 0x7F))]);
+        screen.Should().Contain("SOLOS OK");
+
+        // Verify bare target (and stopOnEntry: false) works on both models as well, and sanitizes tape names.
+        if (machine == "sol10")
+        {
+            Write("retrocore.json", """
+                { "sdk": "1", "name": "---___---", "cpu": "8080", "sources": ["src/bare.asm"], "entry": "Main",
+                  "targets": {
+                    "bare": { "machine": "sol10", "environment": "bare" },
+                    "tape": { "machine": "sol10", "environment": "solos" }
+                  } }
+                """);
+
+            SolosEnvironment.ProgramName(RetrocoreProject.Load(_folder).Target("tape")).Should().Be("PROG");
+
+            Write("retrocore.json", """
+                { "sdk": "1", "name": "sol-10-prog", "cpu": "8080", "sources": ["src/bare.asm"], "entry": "Main",
+                  "targets": {
+                    "bare": { "machine": "sol10", "environment": "bare" },
+                    "tape": { "machine": "sol10", "environment": "solos" }
+                  } }
+                """);
+
+            SolosEnvironment.ProgramName(RetrocoreProject.Load(_folder).Target("tape")).Should().Be("SOL10");
+        }
+        else
+        {
+            Write("retrocore.json", $$"""
+                { "sdk": "1", "name": "sol-bare", "cpu": "8080", "sources": ["src/bare.asm"], "entry": "Main",
+                  "targets": {
+                    "bare": { "machine": "{{machine}}", "environment": "bare" }
+                  } }
+                """);
+        }
+
+        JsonObject bareLaunch = Launch("bare");
+        bareLaunch["roms"] = "sdk";
+        bareLaunch["memoryGuard"] = "stop";
+        bareLaunch["stopOnEntry"] = false;
+        JsonObject bareStarted = client.Request("launch", bareLaunch);
+        bareStarted["project"]?["model"]?.GetValue<string>().Should().Be(machine);
+        bareStarted["project"]?["entry"]?.GetValue<int>().Should().Be(expectedLoad);
+        client.Request("sol/key", []).String("model").Should().Be(expectedModel);
+        client.Request("threads", [])["threads"]?[0]?["name"]?.GetValue<string>().Should().Be($"{expectedModel} 8080A");
+        client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = bare },
+            ["breakpoints"] = new JsonArray { new JsonObject { ["line"] = 13 } }
+        });
+
+        client.Request("configurationDone", []);
+        _ = client.Event("stopped");
+        JsonObject bareMem = client.Request("readMemory", new JsonObject
+        {
+            ["memoryReference"] = "0xCC00",
+            ["count"] = 64 * 16
+        });
+
+        string bareScreen = new([.. Convert.FromBase64String(bareMem.String("data") ?? "")
+            .Select(value => (char)(value & 0x7F))]);
+
+        bareScreen.Should().Contain("BARE OK");
+    }
+
+    /// <summary>
     ///  A <c>level2</c> target's launch puts its SYSTEM tape in the cassette recorder and boots the machine with no
     ///  disk: it answers the ROM's start-up questions, types SYSTEM, the tape's name and then <c>/</c>, and stops at the
     ///  entry, on the Model I with Level II 1.3 and 1.2, whose MEMORY SIZE? differ, and on the Model III, which asks
@@ -1652,6 +1824,7 @@ public sealed class ProjectLaunchTests
     [TestMethod]
     [DataRow("ibmpc", 640, 0x1000)]
     [DataRow("ibmpcat", 512, 0x1000)]
+    [DataRow("clone286", 512, 0x1000)]
     [DataRow("pcjr", 128, 0x0800)]
     [DataRow("tandy1000", 128, 0x0800)]
     [DataRow("tandy1000sx", 640, 0x1000)]
@@ -1731,7 +1904,7 @@ public sealed class ProjectLaunchTests
     // A folder of synthetic ROMs for one of the PC's family.
     private static string PcRomFolder(string machine) => machine switch
     {
-        "ibmpc" or "ibmpcat" => PcDebugTargetTests.RomFolder(),
+        "ibmpc" or "ibmpcat" or "clone286" => PcDebugTargetTests.RomFolder(),
         "pcjr" => PcjrDebugTargetTests.RomFolder(),
         _ => Tandy1000DebugTargetTests.RomFolder()
     };
@@ -1858,10 +2031,10 @@ public sealed class ProjectLaunchTests
     }
 
     /// <summary>
-    ///  The services of the PC AT's BIOS keep the registers that the SDK's source says they do, with its settings, its
-    ///  diskettes and a fixed disk, in both of the versions that a launch without dumps runs.
+    ///  The services of the PC AT's BIOS, and of Retrocore's own, keep the registers that the SDK's source says they do,
+    ///  with its settings, its diskettes and a fixed disk, in both of the versions that an AT without dumps runs.
     /// </summary>
-    /// <param name="megahertz">The machine's speed, which chooses the BIOS.</param>
+    /// <param name="megahertz">The machine's speed, which chooses the BIOS: Retrocore's from 12 MHz.</param>
     /// <param name="adapter">The display adapter.</param>
     /// <param name="modes">The video modes to call the display's services in.</param>
     [TestMethod]
@@ -1870,6 +2043,9 @@ public sealed class ProjectLaunchTests
     [DataRow(8, "cga", new[] { 4, 6, 3 })]
     [DataRow(8, "ega", new[] { 4, 6, 13, 14, 16, 3 })]
     [DataRow(8, "vga", new[] { 4, 7, 14, 18, 19, 3 })]
+    [DataRow(16, "cga", new[] { 0, 4, 6, 3 })]
+    [DataRow(16, "mda", new[] { 7 })]
+    [DataRow(16, "vga", new[] { 4, 3 })]
     public void TheAtsServicesKeepWhatTheySay(int megahertz, string adapter, int[] modes)
     {
         string diskette = Path.Join(_folder, "blank.img");
@@ -1905,7 +2081,7 @@ public sealed class ProjectLaunchTests
             new()
             {
                 ["machine"] = "ibmpc",
-                ["model"] = "5170",
+                ["model"] = megahertz < 12 ? "5170" : "clone286",
                 ["source"] = Path.Join(_folder, "main.s"),
                 ["processorMegahertz"] = megahertz,
                 ["displayAdapter"] = adapter,
@@ -2247,6 +2423,7 @@ public sealed class ProjectLaunchTests
     [DataRow("ibmpc", "\"displayAdapter\": \"ega\", \"ramKilobytes\": 128")]
     [DataRow("ibmpcat", "")]
     [DataRow("ibmpcat", "\"displayAdapter\": \"vga\", \"processorMegahertz\": 8")]
+    [DataRow("clone286", "")]
     [DataRow("pcjr", "")]
     [DataRow("tandy1000", "")]
     [DataRow("tandy1000sx", "\"ramKilobytes\": 256")]
@@ -2419,6 +2596,7 @@ public sealed class ProjectLaunchTests
     [DataRow("ibmpc", "msdos", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("ibmpcat", "msdos", "RETROCORE_IBMPC_ROMS")]
+    [DataRow("clone286", "bare", "RETROCORE_IBMPC_ROMS")]
     [DataRow("pcjr", "bare", "RETROCORE_PCJR_ROMS")]
     [DataRow("pcjr", "msdos", "RETROCORE_PCJR_ROMS")]
     [DataRow("tandy1000", "bare", "RETROCORE_TANDY1000_ROMS")]

@@ -8,16 +8,16 @@
 import { frontPanelScript, frontPanelStyle } from "./panel";
 
 /**
- * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 285,
+ * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 340,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
  * have codes above 127, the VIC-20's, the 64's and the 128's RESTORE, RUN/STOP with RESTORE, and SHIFT with the
- * Commodore key are 256-258, the 64's freezer button is 259, and the 128's own keys are 260-285 (ESC, ALT, HELP, CAPS
- * LOCK and 40/80 among them).
+ * Commodore key are 256-258, the 64's freezer button is 259, the 128's own keys are 260-285 (ESC, ALT, HELP, CAPS
+ * LOCK and 40/80 among them), and the Sol's physical keys (SolKey) span 256-340.
  * The debug host refuses a code above its machine's own largest.
  */
 export function panelKeyCode(input: unknown): number | undefined {
     return typeof input === "object" && input !== null && "code" in input && typeof input.code === "number"
-        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 285 ? input.code : undefined;
+        && Number.isInteger(input.code) && input.code >= 0 && input.code <= 340 ? input.code : undefined;
 }
 
 /**
@@ -352,6 +352,16 @@ ${frontPanelStyle}</style></head>
 <button id="imsai-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 <button id="imsai-clear" title="Clear screen (^Z)">Clear Screen</button>
 </span>
+<span class="keys" data-machine="sol">
+<button data-code="128" title="MODE SELECT ($80)">Mode</button>
+<button data-code="139" title="CLEAR ($8B)">Clear</button>
+<button data-code="142" title="HOME ($8E)">Home</button>
+<button data-code="140" title="LOAD ($8C)">Load</button>
+<button data-code="271" title="BREAK (spacing pulse on serial line)">Break</button>
+<button data-code="318" title="Toggle LOCAL loopback">Local</button>
+<button data-code="304" title="Toggle UPPER CASE">Upper Case</button>
+<button id="sol-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
+</span>
 <span class="keys" data-machine="osi400">
 <button data-code="27" title="Escape (Esc)">Esc</button>
 <button id="osi400-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
@@ -474,7 +484,7 @@ const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
 // are; NTSC's are narrower on a TV. The Atari ST's frame, 832 by 552 dots in color with its border and 640 by 400 in
 // monochrome, is as wide and tall as it is drawn. The Lisa's 720x364 dots are two-thirds as wide as tall, 1440/1092; the Macintosh's 512x342 are square.
-const aspect={'jupiterace':'320/288','apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','cpc':'768/544','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
+const aspect={'jupiterace':'320/288','apple2gs':'4/3','lisa':'1440/1092','mac128k':'512/342','mac512k':'512/342','macplus':'512/342','macse':'512/342','alto':'606/808','vic20':'4/3','apple2':'280/192','apple3':'280/192','trs80-model1':'4/3','trs80-model3':'4/3','trs80-model2':'4/3','kaypro2':'4/3','trs80-model100':'240/64','apple1':'280/192','coco':'4/3','dragon':'4/3','altair':'4/3','imsai':'4/3','sol':'4/3','osi400':'4/3','pet':'320/200','bbc':'704/576','atari800':'4/3','colecovision':'4/3','adam':'4/3','ti99-4a':'4/3','msx':'4/3','spectrum':'352/296','cpc':'768/544','ibmpc':'4/3','pcjr':'4/3','tandy1000':'4/3'};
 // The picture is kept between frames: a running frame whose picture has not changed carries no pixels. The pixels
 // decode straight into the kept ImageData, and the canvas is resized only when the picture's size changes.
 let image;
@@ -491,7 +501,7 @@ function speedText(frame){
     if(!speed||typeof speed.actual!=='number')return [];
     // Accelerated is the Model I's, Apple-1's, Color Computer's, Dragon's, PET's, VIC-20's or Atari's fast cassette or the IIe's
     // fast disk, running flat out while the media moves.
-    const tapes=['trs80-model1','trs80-model3','apple1','coco','dragon','pet','vic20','bbc','atari800'];
+    const tapes=['trs80-model1','trs80-model3','apple1','coco','dragon','pet','vic20','bbc','atari800','sol'];
     const fast=speed.accelerated===true?[frame.mediaSpeed?(frame.mediaSpeed.tape!==null&&frame.mediaSpeed.disk!==null?'Fast media':frame.mediaSpeed.tape!==null?'Fast tape':'Fast disk'):tapes.includes(frame.machine)?'Fast tape':'Fast disk']:[];
     return [...(speed.setting==='max'?['Max']:[]),...fast,speed.actual.toFixed(2)+'×',(speed.hertz/1e6).toFixed(2)+' MHz'];
 }
@@ -1049,6 +1059,8 @@ const keys={
     // The Altair's ADM-3A, as the IMSAI's terminal, sends ASCII, with its arrows as ^H, ^L, ^K and ^J.
     'altair':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
     'imsai':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
+    // The Sol's capacitive keyboard encodes its special keys with bit 7 set (Sol Systems Manual, Table 7-4).
+    'sol':{Enter:13,Tab:9,Escape:27,Backspace:127,Delete:127,Home:0x8E,End:0x80,PageUp:0x8B,Insert:0x8C,ArrowLeft:0x81,ArrowRight:0x93,ArrowUp:0x97,ArrowDown:0x9A},
     // The Model 400's terminal is the same ADM-3A.
     'osi400':{Enter:13,Backspace:8,Tab:9,Escape:27,Delete:127,ArrowLeft:8,ArrowRight:12,ArrowUp:11,ArrowDown:10},
     // The PET's keys are PETSCII: DEL 20, INST 148, the cursor keys 157, 29, 145 and 17, HOME 19 and STOP 3; Tab is
@@ -1082,6 +1094,7 @@ const hints={
     'bbc':'Esc: ESCAPE · End: COPY · Scroll Lock: SHIFT LOCK · Buttons: f0–f9 · Ctrl+F12: Break · Ctrl+Shift+F12: Shift-Break',
     'altair':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'imsai':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
+    'sol':'Ctrl+Letter: control char · Backspace/Delete: DEL · Home: HOME · Page Up: CLEAR · End: MODE · Insert: LOAD · Arrows: cursor keys · Ctrl+F12: Reset',
     'osi400':'Ctrl+Letter: control char · Arrows: ^H/^J/^K/^L · Ctrl+F12: Reset',
     'pet':'Esc: STOP · Home: HOME · Backspace: DEL · Insert: INST · Tab: TAB (business keyboard) · Ctrl+F12: Reset',
     'c64':'Esc: RUN/STOP · Home: HOME · Backspace: DEL · Insert: INST · Numpad: joystick · Ctrl+F12: Reset',
@@ -1123,7 +1136,7 @@ const ctrl=document.getElementById('ctrl');
 // VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'jupiterace':[640,576],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
+const sharpBase={'jupiterace':[640,576],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'sol':[576,416],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
 // A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its mode's size, a dot to a pixel and a line to a row; the other
 // adapters' are 704 dots by 480 lines, or 752 by 382 with a monochrome display. Each dot is a whole number of pixels
 // across, as many as fit, and the whole number down that is nearest to a 4:3 screen. Where that number is rounded up and
@@ -1324,6 +1337,8 @@ screen.addEventListener('keydown',event=>{
         if(upper>=64&&upper<=95){api.postMessage({code:upper&31});event.preventDefault();}
         return;
     }
+    // The 70-key Sol-10 has no numeric keypad.
+    if(machine()==='sol'&&(lastFrame?.model==='Sol-10'||lastFrame?.model==='sol10')&&event.location===3){event.preventDefault();return;}
     const special=keys[machine()]??keys['apple2'];
     // A typed character is ASCII; a special key's code can be above it, as the Kaypro II's arrows and the BBC's COPY,
     // cursor and function keys are, so a character such as ñ cannot press f1. The Dragon 200-E has keys for ñ and other
@@ -1403,7 +1418,7 @@ for(const button of document.querySelectorAll('[data-code]')){
     button.addEventListener('click',()=>{api.postMessage({code:Number(button.dataset.code)});screen.focus();});
 }
 ctrl.addEventListener('click',()=>{ctrl.setAttribute('aria-pressed',String(ctrl.getAttribute('aria-pressed')!=='true'));screen.focus();});
-for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','zx81-reset','jupiterace-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
+for(const id of ['reset','trs80-reset','model3-reset','model2-reset','iigs-reset','model100-reset','kaypro-reset','lisa-reset','alto-reset','coleco-reset','adam-reset','ti99-reset','msx-reset','spectrum-reset','zx81-reset','jupiterace-reset','cpc-reset','apple1-reset','coco-reset','pet-reset','vic20-reset','c64-reset','c128-reset','altair-reset','imsai-reset','sol-reset','osi400-reset','bbc-reset','atarist-reset','pc-reset','pcjr-reset','tandy-reset']){
     document.getElementById(id).addEventListener('click',event=>{api.postMessage(event.shiftKey?{command:'reset',shift:true}:{command:'reset'});screen.focus();});
 }
 for(const id of ['apple1-clear','altair-clear','imsai-clear','osi400-clear']){

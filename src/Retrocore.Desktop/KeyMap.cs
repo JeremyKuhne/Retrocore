@@ -263,6 +263,23 @@ internal static class KeyMap
             [Key.Up] = 11,
             [Key.Down] = 10
         },
+        // The Sol's capacitive keyboard encodes its special keys with bit 7 set (Sol Systems Manual, Table 7-4).
+        ["sol"] = new()
+        {
+            [Key.Enter] = 13,
+            [Key.Tab] = 9,
+            [Key.Escape] = 27,
+            [Key.Back] = 127,
+            [Key.Delete] = 127,
+            [Key.Home] = 0x8E,
+            [Key.End] = 0x80,
+            [Key.PageUp] = 0x8B,
+            [Key.Insert] = 0x8C,
+            [Key.Left] = 0x81,
+            [Key.Right] = 0x93,
+            [Key.Up] = 0x97,
+            [Key.Down] = 0x9A
+        },
         ["osi400"] = new()
         {
             [Key.Enter] = 13,

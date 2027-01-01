@@ -145,6 +145,7 @@ workspace adds documents of its own, or replaces a key, with the same columns.
 | UCSD20IO | UCSD Pascal II.0 I/O System | 1978 | University of California, San Diego | <https://archive.org/details/UCSD_PASCAL_II.0_IO_System_Dec78> |
 | SOLSM78 | Sol Systems Manual, 730000, fourth printing: the listing of SOLOS 1.3 in section IX | 1978 | Processor Technology | <https://archive.org/details/bitsavers_processorTystemsManualJan1978_29975518> |
 | SOLOSUM77 | SOLOS/CUTER User's Manual | 1977 | Software Technology | <https://archive.org/details/bitsavers_processorTCUTERUsersManual1977_2487434> |
+| CUTS77 | CUTS Computer Users' Tape System Assembly and Test Instructions | 1977 | Processor Technology | |
 | FDS77 | IMSAI Floppy Disk System manual: the FIF firmware's listing, Rev. 3 of October 26, 1976, after page 4-15 | 1977 | IMSAI | <https://archive.org/details/imsai-floppy-disk-system-manual> |
 | SCS76 | IMSAI Self-Contained System, revision 2: its manual and its listing of October 6, 1976, in the IMSAI 8080 user manual | 1976 | IMSAI | <https://archive.org/details/imsai-8080-user-manual> |
 | IMSB4K | IMSAI 4K BASIC's source, undated, as z80pack carries it, changed by Udo Munk in October 2008 for a terminal on the SIO 2 | 2008 | IMSAI | <https://github.com/udo-munk/z80pack/tree/91fd28eb> |

@@ -101,6 +101,15 @@ internal sealed class FolderList : Border
     internal Action? Add { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the row that adds one shows, as it doesn't where a section's button does the same.
+    /// </summary>
+    internal bool HasAddRow
+    {
+        get => _add.IsVisible;
+        set => _add.IsVisible = value;
+    }
+
+    /// <summary>
     ///  Gets or sets what the row under the folders says.
     /// </summary>
     internal string AddLabel
@@ -252,7 +261,7 @@ internal sealed class FolderList : Border
             title.Children.Add(said);
         }
 
-        TextBlock place = Line(Options.Shorten(folder.Path), 12);
+        TextBlock place = Line(folder.Detail ?? Options.Shorten(folder.Path), 12);
         place.Opacity = 0.7;
         StackPanel text = new() { VerticalAlignment = VerticalAlignment.Center };
         text.Children.AddRange([title, place]);
@@ -266,9 +275,9 @@ internal sealed class FolderList : Border
             ContextMenu = ViewTree.Menu(Actions(folder, index)),
         };
 
-        string?[] parts = [Ordered ? $"{index + 1}" : null, folder.Name, folder.Note, folder.Path];
+        string?[] parts = [Ordered ? $"{index + 1}" : null, folder.Name, folder.Note, folder.Detail ?? folder.Path];
         AutomationProperties.SetName(row, string.Join(", ", parts.OfType<string>()));
-        Tip.Set(row, Tip.Escape(folder.Path));
+        Tip.Set(row, Tip.Escape(folder.Detail ?? folder.Path));
         row.PointerEntered += (_, _) => Paint();
         row.PointerExited += (_, _) => Paint();
         return row;
@@ -312,7 +321,9 @@ internal sealed class FolderList : Border
             }
         }
 
-        return [[new(Icon: null, "Open Folder", () => Open?.Invoke(folder))], change];
+        return Path.IsPathFullyQualified(folder.Path)
+            ? [[new(Icon: null, "Open Folder", () => Open?.Invoke(folder))], change]
+            : [change];
     }
 
     private void Paint()

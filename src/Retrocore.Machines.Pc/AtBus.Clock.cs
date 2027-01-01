@@ -10,8 +10,12 @@ namespace Retrocore.Machines.Pc;
 
 public sealed partial class AtBus
 {
-    // A refresh takes five clocks of the bus, and HOLD goes away two before the processor has it back.
-    private const int RefreshClocks = 3;
+    // A refresh takes five clocks of the bus, and HOLD goes away two of the processor's before it has the bus back.
+    private const int RefreshClocks = 5;
+    private const int HoldReleaseClocks = 2;
+
+    // The channel's clocks to one of the 8237s'.
+    private const int DmaDivisor = 2;
 
     // The processor's RESET when it shuts down, which the board holds for 16 of its clocks.
     private const int ShutdownResetClocks = 16;
@@ -19,12 +23,14 @@ public sealed partial class AtBus
     private readonly long _channelStep;
     private readonly long _channelPeriod;
     private readonly int _crystalPeriod;
+    private readonly int _refreshClocks;
+    private readonly int _dmaPeriod;
 
     // The rest of the 4.77 MHz clock and of the battery's crystal, in parts of the processor's clock.
     private long _channelPhase;
     private long _crystalPhase;
     private int _timerPhase;
-    private bool _dmaPhase;
+    private int _dmaPhase;
 
     // The bus cycle on the channel: its card, the wait states left, and the byte that is still to come, or null.
     private IPcCard? _selected;
@@ -127,6 +133,7 @@ public sealed partial class AtBus
         Keyboard.Reset();
         WritePortB(value: 0);
         IsNmiEnabled = false;
+        WriteDiskShortcut(value: 0);
         Diskettes.Reset();
         FixedDisks.Reset();
         foreach (IPcCard card in Cards) { card.Reset(); }
@@ -152,7 +159,7 @@ public sealed partial class AtBus
     {
         if (_selected is { IsReady: false }) { return; }
         _waits--;
-        if (_secondAddress is { } second && _waits == ByteWaits)
+        if (_secondAddress is { } second && _waits == _byteWaits)
         {
             _secondAddress = null;
             if (_isSecondPort)
@@ -177,11 +184,11 @@ public sealed partial class AtBus
         {
             _refreshRequest = false;
             _refreshToggle = !_refreshToggle;
-            _refreshing = RefreshClocks;
+            _refreshing = _refreshClocks;
         }
 
-        _dmaPhase = !_dmaPhase;
-        if (_dmaPhase) { return; }
+        if (--_dmaPhase != 0) { return; }
+        _dmaPhase = _dmaPeriod;
         if (_dmaAwake)
         {
             ClockDma(isHoldAcknowledged);
@@ -314,7 +321,7 @@ public sealed partial class AtBus
             Speaker.IsDriven = (_portB & 0x02) != 0 && Timer.Output(2);
         }
 
-        Diskettes.Drives.Controller.Advance(PcTiming.ClocksPerTimerClock);
+        Diskettes.Advance(PcTiming.ClocksPerTimerClock);
         Interrupts.SetRequest(6, Diskettes.Interrupt);
         FixedDisks.Advance(PcTiming.ClocksPerTimerClock);
         SecondInterrupts.SetRequest(6, FixedDisks.Interrupt);

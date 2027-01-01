@@ -52,6 +52,7 @@ internal sealed partial class DebugSession
         "imsai/clearScreen",
         "osi400/clearScreen",
         "trs80m2/key",
+        "sol/key",
         "lisa/mouse",
         "atarist/key",
         "atarist/mouse",
@@ -98,6 +99,8 @@ internal sealed partial class DebugSession
     private CancellationTokenSource? _run;
     private int _nextBreakpoint = 1;
     private bool _stopOnEntry;
+    private bool _isVSCode;
+    private bool _stoppedInDisassembly;
 
     // Whether the breakpoints at the PC the last stop left are still to be checked: a data or beam breakpoint stops
     // between instructions, before the next one's breakpoints were looked at, so resuming checks them first.
@@ -239,7 +242,12 @@ internal sealed partial class DebugSession
 
         // An image changed on disk shows in its drive, even while the machine is stopped.
         MediaActions.SourcesChanged += SourcesChanged;
-        transport.On("initialize", _ => Capabilities());
+        transport.On("initialize", args =>
+        {
+            _isVSCode = args.String("clientID") is "vscode";
+            return Capabilities();
+        });
+
         transport.On("cancel", args =>
         {
             _ = args.Int("requestId");
@@ -779,6 +787,11 @@ internal sealed partial class DebugSession
         }
 
         JsonObject result = handler(args);
+
+        if (name == "sol/key" && result.Bool("restarted") == true)
+        {
+            ResetMachine(() => { });
+        }
 
         if (name is "apple2/fastDisk" or "apple3/fastDisk")
         {
@@ -1330,6 +1343,11 @@ internal sealed partial class DebugSession
         }
     }
 
+    /// <summary>
+    ///  Gets the places whose ROM library launches use, or null for Retrocore's own alone, as a test's do.
+    /// </summary>
+    internal RetrocorePlaces? RomLibrary { get; init; }
+
     private JsonObject Launch(JsonObject args, out bool configured)
     {
         // The launch takes a configurationDone that came before it, even if it fails.
@@ -1361,6 +1379,8 @@ internal sealed partial class DebugSession
             _machineFile = MachineFileStart.From(args, PlaceFolders.System, project: built is not null);
             args = _machineFile.Arguments;
         }
+
+        if (RomLibrary is { } library && LaunchRoms.WithLibrary(args, library) is { } unread) { Say(unread); }
 
         CheckForth(args);
 
@@ -1454,6 +1474,7 @@ internal sealed partial class DebugSession
             DebugMachines.C128 => LaunchC128(args, loads),
             DebugMachines.Altair => AltairDebugTarget.Launch(args, loads),
             DebugMachines.Imsai => ImsaiDebugTarget.Launch(args),
+            DebugMachines.Sol => LaunchSol(args, loads),
             DebugMachines.Osi400 => LaunchOsi400(args, loads),
             DebugMachines.Bbc => LaunchBbc(args, loads),
             DebugMachines.Kaypro2 => LaunchKaypro(args),
@@ -1793,6 +1814,8 @@ internal sealed partial class DebugSession
         string? sdkRoms = args.FullPath("sdkRoms");
         _firstSdkModule = _debug.Modules.Count;
         Target.Program.AddSdkModules(_debug, sdkRoms);
+        foreach (string notice in _debug.Notices) { Say(notice); }
+        _debug.Notices.Clear();
         SetLoadPoints(Target.Program.LoadPoints);
         string contracts = args.String("checkContracts") ?? "warn";
         _stopOnContracts = contracts == "stop";
@@ -2155,6 +2178,21 @@ internal sealed partial class DebugSession
             _mediaSpeed = null;
             throw;
         }
+    }
+
+    // SOLOS sets up its stack in system RAM ($C87F), clears display RAM to spaces and initializes its pseudo-ports
+    // in under a tenth of a second before a bare program loads.
+    private static SolDebugTarget LaunchSol(JsonObject args, bool loads)
+    {
+        SolDebugTarget target = SolDebugTarget.Launch(args);
+        double seconds = args.Double("bootSeconds") ?? (loads ? 0.1 : 0);
+        if (seconds is < 0 or > 60 || !double.IsFinite(seconds))
+        {
+            throw new ArgumentException("bootSeconds must be between 0 and 60.");
+        }
+
+        if (seconds > 0) { target.Boot(seconds); }
+        return target;
     }
 
     // Before a program loads the machine runs for 1.5 seconds, in which the firmware and BASIC start, and then the
@@ -2538,7 +2576,10 @@ internal sealed partial class DebugSession
         {
             foreach (DocumentationTopic topic in module.Documentation.Topics)
             {
-                bool before = topic.Kind == DocumentationKind.Routine && topic.Value is { } value && value <= pc;
+                bool before = topic.Value is { } value
+                    && value <= pc
+                    && (topic.Kind == DocumentationKind.Routine || (module is SymbolModule && module.Covers((uint)value)));
+
                 if (!before || (best is { } found && found.Topic.Value >= topic.Value)) { continue; }
                 if (DebugInfo.Active(module, processor, pc) && module.DocumentsAt(processor, pc))
                 {
@@ -3768,10 +3809,17 @@ internal sealed partial class DebugSession
             ? _debug.Position(stopped, stopped.ProgramCounter)?.EntryDepth ?? 0
             : 0);
 
+        bool hasSource = stopped is null
+            || thread is BasicThread or PascalThread
+            || reason == "exception"
+            || _debug.Position(stopped, stopped.ProgramCounter) is not null;
+
+        (reason, description) = Shown(reason, description, hasSource);
         Notify("stopped", new JsonObject
         {
             ["reason"] = reason,
             ["description"] = description,
+            ["retroSource"] = hasSource,
             ["threadId"] = thread,
             ["allThreadsStopped"] = true,
             ["hitBreakpointIds"] = breakpoints?.ToJsonArray()
@@ -3783,6 +3831,17 @@ internal sealed partial class DebugSession
         NotifyMemory();
         if (_textPolicy == "onStop") { Notify("retro/text/update", Snapshot(_textSurface)); }
         else { NotifyTextChanges(); }
+    }
+
+    // VS Code passes over a frame with no source for the nearest caller that has one, unless the stop is an instruction
+    // breakpoint's, for which it opens the Disassembly view. It stays in that view after a step of an instruction, so
+    // a step back to source goes by another reason too. What stopped is said in the description, which it shows.
+    private (string Reason, string? Description) Shown(string reason, string? description, bool hasSource)
+    {
+        bool wasDisassembly = _stoppedInDisassembly;
+        _stoppedInDisassembly = !hasSource;
+        if (!_isVSCode || (hasSource && !(wasDisassembly && reason == "step"))) { return (reason, description); }
+        return (hasSource ? "source" : "instruction breakpoint", description ?? $"Paused on {reason}");
     }
 
     // Whether resuming from the last stop checks the breakpoints at the PC before running, and forgets it.

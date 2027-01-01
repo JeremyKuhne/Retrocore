@@ -321,6 +321,9 @@ const model2Ram: MachineChoice = {
 /** The Altair's disk controller that takes North Star's disks. */
 export const northStarController = "northStar";
 
+/** The Sol-20's disk controller value that fits North Star's double-density MDS-A-D controller. */
+export const northStarDoubleDensityController = "northStarDoubleDensity";
+
 const model2Disks = ["imd", "dmk", "jv3", "dsk", "td0", "hfe", "a2r", "scp", "raw"];
 
 const cocoSound: MachineChoice = {
@@ -1477,6 +1480,29 @@ const pcSoundCard: MachineChoice = {
     default: "none"
 };
 
+const pcMidiCard: MachineChoice = {
+    option: "midiCard",
+    label: "MIDI card",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" },
+        { label: "Roland LAPC-I", detail: "The MPU-401 and a CM-32L sound module on one card. It needs Roland's ROMs", value: "lapci" }
+    ],
+    default: "none"
+};
+
+const pcMidiOut: MachineChoice = {
+    option: "midiOut",
+    label: "MIDI out",
+    values: [
+        { label: "File only", detail: "What the MIDI card sends goes to the file that its device names", value: "none" },
+        { label: "Roland MT-32", detail: "A sound module of 1987. It needs Roland's ROMs", value: "mt32" },
+        { label: "Roland CM-32L", detail: "The MT-32's successor of 1989, with more sounds. It needs Roland's ROMs", value: "cm32l" },
+        { label: "MIDI device", detail: "Plays on a MIDI device of this computer: one named MT-32, or the first. Windows only", value: "auto" }
+    ],
+    default: "none"
+};
+
 const pcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1496,6 +1522,29 @@ const atClock: MachineChoice = {
         { label: "8 MHz", detail: "The AT of 1986, with the BIOS of November 15, 1985", value: 8 }
     ],
     default: 6
+};
+
+// The 286 clone's.
+const cloneClock: MachineChoice = {
+    option: "processorMegahertz",
+    label: "Processor",
+    values: [
+        { label: "12 MHz", detail: "As many clones of about 1988 ran", value: 12 },
+        { label: "16 MHz", detail: "Twice the last AT's", value: 16 },
+        { label: "20 MHz", detail: "What the fastest of the chipset's boards ran at", value: 20 },
+        { label: "25 MHz", detail: "The fastest 80286 that was made", value: 25 }
+    ],
+    default: 16
+};
+
+const cloneBios: MachineChoice = {
+    option: "bios",
+    label: "BIOS",
+    values: [
+        { label: "Retrocore's", detail: "Our own, which starts in a second or two", value: "retrocore" },
+        { label: "IBM's", detail: "The AT's of November 15, 1985, with its tests, changed to take any speed", value: "ibm" }
+    ],
+    default: "retrocore"
 };
 
 const atRam: MachineChoice = {
@@ -1873,6 +1922,149 @@ export function atariBasicDefault(configuration: Record<string, unknown>): strin
     if (typeof configuration.cartridge === "string" || (builtIn && typeof configuration.executable === "string")) return "none";
     return builtIn && String(configuration.model).endsWith("xl") ? "b" : "c";
 }
+
+const solPersonality: MachineChoice = {
+    option: "personality",
+    label: "Personality module",
+    values: [
+        { label: "SOLOS", detail: "2 KB monitor with tape and terminal commands", value: "solos" },
+        { label: "CONSOL", detail: "1 KB basic console personality module", value: "consol" },
+        { label: "BOOTLOAD", detail: "Disk boot loader personality module", value: "bootload" },
+        { label: "DPMON", detail: "DPMON personality module", value: "dpmon" }
+    ],
+    default: "solos"
+};
+
+const solRam: MachineChoice = {
+    option: "ramKilobytes",
+    label: "S-100 memory",
+    values: [
+        { label: "48 KB", value: 48 },
+        { label: "32 KB", value: 32 },
+        { label: "16 KB", value: 16 },
+        { label: "8 KB", value: 8 },
+        { label: "None", detail: "Onboard 1 KB system RAM only", value: 0 }
+    ],
+    default: 48
+};
+
+const solDiskController: MachineChoice = {
+    option: "diskController",
+    label: "Disk controller",
+    values: [
+        { label: "None", value: false },
+        {
+            label: "North Star MDS-A",
+            detail: "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)",
+            value: northStarController
+        },
+        {
+            label: "North Star MDS-A-D",
+            detail: "5.25-inch double-density S-100 disk controller at $E800, 4 drives (boot with EXEC E800)",
+            value: northStarDoubleDensityController
+        }
+    ],
+    default: false
+};
+
+const solCharacterSet: MachineChoice = {
+    option: "characterSet",
+    label: "Character ROM",
+    values: [
+        { label: "MCM6574", detail: "Geometric control symbols", value: "6574" },
+        { label: "MCM6575", detail: "ASCII control mnemonics", value: "6575" }
+    ],
+    default: "6574"
+};
+
+const solCursor: MachineChoice = {
+    option: "cursor",
+    label: "Cursor",
+    values: [
+        { label: "Solid", value: "solid" },
+        { label: "Blinking", value: "blinking" },
+        { label: "None", value: "none" }
+    ],
+    default: "solid"
+};
+
+const solBlankControls: MachineChoice = {
+    option: "blankControlCharacters",
+    label: "Control characters",
+    values: [
+        { label: "Shown", value: false },
+        { label: "Blanked", detail: "S1-3: blank $00-$1F", value: true }
+    ],
+    default: false
+};
+
+const solReverseVideo: MachineChoice = {
+    option: "reverseVideo",
+    label: "Video polarity",
+    values: [
+        { label: "Normal", value: false },
+        { label: "Reverse", detail: "Dark characters on a light background", value: true }
+    ],
+    default: false
+};
+
+const solUpperCase: MachineChoice = {
+    option: "upperCase",
+    label: "UPPER CASE",
+    values: [
+        { label: "Off", value: false },
+        { label: "On", detail: "Letters type as capitals", value: true }
+    ],
+    default: false
+};
+
+const solSerialDataBits: MachineChoice = {
+    option: "serialDataBits",
+    label: "Serial data bits",
+    values: [
+        { label: "8", value: 8 },
+        { label: "7", value: 7 },
+        { label: "6", value: 6 },
+        { label: "5", value: 5 }
+    ],
+    default: 8
+};
+
+const solSerialParity: MachineChoice = {
+    option: "serialParity",
+    label: "Serial parity",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Even", value: "even" },
+        { label: "Odd", value: "odd" }
+    ],
+    default: "none"
+};
+
+const solSerialStopBits: MachineChoice = {
+    option: "serialStopBits",
+    label: "Serial stop bits",
+    values: [
+        { label: "2", value: 2 },
+        { label: "1", value: 1 }
+    ],
+    default: 2
+};
+
+const solSerialHalfDuplex: MachineChoice = {
+    option: "serialHalfDuplex",
+    label: "Serial duplex",
+    values: [
+        { label: "Full duplex", value: false },
+        { label: "Half duplex", detail: "S4-6: echo transmitted characters locally", value: true }
+    ],
+    default: false
+};
+
+const solCommonChoices: MachineChoice[] = [
+    solCharacterSet, solCursor, solBlankControls, solReverseVideo, solUpperCase,
+    solSerialDataBits, solSerialParity, solSerialStopBits, solSerialHalfDuplex, ...printing
+];
 
 /** The machines, in the order the dropdown lists them; the quick picks put them in groups ({@link groupedMachines}). */
 export const machines: readonly Machine[] = [
@@ -2854,6 +3046,31 @@ export const machines: readonly Machine[] = [
             ...lifPrinting
         ]
     },
+    // The Processor Technology Sol-20 and Sol-10: SOLOS builds from Solos.asm without dumps; other personality modules load from romDirectory or RETROCORE_SOL_ROMS.
+    {
+        id: "sol20",
+        label: "Processor Technology Sol-20",
+        detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
+        configuration: { machine: "sol", model: "sol20" },
+        diskFormats: ["nsi"],
+        tapeFormats: ["wav", "svt", "ent"],
+        tapeOption: "cassette1",
+        basicDialects: [],
+        dos: false,
+        choices: [solPersonality, solRam, solDiskController, ...solCommonChoices]
+    },
+    {
+        id: "sol10",
+        label: "Processor Technology Sol-10",
+        detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders and onboard 1 KB system RAM",
+        configuration: { machine: "sol", model: "sol10" },
+        diskFormats: [],
+        tapeFormats: ["wav", "svt", "ent"],
+        tapeOption: "cassette1",
+        basicDialects: [],
+        dos: false,
+        choices: [solPersonality, ...solCommonChoices]
+    },
     // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
     // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
     {
@@ -3421,7 +3638,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
     // build.
@@ -3435,7 +3652,20 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+    },
+    // A clone of the PC AT, always on the SDK's build of the ROMs, but for a biosImage.
+    {
+        id: "clone286",
+        label: "286 clone",
+        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+        configuration: { machine: "ibmpc", model: "clone286" },
+        diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
+        tapeFormats: [],
+        cartridgeFormats: [],
+        basicDialects: [],
+        dos: false,
+        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -3462,7 +3692,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3474,7 +3704,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, tandySound]
     }
 ];
 
@@ -3502,6 +3732,7 @@ const models: Record<string, Record<string, string>> = {
     bbc: { "": "bbcb" },
     atari800: { "": "atari800" },
     osi400: { "": "6502" },
+    sol: { "": "sol20", "sol-20": "sol20", "20": "sol20", "sol-10": "sol10", "10": "sol10" },
     mac512k: { "512k": "" },
     "ti99-4a": { "99-4a": "" },
     msx: { svi728: "" },
@@ -3594,9 +3825,52 @@ function imageSize(file: string): number | undefined {
     }
 }
 
-/** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
+/**
+ * The North Star disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: MDS-A-D
+ * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; undefined
+ * when a disk's size cannot be read here (such as a .zip archive, whose image the debug host inspects after
+ * unpacking); otherwise MDS-A when any disk is present.
+ */
+export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | undefined {
+    if (configuration.machine !== "sol"
+        || ["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase())
+        || !Array.isArray(configuration.disks)
+        || configuration.disks.length === 0) {
+        return undefined;
+    }
+    if (configuration.disks.length > 3) return northStarDoubleDensityController;
+    let hasZip = false;
+    for (const disk of configuration.disks) {
+        if (typeof disk !== "string") continue;
+        if (/\.zip$/i.test(disk)) {
+            hasZip = true;
+            continue;
+        }
+        try {
+            if (imageSize(disk) === 179_200) return northStarDoubleDensityController;
+        } catch {
+            // Missing or unreadable path; keep checking remaining disks.
+        }
+    }
+    return hasZip ? undefined : northStarController;
+}
+
+/**
+ * Why a Sol-20 launch with a double-density disk or more than three drives cannot switch its disk controller to the
+ * single-density MDS-A.
+ */
+export function solDiskRefusal(label: string, configuration: Record<string, unknown>, option: string, value: unknown): string | undefined {
+    if (option !== "diskController" || configuration.machine !== "sol" || value !== northStarController) return undefined;
+    return solDiskControllerFor(configuration) === northStarDoubleDensityController
+        ? `${label} starts with a double-density disk or more than three drives, so it keeps the North Star MDS-A-D.`
+        : undefined;
+}
+
+/** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
-    if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
+    const isSol20 = configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+    if ((configuration.machine !== "altair" && !isSol20) || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
     return typeof first === "string" && plainName(first).toLowerCase().endsWith(".nsi");
 }
@@ -3756,6 +4030,10 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
+    if (isSol20DiskController(choice, configuration)) {
+        return solDiskControllerFor(configuration) ?? choice.default;
+    }
+    if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // An Amstrad CPC 464's disks bring its disk interface.
     if (choice.option === "diskInterface" && startsWithDisks(configuration)) return true;
@@ -3786,11 +4064,24 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     return choice.default;
 }
 
+function isSol20DiskController(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.option === "diskController"
+        && configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+}
+
 /** The value a launch configuration gives one of its machine's choices: its own, or what it is left out. */
 export function settingValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     if (choice.option === "rom" && isRomMachine(configuration)) return romValue(configuration);
     const value = configuration[choice.option];
-    return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : impliedValue(choice, configuration);
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        if (isSol20DiskController(choice, configuration)) {
+            if (value === true) return northStarController;
+            if (value === "" || value === "none") return false;
+        }
+        return value;
+    }
+    return impliedValue(choice, configuration);
 }
 
 // Leaves an option out when it is what the debug host would make it anyway.
@@ -3904,7 +4195,7 @@ export const machineGroups: readonly { label: string; machines: readonly string[
     { label: "Sinclair", machines: ["spectrum", "zx81"] },
     { label: "Amstrad", machines: ["cpc"] },
     { label: "MSX", machines: ["msx"] },
-    { label: "Other makers", machines: ["altair", "imsai", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "jupiterace", "alto"] }
+    { label: "Other makers", machines: ["altair", "imsai", "sol", "osi400", "kaypro2", "bbc", "colecovision", "adam", "ti99-4a", "jupiterace", "alto"] }
 ];
 
 /** Each group with its machines, in the order {@link machines} has them. */

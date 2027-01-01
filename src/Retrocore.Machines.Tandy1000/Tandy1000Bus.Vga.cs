@@ -43,6 +43,7 @@ public sealed partial class Tandy1000Bus
         if (_vgaDots < Tandy1000Timing.DotsPerSlowClock) { return; }
         _vgaDots -= Tandy1000Timing.DotsPerSlowClock;
         vga.Clock();
-        if (FixedDisks is null) { Interrupts.SetRequest(ChannelLine, vga.InterruptRequests != 0); }
+        if (FixedDisks is not null) { return; }
+        Interrupts.SetRequest(ChannelLine, vga.InterruptRequests != 0 || Midi is { InterruptRequests: not 0 });
     }
 }

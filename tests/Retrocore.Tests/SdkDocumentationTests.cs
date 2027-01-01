@@ -215,6 +215,7 @@ public class SdkDocumentationTests
     {
         ["6809"] = "Retrocore.Machines.Coco",
         ["adlib"] = "Retrocore.Machines.Pc",
+        ["mt32"] = "Retrocore.Machines.Pc",
         ["vga"] = "Retrocore.Machines.Pc",
         ["adventure"] = "Retrocore.Machines.Apple2",
         ["atari"] = "Retrocore.Machines.Atari",
@@ -734,6 +735,7 @@ public class SdkDocumentationTests
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
             "PcBios.asm",
             "AtBios.asm",
+            "RetroBios.asm",
             "CassetteBasic.asm",
             "CharacterRom.asm",
             "PcjrBios.asm",
@@ -940,6 +942,7 @@ public class SdkDocumentationTests
             .Where(root => !Path.GetFileName(root).Equals("applesoft.mac", StringComparison.OrdinalIgnoreCase))
             .Where(root => !Path.GetFileName(root).StartsWith("MsBasic.", StringComparison.Ordinal))
             .Where(root => !Path.GetFileName(root).Equals("m6502.asm", StringComparison.OrdinalIgnoreCase))
+            .Where(root => Path.GetFileName(Path.GetDirectoryName(root)) != "Symbols")
             .Append(Path.GetFullPath(Path.Join(roms, "Apple2", "BlockController.rom.asm")));
 
     // The lint's findings for one module, its links reaching the SDK's other modules as the editor's do.

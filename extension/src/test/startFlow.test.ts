@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { machineById, machines, settingValue, withSetting } from "../machines";
+import { machineById, machines, settingValue, solDiskControllerFor, withSetting } from "../machines";
 import {
     atariBasicRefusal, basicRomRefusal, describeSetup, isUsable, optionDefault, optionValue, refusal, removesDrives, runChoices, setupConfiguration, setupFromConfiguration, withOption,
     type Setup
@@ -52,6 +52,41 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     }
     assert.deepEqual(kinds("atarist"), ["machine", "source", "program", "executable", "cartridge", "disk"]);
     assert.deepEqual(kinds("altair"), ["machine", "source", "program", "basic", "disk", "tape"], "an Altair disk boots through DBL, and a tape loads through MBL");
+    assert.deepEqual(kinds("sol20"), ["machine", "source", "program", "disk", "tape"], "the Sol-20 runs programs, North Star .nsi disks and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(kinds("sol10"), ["machine", "source", "program", "tape"], "the Sol-10 runs programs and CUTS .wav, .svt and .ent tapes");
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.extensions, ["nsi"]);
+    assert.equal(runChoices(machine("sol20")).find(choice => choice.kind === "disk")?.detail,
+        "Puts it in drive 1 of the North Star MDS-A (EXEC E900), or MDS-A-D (EXEC E800) for a double-density disk");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["cpm.nsi"] })?.options.diskController, "northStar");
+    assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: ["bundle.zip"] })?.options.diskController, undefined);
+    const solDiskChoice = machine("sol20").choices.find(choice => choice.option === "diskController");
+    assert.ok(solDiskChoice);
+    assert.deepEqual(solDiskChoice.values.map(value => value.value), [false, "northStar", "northStarDoubleDensity"]);
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: true } }, "diskController"), "northStar");
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "northStarDoubleDensity" } }, "diskController"), "northStarDoubleDensity");
+    assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "machine", options: { diskController: "none" } }, "diskController"), false);
+    const solTemp = mkdtempSync(path.join(tmpdir(), "retrocore-sol-dd-"));
+    try {
+        const ddFile = path.join(solTemp, "cpm-dd.nsi");
+        const sdFile = path.join(solTemp, "cpm-sd.nsi");
+        const zipFile = path.join(solTemp, "bundle.zip");
+        writeFileSync(ddFile, Buffer.alloc(179_200));
+        writeFileSync(sdFile, Buffer.alloc(89_600));
+        writeFileSync(zipFile, Buffer.alloc(100));
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [zipFile, ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, ddFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile, sdFile, sdFile, sdFile] }), "northStarDoubleDensity");
+        assert.equal(solDiskControllerFor({ machine: "sol", model: "sol20", disks: [sdFile] }), "northStar");
+        assert.equal(setupFromConfiguration({ machine: "sol", model: "sol20", disks: [ddFile] })?.options.diskController, "northStarDoubleDensity");
+        assert.equal(optionValue(machine("sol20"), { machineId: "sol20", kind: "disk", path: ddFile, options: {} }, "diskController"), "northStarDoubleDensity");
+    } finally {
+        rmSync(solTemp, { recursive: true, force: true });
+    }
+    assert.equal(refusal(machine("sol20"), { machineId: "sol20", kind: "disk", path: "bundle.zip", options: {} }, "diskController", "northStar"), undefined);
+    assert.deepEqual(runChoices(machine("sol20")).find(choice => choice.kind === "tape")?.extensions, ["wav", "svt", "ent"]);
+    assert.equal(setupConfiguration({ machineId: "sol20", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
+    assert.equal(setupConfiguration({ machineId: "sol10", kind: "tape", path: "trek80.wav", options: {} }).cassette1, "trek80.wav");
     assert.deepEqual(kinds("osi400-6800"), ["machine", "source", "program"], "the Model 400 has only its serial terminal");
     assert.deepEqual(kinds("trs80-model100"), ["machine", "source", "program", "basic", "disk", "tape"], "the Model 100 runs its BASIC files, takes TPDD disks and plays WAV tapes and its .BA, .DO and .CO files as tapes");
     assert.deepEqual(kinds("tandy102"), kinds("trs80-model100"), "the Tandy 102 has the same Portable Disk Drive");
@@ -125,6 +160,7 @@ test("each machine offers what it can run: itself, sources and binaries, and its
     assert.match(runChoices(machine("ibmpc")).find(choice => choice.kind === "tape")?.detail ?? "", /Cassette BASIC/);
     assert.equal(setupConfiguration({ machineId: "ibmpc", kind: "tape", path: "a.wav", options: {} }).cassette, "a.wav");
     assert.deepEqual(kinds("ibmpcat"), ["machine", "source", "program", "disk"], "the PC AT starts from floppies");
+    assert.deepEqual(kinds("clone286"), kinds("ibmpcat"), "and its clone too");
     assert.deepEqual(kinds("pcjr"), ["machine", "source", "program", "cartridge", "disk", "tape"], "the PCjr has cartridge slots too");
     assert.equal(setupConfiguration({ machineId: "pcjr", kind: "cartridge", path: "a.rom", options: {} }).cartridge, "a.rom");
     assert.deepEqual(kinds("tandy1000"), ["machine", "source", "program", "disk"], "the Tandy 1000 starts from floppies");
@@ -393,7 +429,7 @@ test("a kept setup is used only while it still names a machine and something it 
     assert.ok(!isUsable({ machineId: "apple4", kind: "machine", options: {} }), "an unknown machine");
     assert.ok(!isUsable({ machineId: "trs80-model1-level1", kind: "disk", path: "x.dsk", options: {} }), "Level I has no disks");
     assert.ok(!isUsable({ machineId: "apple2-iie", kind: "source", options: {} }), "a source needs its file");
-    assert.equal(machines.length, 102);
+    assert.equal(machines.length, 105);
 });
 
 test("a BBC Micro's disk boots from drive 0 with SHIFT held as it starts, as SHIFT-BREAK does", () => {
@@ -568,4 +604,37 @@ test("the TI-99/4A's P-Code card brings its memory expansion and keeps it", () =
     // A launch that rules the memory expansion out takes the card with it.
     const card = ti.choices.find(choice => choice.option === "pcodeCard")!;
     assert.deepEqual(withSetting({ machine: "ti99-4a", memoryExpansion: false }, card, true), { machine: "ti99-4a", pcodeCard: true });
+});
+
+test("a Sol-20 launch with an empty disk slot preserves the North Star disk controller", () => {
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [null] })?.options, { diskController: "northStar" });
+    assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [] })?.options, {});
+});
+
+test("a Sol-20 launch leaves zipped disk density to the host and refuses MDS-A for double-density disks", () => {
+    const sol20 = machine("sol20");
+    const directory = mkdtempSync(path.join(tmpdir(), "retrocore-sol-dd-"));
+    try {
+        const sd = path.join(directory, "sd.nsi");
+        const dd = path.join(directory, "dd.nsi");
+        const zipped = path.join(directory, "dd.zip");
+        writeFileSync(sd, Buffer.alloc(89_600));
+        writeFileSync(dd, Buffer.alloc(179_200));
+        writeFileSync(zipped, Buffer.alloc(64));
+
+        assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [zipped] })?.options, {});
+        const diskChoice = sol20.choices.find(choice => choice.option === "diskController")!;
+        assert.equal(withSetting({ machine: "sol", disks: [zipped] }, diskChoice, "northStar").diskController, "northStar");
+        assert.equal(withSetting({ machine: "sol", disks: [zipped] }, diskChoice, "northStarDoubleDensity").diskController, "northStarDoubleDensity");
+        assert.deepEqual(setupFromConfiguration({ machine: "sol", disks: [dd] })?.options, { diskController: "northStarDoubleDensity" });
+
+        const ddSetup: Setup = { machineId: "sol20", kind: "disk", path: dd, options: {} };
+        assert.match(refusal(sol20, ddSetup, "diskController", "northStar") ?? "", /MDS-A-D/);
+        assert.equal(refusal(sol20, ddSetup, "diskController", "northStarDoubleDensity"), undefined);
+
+        const sdSetup: Setup = { machineId: "sol20", kind: "disk", path: sd, options: {} };
+        assert.equal(refusal(sol20, sdSetup, "diskController", "northStarDoubleDensity"), undefined);
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 });

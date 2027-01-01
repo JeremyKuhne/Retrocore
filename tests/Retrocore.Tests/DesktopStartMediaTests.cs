@@ -102,7 +102,7 @@ public sealed partial class DesktopStartMediaTests
             if (media.Cartridges.Count != 0) { expected.Add(StartKind.Cartridge); }
             if (media.Disks.Count != 0) { expected.Add(StartKind.Disk); }
             string kind = machine.Configuration["machine"];
-            if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id == "ibmpcat")
+            if (kind is "macplus" or "macse" or "atarist" or "tandy1000" || machine.Id is "ibmpcat" or "clone286")
             {
                 expected.Add(StartKind.HardDisk);
             }
@@ -591,6 +591,7 @@ public sealed partial class DesktopStartMediaTests
                 "ibmpc" => PcDebugTargetTests.RomFolder(),
                 "pcjr" => PcjrDebugTargetTests.RomFolder(),
                 "tandy1000" => Tandy1000DebugTargetTests.RomFolder(),
+                "sol" => SolDebugTargetTests.RomFolder(),
                 "mac128k" or "mac512k" or "macplus" or "macse" => MacDebugTargetTests.RomFolder(),
                 _ => null
             };

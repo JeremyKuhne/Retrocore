@@ -520,9 +520,12 @@ describes the view and its requests. Each launch configuration remembers the car
 
 ## ROMs
 
-Each model's ROMs are its chip dumps or the SDK's build of the same chips, byte-identical to them wherever a program
+The IIe's ROMs, and those of its Disk II cards, come from [the ROM library](Roms.md), unless the launch's `roms` is one
+of the three below or it has a `romDirectory`.
+
+The other models' ROMs are their chip dumps or the SDK's build of the same chips, byte-identical to them wherever a program
 can read, by [the machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch's `roms` option is
-`auto` (the default), `sdk` or `dumps`:
+`auto` (their default), `sdk` or `dumps`:
 
 - `sdk` builds the ROMs from the SDK's sources, whatever dumps there are.
 - Otherwise `romDirectory`, else the model's variable, names a folder that must hold the model's dumps.
@@ -534,7 +537,7 @@ can read, by [the machines' common rule](Development.md#roms-dumps-or-the-sdks-b
 | --- | --- | --- | --- |
 | II | `RETROCORE_II_ROMS` | `apple2-roms\APPLE II` | Integer BASIC 341-0001 to 341-0003 and the original Monitor 341-0004; the 7341-0036 character generator and the Autostart Monitor 341-0020 come from an `APPLE II+` folder beside them when they are not there |
 | II Plus | `RETROCORE_IIPLUS_ROMS` | `apple2-roms\APPLE II+` | AppleSoft 341-0011 to 341-0015, the Autostart Monitor 341-0020 and the 7341-0036 character generator |
-| IIe | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
+| IIe, with one of these three options | `RETROCORE_IIE_ROMS` | `apple2-roms\APPLE IIe` | The CD and EF system ROMs and the video ROM, original or enhanced, side by side |
 | IIc, IIc Plus | `RETROCORE_IIC_ROMS` | `apple2c-roms\extract` | [MAME's sets](#the-apple-iic): the 341-0265-A video ROM and one of the IIc's four system ROMs, or [the IIc Plus's](#the-apple-iic-plus). At $C000-$C0FF of the IIc's first bank, which no program can read, the dumps have Apple's copyright text and the build zeros |
 
 Programmer's Aid #1 in the II's D0 socket is the dump (341-0016) in the II's dumps' folder when the board's ROMs are
@@ -612,6 +615,45 @@ master's are $D000-$F7FF, with the IIe's AppleSoft and `FORFIX`'s Integer BASIC.
 ($D000-$D7FF) is Programmer's Aid #1, the chip's in 1980 and `RAMTESTFIX`'s in 1983, and $D800-$DFFF holds leftover
 AppleSoft ROM bytes from the image Apple built it from. `SystemMasterBasicTests` compares them.
 
+### ROMs with symbols and no source
+
+The debugger and the editor work with a ROM whose source is not there, from its **symbol file**. They are in
+[`System/Symbols`](../src/Retrocore.Machines.Apple2/Roms/System/Symbols): the IIe's Monitor, internal firmware and
+AppleSoft, for both models; the II's two Monitors, Integer BASIC and Programmer's Aid #1; the II Plus's AppleSoft,
+whose names are the original IIe's; and the same parts of the IIc's four ROMs and the IIc Plus's, with the second bank
+of those that have one. Versions whose names are the same share a file. A firmware card's ROM has its own too, if the
+card is in when the session starts. Each file is a source of equates alone, with every routine and table's address,
+documentation and historical names, and it assembles to nothing. The names of a ROM come from the first of these that
+is there:
+
+1. **Your own source.** Put it in `Sdk` in Retrocore's data folder (`Documents\Retrocore\Sdk`, or in
+   `RETROCORE_DATA_FOLDER`), at the path it has in the SDK: `Monitor.asm`, `Firmware.Original.asm`,
+   `Firmware.Enhanced.asm`, `Apple2cFirmware.asm` or `Apple2cSecondBank.asm` in `Sdk\Roms\Apple2\System`, or
+   `AppleSoft\AppleSoft.asm`, `IntegerBasic\IntegerBasic.asm` or `ProgrammersAid\ProgrammersAid.asm` in
+   `Sdk\Roms\Apple2`. It can include the SDK's files, and other files of yours come before them. The debug console
+   says that it is in use, and how many of its bytes differ from the installed ROM. If it doesn't assemble, the
+   console says why, and the debugger uses the next of these. Integer BASIC's and Programmer's Aid's are for the ROM
+   of a II, or of a II or II Plus's firmware card, not for the copies a disk loads into RAM. The editor's links go to
+   it. It doesn't change the ROM that is installed. A launch whose `sdkRoms` names another folder doesn't look here.
+2. **The SDK's source.**
+3. **The symbol file**, if the installed ROM is the one it was made from. Its first line has the ROM's addresses and
+   the SHA-256 of its bytes, and further lines have those of other ROMs with the same names. A changed ROM gets no
+   names.
+
+From a symbol file and the installed ROM, Retrocore writes a listing, an assembly source with the ROM's instructions and
+the symbol file's names and comments. The debugger stops and steps in it, and breakpoints, hovers and go to definition
+work there as in any source. It assembles to the ROM's bytes. It is in `Listings` in Retrocore's local data, is read-only,
+and is written again when it is missing.
+
+A stop where there is neither source nor a listing opens VS Code's Disassembly view, with the names of the places that
+have one.
+
+`Retrocore.Debug --symbols apple2 <folder>` makes the symbol files from the sources. Make them again after a change to one of
+those sources; `SymbolFilesFollowTheSources` fails until then. `; data:` lines give the ranges that hold no
+instructions, and `; equate:` lines the names that have an address in the ROM but aren't for a statement of its own,
+such as the IIc's other bank's. A `; runs:` line gives a range that is copied elsewhere before it runs, such as the
+IIc's memory card test, and where; `; label:` lines say where its names are in the ROM. Addresses are in hexadecimal, and values such as flags are in decimal.
+
 ## Debugging
 
 Each model is in the Run and Debug dropdown, and **Retrocore: Start Machine…** starts one with a program, a BASIC
@@ -633,7 +675,7 @@ rest, in the [extension README](../extension/README.md)), are below. *With slots
 | `ramKilobytes` | II, II Plus | 16, 32 or 48 (the default) |
 | `slot0` | II, II Plus | `languageCard` (the II Plus's default), `firmwareCard` or `empty` (the II's default) |
 | `firmwareCardRoms` | II, II Plus | The other model's dumps for the firmware card |
-| `roms` | all | `auto` (the default), `sdk` or `dumps`: whether the ROMs are the model's dumps or the SDK's build (see [ROMs](#roms)) |
+| `roms` | all | `auto` (the default but on the IIe), `sdk` or `dumps`: whether the ROMs are the model's dumps or the SDK's build (see [ROMs](#roms)). On the IIe also an object that chooses sets and single ROMs from [the ROM library](Roms.md#in-a-launch), which it uses by default |
 | `romDirectory` | all | A folder of the model's ROM dumps, in place of its variable and its folder in the cache |
 | `mockingboard`, `sound` | all | The Mockingboard in slot 4 of a model with slots (defaulting on when `sound` is `mockingboard`), and what the panel plays (`speaker`, `mockingboard` or `off`; `speaker` by default) |
 | `mouse` | with slots | The mouse card in that slot, 1 to 7 (none by default) |
@@ -646,7 +688,7 @@ rest, in the [extension README](../extension/README.md)), are below. *With slots
 | `scsiCards` | with slots | Apple II SCSI Cards, each `{ "slot": 7, "disks": ["hard.hda"], "rom": "341-0437-A.bin" }`; only the slot is required, the disks are images for the SCSI IDs from 6 down (none by default), and `rom` is a dump of the card's ROM to run in place of the SDK's source |
 | `screen` | all | The monitor: `color` (the default), `composite` (patterns of dots as solid colors), `tv` (a television, with colored fringes), `rgb` on a IIe, IIc or IIc Plus (a color monitor on an RGB card or adapter, without fringing), or a monochrome `white` (black and white), `green` or `amber` one, which shows each of the 560 dots sharply; the panel's **Screen** menu changes it |
 | `diskImage`, `diskController`, `diskSectors` | all, but the IIc has `diskImage` alone, for its built-in drive, and the IIc Plus for its first drive of the disk's size | A disk in slot 6 (`diskII`) or slot 7 (`blockController`, the Retrocore Block Controller, the default for `.po`, `.hdv`, `.2mg` and `.chd` unless `diskBootRom` is given with no `diskController`; with no image and no `dos`, the controller named goes in empty), and 16- or 13-sector Disk II firmware, which by default is what the image needs: 13 for a `.d13`, or a `.woz` or `.nib` of a DOS 3.1 to 3.2.1 disk |
-| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | with slots | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II has the SDK's, whatever is given |
+| `diskBootRom`, `diskSequencerRom`, `sequencerLayout` | with slots | Disk II P5/P6 ROM dumps in place of the SDK's ([DiskII.md](DiskII.md)); a `dos` launch's Disk II doesn't use them |
 | `dos`, `dosYear` | all | Boot a program from a fresh DOS `3.3` (`1983` or `1980`) or `3.2` disk ([Dos.md](Dos.md)); the IIc and IIc Plus start 3.3 alone, the IIc Plus from its first 5.25-inch drive |
 | `diskSpeed` | all | [Normal, Fast or Skip](Devices.md#media-speed) in the display's **Disk speed** control. Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `controllers` | all | Game controllers on the game port (`true` by default), or `false` for none |
@@ -728,7 +770,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `tools/Test-IIeDap.mjs`, `tools/Test-IIDap.mjs`, `tools/Test-IIPlusDap.mjs`, `tools/Test-IntegerBasicDap.mjs` | Each model and Integer BASIC through the debug adapter, from dumps and from the SDK's ROMs |
 | `tools/Test-ProDosBasicDap.mjs` | AppleSoft's BASIC thread under ProDOS's BASIC.SYSTEM, which runs statements past `ExecuteStatement` (GONE): breakpoints, stepping, Set Next Statement, errors and interrupts, on the ProDOS 2.4.3 image from `Fetch-M1Dependencies.ps1` |
 
-Dumps are looked for in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
+The tests look for dumps in `RETROCORE_IIE_ROMS`, and in `RETROCORE_IIPLUS_ROMS` and `RETROCORE_II_ROMS` (which default to
 `<cache>\apple2-roms\APPLE II+` and `<cache>\apple2-roms\APPLE II` under `RETROCORE_CACHE`, `%USERPROFILE%\Retrocore` by
 default); the DAP scripts leave finding them to the debug host, asking for `roms: "dumps"` or `"sdk"` where a check
 needs one kind. Without them the tests that run a II or II Plus take the SDK's builds, the comparisons with the dumps

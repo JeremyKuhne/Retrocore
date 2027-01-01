@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Roland's LA synthesis sound modules: the MT-32 and the CM-32L, which is also the LAPC-I card's sound part. -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Tests" />
+    <ProjectReference Include="..\Retrocore.Cpu.Mcs96\Retrocore.Cpu.Mcs96.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Debug.Project;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
 using System.Collections.Concurrent;
@@ -140,9 +141,10 @@ internal sealed partial class LanguageWorkspace
     internal DocumentationResolver ResolverFor(SourceAnalysis analysis)
     {
         DocumentationNames? knownNames = _sdk.Value.Index.KnownNames;
+        string model = ModelFor(analysis);
         return new(
             analysis.Documentation,
-            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation),
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).OrderBy(set => RomSymbolSet.Order(set.Model, model)),
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic,
             readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
@@ -152,9 +154,25 @@ internal sealed partial class LanguageWorkspace
             Bibliography = BibliographyFor(analysis),
             IgnoreUnlinkedName = IgnoreUnlinkedName,
             EnabledRules = _enabledRules,
+            DisabledRules = [.. DocumentationRules.StyleRules.Except(_enabledRules)],
             IsDirectiveAt = (path, name) => DirectiveDocs.DescribeWidthAssertion(name) is not null
                 && SourceText.SupportsWidthAssertions(path, analysis.LinesOf(path), analysis)
         };
+    }
+
+    /// <summary>
+    ///  Gets the model, or version of its ROM, whose symbol files a source's names are looked up in first, where several models' have them: its
+    ///  own, or its target's machine's, or the active target's.
+    /// </summary>
+    /// <param name="analysis">The source's analysis, or null for one not analyzed yet.</param>
+    /// <returns>
+    ///  The name the model's symbol files have; <c>Enhanced</c>, an Enhanced IIe's, for any other machine.
+    /// </returns>
+    internal static string ModelFor(SourceAnalysis? analysis)
+    {
+        if (analysis is not null && RomSymbolSet.VariantOf(analysis.Root) is { } own) { return own; }
+        ProjectTarget? target = (analysis is null ? null : ProjectSources.Target(analysis.Root)) ?? ProjectSources.ActiveTarget;
+        return RomSymbolSet.VariantFor(target?.Machine.Id) ?? "Enhanced";
     }
 
     /// <summary>
@@ -271,7 +289,7 @@ internal sealed partial class LanguageWorkspace
     internal Dictionary<string, List<Diagnostic>> AnalysisDiagnostics(SourceAnalysis analysis, CancellationToken cancellation)
     {
         Dictionary<string, List<Diagnostic>> byFile = [with(StringComparer.OrdinalIgnoreCase)];
-        if (!_sdkIndexed || !analysis.Result.Success) { return byFile; }
+        if (!_sdkIndexed || !analysis.Result.Success || RomListing.Is(analysis.Root)) { return byFile; }
         AnalysisLint lint = _lints.GetOrAdd(analysis.Root, _ => new());
         List<DocumentationDiagnostic> found = lint.Check(
             analysis.Result,

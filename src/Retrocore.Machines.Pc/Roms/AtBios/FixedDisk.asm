@@ -606,7 +606,7 @@ DiskFunctions:
     mov al, 4                           ; the reset on
     mov dx, DiskControl
     out dx, al
-    mov cx, 10                          ; 4.8 microseconds at least
+    mov cx, 10*WAIT_SCALE               ; 4.8 microseconds at least
     ;; Also: DRD (PCAT86)
     Wait:
     dec cx
@@ -1229,7 +1229,7 @@ DiskFunctions:
     int $15                             ; another task may run until it comes
 .if VERSION >= 2
     jc TimeOut
-    mov bl, $25
+    mov bl, $25*WAIT_SCALE
 .else
     jc TimeOut
     test byte [DiskInterrupt], $80
@@ -1325,7 +1325,7 @@ DiskFunctions:
 ;; Out: carry = set after a time out
 ;; Also: WAIT_DRQ (PCAT86)
 .proc WaitForData
-    mov cx, $0100
+    mov cx, $0100*WAIT_SCALE
     mov dx, DiskCommand
     ;; Also: WQ_1 (PCAT86)
     Wait:

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting;
 
 namespace Retrocore.Debug.Language;
 
@@ -21,10 +22,17 @@ internal static class LanguagePaths
     ///   Windows request rooted without being fully qualified, such as <c>\lib\X.asm</c> or <c>C:X.asm</c>, depends on
     ///   current-directory state and is rejected.
     ///  </para>
+    ///  <para>
+    ///   A source in the user's folder of them (<see cref="SdkFiles.UserFolder"/>) finds the SDK's files that are not there.
+    ///  </para>
     /// </remarks>
     /// <param name="fromPath">The including file, or empty.</param>
     /// <param name="request">The requested path.</param>
     /// <returns>The full path.</returns>
     /// <exception cref="ArgumentException">The request depends on current-directory state.</exception>
-    internal static string Resolve(string fromPath, string request) => AssemblySourcePaths.Resolve(fromPath, request);
+    internal static string Resolve(string fromPath, string request)
+    {
+        string path = AssemblySourcePaths.Resolve(fromPath, request);
+        return fromPath.Length != 0 && SdkFiles.IsUsers(fromPath) ? SdkFiles.Chosen(path) : path;
+    }
 }

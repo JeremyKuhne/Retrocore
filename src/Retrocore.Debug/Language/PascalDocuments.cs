@@ -22,6 +22,9 @@ internal sealed class PascalDocuments
     private readonly Dictionary<string, string> _open = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, PascalAnalysis> _programs = [with(StringComparer.OrdinalIgnoreCase)];
 
+    // The style rules the user turned on (PascalLint.StyleRules); the others always run.
+    private volatile IReadOnlyCollection<string> _enabledRules = [];
+
     // While every open file is published, each folder's main files, found once.
     private Dictionary<string, List<string>>? _mains;
 
@@ -125,6 +128,18 @@ internal sealed class PascalDocuments
         PublishAll();
     }
 
+    /// <summary>
+    ///  Updates the style rules the user turned on and checks the open documents again.
+    /// </summary>
+    /// <param name="rules">The rules' IDs; those that are not Pascal's style rules change nothing.</param>
+    internal void SetEnabledRules(IReadOnlyCollection<string> rules)
+    {
+        string[] style = [.. PascalLint.StyleRules.Intersect(rules)];
+        if (style.SequenceEqual(_enabledRules)) { return; }
+        _enabledRules = style;
+        PublishAll();
+    }
+
     // Lints each open file's program, once for each, and publishes each open file's problems.
     private void PublishAll()
     {
@@ -149,6 +164,7 @@ internal sealed class PascalDocuments
             }
         }
 
+        string[] off = [.. PascalLint.StyleRules.Except(_enabledRules)];
         foreach ((PascalProgram program, List<string> files) in programs)
         {
             List<PascalDiagnostic> problems = PascalLint.Check(program, Bibliography(program));
@@ -157,6 +173,7 @@ internal sealed class PascalDocuments
                 _server.PublishDiagnostics(
                     DocumentUri.FromFileSystemPath(file),
                     problems.Where(problem => string.Equals(problem.File, file, StringComparison.OrdinalIgnoreCase))
+                        .Where(problem => !off.Contains(problem.Rule))
                         .Select(Convert));
             }
         }

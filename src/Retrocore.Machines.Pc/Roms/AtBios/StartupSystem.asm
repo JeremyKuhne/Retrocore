@@ -123,9 +123,13 @@
     out InterruptMask, al
     mov al, %00010000                   ; counter 0, the low byte only, and one count
     out TimerControl, al
-    mov cx, $002C                       ; 44/1,193,182 of a second, and as many loops
+    mov cx, $002C*WAIT_SCALE            ; 44/1,193,182 of a second, and the loops to wait for it
     jmps *+2
+.if ANY_SPEED
+    mov al, $2C
+.else
     mov al, cl
+.endif
     out Timer0, al
     sti
     WaitForInterrupt:
@@ -907,7 +911,7 @@
     jmps ReportDisplay
     ;; Also: C_OK (PCAT86)
     TestClock:
-    mov bl, 4                           ; times 65,536 reads, over a second
+    mov bl, 4*WAIT_SCALE                ; times 65,536 reads, over a second
     ;; Also: D_OK (PCAT86)
     WaitAgain:
     sub cx, cx
@@ -932,7 +936,7 @@
     jmps CheckMemorySize
     ;; Also: G_OK (PCAT86)
     UpdateBegan:
-    mov cx, 800                         ; reads, longer than an update
+    mov cx, 800*WAIT_SCALE              ; reads, longer than an update
     ;; Also: I_OK (PCAT86)
     WaitForEnd:
     mov al, ClockStatusA+NMI_OFF

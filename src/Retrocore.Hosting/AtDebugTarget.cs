@@ -11,7 +11,7 @@ using Retrocore.Machines.Pc;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Debugs an IBM PC AT: its 80286, memory and ports, screen, disks and speaker.
+///  Debugs an IBM PC AT, or a clone of one: its 80286, memory and ports, screen, disks and speaker.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -28,13 +28,15 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
 
     private readonly AtMachine _machine;
     private readonly string _bios;
+    private readonly bool _isQuick;
 
     /// <summary>
     ///  Creates the target.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="bios">The date of its BIOS.</param>
-    internal AtDebugTarget(AtMachine machine, string bios)
+    /// <param name="bios">The date of its BIOS, or the name of its file.</param>
+    /// <param name="isQuick">Whether the BIOS is Retrocore's own, which starts a disk without tests.</param>
+    internal AtDebugTarget(AtMachine machine, string bios, bool isQuick = false)
         : base(
             machine,
             machine.Video,
@@ -47,6 +49,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     {
         _machine = machine;
         _bios = bios;
+        _isQuick = isQuick;
         Stepper = new(machine, this);
     }
 
@@ -56,7 +59,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     internal AtMachine Machine => _machine;
 
     /// <inheritdoc/>
-    public override string ThreadName => "IBM PC AT 80286";
+    public override string ThreadName => $"{Name} 80286";
 
     /// <inheritdoc/>
     public override string Cpu => I80286Isa.Name;
@@ -133,6 +136,22 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     /// </remarks>
     public override bool Accelerated =>
         FastDisk && (_machine.Bus.Diskettes.Drives.IsBusy || _machine.Bus.FixedDisks.IsBusy);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   A clone then has the port by which Retrocore's BIOS takes the disks' waits away too.
+    ///  </para>
+    /// </remarks>
+    internal override bool FastDisk
+    {
+        get => base.FastDisk;
+        set
+        {
+            base.FastDisk = value;
+            _machine.Bus.HasDiskShortcut = value && _machine.IsClone;
+        }
+    }
 
     /// <inheritdoc/>
     public override IReadOnlyList<DebugRegion> Regions =>
@@ -214,8 +233,8 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The BIOS's source, whichever of its three versions the machine runs, Cassette BASIC's, and that of an Enhanced
-    ///   Graphics Adapter's BIOS, in a machine that has one.
+    ///   The BIOS's source, whichever of its versions the machine runs, a clone's too, Cassette BASIC's, and that of an
+    ///   Enhanced Graphics Adapter's BIOS, in a machine that has one.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
@@ -229,15 +248,21 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     [
         new(
             "model",
-            "IBM PC AT",
+            Name,
             $"80286 at {_machine.ClockHertz / 1_000_000} MHz",
-            "IBM's Personal Computer AT, the 5170 (1984). The launch's processorMegahertz option: 6 or 8."),
+            _machine.IsClone
+                ? "A PC AT as other makers built it later, with its cards at 8 MHz. The launch's processorMegahertz option: 12, "
+                    + "16, 20 or 25."
+                : "IBM's Personal Computer AT, the 5170 (1984). The launch's processorMegahertz option: 6 or 8."),
         new(
             "rom",
             "ROM",
             $"BIOS {_bios}",
-            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same."),
+            _machine.IsClone
+                ? "Built from the SDK. The launch's bios option: retrocore, Retrocore's own, or ibm, IBM's of November 15, 1985 "
+                    + "for any speed. Its biosImage option: a file with another."
+                : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                    + "build of the same."),
         new(
             "memory",
             "Memory",
@@ -250,10 +275,13 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     ];
 
     /// <inheritdoc/>
-    protected override string Name => "IBM PC AT";
+    protected override string Name => _machine.IsClone ? "286 clone" : "IBM PC AT";
 
     /// <inheritdoc/>
     protected override AdLibCard? SoundCard => _machine.AdLib;
+
+    /// <inheritdoc/>
+    protected override Mpu401Card? MidiCard => _machine.Midi;
 
     /// <inheritdoc/>
     protected override int RamSize => _machine.Bus.Ram.Length;

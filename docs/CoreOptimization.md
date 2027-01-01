@@ -2562,3 +2562,68 @@ The rejected ones were timed over five rounds, against #1646's profile:
 | The CPC's recording alone, without the Spectrum's | the Spectrum and Spectrum 128 5-6% slower, also over nine rounds. The same recording on #1643's profile had left them level |
 | The CPC's alone, with the old counts for `Retrocore.Machines.Cpc` kept | the CPC 6128 won 14% instead of 19%, and the Spectrums were 2-3% slower |
 | Both, without the old counts for `Retrocore.Machines.Spectrum` too | the CPC 6128 won 17%, and the Spectrum's `RunCycles` was 5% slower, though it was level at max speed |
+
+### 2026-12-31: the profile after the emulation tests' fixes
+
+The fixes that came from running test programs and demos (#1652 to #1676) rewrote per-cycle code of the Commodores, the
+Spectrums, the BBC Micro, the IIgs and the IBM PC's CGA, of the 6502 and 65816, and of the CIA, SID, VIA and 6845. The
+profile's counts for it were stale, and `main` had lost 7-25% on those machines, but only 1% on the PET. The shipped profile
+was kept without its counts for `Retrocore.Machines.Acorn`, `.Commodore`, `.Spectrum`, `.Pc` and `.Apple2gs`,
+`Retrocore.Cpu.M6502` and `Retrocore.Cpu.W65C816` (`-Keep`, `-KeepWithout`), and 26 workloads were added: 24 recorded on
+`eff2d1e75`, and the MSX and TRS-80 Model II on `02c0e9e48`, all with SDK 11.0.100, the newest on the PC that made them. The
+BBC's, 128's, IIgs's and Spectrum's are second recordings, which timed the same as the first. Host at max speed in MHz,
+Native AOT, medians of five interleaved rounds. "Before" is `b7dbc6386` with its own profile, which is the one kept here;
+the other two are `02c0e9e48`:
+
+| Machine | Before the fixes | Main, old profile | New profile | Change to main | Change to before |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| VIC-20 | 37.0 | 29.7 | 38.5 | +30% | +4% |
+| Commodore 64 | 28.0 | 23.6 | 28.2 | +20% | +1% |
+| Commodore 128 | 21.6 | 17.4 | 20.5 | +18% | -5% |
+| ZX Spectrum 128 | 56.0 | 47.7 | 55.9 | +17% | 0% |
+| ZX Spectrum | 68.3 | 59.0 | 65.3 | +11% | -4% |
+| ZX Spectrum +3 | 52.8 | 46.8 | 48.3 | +3% | -9% |
+| IBM PC with CGA | 54.8 | 47.1 | 54.4 | +15% | -1% |
+| IBM PC with MDA | 48.6 | 42.1 | 47.6 | +13% | -2% |
+| BBC Micro B | 60.1 | 44.9 | 51.4 | +14% | -14% |
+| Apple IIgs | 23.9 | 22.2 | 23.1 | +4% | -3% |
+| Amstrad CPC 6128 | 104.5 | 104.4 | 104.2 | 0% | 0% |
+| Enhanced Apple IIe | 64.0 | 63.2 | 64.2 | +2% | 0% |
+| TRS-80 Model II | 76.5 | 74.1 | 79.4 | +7% | +4% |
+| Atari 800XL | 23.1 | 22.6 | 23.0 | +2% | 0% |
+| Macintosh Plus | 63.8 | 63.5 | 63.4 | 0% | -1% |
+| Color Computer 2 | 36.5 | 36.9 | 36.5 | -1% | 0% |
+| MSX2 (NMS 8250) | 60.9 | 61.4 | 60.3 | -2% | -1% |
+| Yamaha CX5M | 57.9 | 57.9 | 58.2 | +1% | +1% |
+
+The BBC is what's left. Published without a profile, medians of three rounds, the fixes cost the BBC 6%, the 128 and the
+Spectrum +3 3%, the IBM PC 2% and the others timed at most 2%. So more than half of the BBC's loss is how the compiler uses
+the profile, and not the exact timing's work.
+
+The 97 configurations in the catalog of `02c0e9e48` other than the Atari STs start, and agree between stepping and batched
+runs. So do the Sol-20 and Sol-10, added since. Over three rounds the 97 were from 5% slower to 29% faster than with the old
+profile. The one 5% slower, a Kaypro II, was level over seven. The STs weren't timed or started with this profile, as other
+work was changing them. No ST workload is in the additions, and all the kept profile's counts for
+`Retrocore.Machines.AtariST` are unchanged. Those for chips that it shares aren't.
+
+| Rejected | Why |
+| --- | --- |
+| Keeping the counts for the 6502 and 65816 | the BBC 3-5%, and the C64 and PET up to 3%, slower |
+| Without the shared chips' counts too (`Retrocore.Machines.Chips`) | the MSX2 4% and Atari 800XL 3% slower, and nothing faster by more than 5% |
+| Without recording the MSX and the Model II | the CX5M 8-10% and the Model II 7% slower, though their own code hadn't changed |
+
+### 2026-12-31: the ST's medium-resolution desktop in the profile
+
+The ST's three recordings plus a desktop in medium resolution were recorded after the Shifter changes and
+reused on #1682's shipped profile, replacing the old ST assembly data. In the first screen the medium desktop
+and text recovered their pre-#1671 rates; ST borders still ran about 9% below that baseline but beat current main.
+
+A three-round comparison showed the enhanced IIe 4.36% slower. On the same source (`1734b368b`), nine interleaved
+rounds did not reproduce that loss: the full merge was +0.15% by the median of paired changes. The CX5M, C64 and
+Macintosh Plus were +1.99%, +1.48% and −0.34%. The warm medium desktop, ST spectrum and ST borders gained 4.89%,
+6.19% and 6.72%.
+
+The full merge changes instrumentation for 328 methods observed in a managed IIe benchmark and adds two method
+records. A control filtered each new recording with `dotnet-pgo merge --include-reference Retrocore.Machines.AtariST`
+before the final merge. It left all observed IIe method records unchanged, but improved the three ST workloads by
+only 0.92%, 3.35% and 2.75%. Keep the full merge; these runs did not identify a persistent IIe slowdown.

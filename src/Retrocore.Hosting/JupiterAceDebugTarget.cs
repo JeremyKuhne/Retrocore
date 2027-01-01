@@ -187,7 +187,7 @@ internal sealed partial class JupiterAceDebugTarget : MachineDebugTarget<Z80Step
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory) =>
-        AddForth(debug, JupiterAceSdkModules.Module(directory, _machine));
+        AddForth(debug, JupiterAceSdkModules.Names(directory, _machine), JupiterAceSdkModules.Module(directory, _machine, debug));
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

@@ -8,6 +8,7 @@ using Retrocore.Hosting.Catalog;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Velopack;
 
 namespace Retrocore.Desktop;
 
@@ -29,9 +30,9 @@ internal static class Program
     ///  and <c>--smoke-seconds</c>, to run for that long, report and exit, or <c>--startup-report</c>, to report ordinary
     ///  startup and exit after the first display callback (first machine picture with <c>--start</c>), or
     ///  <c>--rom-report</c>, to build the machine of an id, report the time its ROMs took and exit. A file or
-    ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none,
-    ///  the Machine Library, with a new quick start of the Apple IIe set up behind it. Either way the machine waits, off,
-    ///  for Start, unless <c>--start</c> is given.
+    ///  <c>--machine</c> opens the machine's view; without either, the machine shown last opens, or, when there is none
+    ///  or another window has it, the Machine Library, with the last quick start that is free, or a new one of the Apple
+    ///  IIe, set up behind it. Either way the machine waits, off, for Start, unless <c>--start</c> is given.
     /// </param>
     /// <returns>
     ///  The application exit code, or 1 for bad arguments, a failed tour check or a launcher's game that did not start.
@@ -40,6 +41,16 @@ internal static class Program
     internal static int Main(string[] args)
     {
         long main = Stopwatch.GetTimestamp();
+
+        // The installer runs the app for a moment as it installs, updates or removes it, which ends here. A newer version
+        // waits for the person to install it, not for the next start.
+        VelopackApp installed = VelopackApp.Build().SetAutoApplyOnStartup(autoApply: false);
+        if (OperatingSystem.IsWindows())
+        {
+            installed.OnBeforeUninstallFastCallback(_ => FileAssociation.RemoveInstalled());
+        }
+
+        installed.Run();
         CrashReport.Start();
         JsonObject configuration = MachineCatalog.Configuration(MachineCatalog.Machines[0]);
         bool named = false;
@@ -53,6 +64,7 @@ internal static class Program
         string? media = null;
         string? mediaTour = null;
         string? libraryTour = null;
+        string? basicTour = null;
         string composition = "lowLatency";
         string? theme = null;
         int? zoom = null;
@@ -117,6 +129,10 @@ internal static class Program
                     mediaTour = value;
                     index++;
                     break;
+                case "--basic-tour" when value is not null:
+                    basicTour = value;
+                    index++;
+                    break;
                 case "--library-tour" when value is not null:
                     libraryTour = value;
                     index++;
@@ -167,7 +183,7 @@ internal static class Program
                     open = file;
                     break;
                 default:
-                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--rom-report id] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder]");
+                    Console.Error.WriteLine($"Unknown or incomplete option {args[index]}. Usage: retrocore-desktop [machine file or image] [--model id[,id...]] [--fullscreen] [--launcher] [--machine json] [--start] [--startup-report] [--rom-report id] [--smoke-seconds n] [--composition lowLatency|default] [--theme system|light|dark] [--zoom n] [--scale sharp|fit|authentic] [--scanlines] [--mask grille|shadow] [--persistence none|steady|short|long] [--lcd] [--speed 0|1|2|4|8] [--fast-drives on|off] [--benchmark n] [--media path] [--tour folder [--tour-disk image]] [--media-tour folder] [--library-tour folder] [--basic-tour folder]");
                     return 1;
             }
         }
@@ -192,7 +208,7 @@ internal static class Program
             return 1;
         }
 
-        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null;
+        bool trial = smokeSeconds is not null || tour is not null || mediaTour is not null || basicTour is not null;
         if (romReport is not null && (trial || libraryTour is not null || benchmarkSeconds is not null))
         {
             Console.Error.WriteLine("--rom-report builds one machine and cannot be combined with smoke, tour or benchmark runs.");
@@ -261,6 +277,16 @@ internal static class Program
         if (game is not null) { open = null; }
         DesktopMachines? machines = trial ? null : launcher ? DesktopMachines.ForLauncher(RetrocorePlaces.Current) : DesktopMachines.Load(RetrocorePlaces.Current);
         string? last = machines?.MachineFile;
+
+        // A machine file that another window has is shown there.
+        if (machines is not null
+            && open is not null
+            && MachineSession.ElsewhereId(open) is { } elsewhere
+            && WindowCaller.Call(elsewhere).GetAwaiter().GetResult())
+        {
+            return 0;
+        }
+
         using MachineSession session = machines is null
             ? new(configuration, settings)
             : new(settings, machines, open, named ? configuration : null);
@@ -276,10 +302,11 @@ internal static class Program
         else if (persistence is { } kept) { settings.Persistence[session.Host.KeyMapName] = kept; }
 
         // A smoke run and a tour run the machine they are given; otherwise it waits, off, unless --start asks.
-        // The app opens at the machine shown last, or in the library when there is none.
+        // The app opens at the machine shown last, or in the library when there is none or another window has it.
         bool isLast = last is not null && session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, last);
         PaneView first = open is null && !named && !isLast ? PaneView.Library : PaneView.Machine;
         bool launched = !launcher;
+        AppUpdates updates = trial || libraryTour is not null ? new(manager: null, record: null) : AppUpdates.OfThisCopy();
         AppBuilder builder = AppBuilder.Configure(() => new DesktopApp(
             session,
             settings,
@@ -294,7 +321,9 @@ internal static class Program
             models,
             fullScreen,
             launcher ? started => launched = started : null,
-            startup)).UsePlatformDetect();
+            startup,
+            basicTour,
+            updates)).UsePlatformDetect();
 
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's
         // default composition keeps to its own timer.
@@ -308,6 +337,7 @@ internal static class Program
         }
 
         int code = builder.StartWithClassicDesktopLifetime(args: []);
+        updates.InstallAfterExit();
         return code == 0 && !launched ? 1 : code;
     }
 

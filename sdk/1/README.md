@@ -53,8 +53,10 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `environments/msdos/environment.inc` | `msdos` | `INT_DOS` and the other interrupts a program uses, the program segment prefix by offset, DOS 2.0's functions for the console, files, vectors and the version, the handles that are open at the start, and the characters that end a string and a line |
 | `environments/diskbasic/environment.inc` | `diskbasic` | nothing yet: as under `colorbasic`, the program calls Color BASIC and goes back with `rts` |
 | `environments/level2/environment.inc` | `level2` | `BasicReady`, Level II's READY prompt, which a program goes back to |
+| `environments/solos/environment.inc` | `solos` | nothing yet: the program calls SOLOS, as the Sol's `<machine.inc>` names it, and returns with `ret` or `ReturnToCommands` |
 | `environments/dos33/environment.inc` | `dos33` | DOS 3.3's page-3 vector from `$03D0`, from DosInit.asm, and `DOS_COMMAND`, the Ctrl-D that starts a command a program writes |
 | `machines/apple1/machine.inc` | `apple1` | the PIA, and the Woz Monitor's ECHO, PRBYTE, PRHEX and GETLINE, written here |
+| `machines/sol/machine.inc` | `sol20`, `sol10` | the ports `$F8`-`$FF`, screen geometry, system RAM, `UserArea` (`$CAB4`), `StackTop` (`$CBFF`), and SOLOS 1.3's entry points (`$C000`-`$C022`) |
 | `machines/apple2/machine.inc` | every Apple II | `IIeEquates.asm`, `MonitorEntries.asm`, and nine more Monitor entries |
 | `machines/apple2gs/machine.inc` | `apple2gs`, `apple2gs-rom03` | `IIeEquates.asm`, the IIgs's own registers, Super Hi-Res's memory, the Toolbox's dispatcher, and the Monitor's routines a program most often calls |
 | `machines/apple3/machine.inc` | `apple3` | `Apple3Equates.asm`, and text page 1 |
@@ -65,11 +67,11 @@ For example, `cmp #Ascii::CR` is an immediate comparison on the 6502; `cmp Ascii
 | `machines/ti99/machine.inc` | `ti99-4a`, `ti99-4qi` | the scratchpad, with the bytes the keyboard scan uses and the console's workspace, the sound, VDP, speech and GROM ports, the screen's size, and the console ROM's keyboard scan, written here |
 | `machines/coco/machine.inc` | every Color Computer | the text screen and its size, and Color BASIC's documented calls: the table of vectors at `$A000` (POLCAT, CHROUT, CSRDON, BLKIN, BLKOUT, JOYIN, WRTLDR) |
 | `machines/trs80/machine.inc` | the TRS-80s whose ROM is Level II: the Model I with Level II, the Model III and the Model 4 (not the 4P, whose boot ROM loads it from a disk), but not in `cpm`, whose Model 4 system pages the ROM out | the keyboard's matrix, the video RAM and the screen's size, and Level II's documented calls: the keyboard scan, display, printer, line input, key wait and delay |
-| `machines/ibmpc/machine.inc` | `ibmpc`, `ibmpcat` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
+| `machines/ibmpc/machine.inc` | `ibmpc`, `ibmpcat`, `clone286` | `machines/ibmpc/bios.inc`: the BIOS's services, their functions, its data by address from 0, the CGA, and the ports of the interrupts, the timer, the keyboard and the speaker |
 | `machines/pcjr/machine.inc` | `pcjr` | the same but the CGA's own mode and color ports, and the modes with 16 colors, the BIOS's added functions, the sound chip and the video gate array |
 | `machines/tandy1000/machine.inc` | `tandy1000`, `tandy1000sx` | what the IBM PC's has, and the modes with 16 colors, the sound chip and the video array |
-| `machines/ibmpc/adlib.inc` | `ibmpc`, `ibmpcat`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
-| `machines/ibmpc/vga.inc` | `ibmpc`, `ibmpcat`, `tandy1000sx`, where a program includes it | the VGA's video modes, its BIOS's services and data, its ports and its registers, for a target whose `displayAdapter` option is `vga` |
+| `machines/ibmpc/adlib.inc` | `ibmpc`, `ibmpcat`, `clone286`, `tandy1000`, `tandy1000sx`, where a program includes it | the Ad Lib card's ports, registers and bits, for a target whose `soundCard` option is `adlib` |
+| `machines/ibmpc/vga.inc` | `ibmpc`, `ibmpcat`, `clone286`, `tandy1000sx`, where a program includes it | the VGA's video modes, its BIOS's services and data, its ports and its registers, for a target whose `displayAdapter` option is `vga` |
 
 Each `machine.inc` and `environment.inc` is assembled once a build however many sources include it (`<rc.inc>`
 may include them too), and each header asserts the define of the targets it is for, so a header included for another
@@ -102,13 +104,14 @@ puts one, and a line's count is the word in R0; the other registers, and the sta
 6502 machines, the Apple-1, the Apple II family, the Apple III under SOS, the PET, the 64, the VIC-20 and the BBC Micro,
 and for the Z80's: the TRS-80 under Level II, LDOS and TRSDOS 6, and CP/M on the Model 4, the Kaypro II and the
 SoftCard, for the 6809's: the Color Computer 1, 2 and 3 under Color BASIC and Disk BASIC, for the TI-99/4A with the 32K
-memory expansion, and for the 8088's: the IBM PC, the PC AT, the PCjr and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
+memory expansion, and for the 8088's: the IBM PC, the PC AT, a 286 clone, the PCjr and the Tandy 1000 and 1000 SX, bare and under DOS. Elsewhere
 `<rc.inc>` stops the build with an error that says so. [`sample/portable`](../../sample/portable) builds one program for
 each 6502 target, [`sample/portable-z80`](../../sample/portable-z80) one for each Z80 target,
 [`sample/portable-6809`](../../sample/portable-6809) one for each 6809 target,
 [`sample/portable-tms9900`](../../sample/portable-tms9900) one for the TI-99/4A and 99/4QI, and
 [`sample/portable-8088`](../../sample/portable-8088) one for each 8088 target, and each plays its transcripts on them.
-[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>`, and
+[`sample/adlib`](../../sample/adlib) plays a tune on the Ad Lib card with `<machines/ibmpc/adlib.inc>`,
+[`sample/mt32`](../../sample/mt32) plays one on the MIDI card for a Roland MT-32, and
 [`sample/vga`](../../sample/vga) moves rings of color on the VGA with `<machines/ibmpc/vga.inc>`.
 Where the environment starts the program at its first byte, as `cpm`, `msdos` and `sos` do, the program puts a jump to
 its entry in STARTUP (`portable-z80`'s `src/platform/cpm/start.s`, `portable-8088`'s `src/platform/msdos/start.s`,
@@ -126,7 +129,7 @@ a name longer than its buffer.
 | Color Computer | Through Color BASIC's documented calls, POLCAT and CHROUT. The 32-column screen shows lowercase as inverse capitals, so `rc_putchar` writes capitals. A line is edited as Color BASIC's line input edits one: the left arrow rubs out, SHIFT-left arrow the whole line, and BREAK ends it empty. Color BASIC documents no clear, so `rc_cls` fills the text screen with spaces and sets the cursor address. `rc_exit` returns to the `EXEC` that started the program, so the stack must be as the entry found it. |
 | CP/M | Through the BDOS, on every Z80 CP/M machine: `RC_NEWLINE` writes a Return and a line feed, a key is read with function 6 and a line with function 10, which ends as soon as the line fills, so the keys past its room are dropped, unseen, until Return or a line feed. CP/M has no call that clears the screen, so `rc_cls` writes the Kaypro II's clear and on other machines a screen of new lines, which leaves the cursor at the bottom left. `rc_exit` warm boots. |
 | TI-99/4A | Its ROM gives a program no text screen, so the first macro that runs sets one up, black on cyan, with the characters the console has in GROM, whose lowercase letters are small capitals; a program with a screen of its own does not use the macros. A key is read by the console's keyboard scan, as TI BASIC reads one. A line is edited with FCTN-S, the left arrow, which rubs out, FCTN-3 (ERASE), which rubs out the whole line, and FCTN-4 (CLEAR), which ends it empty. Interrupts are off while a macro runs, which also moves the VDP's address and the GROMs'. |
-| IBM PC, PC AT, PCjr, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both, with an EGA or a VGA all of its rows, such as 43 or 50. DS must be the program's segment, as it starts. |
+| IBM PC, PC AT, 286 clone, PCjr, Tandy 1000 | Under `msdos`, through DOS: a line is read with function 10, where Backspace rubs out, Escape starts it again, and keys past its room beep; it has at most 254 characters, DOS's most, though `size` gives 255. Ctrl+C ends the program. In `bare`, through the BIOS, which reads no line, so the routines edit one: Backspace rubs out, Escape rubs out the whole line, and keys past its room are dropped, unseen. `rc_getkey` passes over keys with no character, such as F1. `RC_NEWLINE` writes a Return and a line feed. DOS has no call that clears the screen, so `rc_cls` clears it through the BIOS in both, with an EGA or a VGA all of its rows, such as 43 or 50. DS must be the program's segment, as it starts. |
 
 `rc_exit` waits for good in `bare`, as there is no system to go back to. Under `basic`, `dfs`, `colorbasic` and
 `diskbasic`, whose `SYS`, `*RUN` and `EXEC` call the program as a subroutine, it returns from that call, so it must be
@@ -235,6 +238,7 @@ and the 8088 machines' from IBM's *Technical Reference* and the emulator:
 | --- | --- | --- | --- |
 | `apple2-48k`, `-32k`, `-16k` | `$6000`; `$0800` at 16K | `$0300-$03CF`, `$0800` to the top of RAM | `$06-$09`, `$FA-$FD` |
 | `apple1-4k` to `-32k` | `$0300` | `$0280` to the top of RAM | all but the Woz Monitor's `$24-$2B` |
+| `sol20`, `sol10` | `$0100`; `$CAB4` | `$0100-$BFFF` on Sol-20; `$CAB4-$CBDF` on Sol-10 | none |
 | `apple2gs` | `$2000` | bank `$00`'s `$0300-$03CF`, `$0800-$BFFF` | `$06-$09`, `$FA-$FD` |
 | `apple3` | `$2000` | `$0200-$03FF`, `$0C00-$BFFF` | `$00-$BF` |
 | `ti99` | `$8300` | `$8300-$836F`, `$8380-$83BF` of the scratchpad | none |
@@ -360,6 +364,7 @@ the build, naming what is missing and where it was looked for; `--allow-missing-
 | --- | --- | --- | --- |
 | `bare` | the binary | none | loads the binary into RAM and starts at its entry |
 | `wozmon` | `<name>.hex`, the Woz Monitor's hex: lines that store the bytes from `load`, then `<entry>R` | `<name>.wav`, an ACI tape of the bytes, which `C100R` and then `start.endR` read | loads the binary as if its hex had been typed, and starts at its entry as `R` would |
+| `solos` | the binary | `<name>.wav`, a 1200-baud CUTS tape holding one executable SOLOS block (type 0) under the project's name in uppercase letters and digits cut to 5 | mounts the tape in Recorder 1 (`cassette1`), waits for SOLOS's `>` prompt, types `XEQ`, and stops at its entry |
 | `dos33` | the binary, as the B file it is on the disk | `<name>.dsk`, a DOS 3.3 disk (DOS order) with DOS, `HELLO`, the program as a B file named for the project in capitals, the project's and target's `basic` sources as Applesoft (A) files, Integer BASIC (I) files on the Apple II, each named for its file up to the first dot, its letters and digits in capitals, and the target's `files`; `basic` sources need the disk, so such a target cannot give `"image": false` | boots the disk from slot 6, and `HELLO` starts the program: `BRUN` when its entry is its first byte, else `BLOAD` and `CALL`; or, when the project's `entry` is a `basic` source, `RUN`s that program, which loads the program itself; the launch then stops at power-on, or runs on from there, as the program starts only when BASIC calls it |
 | `basic` | `<name>.prg`, loading at `$0401` (`$0801` on the 64, BASIC's start by its RAM on a VIC-20): the line `10 SYS<entry>`, zeros to `$0410` (`$0810`, or the VIC-20 map's load address), then the program; with `basic` sources, the program's bytes at its load address alone, which must be clear of the BASIC programs, and the project's `entry` must be one of them | `<name>.tap`, a TAP tape of the PRG, and `<name>.d64`, a 4040 disk (a 1541 disk on the 64 and VIC-20; CBM DOS 2) with it as a program file, each under the project's name in capitals, its letters, digits, `-` and `.`, cut to 16; with `"image": { "boot": "disk" }`, which `basic` sources need, the project's and target's `basic` sources too, each in the machine's BASIC at BASIC's start, named for its file up to the first dot, its letters, digits and `-` in capitals, cut to 16 | puts the tape in cassette 1 (the 64's or VIC-20's Datasette) with PLAY down and no disk unit on the bus, not even a BASIC 4 PET's 4040, types `LOAD` at BASIC's prompt and `RUN` once the program is in; with `"image": { "boot": "disk" }`, boots the disk in unit 8 with `LOAD"<NAME>",8` instead, on the 4040's ROMs (below), or on the 64 and VIC-20 in a 1541 on MAME's `c1541` set where its launch finds it and the SDK's build of the 1541's ROMs otherwise; when the project's `entry` is a `basic` source, the launch `LOAD`s that program, which loads the program itself with `LOAD"<NAME>",8,1` (a `LOAD` in a program starts it again, keeping its variables), and types `RUN` |
 | `sos` | `<name>.interp`, the program as SOS.INTERP, placed at the top of its bank, ending at or below `$9FFF`: SOS starts it at its first byte, which is its entry or a `JMP` on to it | `<name>.dsk`, a SOS 1.3 boot disk from the SDK's sources (the boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver), the interpreter and the target's `files` as BIN files whose aux type is their `address` | boots the disk in `.D1`; SOS loads and starts the interpreter, and the launch maps its lines in the memory SOS runs it in: the switched bank SOS gives it below `$A000`, and the fixed system RAM above |
@@ -385,7 +390,8 @@ which boots the disk at power-on, and its target cannot give the Disk II's optio
 on the II Plus, a `slot0` other than the language card, which ProDOS needs and its launch has by default. A `dfs`
 launch fits the disk interface and holds SHIFT, and its target cannot give `disks`, `boot` or `diskInterface`. A
 `level2` target cannot give `cassette`, `disks` or `diskController`: the launch plays its own tape, fast unless `fastCassette` is false, and boots
-with no disk controller, so the ROM starts in BASIC rather than waiting for a disk. A `colorbasic` target cannot give
+with no disk controller, so the ROM starts in BASIC rather than waiting for a disk. A `solos` target cannot give
+`cassette` or `cassette1`: the launch mounts its own CUTS `.wav` tape in Recorder 1 and loads it with `XEQ`. A `colorbasic` target cannot give
 `cassette` or `cartridge`, nor `disks` or `diskController`, as Disk BASIC is the `diskbasic` environment, nor
 `multiPak`, which holds ROM packs and the disk controller (`rs232Pak` fits the RS-232 Pak alone), nor, on a CoCo 1 or
 2, `extendedBasic` none. A `diskbasic` target cannot give `disks`, `diskController`, `cassette`,
@@ -473,7 +479,7 @@ and writes the copy as DMK. Without it the build and the launch fail naming the 
 
 An `msdos` target's DOS disk is the user's own as well. The IBM PC's is the first found of PC DOS 2.10's first disk,
 `pcdos210-disk1.img`, and PC DOS 3.30's, `pcdos330-disk1.img`, from MAME's `ibm5150` software list, which the IBM PC's
-tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
+tests read from `RETROCORE_IBMPC_MEDIA`; the PC AT's and the 286 clone's is PC DOS 3.30's, and the PCjr's PC DOS 2.10's, found the same way; the Tandy 1000's and 1000 SX's is the first disk of Tandy's MS-DOS 3.20,
 `msdos320-disk1.img`, from the Internet Archive's item `ms-dos-for-tandy-1000`, which the Tandy's tests read from
 `RETROCORE_TANDY1000_MEDIA`. The build looks for it by size and hash in the target's `bootImage`, that variable's folder
 and `RETROCORE_CACHE`. Without it the build and the launch fail naming the disk, its hash and where they looked;

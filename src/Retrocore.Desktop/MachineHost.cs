@@ -5,10 +5,12 @@
 using Avalonia;
 using Retrocore.Basic;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Sol;
 using Retrocore.Machines.Ti99;
 using Retrocore.Media;
 using System.Collections.Concurrent;
@@ -29,7 +31,7 @@ namespace Retrocore.Desktop;
 ///   frame: the run thread renders one when the window asks, into a buffer the window copies from.
 ///  </para>
 /// </remarks>
-internal sealed class MachineHost : DisposableBase
+internal sealed partial class MachineHost : DisposableBase
 {
     // The longest the run thread holds the gate in one slice, so a key or a setting waits no longer.
     private const double SliceMilliseconds = 4;
@@ -151,11 +153,13 @@ internal sealed class MachineHost : DisposableBase
     ///  The machine file it was opened from, which the journal's session names, so a crash is offered by its machine
     ///  wherever it is opened; or null.
     /// </param>
-    /// <param name="romFolders">The folders to look for its ROM files in first, in order, or null for none.</param>
+    /// <param name="romPlaces">The places to look for its ROMs in, in order, or null for the SDK alone.</param>
     /// <param name="home">The machine's own folder, for its copies of archives' disks, or null for none.</param>
     /// <param name="openAudio">An optional playback device opener for tests.</param>
+    /// <param name="romSets">The file the person's own ROM sets are in, or null for none.</param>
     internal MachineHost(JsonObject configuration, JsonObject? saved = null, string? recoveryId = null, string? name = null,
-        string? machineFile = null, IReadOnlyList<string>? romFolders = null, MachineHome? home = null, Func<int, int, IntPtr>? openAudio = null)
+        string? machineFile = null, IReadOnlyList<RomPlace>? romPlaces = null, MachineHome? home = null,
+        Func<int, int, IntPtr>? openAudio = null, string? romSets = null)
     {
         _audio = openAudio is null ? new() : new(openAudio);
         Configuration = configuration;
@@ -168,12 +172,13 @@ internal sealed class MachineHost : DisposableBase
         JsonObject launch = LaunchMedia.WithSaved(LaunchMedia.Unpacked(configuration), saved);
 
         // For the launch alone: the machine's own configuration, which can move to another PC, doesn't name it.
-        RomFolders = [.. romFolders ?? []];
-        if (RomFolders.Count != 0)
-        {
-            launch = (JsonObject)launch.DeepClone();
-            LaunchRoms.WithFolders(launch, RomFolders);
-        }
+        RomPlaces = [.. romPlaces ?? RomPlace.Read(list: null)];
+        launch = (JsonObject)launch.DeepClone();
+        LaunchRoms.WithPlaces(launch, RomPlaces);
+        LaunchRoms.WithSets(launch, romSets);
+
+        // One whose ROMs are missing is still shown, off, with what is missing; starting it says so.
+        LaunchRoms.AllowMissing(launch);
 
         if (recoveryId is not null)
         {
@@ -183,8 +188,8 @@ internal sealed class MachineHost : DisposableBase
                 _journal = RecoveryJournal.Open(recoveryId, problems, name, claim: false, machineFile);
                 if (_journal is null)
                 {
-                    problems.Add("Another Retrocore session keeps this machine's recovery journal, so this one keeps none: "
-                        + "its changed disks and tapes are not kept when it stops.");
+                    problems.Add("This machine is also open in another window. "
+                        + "Save changed disks and tapes here before you stop it, or the changes are lost.");
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -234,9 +239,40 @@ internal sealed class MachineHost : DisposableBase
     }
 
     /// <summary>
-    ///  Gets the folders its ROM files were looked for in as it was built.
+    ///  Gets the places its ROMs were looked for in as it was built.
     /// </summary>
-    internal IReadOnlyList<string> RomFolders { get; }
+    internal IReadOnlyList<RomPlace> RomPlaces { get; }
+
+    /// <summary>
+    ///  Gets the folders among <see cref="RomPlaces"/>.
+    /// </summary>
+    internal IReadOnlyList<string> RomFolders => LaunchRoms.FoldersOf(RomPlaces);
+
+    /// <summary>
+    ///  Gets the ROMs of the machine's hardware, or none when they don't come from the ROM library.
+    /// </summary>
+    internal IReadOnlyList<RomSelection> Roms
+    {
+        get
+        {
+            using (Gate()) { return (_target as IRomHost)?.RomSelections ?? []; }
+        }
+    }
+
+    /// <summary>
+    ///  Gets what is said of the ROMs it is missing, or null when it has them all.
+    /// </summary>
+    internal string? MissingRoms => Roms.Select(roms => roms.Missing()).FirstOrDefault(missing => missing is not null);
+
+    /// <summary>
+    ///  Gets whether it has a ROM built from an SDK folder's sources as they are, which may have changed since.
+    /// </summary>
+    internal bool HasLiveRoms => Roms.Any(roms => roms.Chips.Any(chip => chip.Live is not null));
+
+    /// <summary>
+    ///  Gets the known ROMs and sets the machine's come from, or null when they don't come from the ROM library.
+    /// </summary>
+    internal RomCatalog? RomCatalog => (_target as IRomHost)?.RomCatalog;
 
     /// <summary>
     ///  Gets the launch configuration the machine was built from.
@@ -571,6 +607,8 @@ internal sealed class MachineHost : DisposableBase
     internal void Start()
     {
         if (!_thread.ThreadState.HasFlag(System.Threading.ThreadState.Unstarted)) { return; }
+        if (MissingRoms is { } gone) { throw new MissingRomsException(gone); }
+
         if (_target is LisaDebugTarget lisa) { lisa.CreateMissingProfileImage(); }
 
         // The machine was built off, which reads no game controllers. Don't wait for device enumeration on the window.
@@ -708,6 +746,47 @@ internal sealed class MachineHost : DisposableBase
     ///  Gets the slot of the Apple II's mouse card, or 0 without one.
     /// </summary>
     internal int MouseSlot => _hardwareCache.MouseSlot;
+
+    /// <summary>
+    ///  Gets whether the machine has the Sol's capacitive keyboard window.
+    /// </summary>
+    internal bool HasSolKeyboard => _target is SolDebugTarget;
+
+    /// <summary>
+    ///  Gets whether the Sol keyboard is the 85-key Sol-20 layout with the arithmetic keypad.
+    /// </summary>
+    internal bool IsSol20Keyboard => _target is SolDebugTarget { Machine.Configuration.Model: SolModel.Sol20 };
+
+    /// <summary>
+    ///  Presses or releases a physical key on the Sol's capacitive keyboard.
+    /// </summary>
+    /// <param name="key">The physical key.</param>
+    /// <param name="down">Whether it is pressed.</param>
+    /// <returns>Whether the key triggered a hardware restart (<c>UPPER CASE</c> + <c>REPEAT</c>).</returns>
+    internal bool PressSolKey(SolKey key, bool down)
+    {
+        using (Gate())
+        {
+            if (_target is not SolDebugTarget sol) { return false; }
+            bool restarted = sol.PressKey(key, down);
+            if (restarted) { WasReset(); }
+            return restarted;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the Sol keyboard's three indicator LEDs.
+    /// </summary>
+    /// <returns>The states of <c>UPPER CASE</c>, <c>SHIFT LOCK</c> and <c>LOCAL</c>.</returns>
+    internal (bool UpperCase, bool ShiftLock, bool Local) SolKeyboardLeds()
+    {
+        using (Gate())
+        {
+            return _target is SolDebugTarget sol
+                ? (sol.Machine.Keyboard.UpperCase, sol.Machine.Keyboard.ShiftLock, sol.Machine.Keyboard.Local)
+                : (false, false, false);
+        }
+    }
 
     /// <summary>
     ///  Gets whether the machine has the Apple keys or game-port buttons the Alt keys hold.

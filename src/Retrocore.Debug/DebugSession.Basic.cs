@@ -4,30 +4,19 @@
 
 using Retrocore.Basic;
 using Retrocore.Hosting;
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Debug;
 
 internal sealed partial class DebugSession
 {
-    // How much longer, past StatementWaitSeconds, a save runs on to BASIC's own code when no statement came.
-    private const double SettleSeconds = 0.25;
-
-    private const ulong HashBasis = 0xCBF29CE484222325;
-    private const ulong HashPrime = 0x100000001B3;
-
-    private const string StopFirst = "Stop the program (Ctrl-C or BREAK), then save again.";
-    private const string NoPromptMessage =
-        $"BASIC is running a program, and the debugger has no source for this ROM to bring it back to its prompt. {StopFirst}";
-
     // The version of the program in memory the last retro/basic/changed event gave.
     private string? _basicVersion;
 
     /// <summary>
     ///  Gets or sets how long, in the machine's seconds, a save waits for a running program to reach the start of a
-    ///  statement: a quarter of a second, after which it runs on for up to <see cref="SettleSeconds"/> more to BASIC's
-    ///  own code. A test sets it to 0 so that the save looks for BASIC's code from where the machine stopped.
+    ///  statement: a quarter of a second, after which it runs on for a while more to BASIC's own code. A
+    ///  test sets it to 0 so that the save looks for BASIC's code from where the machine stopped.
     /// </summary>
     internal double StatementWaitSeconds { get; set; } = 0.25;
 
@@ -233,92 +222,46 @@ internal sealed partial class DebugSession
         };
     }
 
-    // Writes a program into memory. A running program is first brought to the start of a statement, and BASIC goes
-    // back to its prompt afterwards, as it does when a line is typed.
+    // Writes a program into memory, and says so when BASIC went back to its prompt for it.
     private JsonObject StoreBasic(BasicProgram program, IReadOnlyList<BasicDiagnostic> diagnostics)
     {
-        BasicRom? prompt = null;
-        if (!Interpreter.InDirectMode)
-        {
-            // A machine that knows another program is running, the Model 100 at its menu or in TEXT, refuses at once.
-            if (!Interpreter.PagedIn && Interpreter.AwayMessage is { } away)
-            {
-                throw new InvalidOperationException(away);
-            }
-
-            // The ROM's addresses where its source maps them, or where the target says BASIC's code is in memory.
-            prompt = Interpreter.Rom is { } rom
-                && (Interpreter.RomInMemory || _debug.Position(Target.Processor, rom.StatementStart) is not null)
-                    ? rom
-                    : throw new InvalidOperationException(Interpreter.AwayMessage ?? NoPromptMessage);
-
-            if (!ReachStatement(prompt))
-            {
-                // A program that ended while it was waited for is at the prompt already, which is where it is going.
-                if (Interpreter.InDirectMode)
-                {
-                    prompt = null;
-                }
-                else
-                {
-                    // In the ROM, BASIC is between statements, but only if it is the ROM paged in, as a BBC Micro may
-                    // be running the DFS in BASIC's place, and not in an interrupt's handler (ReachStatement).
-                    if (!Interpreter.InRom(Target.Processor.ProgramCounter))
-                    {
-                        throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and the CPU is at ${Target.Processor.ProgramCounter:X4}, outside the ROM. {StopFirst}");
-                    }
-
-                    if (!Interpreter.PagedIn)
-                    {
-                        throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and another ROM is paged in at ${Target.Processor.ProgramCounter:X4}. {StopFirst}");
-                    }
-
-                    if (Target.Processor.CallStack.InInterrupt())
-                    {
-                        throw new InvalidOperationException(
-                            $"BASIC did not reach a statement, and the CPU is in an interrupt's handler at ${Target.Processor.ProgramCounter:X4}. {StopFirst}");
-                    }
-                }
-            }
-        }
-
-        RequireBasicProgram();
-
-        // The ZX81 runs to where BASIC waits for a key, and then until it has shown the program, or gives up.
-        ulong ticks = Target.MachineTicks;
+        BasicProgramStore store = BasicStore;
+        if (!Interpreter.InDirectMode) { ForgetBoundaries(); }
+        bool returned;
         try
         {
-            Interpreter.Write(program);
+            returned = store.Store(program);
         }
-        catch (InvalidOperationException) when (Target.MachineTicks != ticks)
+        catch (InvalidOperationException)
         {
-            ForgetBoundaries();
-            Refresh(hasMoved: true);
+            // The program is announced again once its memory is back.
+            BasicProgramAway();
+            if (store.HasRun)
+            {
+                ForgetBoundaries();
+                Refresh(hasMoved: true);
+            }
+
             throw;
         }
 
-        bool hasRun = Target.MachineTicks != ticks;
-        if (hasRun) { ForgetBoundaries(); }
-        if (prompt is not null)
+        if (store.HasRun) { ForgetBoundaries(); }
+        if (returned)
         {
-            Interpreter.EnterPrompt(prompt);
             Notify("output", new JsonObject
             {
                 ["category"] = "console",
                 ["output"] = "BASIC is back at its prompt; the program is saved.\n"
             });
-
         }
 
-        Refresh(hasMoved: prompt is not null || hasRun);
+        Refresh(hasMoved: returned || store.HasRun);
         return new JsonObject
         {
             ["success"] = true,
             ["diagnostics"] = Diagnostics(diagnostics).ToJsonArray(),
             ["version"] = BasicVersion(),
-            ["returnedToPrompt"] = prompt is not null
+            ["returnedToPrompt"] = returned
         };
 
         // Forgets what was read of the machine, and has a client that shows it stopped read all of it again if it has moved.
@@ -333,44 +276,11 @@ internal sealed partial class DebugSession
         }
     }
 
-    // Runs to the statement dispatch, ignoring breakpoints, for at most StatementWaitSeconds of the machine's time,
-    // then SettleSeconds more as below; ends between instructions either way. Returns whether it got there.
-    //
-    // A program waiting for a key, at INPUT or at the prompt after it ended, never gets there. Then it runs on, for at
-    // most SettleSeconds more, to an instruction in BASIC's own code: in the ROM, BASIC's paged in, and in no
-    // interrupt's handler. Where the wait happened to end is no place to save from: an IRQ may be at the RAM vector it
-    // goes through, as the CoCo's $010C, or in its ROM handler, whose stacked registers the prompt would drop with
-    // interrupts still masked; a handler returns long before the time runs out. For the same reason a statement start
-    // reached inside a handler does not count.
-    private bool ReachStatement(BasicRom rom)
-    {
-        ForgetBoundaries();
-        ulong end = Target.MachineTicks + (ulong)(Target.MachineHertz * StatementWaitSeconds);
-        ulong settled = end + (ulong)(Target.MachineHertz * SettleSeconds);
-        while (true)
+    private BasicProgramStore BasicStore =>
+        new(Target, Interpreter, place => _debug.Knows(Target.Processor, place))
         {
-            if (Target.Processor.IsInstructionBoundary)
-            {
-                if (Target.Processor.ProgramCounter <= ushort.MaxValue
-                    && Interpreter.Place((ushort)Target.Processor.ProgramCounter) == rom.StatementStart
-                    && Interpreter.PagedIn
-                    && !Target.Processor.CallStack.InInterrupt())
-                {
-                    return true;
-                }
-
-                if (Target.MachineTicks >= end && (Target.MachineTicks >= settled || InBasicCode)) { return false; }
-            }
-
-            Target.Processor.StepCycle();
-        }
-    }
-
-    // Whether the CPU is in BASIC's code, between instructions, rather than in another ROM, RAM or a handler.
-    private bool InBasicCode =>
-        Interpreter.InRom(Target.Processor.ProgramCounter)
-            && Interpreter.PagedIn
-            && !Target.Processor.CallStack.InInterrupt();
+            StatementWaitSeconds = StatementWaitSeconds
+        };
 
     private JsonObject Unsaved(IReadOnlyList<BasicDiagnostic> diagnostics) =>
         new JsonObject
@@ -404,34 +314,12 @@ internal sealed partial class DebugSession
         NoteLaunchedFile();
     }
 
-    // Identifies the program in memory: a hash of where it is and its bytes, or "none" when BASIC is not set up. An
-    // interpreter that rewrites its lines as it runs, as MBASIC caches line pointers, is hashed by the lines read
-    // back, as VersionOf hashes a file.
+    // Identifies the program in memory, or "none" while BASIC has not set one up.
     private string BasicVersion()
     {
-        (int start, int end) = Basic.ProgramBounds(Interpreter.Memory);
-        if (start == 0 || end < start + 2) { return "none"; }
-        if (Basic.RewritesLines)
-        {
-            try
-            {
-                return VersionOf(BasicProgram.Read(Basic, Interpreter.Memory));
-            }
-            catch (InvalidDataException)
-            {
-                // A program being changed: its bytes say it is a different one.
-            }
-        }
-
-        IBasicMemory text = TextMemory;
-        ulong hash = HashBasis;
-        hash = (hash ^ (ulong)start) * HashPrime;
-        for (int address = start; address < end; address++)
-        {
-            hash = (hash ^ text.Read(address)) * HashPrime;
-        }
-
-        return hash.ToString("X16", CultureInfo.InvariantCulture);
+        // Throws when there is no BASIC in memory that the debugger supports.
+        _ = Basic;
+        return BasicStore.Version();
     }
 
     private int Word(int address)

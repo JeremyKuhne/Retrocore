@@ -1,8 +1,14 @@
 # Backlog: the Processor Technology Sol-20 and Sol-10
 
-Status: **phase 0 to phase 2 complete, 2026-12-30.** The [SOLOS source](#rom-sources) is built, all
-[questions for phase 0](#questions-for-phase-0) are answered, and `SolMachine` (Sol-20 and Sol-10) has its board,
-serial and parallel ports, and CUTS cassette interface tested.
+Status: **phases 0 to 7 complete, 2026-12-30.** The [SOLOS source](#rom-sources) is built and shipped in the
+packaged SDK for dump-free launches, the `sol20` and `sol10` SDK targets build CUTS `.wav` tapes in the `solos`
+environment and run from F5, all [questions for phase 0](#questions-for-phase-0) are answered, `SolMachine` (Sol-20
+and Sol-10) has its board, serial and parallel ports, and CUTS cassette interface tested, `.ENT` and `.SVT` text tapes
+are supported and tested across the full TOSEC corpus, `SolDebugTarget`, the VS Code extension, Start Machine, the
+Desktop (with both 85-key and 70-key keyboards), and [docs/Sol.md](../Sol.md) are complete, the single-density
+North Star MDS-A controller runs on the Sol-20 (booting CP/M 2.2, SOLGAMES, and North Star DOS/BASIC via `EXEC E900`
+with save-back), and the double-density North Star MDS-A-D controller runs on the Sol-20 (four drives, 512-byte DD and
+256-byte SD sectors, booting CP/M 2.23DQ via `EXEC E800` with save-back). Only phase 8 (Helios II) remains.
 Jeremy asked for a plan for both models, with the Sol-20 as the primary machine. The [proposed decisions](#proposed-decisions)
 stand as updated below.
 
@@ -128,7 +134,8 @@ blocks pass a CRC of polynomial `$1021` preset to `$FFFF`. Two things to know be
 SOLOS has its source, [Solos.asm](../../src/Retrocore.Machines.Sol/Roms/Solos.asm), which builds to the dump's bytes and
 keeps the names of the listing the manual prints ([log](../conversions/Solos.md)). It is copyright 1977 by Software
 Technology Corporation, and no grant of a license was found: Jeremy decided on 2026-12-22 that it may be carried, as
-[ConvertingSources.md](../ConvertingSources.md) records. It is not in the packaged SDK until a machine launches with it.
+[ConvertingSources.md](../ConvertingSources.md) records. It is shipped in the packaged SDK (`Sdk/Roms/Sol/`) and
+built by default when no dump is present.
 
 ## Phases
 

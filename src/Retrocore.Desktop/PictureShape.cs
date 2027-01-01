@@ -92,8 +92,8 @@ internal static class PictureShape
             // and the Apple III keep the same time; the III Plus's frame has two rows to a line.
             "apple1" or "apple2" or "apple3" => 560 * Dot(fiftyHertz: false, NtscCrystalHertz) / 192,
 
-            // 640 dots at the crystal's rate. The CoCo 3 and the CGA, below, have the same.
-            "apple2gs" or "pcjr" => Television(NtscCrystalHertz),
+            // 640 dots at the crystal's rate. The CoCo 3, the Sol and the CGA, below, have the same.
+            "apple2gs" or "pcjr" or "sol" => Television(NtscCrystalHertz),
 
             // The 6847's 256 dots have half its board's crystal, 14.31818 MHz, or 14.218 MHz in the Dragon for PAL
             // (Dragon Data's drawing CD 41505).

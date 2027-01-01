@@ -6,7 +6,7 @@ Brazilian and Mexican clones, the Dragon 32, 64, 200 and 200-E, the Commodore PE
 Commodore 64, the Commodore 128, the BBC Micro, the Atari 400, 800, 1200XL, 600XL, 800XL, 65XE and 130XE, the Atari
 ST, Mega ST, STacy, STE and Mega STE, the TRS-80 Model 100 and Tandy 102, the MITS Altair 8800, the IMSAI 8080, the Ohio Scientific Model 400, the
 Kaypro II and 4, the Apple IIgs, the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and
-Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT and PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
+Classic, the ColecoVision, the Coleco Adam, the TI-99/4A, the Xerox Alto, the MSX, the ZX Spectrum and its ZX Interface 1, the ZX81 and ZX80, the Jupiter Ace, the Amstrad CPC, the IBM PC, PC AT, a 286 clone and the PCjr and the Tandy 1000 and 1000 SX in one extension. Highlighting is
 declarative and needs no C# process, ROMs or debug session. Language features (errors as you type, go to definition,
 hover, completion and symbols) come from a language server in the .NET debug host, which starts when a `retrocore-asm`
 document opens; see [Language features](#language-features).
@@ -92,9 +92,7 @@ a separate VS Code window running the in-repo extension, on
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
 without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. `-RomDirectory` (or
-`RETROCORE_IIE_ROMS`) lets the IIe launch configurations use your IIe dumps instead, and
-`tools\Start-IIeDevelopment.ps1 <rom directory>` opens the IIe sample with them.
+from theirs. An IIe uses your own ROM files when their folder is in [the ROM library](../docs/Roms.md)'s places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -179,19 +177,21 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `c
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
-`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), game controllers as its two joysticks, and a program or an 8086 source file,
+`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), a [MIDI card](../docs/Mpu401.md) (`midiCard` `mpu401`, and `midiOut` for the MIDI device that it plays on or a [Roland MT-32](../docs/Mt32.md), `mt32`; or `midiCard` `lapci`, a Roland LAPC-I), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
+With `model` `clone286` it is a [286 clone](../docs/IbmPcAt.md#the-286-clone), a PC AT at 12, 16 (the default), 20 or 25 MHz with its cards at 8. It takes the PC AT's options, always
+runs the SDK's build, with Retrocore's own BIOS, with `bios` `ibm` IBM's for any speed, or with the 64 KB file that `biosImage` names, and is the project target `clone286`.
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a
 `printer`, game controllers as its two joysticks, and a program or an 8086 source file, at `$10000`, or `$2000` with 64 KB, unless it says
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, or without it on the SDK's build of the same ROMs.
-They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, on the SX a VGA (`displayAdapter` `vga`, with `vgaMonitor` its display), game controllers as the two
+They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, on the SX a VGA (`displayAdapter` `vga`, with `vgaMonitor` its display), game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
@@ -264,7 +264,7 @@ A, the Atari 800, Atari 400, Atari 1200XL, Atari 600XL, Atari 800XL, Atari 65XE 
 and Mega STE, the MITS Altair 8800, the IMSAI 8080, the OSI Model 400 (6502) and (6800), the Kaypro II and Kaypro 4, the Apple IIgs (ROM
 01 and ROM 03), the Apple Lisa 2, the Macintosh 128K, 512K, 512K enhanced, Plus, SE, SE FDHD and Classic, the
 ColecoVision, the Coleco Adam, the Xerox Alto II or I, the TI-99/4A, 99/4QI and 99/4, the Spectravideo SVI-728
-and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Sinclair ZX81 and ZX80, the Timex Sinclair 1000 and 1500, the Jupiter Ace, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the Jupiter Ace needs a dump of its ROM.
+and Yamaha CX5M (MSX), the Philips NMS 8250 (MSX2), the Panasonic FS-A1WX (MSX2+) and FS-A1ST (MSX turbo R), the ZX Spectrum 48K, 16K, 128, +2, +2A and +3, the Sinclair ZX81 and ZX80, the Timex Sinclair 1000 and 1500, the Jupiter Ace, the Amstrad CPC 464, 664 and 6128, the IBM PC, PC AT, a 286 clone and the PCjr, and the Tandy 1000 and 1000 SX. Pick one and press F5, and it boots as it is; the Altair and the IMSAI, which have no ROM, run empty RAM, and the Jupiter Ace needs a dump of its ROM.
 **Debug: Select and Start Debugging** lists them too.
 
 To start a machine with something in it, run **Retrocore: Start Machine…**. It is in
@@ -914,8 +914,8 @@ for using the plain file resolver on the repository's native root.
 
 With the Monitor, the internal firmware and the video ROM
 (`Roms/Apple2/System/CharacterGenerator.asm`, the font for either model, MouseText included),
-the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one that finds no
-dumps (in `romDirectory`, `RETROCORE_IIE_ROMS` or the cache's `apple2-roms\APPLE IIe`),
+the SDK builds the whole IIe: a launch with `roms` set to `sdk`, or one whose ROMs are in no
+other place of [the ROM library](../docs/Roms.md),
 assembles the ROMs from `sdkRoms` (or the copy beside the debug host) and runs them, so
 the machine runs exactly the sources you debug.
 
@@ -927,7 +927,8 @@ a sequencer source lists its reading table in logical order, each entry a comman
 the next state, and `Sequencer.asm` holds the shared writing table and lays both out as
 the chip is wired. [DiskII.md](../docs/DiskII.md) explains the card and its sources.
 A WOZ, NIB, `.dsk` or `.do`
-`diskImage` boots through the 16-sector card built from them, or the older 13-sector card
+`diskImage` boots through the 16-sector card, whose ROMs are built from them unless an IIe's
+[ROM library](../docs/Roms.md) has others, or the older 13-sector card
 where the disk needs it: a `.d13` image, 13-sector sectors in order, or a WOZ or NIB of a DOS 3.1 to
 3.2.1 disk (`diskSectors` chooses either card), and the boot
 ROM debugs at source level in slot 6. A `.po`, `.hdv` or `.2mg` image still goes
@@ -1199,7 +1200,8 @@ fast it really goes. Sound plays only at 1x.
 **Disk speed** and **Tape speed** offer **Normal**, **Fast** and **Skip** for the
 installed drive kinds. Normal uses the chosen machine speed. Fast unthrottles
 the whole machine while the media is active, then returns to the chosen speed;
-it runs the same guest cycles, so timing-sensitive programs still work. Skip
+it runs the same guest cycles, so timing-sensitive programs still work (but on
+a 286 clone, whose BIOS's disk calls then take fewer). Skip
 skips supported operations and falls back to Fast without changing the selection.
 Both speeds default to Fast.
 The [media speed guide](../docs/Devices.md#media-speed) lists current support.
@@ -1514,6 +1516,22 @@ real machine waits stopped for RUN at power-on and after RESET, and the debugger
 panel's own RESET. The terminal and its keys work as the Altair's do, and [the front panel](../docs/Imsai8080.md#the-front-panel)
 is under it. [The IMSAI guide](../docs/Imsai8080.md) has the hardware, an example, and the settings for IMSAI's
 Self-Contained System and BASICs.
+
+## Debugging on the Processor Technology Sol-20 and Sol-10
+
+`"machine": "sol"` debugs a Processor Technology Sol-20 (`"model": "sol20"`, default, 48 KB S-100 RAM, 85-key
+keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
+64×16 video, serial and parallel ports, and two CUTS Kansas City cassette recorders (`.wav`, `.svt`, and `.ent`
+tapes). On the Sol-20, `"diskController": "northStar"` (or 89,600-byte `.nsi` images in `"disks"`) fits the
+single-density North Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives (`EXEC E900`), and
+`"diskController": "northStarDoubleDensity"` (auto-selected when any disk image is a 179,200-byte `.nsi` or more than
+three drives are listed) fits
+the double-density North Star MDS-A-D controller with four drives (`EXEC E800`, accepting both double- and
+single-density `.nsi` images). SOLOS
+builds from the SDK's `Solos.asm` source when no dump is present (`roms: "auto"` or `"sdk"`); set `romDirectory` or
+`RETROCORE_SOL_ROMS` to supply external dumps (`solos.bin`/`4.1_s3.bin`, `consol.bin`, `bootload.bin`, or
+`dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the
+North Star DOS console personalization recipe.
 
 ## Debugging on the Ohio Scientific Model 400
 
@@ -2632,8 +2650,7 @@ multiple memory-editor subscriptions; it needs the SDK ROM sources but no extern
 `npm test` builds and runs both tokenization and the full debugger integration
 tests, which include booting the Model I to Level II's READY. The full integration suite also needs
 a built Release debug host and the existing sample binary/debug metadata; it runs the IIe
-on the ROMs the debug host chooses: the dumps in `RETROCORE_IIE_ROMS` or the cache's
-`apple2-roms\APPLE IIe` when they are there, and otherwise ROMs built from the SDK. It checks source breakpoints with a `retrocore-asm` document alongside the
+on the ROMs of your [ROM library](../docs/Roms.md), which the SDK builds unless you chose others. It checks source breakpoints with a `retrocore-asm` document alongside the
 existing call-stack, video, cycle and beam behavior, and a function breakpoint's hit
 count on the Model I, and reads and writes memory through VS Code's debug memory file
 system. `node tools/Test-Breakpoints.mjs` checks every breakpoint kind through the

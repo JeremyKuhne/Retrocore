@@ -73,10 +73,8 @@ public sealed class Apple2LaunchRomSourcesTests
             }
 
             bool board = model is Apple2Model.II or Apple2Model.IIPlus;
-            expected.AddRange(["DosEntry", "DosEntry", "Dos32Entry", "IntegerEntry", "IntegerEntry"]);
-            if (board) { expected.Add("IntegerEntry"); }
-            expected.AddRange(["AidEntry", "AidEntry"]);
-            if (board) { expected.Add("AidEntry"); }
+            expected.AddRange(["DosEntry", "DosEntry", "Dos32Entry", "IntegerEntry", "IntegerEntry", "AidEntry", "AidEntry"]);
+            if (board) { expected.AddRange(["IntegerEntry", "AidEntry"]); }
             if (model.IsIIe()) { expected.Add("FirmwareEntry"); }
 
             Assert.IsNotNull(integer);

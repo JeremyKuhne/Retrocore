@@ -134,7 +134,8 @@ make. [Environments](../sdk/1/README.md#environments) says all of that for each:
 | `trsdos` | the TRS-80 Model III, 4 and 4P |
 | `cpm` | the Apple II Plus and IIe with a SoftCard, the Model 4, the Altair, the IMSAI and the Kaypro II |
 | `colorbasic`, `diskbasic` | the Color Computer 1, 2 and 3 |
-| `msdos` | the IBM PC, PC AT and PCjr, and the Tandy 1000 and 1000 SX |
+| `msdos` | the IBM PC, PC AT, 286 clone and PCjr, and the Tandy 1000 and 1000 SX |
+| `solos` | the Sol-20 and Sol-10 |
 
 The project file also takes `trsdos` for the Model I, and `cpm` for the Model 4P and the Apple II without its Plus, but
 those don't build yet.
@@ -146,6 +147,10 @@ the target lacks is an error.
 **Boot media.** DOS 3.3, SOS, DFS and the ROM environments boot from the SDK's own sources. ProDOS, CP/M, the TRS-80
 DOSes and PC DOS or MS-DOS are the user's own disks, which the build and a launch find by their hashes, in the target's
 `bootImage` and `RETROCORE_CACHE` among other places ([boot media](../sdk/1/README.md#environments)).
+
+**ROMs.** A target whose `kind` is `rom` has no machine or environment: it builds a ROM for [the ROM
+library](Roms.md#building-a-rom), from the SDK's sources with the project's changes. `retrocore build` leaves it out, as a
+machine that has the ROM builds it when it starts.
 
 ## Headers and defines
 

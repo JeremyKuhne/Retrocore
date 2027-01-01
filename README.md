@@ -176,6 +176,7 @@ All of these run in both VS Code and Retrocore Desktop. Each guide covers the ha
 - [Amstrad CPC 464, 664 and 6128](docs/AmstradCpc.md)
 - [ColecoVision](docs/ColecoVision.md) and [Coleco Adam](docs/ColecoAdam.md)
 - [IMSAI 8080](docs/Imsai8080.md) (8080)
+- [Processor Technology Sol-20 and Sol-10](docs/Sol.md) (8080A)
 - [Kaypro II and 4](docs/Kaypro.md)
 - [MITS Altair 8800](docs/Altair8800.md) (8080)
 - [MSX](docs/Msx.md): Spectravideo SVI-728 and Yamaha CX5M (MSX), Philips NMS 8250 (MSX2), Panasonic FS-A1WX (MSX2+) and
@@ -194,7 +195,7 @@ All of these run in both VS Code and Retrocore Desktop. Each guide covers the ha
 
 ### 8088 and 80286
 
-- [IBM PC](docs/IbmPc.md), [PC AT](docs/IbmPcAt.md) (80286) and [PCjr](docs/Pcjr.md)
+- [IBM PC](docs/IbmPc.md), [PC AT](docs/IbmPcAt.md) (80286), a [286 clone](docs/IbmPcAt.md#the-286-clone) at up to 25 MHz, and [PCjr](docs/Pcjr.md)
 - [Tandy 1000 and 1000 SX](docs/Tandy1000.md)
 
 ### 68000
@@ -219,7 +220,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 - [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
 - [Retrocore Desktop](docs/Desktop.md) and [machine files](docs/MachineFiles.md)
 - [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)
-- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md) and [Ad Lib card](docs/AdLib.md)
+- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md), [Ad Lib card](docs/AdLib.md), [MIDI card](docs/Mpu401.md), and [MT-32 and LAPC-I](docs/Mt32.md)
 
 **Writing programs**
 
@@ -231,6 +232,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 
 **How the machines work**
 
+- [The ROM library](docs/Roms.md): where ROMs come from, ROM sets, and building and debugging ROMs of your own
 - [Cycles and bus arbitration](docs/MachineTiming.md) and the [Disk II controller](docs/DiskII.md)
 - Processors: [8080 and 8085](docs/I8080.md), [6809 and 6309](docs/M6809.md)
 - Hardware documents and findings: [Apple IIc](docs/Apple2cHardware.md), [Apple IIgs](docs/AppleIIgsHardware.md),

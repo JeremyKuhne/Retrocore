@@ -91,9 +91,9 @@ internal sealed partial class DebugSession
         (BasicStopFilter, "BASIC program end", "Stops at STOP, END, the end of the program, and Ctrl-C or BREAK.", false)
     ];
 
-    // The BASIC ROM's addresses, when its source applies to the ROM mapped now.
+    // The BASIC ROM's addresses, when its source or symbols apply to the ROM mapped now.
     private BasicRom? ActiveBasic => BasicRuntime is { Rom: { } rom } basic
-        && (basic.RomInMemory || _debug.Position(Target.Processor, rom.Gone) is not null) ? rom : null;
+        && (basic.RomInMemory || _debug.Knows(Target.Processor, rom.Gone)) ? rom : null;
 
     private bool BasicDirect => BasicRuntime?.InDirectMode ?? true;
 
@@ -725,7 +725,7 @@ internal sealed partial class DebugSession
         return true;
     }
 
-    private const string ProgramAwayMessage = "The machine has other memory in the BASIC program's place just now.";
+    private const string ProgramAwayMessage = BasicProgramStore.AwayMessage;
 
     // Refuses to read or write the program for good while other memory is in its place.
     private void RequireBasicProgram()

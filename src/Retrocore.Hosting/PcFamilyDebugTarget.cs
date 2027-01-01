@@ -128,7 +128,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the disks' controllers are busy.
     /// </summary>
-    internal bool FastDisk { get; set; } = true;
+    internal virtual bool FastDisk { get; set; } = true;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -206,6 +206,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         VideoRow,
         SoundRow,
         .. SoundCard is { } card ? (HardwareRow[])[PcLaunch.SoundCardRow(card)] : [],
+        .. MidiCard is { } midi ? (HardwareRow[])[PcLaunch.MidiCardRow(midi, MidiOut)] : [],
         .. _game is null
             ? (HardwareRow[])[]
             :
@@ -265,6 +266,16 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     ///  Gets the Ad Lib card, or null.
     /// </summary>
     protected virtual AdLibCard? SoundCard => null;
+
+    /// <summary>
+    ///  Gets the MIDI card, or null.
+    /// </summary>
+    protected virtual Mpu401Card? MidiCard => null;
+
+    /// <summary>
+    ///  Gets the host's device that the MIDI card plays on, or null.
+    /// </summary>
+    internal MidiOutput? MidiOut { get; set; }
 
     /// <summary>
     ///  Gets the hardware row of the sound.
@@ -468,7 +479,12 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _joysticks.Dispose(); }
+        if (disposing)
+        {
+            _joysticks.Dispose();
+            MidiOut?.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 

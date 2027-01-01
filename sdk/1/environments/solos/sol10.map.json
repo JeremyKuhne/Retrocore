@@ -1,0 +1,15 @@
+{
+  "description": "The Sol-10 with 1K onboard system RAM, solos: a 1200-baud CUTS WAV tape that SOLOS's XEQ command loads and runs.",
+  "load": "$CAB4",
+  "free": [
+    { "start": "$CAB4", "end": "$CBDF" }
+  ],
+  "reserved": [
+    { "start": "$0000", "end": "$BFFF", "why": "addresses with no RAM on the Sol-10" },
+    { "start": "$C000", "end": "$C7FF", "why": "the personality module ROM (SOLOS)" },
+    { "start": "$C800", "end": "$CAB3", "why": "SOLOS's variables, file control blocks, buffers and CUTER's area" },
+    { "start": "$CBE0", "end": "$CBFF", "why": "the top of SOLOS's stack, starting at $CBFF", "writable": true },
+    { "start": "$CC00", "end": "$CFFF", "why": "the display RAM (64x16 characters)", "writable": true },
+    { "start": "$D000", "end": "$FFFF", "why": "addresses with no RAM on the Sol-10" }
+  ]
+}

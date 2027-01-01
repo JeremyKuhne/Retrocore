@@ -118,12 +118,12 @@ test("the machines are the ones agreed, each with its own id and name, in order"
         "Dragon 32", "Dragon 64", "Tano Dragon 64", "Dragon 200", "Dragon 200-E",
         "Commodore PET 2001 (BASIC 2)", "Commodore PET 2001",
         "Commodore PET 4032", "Commodore PET 4032 (business keyboard)", "Commodore VIC-20", "Commodore 64", "Commodore 128", "BBC Micro Model B", "BBC Micro Model A",
-        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
+        "Atari 800", "Atari 400", "Atari 1200XL", "Atari 600XL", "Atari 800XL", "Atari 65XE", "Atari 130XE", "Atari ST", "Atari Mega ST", "Atari STacy", "Atari STE", "Atari Mega STE", "MITS Altair 8800", "IMSAI 8080", "Processor Technology Sol-20", "Processor Technology Sol-10", "OSI Model 400 (6502)", "OSI Model 400 (6800)", "Kaypro II",
         "Kaypro 4", "Apple IIgs (ROM 01)", "Apple IIgs (ROM 03)", "Apple Lisa 2",
         "Macintosh 128K", "Macintosh 512K", "Macintosh 512K enhanced", "Macintosh Plus", "Macintosh SE", "Macintosh SE FDHD", "Macintosh Classic",
         "ColecoVision", "Coleco Adam",
         "Xerox Alto II", "Xerox Alto I", "TI-99/4A", "TI-99/4QI", "TI-99/4",
-        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
+        "Spectravideo SVI-728 (MSX)", "Yamaha CX5M (MSX)", "Philips NMS 8250 (MSX2)", "Panasonic FS-A1WX (MSX2+)", "Panasonic FS-A1ST (MSX turbo R)", "ZX Spectrum 48K", "ZX Spectrum 16K", "ZX Spectrum 128", "ZX Spectrum +2", "ZX Spectrum +2A", "ZX Spectrum +3", "Sinclair ZX81", "Sinclair ZX80", "Timex Sinclair 1000", "Timex Sinclair 1500", "Jupiter Ace", "Amstrad CPC 464", "Amstrad CPC 664", "Amstrad CPC 6128", "IBM PC", "IBM PC AT", "286 clone", "IBM PCjr", "Tandy 1000", "Tandy 1000 SX"
     ]);
     for (const [id, model, board] of [["apple2gs", "rom01", 256], ["apple2gs-rom03", "rom03", 1152]] as const) {
         const iigs = machineById(id);
@@ -157,6 +157,20 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("altair")?.basicDialects, ["altair4k", "altair8k", "altairextended", "altairdisk"]);
     assert.ok(machineById("altair")?.basicImage, "its BASIC is a memory image, which a basic launch asks for");
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
+    assert.deepEqual(machineById("sol20")?.configuration, { machine: "sol", model: "sol20" });
+    assert.deepEqual(machineById("sol10")?.configuration, { machine: "sol", model: "sol10" });
+    assert.deepEqual(machineById("sol20")?.diskFormats, ["nsi"]);
+    assert.deepEqual(machineById("sol10")?.diskFormats, []);
+    assert.deepEqual(machineById("sol20")?.tapeFormats, ["wav", "svt", "ent"]);
+    assert.deepEqual(machineById("sol10")?.tapeFormats, ["wav", "svt", "ent"]);
+    assert.equal(machineById("sol20")?.tapeOption, "cassette1");
+    assert.equal(machineById("sol10")?.tapeOption, "cassette1");
+    assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "ramKilobytes"));
+    assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "ramKilobytes"), false);
+    assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "diskController"));
+    assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "diskController"), false);
+    assert.equal(catalogMachine({ machine: "sol" })?.id, "sol20", "Sol-20 is the default model");
+    assert.equal(catalogMachine({ machine: "sol", model: "sol10" })?.id, "sol10");
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
     assert.deepEqual(machineById("trs80-model100")?.configuration, { machine: "trs80-model100", model: "100" });
     assert.deepEqual(machineById("tandy102")?.configuration, { machine: "trs80-model100", model: "102" });
@@ -451,12 +465,18 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(catalogMachine({ machine: "cpc", model: "664" })?.id, "cpc664");
     const pc = machineById("ibmpc");
     assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5150" })?.id, "ibmpc", "the 5150, named");
     const at = machineById("ibmpcat");
     assert.deepEqual(at?.diskFormats, pc?.diskFormats);
-    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5170" })?.id, "ibmpcat");
+    const clone = machineById("clone286");
+    assert.deepEqual(clone?.choices[0].values.map(value => value.value), [12, 16, 20, 25]);
+    assert.equal(clone?.choices[0].default, 16);
+    assert.deepEqual([clone?.choices[1].option, clone?.choices[1].default], ["bios", "retrocore"]);
+    assert.deepEqual(clone?.choices.slice(2), at?.choices.slice(1), "the 286 clone has the AT's other choices");
+    assert.equal(catalogMachine({ machine: "ibmpc", model: "clone286" })?.id, "clone286");
     const pcjr = machineById("pcjr");
     assert.deepEqual(pcjr?.diskFormats, pc?.diskFormats);
     assert.deepEqual(pcjr?.cartridgeFormats, ["rom", "bin"]);
@@ -465,7 +485,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
         const tandy = machineById(id);
         assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ...model ? [["displayAdapter", "tandy"], ["vgaMonitor", "color"]] : [], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ...model ? [["displayAdapter", "tandy"], ["vgaMonitor", "color"]] : [], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["midiOut", "none"], ["sound", "speaker"]], "as the launch defaults them");
         assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");

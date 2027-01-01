@@ -38,6 +38,7 @@ known parts, *large* a board that needs new chips or a processor too.
 | CST Thor, and QL accelerator and disk cards | ROMs are in the QL collection [9]. After the QL, one at a time if wanted |
 | MK14 | Science of Cambridge's board, from before Sinclair Research: a keypad, digits and 512 bytes of monitor, on National's SC/MP, which nothing else here uses. Its manual and ROM exist |
 | The ZX Interface 1's network | Its lines always rest, as with nothing connected. Two emulated machines, or a Spectrum and a QL, could be put on one |
+| The Spectrum's snow | On the 16K, 48K, 128 and +2, with I pointing into the RAM that the ULA shares, an opcode fetch whose fourth T-state is the third of the ULA's eight gives its first dots and attribute an address with R as the low byte, and on the fifth the ULA shows the first pair again in place of the second [12] |
 | Spanish 128, other languages' ROMs | Not machines but ROMs for models that exist. Add with step 6 if wanted |
 | Elwro 800 Junior, CoBra, Didaktik Kompakt, HC 2000, Byte, Profi, ATM Turbo, Kay, Quorum, Sprinter | Spectrums with boards of their own. No maker's document was found for them yet |
 | ZX Spectrum Next, ZX-Uno, Harlequin, Chloe, ZX Evolution, TS-Conf | Modern designs, still changing, not machines of the period |
@@ -263,6 +264,8 @@ are what follows `archive.org/details/`.
    disassemblies of the QL's and 8049's ROMs, whose licenses need checking before they are read.
 10. Murray McCabe's *OPD Technical Information* (1990), in `docs/hardware/OPD Technical Project Info.zip` of [9].
 11. The Beta disk interface's manual, `beta-disk-interface-user-manual`.
+12. Weiv, [*Snow effect*](https://github.com/redcode/ZXSpectrum/wiki/Snow-effect), in redcode's ZX Spectrum wiki,
+    from tests run on real machines. It also says that some 128s hang.
 
 **ROMs.** MAME's sets for every machine in steps 2 to 8 are in `mame-roms-non-merged`, where the Spectrum's came from,
 but for a `tc2068`. The byte counts above come from those sets.

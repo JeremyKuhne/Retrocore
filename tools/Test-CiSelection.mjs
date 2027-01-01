@@ -79,8 +79,9 @@ test("transitive machine dependency (S100 -> Altair + Imsai) includes dependent 
     assert.equal(plan.dotnetTestMode, "scoped");
     assert.ok(plan.dapScripts.includes("tools/Test-AltairDap.mjs"));
     assert.ok(plan.dapScripts.includes("tools/Test-ImsaiDap.mjs"));
+    assert.ok(plan.dapScripts.includes("tools/Test-SolDap.mjs"));
     assert.ok(plan.dapScripts.includes("tools/Test-InterruptHitsDap.mjs"));
-    assert.equal(plan.dapScripts.length, 3);
+    assert.equal(plan.dapScripts.length, 4);
 });
 
 test("CPU ISA txt change triggers extension grammar tests and dependent machines", () => {
@@ -189,6 +190,13 @@ test(".vscode/launch.json triggers editor-tests", () => {
     const plan = computeCiPlan({ files: [".vscode/launch.json"] });
     assert.equal(plan.runEditorTests, true);
     assert.equal(plan.buildScope, "debug");
+});
+
+test(".vscode/settings.json triggers editor-tests and the test of its lint rules", () => {
+    const plan = computeCiPlan({ files: [".vscode/settings.json"] });
+    assert.equal(plan.runEditorTests, true);
+    assert.equal(plan.buildScope, "solution");
+    assert.deepEqual(plan.dotnetTestClasses, ["Retrocore.Tests.StyleLintTests"]);
 });
 
 test("TestLocalData.cs triggers full .NET test suite", () => {

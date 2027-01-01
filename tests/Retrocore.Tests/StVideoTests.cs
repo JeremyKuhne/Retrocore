@@ -685,6 +685,43 @@ public class StVideoTests
     }
 
     /// <summary>
+    ///  A quiet run of the medium desktop's planar display reads the same words, in order, as individually clocked
+    ///  slots, without fetching a word before a RAM write or moving a palette change.
+    /// </summary>
+    [TestMethod]
+    public void MediumDesktopFetchesAndPaletteMatchAcrossQuietRuns()
+    {
+        uint[] eager = Draw(batch: false);
+        uint[] batched = Draw(batch: true);
+        batched.AsSpan().SequenceEqual(eager).Should().BeTrue();
+
+        static uint[] Draw(bool batch)
+        {
+            StBus bus = InMode(FiftyHertz, 1);
+            WriteLine(bus, 0x8000, 0, 0x2000, 1, 0xFFFF, 0, 0x8000, 0x8000);
+            SetColors(bus);
+            bus.RunToBeam(63, 48);
+            Advance(70);
+            bus.WriteWord(Screen + 10, 0x00FF);
+            Advance(96);
+            bus.WriteWord(Palette + 2, 0x007);
+            Advance(512);
+            return Scan(bus);
+
+            void Advance(int position)
+            {
+                ulong until = bus.Glue.LineStart + (uint)position;
+                if (!batch)
+                {
+                    while (bus.Glue.NextSlot < until) { bus.RunTo(bus.Glue.NextSlot); }
+                }
+
+                bus.RunTo(until);
+            }
+        }
+    }
+
+    /// <summary>
     ///  The lines of a 50 Hz picture that a 60 Hz one hasn't are black after a change to 60 Hz.
     /// </summary>
     [TestMethod]
@@ -1019,6 +1056,57 @@ public class StVideoTests
         bus.RunToBeam(0, 4);
         uint[] picture = Picture(bus, scanned: true);
         for (int line = 101; line < 104; line++) { AssertMarkedGroup(picture, line, 3, LeftColumn + 96); }
+    }
+
+    /// <summary>
+    ///  The LoSTE Screens' 204/80/230/0-byte warm-up leaves the next ordinary logo line at word zero.
+    /// </summary>
+    [TestMethod]
+    public void LosteScreensLogoStartsClean()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        DrawMarkedOverscanLine(bus, 100, 204, [(376, SyncMode, 0), (384, SyncMode, FiftyHertz)]);
+        DrawMarkedOverscanLine(bus, 101, 80, [(0, Resolution, 2), (12, Resolution, 0), (120, Resolution, 2),
+            (392, Resolution, 0), (440, Resolution, 1), (456, Resolution, 0)]);
+
+        DrawMarkedOverscanLine(bus, 102, 230, [(0, Resolution, 2), (12, Resolution, 0), (376, SyncMode, 0),
+            (384, SyncMode, FiftyHertz), (440, Resolution, 1), (456, Resolution, 0)]);
+
+        bus.RunToBeam(103, 4);
+        uint address = bus.MemoryController.VideoAddress;
+        ulong start = bus.Glue.LineStart;
+        bus.RunTo(start + 54);
+        bus.WriteByte(SyncMode, 0);
+        bus.RunTo(start + 68);
+        bus.WriteByte(SyncMode, FiftyHertz);
+        bus.RunToBeam(103, 488);
+        Assert.AreEqual(address, bus.MemoryController.VideoAddress, "Line 103 fetches no words");
+        DrawMarkedOverscanLine(bus, 104, 160, []);
+        bus.RunToBeam(0, 4);
+        AssertMarkedGroup(Picture(bus, scanned: true), 104, 0, LeftColumn + 96);
+    }
+
+    /// <summary>
+    ///  ULM's 16-clock medium stabilizer keeps successive 230-byte lines on word zero.
+    /// </summary>
+    [TestMethod]
+    public void UlmsMediumStabilizerKeepsOverscanLinesSteady()
+    {
+        StBus bus = InMode(FiftyHertz, 0);
+        SetColors(bus);
+        bus.RunToBeam(99, 488);
+        for (int line = 100; line < 104; line++)
+        {
+            DrawMarkedOverscanLine(bus, line, 230,
+                [(0, Resolution, 2), (12, Resolution, 0), (376, SyncMode, 0), (384, SyncMode, FiftyHertz),
+                    (440, Resolution, 1), (456, Resolution, 0)]);
+        }
+
+        bus.RunToBeam(0, 4);
+        uint[] picture = Picture(bus, scanned: true);
+        for (int line = 100; line < 104; line++) { AssertMarkedGroup(picture, line, 0, LeftColumn + 96); }
     }
 
     private static void DrawMarkedOverscanLine(

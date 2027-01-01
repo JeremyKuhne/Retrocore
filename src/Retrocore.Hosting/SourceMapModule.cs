@@ -392,6 +392,28 @@ internal sealed partial class SourceMapModule : IDebugModule
             .ThenBy(item => item.Item1, StringComparer.Ordinal)];
     }
 
+    /// <summary>
+    ///  Gets the addresses that an assembly's instructions give in their operands to access.
+    /// </summary>
+    /// <param name="result">The assembly, for a CPU with a flat address space.</param>
+    /// <returns>The addresses.</returns>
+    internal static HashSet<uint> AddressedBy(AssemblyResult result)
+    {
+        HashSet<uint> addresses = [];
+        foreach (AssemblySourceMapEntry entry in result.SourceMap)
+        {
+            if (entry.Size == 0 || entry.InstructionSet is not { } isa || string.IsNullOrEmpty(entry.AddressMode))
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> bytes = result.Sections[entry.Section].Bytes.Span.Slice(entry.Offset, entry.Size);
+            if (EncodedAddress(bytes, (uint)entry.Address, isa) is { } encoded) { addresses.Add(encoded.Address); }
+        }
+
+        return addresses;
+    }
+
     // The address an instruction's bytes give it to access: a memory or pointer operand, or a postbyte's pointer or
     // PC-relative target; null for immediate values, registers, offsets from a register and branches. An operand in the
     // data bank gives only its offset there, and the bank is the constant's to say: the 65C816's ORA A:SettingBorder,

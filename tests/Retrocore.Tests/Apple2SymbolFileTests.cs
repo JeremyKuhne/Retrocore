@@ -265,6 +265,10 @@ public sealed class Apple2SymbolFileTests
         ListingAt(debug, memory, BankCalls).Should().Be($"Apple2cSecondBank.{firmware}.asm");
         string[] second = File.ReadAllLines(ListingPath(debug, memory, 0xC100) ?? "");
         second.Should().Contain("ResetEntry = $FA62").And.NotContain("ResetEntry:");
+
+        // Its calls of its own routines and its operands from a table's start less an index have their names.
+        second.Should().Contain("SwitchRomIn:").And.Contain(line => line.Contains("ChipIndex,X  ", StringComparison.Ordinal));
+        second.Should().NotContain(line => line.Contains("jsr $", StringComparison.Ordinal));
     }
 
     /// <summary>

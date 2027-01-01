@@ -33,20 +33,20 @@
 ; data: $CDD3-$CDD3
 ; data: $CF86-$CF99
 ; data: $CFDF-$CFFF
-; elsewhere: SecondBank::CallAppleTalk
-; elsewhere: SecondBank::CopyMainAux
-; elsewhere: SecondBank::HandleInterrupt
-; elsewhere: SecondBank::JumpMainAux
-; elsewhere: SecondBank::ReadStatus
-; elsewhere: SecondBank::Receive
-; elsewhere: SecondBank::ReturnWithLanguageCard
-; elsewhere: SecondBank::SendToChip
-; elsewhere: SecondBank::SetTerminalMode
-; elsewhere: SecondBank::SmartPortCall
-; elsewhere: SecondBank::SwitchRomIn
-; elsewhere: SecondBank::TakeCommand
-; elsewhere: SecondBank::TakeFromBuffer
-; elsewhere: Serial::ChipIndex
+; equate: SecondBank::CallAppleTalk
+; equate: SecondBank::CopyMainAux
+; equate: SecondBank::HandleInterrupt
+; equate: SecondBank::JumpMainAux
+; equate: SecondBank::ReadStatus
+; equate: SecondBank::Receive
+; equate: SecondBank::ReturnWithLanguageCard
+; equate: SecondBank::SendToChip
+; equate: SecondBank::SetTerminalMode
+; equate: SecondBank::SmartPortCall
+; equate: SecondBank::SwitchRomIn
+; equate: SecondBank::TakeCommand
+; equate: SecondBank::TakeFromBuffer
+; equate: Serial::ChipIndex
 ;; The names of the Apple IIc's firmware, ROM version 0, $C100-$CFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

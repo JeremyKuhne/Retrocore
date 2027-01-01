@@ -647,8 +647,8 @@ have one.
 
 `Retrocore.Debug --symbols <folder>` makes the symbol files from the sources. Make them again after a change to one of
 those sources; `SymbolFilesFollowTheSources` fails until then. `; data:` lines give the ranges that hold no
-instructions, `; elsewhere:` lines give the names that are for other memory at the ROM's addresses, such as the IIc's
-other bank, addresses are in hexadecimal, and values such as flags are in decimal.
+instructions, and `; equate:` lines the names at the ROM's addresses where no statement of its own is, such as the
+IIc's other bank's. Addresses are in hexadecimal, and values such as flags are in decimal.
 
 ## Debugging
 

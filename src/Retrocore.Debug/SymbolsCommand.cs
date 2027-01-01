@@ -267,7 +267,10 @@ internal static partial class SymbolsCommand
 
             if (!known.Add(symbol.Name)) { continue; }
             kept.Add((symbol.Name, symbol.Value, isValue, comment));
-            if (banked && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
+
+            // Apple2cFirmware/SecondBank.asm's names are places in the second bank itself.
+            bool isOwn = origin + size > SdkModules.AppleSoftOrigin && symbol.Name.StartsWith("SecondBank::", StringComparison.Ordinal);
+            if (banked && !isOwn && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
             {
                 equates.Add(symbol.Name);
             }
@@ -282,11 +285,11 @@ internal static partial class SymbolsCommand
             text.Append(CultureInfo.InvariantCulture, $"; data: ${from:X4}-${to:X4}\n");
         }
 
-        // These are no places in this ROM, though their addresses are: the IIc's two banks have the same addresses, and the
-        // IIc Plus's MIG is at some of them.
+        // No statement of this ROM's own is at these, though their addresses are in it: the IIc's two banks have the same
+        // addresses, the IIc Plus's MIG is at some of them, and a table can have a name for its start less an index.
         foreach (string name in equates.Order(StringComparer.Ordinal))
         {
-            text.Append(CultureInfo.InvariantCulture, $"; elsewhere: {name}\n");
+            text.Append(CultureInfo.InvariantCulture, $"; equate: {name}\n");
         }
 
         text.Append(CultureInfo.InvariantCulture, $";; The names of {(title.StartsWith("Programmer", StringComparison.Ordinal) ? "" : "the ")}{title}, ${origin:X4}-${origin + size - 1:X4}\n;;\n");

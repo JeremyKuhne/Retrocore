@@ -37,7 +37,7 @@ internal sealed partial class SymbolModule : IDebugModule
     private SymbolModule(
         AssemblyResult result,
         AssemblyResult? listing,
-        HashSet<string> elsewhere,
+        HashSet<string> equates,
         Enum area,
         uint first,
         uint last,
@@ -53,7 +53,7 @@ internal sealed partial class SymbolModule : IDebugModule
         _labels =
         [
             .. _names.AddressConstants
-                .Where(name => name.Value >= first && name.Value <= last && !elsewhere.Contains(name.Name))
+                .Where(name => name.Value >= first && name.Value <= last && !equates.Contains(name.Name))
                 .Select(name => (name.Name, name.Value))
                 .OrderBy(name => name.Value)
         ];
@@ -64,7 +64,7 @@ internal sealed partial class SymbolModule : IDebugModule
         HashSet<uint>? addressed = listing is null ? null : SourceMapModule.AddressedBy(listing);
         _constants =
         [
-            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last || elsewhere.Contains(name.Name))
+            .. _names.AddressConstants.Where(name => (name.Value < first || name.Value > last || equates.Contains(name.Name))
                 && Location().IsMatch(name.Name)
                 && addressed?.Contains((uint)name.Value) != false)
         ];
@@ -116,19 +116,19 @@ internal sealed partial class SymbolModule : IDebugModule
 
         ReadOnlySpan<byte> bytes = rom.Slice(first - origin, last - first + 1);
         AssemblyResult? listing = RomListing.Get(path, source.Text, result, bytes, first, processor);
-        HashSet<string> elsewhere = RomListing.Elsewhere(source.Text);
-        if (other.IsEmpty) { return new(result, listing, elsewhere, area, (uint)first, (uint)last, condition: null); }
+        HashSet<string> equates = RomListing.Equates(source.Text);
+        if (other.IsEmpty) { return new(result, listing, equates, area, (uint)first, (uint)last, condition: null); }
 
         // Some code is in both at the same addresses, so the bytes of a statement don't tell which is read. The first place
         // where the two differ does.
         int mark = bytes.CommonPrefixLength(other.Slice(first - otherOrigin, bytes.Length));
         if (mark == bytes.Length)
         {
-            return new(result, listing, elsewhere, area, (uint)first, (uint)last, condition: null);
+            return new(result, listing, equates, area, (uint)first, (uint)last, condition: null);
         }
 
         byte expected = bytes[mark];
-        return new(result, listing, elsewhere, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
+        return new(result, listing, equates, area, (uint)first, (uint)last, (memory, _) => memory.Peek((uint)(first + mark)) == expected);
     }
 
     // The addresses of the ROM that a symbol file is for and that is the one installed.

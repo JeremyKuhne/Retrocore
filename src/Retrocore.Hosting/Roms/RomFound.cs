@@ -33,4 +33,9 @@ internal sealed record RomFound(string Source, string? Location, Func<byte[]> Re
     ///  Gets whether it is used whatever its bytes are, as what a launch's own copy of the SDK builds is.
     /// </summary>
     internal bool IsAnyBytes { get; init; }
+
+    /// <summary>
+    ///  Gets how it is made, when that isn't by reading a file or building the place's sources.
+    /// </summary>
+    internal string? Note { get; init; }
 }

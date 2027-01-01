@@ -15,6 +15,17 @@ namespace Retrocore.Hosting.Roms;
 internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver, IAssemblyBinaryResolver
 {
     private readonly OverlayBaseResolver _files = new(OverlayBaseResolver.SdkFallback);
+    private readonly SortedSet<string> _read = [with(StringComparer.Ordinal)];
+
+    /// <summary>
+    ///  Gets the files of the folder that were read.
+    /// </summary>
+    internal IReadOnlyList<string> Files => [.. _read];
+
+    /// <summary>
+    ///  Gets the first file read that is neither in the folder nor in Retrocore's SDK, or null for none.
+    /// </summary>
+    internal string? Outside { get; private set; }
 
     /// <summary>
     ///  Opens a source that a ROM's target names.
@@ -58,7 +69,11 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
     {
         foreach (string path in Candidates(fromPath, request))
         {
-            if (_files.TryResolve(fromPath, path, out source)) { return true; }
+            if (_files.TryResolve(fromPath, path, out source))
+            {
+                Note(fromPath, path);
+                return true;
+            }
         }
 
         source = null;
@@ -70,11 +85,22 @@ internal sealed class RomSourceResolver(string folder) : IAssemblySourceResolver
     {
         foreach (string path in Candidates(fromPath, request))
         {
-            if (_files.TryResolveBinary(fromPath, path, out data)) { return true; }
+            if (_files.TryResolveBinary(fromPath, path, out data))
+            {
+                Note(fromPath, path);
+                return true;
+            }
         }
 
         data = null;
         return false;
+    }
+
+    private void Note(string fromPath, string request)
+    {
+        string path = Path.GetFullPath(AssemblySourcePaths.Resolve(fromPath, request));
+        if (Below(folder, path) is not null) { _read.Add(path); }
+        else if (Below(SdkModules.SdkDirectory, path) is null) { Outside ??= path; }
     }
 
     // The folder's file, then the SDK's at the same path, then the request as it is.

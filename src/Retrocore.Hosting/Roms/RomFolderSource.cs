@@ -43,7 +43,7 @@ internal sealed class RomFolderSource(string path, RomScanner scanner, IReadOnly
     // the next place is looked in.
     private RomFound? Build(RomEntry rom)
     {
-        RomTarget? target = RomProject.In(path)?.Targets.FirstOrDefault(each => each.Key == rom.Key);
+        RomTarget? target = RomProject.In(RomPackage.Unpacked(path) ?? path)?.Targets.FirstOrDefault(each => each.Key == rom.Key);
         if (target is null) { return null; }
         try
         {

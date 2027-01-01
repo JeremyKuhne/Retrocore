@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Retrocore.Hosting.Roms;
 
 namespace Retrocore.Desktop;
@@ -130,6 +131,8 @@ internal sealed partial class RomLibraryWindow
                 ? location.StartsWith(place.Source, StringComparison.Ordinal) ? location[place.Source.Length..].TrimStart('/', '\\') : location
                 : place.Source == RomSdkSource.DisplayName ? "Built from the SDK's sources" : "Built from its sources";
 
+            if (place.Note is { } note) { where = note; }
+
             // A place that is the file itself.
             if (where.Length == 0) { where = place.Source; }
             return new()
@@ -146,18 +149,66 @@ internal sealed partial class RomLibraryWindow
     private void ShowLive(RomCatalog catalog, RomTarget target)
     {
         Head(target.DisplayName, $"{target.Title} · live", target.Description, []);
+        FlatButton publish = FlatButton.Text("Publish...", primary: true, "Make a file of it for others to use");
+        publish.Click += (_, _) => _ = Publish(target);
         FlatButton open = FlatButton.Text("Open Folder", primary: false, Tip.Escape(target.Folder));
         open.Click += (_, _) => _ = OpenFolder(target.Folder);
-        Buttons(open);
+        Buttons(publish, open);
         Section("Info", Info(
         [
             new("Socket", Sockets(catalog, target.Fits), File: null),
             new("Built from", string.Join("\n", target.Sources.Select(source => source.Path)), File: null),
             new("Size", $"{target.Size:N0} bytes", File: null),
             new("Hash", "Its own at each start, as it is built from its sources then", File: null),
+            new("Published", target.Version is { } version ? $"Version {version}" : "Not yet", File: null),
         ]));
 
         SetLinks(catalog, choice => choice.IsLive && choice.Id == target.Id);
+    }
+
+    /// <summary>
+    ///  Gets whether the form to publish a ROM shows, for the tour.
+    /// </summary>
+    internal bool IsPublishing => _overlay.Children.Count != 0;
+
+    /// <summary>
+    ///  Asks how to publish a live ROM, and writes its file.
+    /// </summary>
+    /// <param name="target">What builds it.</param>
+    /// <returns>A task that ends when it is published or cancelled.</returns>
+    internal async Task Publish(RomTarget target)
+    {
+        if (_survey is not { } survey || _overlay.Children.Count != 0) { return; }
+        try
+        {
+            // Its sources as they are now, which is some work.
+            RomPublication publication = await Task.Run(() => RomPublication.Prepare(target, survey));
+            if (await PublishRomForm.Show(_overlay, publication, AskFile) is not { } file) { return; }
+            Notification.Show(
+                _notifications,
+                $"Published {Path.GetFileName(file)}.",
+                "info",
+                [("Open Folder", () => _ = OpenFolder(Path.GetDirectoryName(file) ?? file))]);
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            Notify(exception.Message);
+        }
+
+        Refresh();
+    }
+
+    private async Task<string?> AskFile(string shown)
+    {
+        IStorageFile? file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Publish the ROM",
+            SuggestedFileName = Path.GetFileName(shown),
+            FileTypeChoices = [new("Published ROM") { Patterns = ["*.zip"] }],
+            ShowOverwritePrompt = false,
+        });
+
+        return file?.TryGetLocalPath();
     }
 
     private void SetLinks(RomCatalog catalog, Func<RomChoice, bool> isIt)
@@ -216,11 +267,17 @@ internal sealed partial class RomLibraryWindow
         _details.Children.Add(said);
     }
 
-    private void Buttons(FlatButton button)
+    private void Buttons(params FlatButton[] buttons)
     {
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.Margin = new Thickness(14, 12, 12, 4);
-        _details.Children.Add(button);
+        StackPanel row = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Margin = new Thickness(14, 12, 12, 4),
+        };
+
+        row.Children.AddRange(buttons);
+        _details.Children.Add(row);
     }
 
     private void Section(string title, Control content)

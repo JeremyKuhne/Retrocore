@@ -22,8 +22,8 @@ internal sealed class RomSurvey
         {
             if (place.Path is not { } path)
             {
-                // What it builds is only asked for by a machine.
-                sources.Add(new RomSdkSource(_ => []));
+                // It is built only when its bytes are read.
+                sources.Add(new RomSdkSource(Apple2DebugTarget.SdkRomBuilder()));
                 continue;
             }
 
@@ -32,6 +32,8 @@ internal sealed class RomSurvey
             sources.Add(new RomFolderSource(path, RomScanner.BuiltIn, files));
             live.AddRange(RomProject.In(path)?.Targets ?? []);
         }
+
+        sources.Add(new RomPatchSource(catalog, [.. sources]));
 
         // Of two folders that build one of the same name, the first is used.
         Live = [.. live.DistinctBy(target => target.Id)];

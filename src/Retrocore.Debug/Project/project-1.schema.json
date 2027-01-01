@@ -150,6 +150,7 @@
           "pattern": "^[0-9A-Fa-f]{64}$",
           "description": "The SHA-256 of the finished ROM. With it, the folder supplies the ROM of that size and hash wherever a set has it, as long as the sources still build it."
         },
+        "version": { "type": "string", "pattern": "^[0-9A-Za-z._-]+$", "description": "The version it was last published as, which Publish writes with its hash." },
         "sources": {
           "type": "array",
           "minItems": 1,

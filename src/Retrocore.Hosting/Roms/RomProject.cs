@@ -45,7 +45,10 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
     /// </summary>
     internal const string RomKind = "rom";
 
-    private static readonly JsonDocumentOptions s_json = new()
+    /// <summary>
+    ///  Gets how the file is read: with comments and commas at the ends of lists, and no name twice.
+    /// </summary>
+    internal static readonly JsonDocumentOptions Json = new()
     {
         AllowTrailingCommas = true,
         CommentHandling = JsonCommentHandling.Skip,
@@ -80,7 +83,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         string name = Path.GetFileName(folder);
         try
         {
-            JsonNode? json = JsonNode.Parse(File.ReadAllText(file), documentOptions: s_json);
+            JsonNode? json = JsonNode.Parse(File.ReadAllText(file), documentOptions: Json);
             name = json.String("name") ?? name;
             List<RomTarget> targets = [];
             foreach ((string target, JsonNode? node) in json.Object("targets") ?? [])
@@ -138,6 +141,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             Address(node.String("address")) ?? socket.Address,
             size,
             node.String("sha256")?.ToUpperInvariant(),
+            node.String("version"),
             sources,
             defines);
 

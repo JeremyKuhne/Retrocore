@@ -11,4 +11,6 @@ namespace Retrocore.Hosting.Roms;
 /// </summary>
 /// <param name="Bytes">The chip's bytes.</param>
 /// <param name="Sources">The assemblies they came from, which the debugger shows their source by.</param>
-internal sealed record RomBuild(byte[] Bytes, IReadOnlyList<AssemblyResult> Sources);
+/// <param name="Files">The files of the folder that were read.</param>
+/// <param name="Outside">A file that was read and is neither in the folder nor in Retrocore's SDK, or null.</param>
+internal sealed record RomBuild(byte[] Bytes, IReadOnlyList<AssemblyResult> Sources, IReadOnlyList<string> Files, string? Outside);

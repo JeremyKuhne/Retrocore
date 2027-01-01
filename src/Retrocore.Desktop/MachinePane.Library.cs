@@ -460,6 +460,60 @@ internal sealed partial class MachinePane
     }
 
     /// <summary>
+    ///  Asks for a <c>.zip</c> of ROMs, and keeps it when the ROM library knows one of them or it was published.
+    /// </summary>
+    /// <param name="owner">The window that asks.</param>
+    /// <param name="notify">Says what came of it, with the kind of note.</param>
+    /// <returns>Whether it was kept.</returns>
+    internal async Task<bool> AddRomFile(TopLevel owner, Action<string, string> notify)
+    {
+        IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose a .zip of ROMs",
+            AllowMultiple = false,
+            FileTypeFilter = [new(".zip files") { Patterns = ["*.zip"] }],
+        });
+
+        return files.Count != 0 && files[0].TryGetLocalPath() is { } file && AddRomFile(file, notify);
+    }
+
+    /// <summary>
+    ///  Adds a <c>.zip</c> of ROMs to the places, when the ROM library knows one of them or it was published.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="notify">Says what came of it, with the kind of note.</param>
+    /// <returns>Whether it was added.</returns>
+    internal bool AddRomFile(string file, Action<string, string> notify)
+    {
+        string name = Path.GetFileName(file);
+        RomEntry[] published = [.. RomCatalog.With(path: null, [new(file)]).Roms.Where(rom => rom.From is not null)];
+        int known = MachineSession.KnownRoms(file);
+        if (published.Length == 0 && known == 0)
+        {
+            notify($"{name} doesn't have any known ROMs, or one that was published from Retrocore.", "warning");
+            return false;
+        }
+
+        _session.AddRomPlace(file);
+        notify(
+            published.Length == 0
+                ? $"Added {name}. It has {known} known {(known == 1 ? "ROM" : "ROMs")}."
+                : $"Added {name}. It has {string.Join(" and ", published.Select(rom => rom.Title))}: choose it from a chip's menu in a machine's ROMs section.",
+            "info");
+
+        try
+        {
+            _session.LookForRoms();
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            notify(exception.Message, "error");
+        }
+
+        return true;
+    }
+
+    /// <summary>
     ///  Asks for a folder of ROM files, and keeps it when it has those of a machine.
     /// </summary>
     /// <param name="owner">The window that asks.</param>

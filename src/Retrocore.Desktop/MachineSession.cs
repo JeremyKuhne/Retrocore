@@ -1596,7 +1596,7 @@ internal sealed partial class MachineSession : DisposableBase
     }
 
     // Whether the person's sets, or their defaults, have changed since the machine was built.
-    private bool AreRomSetsChanged => Host.RomCatalog is { } catalog && catalog != RomCatalog.With(RomSetsPath);
+    private bool AreRomSetsChanged => Host.RomCatalog is { } catalog && catalog != RomCatalog.With(RomSetsPath, RomPlaces);
 
     /// <summary>
     ///  Makes a ROM set the default of the hardware it is for, from each machine's next start.
@@ -1605,7 +1605,7 @@ internal sealed partial class MachineSession : DisposableBase
     internal void MakeDefaultRomSet(RomSet set)
     {
         if (RomSetsPath is not { } path) { return; }
-        new RomSetFile(path).MakeDefault(set, RomCatalog.With(path));
+        new RomSetFile(path).MakeDefault(set, RomCatalog.With(path, RomPlaces));
         LookForRoms();
     }
 

@@ -1,0 +1,155 @@
+// Copyright (c) 2025 Jeremy W Kuhne
+// SPDX-License-Identifier: MIT
+// See LICENSE file in the project root for full license information
+
+using System.Collections.Concurrent;
+using System.IO.Compression;
+using System.Security.Cryptography;
+
+namespace Retrocore.Hosting.Roms;
+
+/// <summary>
+///  A <c>.zip</c> that a ROM was published in: its catalog, and the files it is built from when it has them.
+/// </summary>
+/// <param name="Catalog">The text of its <c>roms.retrocore</c>.</param>
+/// <param name="HasSource">Whether it has a <c>retrocore.json</c>.</param>
+internal sealed record RomPackage(string Catalog, bool HasSource)
+{
+    private const int MostFiles = 1000;
+    private const long MostBytes = 16 * 1024 * 1024;
+    private const int HashDigits = 12;
+
+    // Each file's, as long as its size and date stay the same. Null for one that isn't a package.
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, RomPackage? Package)> s_read = new();
+
+    /// <summary>
+    ///  Gets the folder that the sources in packages are unpacked in, each in one of its own, so that the debugger can show
+    ///  them.
+    /// </summary>
+    internal static string Folder { get; set; } = Path.Join(RetrocorePlaces.Current.LocalData, "Published ROMs");
+
+    /// <summary>
+    ///  Gets the catalog of ROMs that a place has, in a package or as a file in a folder.
+    /// </summary>
+    /// <param name="place">The place's path.</param>
+    /// <returns>Its text, or null for none.</returns>
+    internal static string? CatalogIn(string place)
+    {
+        try
+        {
+            string file = Path.Join(place, RomSetFile.FileName);
+            return At(place)?.Catalog ?? (File.Exists(file) ? File.ReadAllText(file) : null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the package that a file is.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The package, or null when it isn't one.</returns>
+    internal static RomPackage? At(string path)
+    {
+        if (!Path.GetExtension(path).Equals(".zip", StringComparison.OrdinalIgnoreCase)) { return null; }
+        FileInfo file = new(path);
+        if (!file.Exists) { return null; }
+        if (s_read.TryGetValue(path, out (long Length, DateTime Written, RomPackage? Package) known)
+            && (known.Length, known.Written) == (file.Length, file.LastWriteTimeUtc))
+        {
+            return known.Package;
+        }
+
+        RomPackage? package = Read(path);
+        s_read[path] = (file.Length, file.LastWriteTimeUtc, package);
+        return package;
+    }
+
+    /// <summary>
+    ///  Gets the folder that a package's files are in, unpacking them the first time.
+    /// </summary>
+    /// <param name="path">The package's file.</param>
+    /// <returns>The folder, or null when it has no sources, or they can't be unpacked.</returns>
+    internal static string? Unpacked(string path)
+    {
+        if (At(path) is not { HasSource: true }) { return null; }
+        try
+        {
+            string hash;
+            using (FileStream file = File.OpenRead(path))
+            {
+                hash = Convert.ToHexString(SHA256.HashData(file))[..HashDigits];
+            }
+
+            string folder = Path.Join(Folder, $"{Path.GetFileNameWithoutExtension(path)} {hash}");
+            if (Directory.Exists(folder)) { return folder; }
+
+            // Under another name until it is whole, as two machines can start at once.
+            string part = Path.Join(Folder, $"{Guid.NewGuid():N}.part");
+            Directory.CreateDirectory(part);
+            try
+            {
+                Unpack(path, part);
+                Directory.Move(part, folder);
+            }
+            catch (IOException) when (Directory.Exists(folder))
+            {
+                // The other was first.
+            }
+            finally
+            {
+                if (Directory.Exists(part)) { Directory.Delete(part, recursive: true); }
+            }
+
+            return folder;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static RomPackage? Read(string path)
+    {
+        try
+        {
+            using ZipArchive zip = ZipFile.OpenRead(path);
+            if (zip.GetEntry(RomSetFile.FileName) is not { Length: <= MostBytes } catalog) { return null; }
+            using StreamReader reader = new(catalog.Open());
+            return new(reader.ReadToEnd(), zip.GetEntry(RomProject.FileName) is not null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static void Unpack(string path, string folder)
+    {
+        string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+        using ZipArchive zip = ZipFile.OpenRead(path);
+        if (zip.Entries.Count > MostFiles || zip.Entries.Sum(entry => entry.Length) > MostBytes)
+        {
+            throw new InvalidDataException($"{path} is too large for a published ROM.");
+        }
+
+        foreach (ZipArchiveEntry entry in zip.Entries.Where(entry => entry.Name.Length != 0))
+        {
+            string to = Path.GetFullPath(entry.FullName, root);
+            if (!to.StartsWith(root, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException($"{path} has a file outside its folder.");
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(to) ?? root);
+
+            // The length is the archive's word for it, so no more than that is written.
+            byte[] bytes = new byte[entry.Length];
+            using Stream stream = entry.Open();
+            stream.ReadExactly(bytes);
+            File.WriteAllBytes(to, bytes);
+        }
+    }
+}

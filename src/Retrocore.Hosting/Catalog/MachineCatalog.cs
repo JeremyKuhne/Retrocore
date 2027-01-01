@@ -622,6 +622,12 @@ internal static class MachineCatalog
         new("25 MHz", 25, "The fastest 80286 that was made"),
     ], 16);
 
+    private static readonly MachineChoice s_cloneBios = new("bios", "BIOS",
+    [
+        new("Retrocore's", "retrocore", "Our own, which starts in a second or two"),
+        new("IBM's", "ibm", "The AT's of November 15, 1985, with its tests, changed to take any speed"),
+    ], "retrocore");
+
     private static readonly MachineChoice s_atRam = new("ramKilobytes", "Memory",
     [
         new("640 KB", 640, "The most below the first megabyte"),
@@ -1594,7 +1600,7 @@ internal static class MachineCatalog
         new("clone286", "286 clone",
             "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
             Options(("machine", "ibmpc"), ("model", "clone286")),
-            [s_cloneClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+            [s_cloneClock, s_cloneBios, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),

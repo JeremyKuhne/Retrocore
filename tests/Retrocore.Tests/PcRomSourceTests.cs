@@ -67,15 +67,41 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
-    ///  A clone's BIOS is one of its own whose bytes' sum is 0 too, as its startup checks, and the debugger maps its source.
+    ///  IBM's BIOS for a clone is one of its own whose bytes' sum is 0 too, as its startup checks, and the debugger maps its source.
     /// </summary>
     [TestMethod]
-    public void AClonesBiosTakesAnySpeed()
+    public void IbmsBiosForACloneTakesAnySpeed()
     {
         byte[] clone = PcSdkModules.BuildAtClone(Inputs, PcAdapter.Cga).System.ToArray();
         byte sum = 0;
         foreach (byte value in clone) { sum += value; }
         sum.Should().Be(0);
+
+        using AtDebugTarget target = AtDebugTarget.Launch(new()
+        {
+            ["model"] = "clone286",
+            ["bios"] = "ibm",
+            ["sdkRoms"] = Inputs,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        Path.GetFileName(debug.Modules[0].Position(target, 0xF_336E)?.Chain[0].Path).Should().Be("Keyboard.asm");
+    }
+
+    /// <summary>
+    ///  Retrocore's own BIOS is a whole ROM, with the entry point where a processor starts, and the debugger maps its source.
+    /// </summary>
+    [TestMethod]
+    public void RetrocoresBiosHasItsSource()
+    {
+        byte[] system = PcSdkModules.BuildRetroClone(Inputs, PcAdapter.Cga).System.ToArray();
+        system.Should().HaveCount(0x1_0000);
+        system[0xFFF0].Should().Be(0xEA, "it starts with a far jump");
+        system[0xFFFE].Should().Be(0xFC, "programs know an AT by its model byte");
 
         using AtDebugTarget target = AtDebugTarget.Launch(new()
         {
@@ -87,8 +113,8 @@ public sealed class PcRomSourceTests
 
         DebugInfo debug = new();
         target.AddSdkModules(debug, Inputs);
-        debug.Modules.Should().HaveCount(2);
-        Path.GetFileName(debug.Modules[0].Position(target, 0xF_336E)?.Chain[0].Path).Should().Be("Keyboard.asm");
+        debug.Modules.Should().ContainSingle("it has no Cassette BASIC");
+        Path.GetFileName(debug.Modules[0].Position(target, 0xF_FFF0)?.Chain[0].Path).Should().Be("EntryPoints.asm");
     }
 
     /// <summary>

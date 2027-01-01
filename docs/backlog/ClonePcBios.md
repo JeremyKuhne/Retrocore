@@ -1,51 +1,42 @@
 # Backlog: a BIOS of our own for the 286 clone
 
-Status: **to consider, not agreed.** On 2026-12-31 Jeremy asked for [the 286 clone](../IbmPcAt.md#the-286-clone) first,
-"then consider making our own BIOS. Our BIOS can be specific to and optimized for our emulator." Nothing here is built.
-The clone starts on IBM's BIOS of November 15, 1985 with its check of the speed left out.
+Status: **the BIOS is built** and [the 286 clone](../IbmPcAt.md#the-286-clone) runs it. What is below under
+[What is left](#what-is-left) isn't.
+
+On 2026-12-31 Jeremy asked for the clone first, "then consider making our own BIOS. Our BIOS can be specific to and optimized
+for our emulator", and then chose "Real BIOS plus an emulator shortcut": assembly that drives the real chips, and beside it
+a small port that only Retrocore has, for such things as disk reads that take almost no time, which can be switched off. The
+chips come first, and the shortcut is a step of its own.
 
 ## Why
 
-- **What IBM's lacks.** It dates from 1985, for one board. It has fixed disk types up to 117 MB, so no larger disk, and none
-  whose cylinders and heads a user gives. It has no setup program in the ROM, and doesn't look for a disk in another order.
-- **The time it takes to start.** Its tests of parts that can't fail here take 13 to 15 seconds of the machine's time, and
-  more for each megabyte.
-- **License.** The clone would run on code that is all ours, with nothing of IBM's but what the interface asks for.
+- **The time it takes to start.** IBM's tests of parts that can't fail here take 13 to 15 seconds of the machine's time after
+  Ctrl+Alt+Del, and 20 to 32 from power-on. Ours takes 0.6 to 2, most of it the display adapter's own ROM.
+- **What IBM's lacks.** It dates from 1985, for one board, and counts loops for its waits.
+- **License.** The clone runs on code that is all ours, with nothing of IBM's but what the interface asks for.
 
-## What it can leave out, and do for the emulator
+## How it was written
 
-It has one board to serve, with known chips, so it needs no detection of chipsets, and no tests but those that tell a
-program what is there. Ideas, each to be decided:
+[`RetroBios.asm`](../../src/Retrocore.Machines.Pc/Roms/RetroBios/RetroBios.asm) and the files beside it come from
+descriptions of the interface, so nobody writing it had another BIOS's code:
 
-- **Start at once:** set up the vectors, the chips and the BIOS's data, and start the disk. Checking no memory leaves
-  its size to the battery's memory, which Retrocore writes.
-- **Disks of any size** up to `INT 13h`'s limit, by an image's own cylinders and heads rather than a table of types.
+- IBM's *Personal System/2 and Personal Computer BIOS Interface Technical Reference*, April 1987, for the services, the data
+  and the tables (in the plans repository's `RetroCore/assets/docs/ibmpc`).
+- IBM's *Technical Reference* for the AT for the hardware, and the addresses that programs call. Its listing is IBM's code,
+  and wasn't used, nor was [the source of it here](../../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm). Keep to that in
+  later changes.
+- The chips' data sheets.
+- SeaBIOS and Bochs's BIOS are LGPL, so they aren't read ([AGENTS.md](../../AGENTS.md)).
+
+IBM's BIOS of November 15, 1985 ran beside it, as a program whose answers to some 2,000 calls were compared.
+`RetrocoresBiosAnswersAsIbms` keeps the main ones of those. PC DOS 3.30 starts from a diskette and a fixed disk, with a
+CGA, an MDA, an EGA and a VGA, and formats a diskette. MS-DOS 5's Setup and Alley Cat start.
+
+## What is left
+
+- **The emulator's shortcut**, as above. To settle in it: how a program or a user switches it off, and what the debugger
+  shows when a transfer takes no instructions. With it off, the ROM must do all that it does now, by the chips.
+- **Disks of any size** up to `INT 13h`'s limit, by an image's own cylinders and heads rather than IBM's table of types,
+  whose largest is 117 MB.
 - **Diskettes of 720 KB and 1.44 MB**, if the board gets those drives.
-- **Services in the host.** A port could have the emulator do a transfer or a scroll in one step. It would be faster, but
-  a program could tell, the debugger would have nothing to step through, and other emulators couldn't run the ROM. The
-  recommendation is to leave these out at first, and to measure what they would gain.
-
-## The size of it
-
-An estimate, from the parts of IBM's BIOS as it is in this repository: 5,000 to 7,000 lines of assembly, most of it the
-video, diskette, fixed disk and keyboard services. Cassette BASIC isn't part of it, so `INT 18h` would show a message.
-
-## How it would be written
-
-The interface is documented, so nobody writing it needs another BIOS's code:
-
-- IBM's *Technical Reference* for the AT (in the plans repository's `RetroCore/assets/docs/ibmpc`) for the interrupts, the
-  BIOS's data and the addresses that programs call. Its listing is IBM's code. Whoever writes this one works from the
-  descriptions of the interface, not from the listing or from
-  [the source here](../../src/Retrocore.Machines.Pc/Roms/AtBios/AtBios.asm).
-- The chips' data sheets, and the *NEAT* data book for the board.
-- SeaBIOS and Bochs's BIOS are LGPL, so they aren't read ([AGENTS.md](../../AGENTS.md)). They may be run, to compare.
-
-The tests would be the ones that IBM's BIOS passes: PC DOS 3.30 from a diskette and a fixed disk, the services that the
-SDK's `bios.inc` names, and a comparison of each service's results with IBM's BIOS on the same machine.
-
-## Questions for Jeremy
-
-1. Is this worth its size, or is IBM's BIOS enough?
-2. Should it serve the clone only, or the AT too, as a choice?
-3. Should it have services in the host?
+- **A choice of where to start from**: it looks at the diskette and then at the fixed disk, as IBM's does.

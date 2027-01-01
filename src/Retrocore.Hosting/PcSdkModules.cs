@@ -9,7 +9,8 @@ namespace Retrocore.Hosting;
 
 /// <summary>
 ///  The SDK's native sources for the ROMs of the IBM PC, the PC AT and the PCjr, byte-identical to them: each
-///  machine's BIOS, the PC's and the PC AT's in three versions and the AT's for its clone in one of ours, Cassette
+///  machine's BIOS, the PC's and the PC AT's in three versions and the AT's for its clone in one of ours,
+///  Retrocore's own for the clone, Cassette
 ///  BASIC in three too, the display adapters' characters, the Enhanced Graphics Adapter's BIOS, the VGA card's and a
 ///  hard disk card's.
 /// </summary>
@@ -74,10 +75,18 @@ internal static class PcSdkModules
     internal static string AtBiosSource { get; } = Path.Join("AtBios", "AtBios.asm");
 
     /// <summary>
+    ///  Gets the source of Retrocore's own BIOS, which the 286 clone runs, with the others in its folder.
+    /// </summary>
+    internal static string RetroBiosSource { get; } = Path.Join("RetroBios", "RetroBios.asm");
+
+    /// <summary>
     ///  The newest version of the PC AT's BIOS, of November 15, 1985, for 8 MHz. Version 1 is the one of January 10,
     ///  1984, and 2 that of June 10, 1985, both for 6 MHz.
     /// </summary>
     internal const int NewestAtBios = 3;
+
+    // What Retrocore's own BIOS begins with.
+    private static ReadOnlySpan<byte> RetroBiosTitle => "Retrocore BIOS"u8;
 
     private const int BiosAddress = 0xF_E000;
     private const int BasicAddress = 0xF_6000;
@@ -143,6 +152,15 @@ internal static class PcSdkModules
             AtBiosSize,
             new() { ["VERSION"] = version, ["ANY_SPEED"] = anySpeed ? 1 : 0 },
             "I80286");
+
+    /// <summary>
+    ///  Assembles Retrocore's own BIOS for the 286 clone.
+    /// </summary>
+    /// <param name="directory">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <returns>The 64K assembly at <c>$F0000</c>.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleRetroBios(string directory) =>
+        Assemble(Path.Join(directory, RetroBiosSource), AtBiosAddress, AtBiosSize, [], "I80286");
 
     /// <summary>
     ///  Assembles Cassette BASIC.
@@ -255,6 +273,19 @@ internal static class PcSdkModules
     internal static AtRoms BuildAtClone(string? directory, PcAdapter adapter, byte[]? bios = null) =>
         WithCard(SourceDirectory(directory), bios ?? AtSystem(directory, NewestAtBios, anySpeed: true), adapter);
 
+    /// <summary>
+    ///  Builds the ROMs of a clone of the PC AT with Retrocore's own BIOS, and those of its display adapter.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="adapter">The display adapter, as for <see cref="BuildAt"/>.</param>
+    /// <returns>The ROMs.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static AtRoms BuildRetroClone(string? directory, PcAdapter adapter)
+    {
+        string sources = SourceDirectory(directory);
+        return WithCard(sources, AssembleRetroBios(sources).Sections[0].Bytes.ToArray(), adapter);
+    }
+
     private static byte[] AtSystem(string? directory, int version, bool anySpeed)
     {
         string sources = SourceDirectory(directory);
@@ -291,6 +322,18 @@ internal static class PcSdkModules
     internal static void AddAt(DebugInfo debug, string? directory, ReadOnlySpan<byte> system)
     {
         string sources = SourceDirectory(directory);
+        if (system.StartsWith(RetroBiosTitle))
+        {
+            if (!SdkFiles.Exists(Path.Join(sources, RetroBiosSource))) { return; }
+            AssemblyResult own = AssembleRetroBios(sources);
+            if (own.Sections[0].Bytes.Span.SequenceEqual(system))
+            {
+                debug.Add(new SourceMapModule(own, PcMemoryArea.Rom));
+            }
+
+            return;
+        }
+
         if (!SdkFiles.Exists(Path.Join(sources, AtBiosSource))) { return; }
 
         // IBM's, and the newest for any speed, which a clone runs.

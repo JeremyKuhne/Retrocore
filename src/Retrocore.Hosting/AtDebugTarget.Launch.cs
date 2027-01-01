@@ -56,8 +56,8 @@ internal sealed partial class AtDebugTarget
     ///   machine runs the SDK's build of the same ROMs.
     ///  </para>
     ///  <para>
-    ///   A clone always runs the SDK's build, with a BIOS that takes any speed, or with the one that the 64 KB file
-    ///   <c>biosImage</c> has.
+    ///   A clone always runs the SDK's build. Its <c>bios</c> is <c>retrocore</c> (the default), Retrocore's own, or
+    ///   <c>ibm</c>, IBM's changed to take any speed. Or it is the one in the 64 KB file <c>biosImage</c>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -92,10 +92,10 @@ internal sealed partial class AtDebugTarget
             throw new ArgumentException($"There are {disks.Length} disks for {options.Drives.Count} floppy drives.");
         }
 
-        (AtRoms roms, string bios) = Roms(args, options.Adapter);
+        (AtRoms roms, string bios, bool isQuick) = Roms(args, options.Adapter);
         AtMachine machine = new(roms, options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
-        AtDebugTarget target = new(machine, bios) { FastDisk = args.Bool("fastDisk") ?? true };
+        AtDebugTarget target = new(machine, bios, isQuick) { FastDisk = args.Bool("fastDisk") ?? true };
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } disk)
@@ -195,13 +195,13 @@ internal sealed partial class AtDebugTarget
             })];
     }
 
-    private static (AtRoms Roms, string Bios) Roms(JsonObject args, PcAdapter adapter)
+    private static (AtRoms Roms, string Bios, bool IsQuick) Roms(JsonObject args, PcAdapter adapter)
     {
         if (IsClone(args)) { return CloneRoms(args, adapter); }
         AtRomPair[] pairs = MegahertzOf(args) == 8 ? s_fast : s_slow;
         (string cardSet, string cardName) = PcLaunch.CardOf(adapter);
         string set = pairs[0].Set;
-        ((AtRoms, string) found, _) = LaunchRoms.Choose(
+        ((AtRoms roms, string bios), _) = LaunchRoms.Choose(
             args,
             PcLaunch.RomVariable,
             PcLaunch.RomFolder,
@@ -212,22 +212,22 @@ internal sealed partial class AtDebugTarget
                         ?? pairs[0];
 
                     byte[] card = File.ReadAllBytes(PcLaunch.Chip(directory, cardSet, cardName));
-                    AtRoms roms = new(
+                    AtRoms dumps = new(
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Even)),
                         File.ReadAllBytes(PcLaunch.Chip(directory, set, pair.Odd)),
                         adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : card,
                         adapter == PcAdapter.Ega ? card : [],
                         adapter == PcAdapter.Vga ? card : []);
 
-                    return (roms, pair.Date);
+                    return (dumps, pair.Date);
                 },
                 $"MAME's {set} and {cardSet} sets unzipped, each in its folder or both alone"),
             () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
-        return found;
+        return (roms, bios, false);
     }
 
-    private static (AtRoms Roms, string Bios) CloneRoms(JsonObject args, PcAdapter adapter)
+    private static (AtRoms Roms, string Bios, bool IsQuick) CloneRoms(JsonObject args, PcAdapter adapter)
     {
         string mode = args.String("roms") ?? "auto";
         if (mode == "dumps")
@@ -238,9 +238,23 @@ internal sealed partial class AtDebugTarget
         if (mode is not ("auto" or "sdk")) { throw new ArgumentException("roms must be auto, sdk or dumps."); }
 
         string? path = args.FullPath("biosImage");
-        return path is null
-            ? (PcSdkModules.BuildAtClone(args.FullPath("sdkRoms"), adapter), "11/15/85, for any speed")
-            : (PcSdkModules.BuildAtClone(args.FullPath("sdkRoms"), adapter, ReadBios(path)), Path.GetFileName(path));
+        string? sdkRoms = args.FullPath("sdkRoms");
+        string? bios = args.String("bios");
+        if (bios is not (null or "retrocore" or "ibm"))
+        {
+            throw new ArgumentException($"A 286 clone's bios is retrocore or ibm, not \"{bios}\".");
+        }
+
+        if (path is not null)
+        {
+            return bios is null
+                ? (PcSdkModules.BuildAtClone(sdkRoms, adapter, ReadBios(path)), Path.GetFileName(path), false)
+                : throw new ArgumentException("bios and biosImage both name the BIOS. Leave one out.");
+        }
+
+        return bios == "ibm"
+            ? (PcSdkModules.BuildAtClone(sdkRoms, adapter), "11/15/85, for any speed", false)
+            : (PcSdkModules.BuildRetroClone(sdkRoms, adapter), "Retrocore's own", true);
     }
 
     private static byte[] ReadBios(string path)
@@ -266,11 +280,13 @@ internal sealed partial class AtDebugTarget
     /// <remarks>
     ///  <para>
     ///   The BIOS clears and counts the memory above the first megabyte then too, about three quarters of a second a
-    ///   megabyte at 6 MHz.
+    ///   megabyte at 6 MHz. Retrocore's own tests nothing, and most of its time is the display adapter's BIOS's. The
+    ///   times here have some to spare.
     ///  </para>
     /// </remarks>
-    internal double ReadySeconds =>
-        (_machine.Ega is not null ? 15 : _machine.Vga is not null ? 14 : 13) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
+    internal double ReadySeconds => _isQuick
+        ? (_machine.Ega is not null ? 2 : _machine.Vga is not null ? 2.25 : 1)
+        : (_machine.Ega is not null ? 15 : _machine.Vga is not null ? 14 : 13) + (0.8 * _machine.Bus.ExtendedRam.Length / 0x10_0000);
 
     /// <summary>
     ///  Has the BIOS leave its memory test out when it starts, as after Ctrl+Alt+Del.

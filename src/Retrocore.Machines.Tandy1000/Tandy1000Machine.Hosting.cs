@@ -159,11 +159,11 @@ public sealed partial class Tandy1000Machine
         return true;
     }
 
-    int IAudioSource.Channels => 1;
+    int IAudioSource.Channels => Bus.Midi?.Module is null ? 1 : 2;
 
     int IAudioSource.SampleRate => Bus.Sound.SampleRate;
 
-    void IAudioSource.Attach(IAudioSink? sink) => Bus.Sound.Sink = sink;
+    void IAudioSource.Attach(IAudioSink? sink) => Bus.Sound.Sink = Bus.Midi?.Module is { } module ? module.Join(sink) : sink;
 
     void IAudioSource.Flush() => Bus.Sound.Flush();
 

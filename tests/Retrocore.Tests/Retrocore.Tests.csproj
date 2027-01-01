@@ -49,6 +49,7 @@
     <ProjectReference Include="..\..\src\Retrocore.Machines.Spectrum\Retrocore.Machines.Spectrum.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Imsai\Retrocore.Machines.Imsai.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Pc\Retrocore.Machines.Pc.csproj" />
+    <ProjectReference Include="..\..\src\Retrocore.Machines.Roland\Retrocore.Machines.Roland.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.S100\Retrocore.Machines.S100.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Sol\Retrocore.Machines.Sol.csproj" />
     <ProjectReference Include="..\..\src\Retrocore.Machines.Kaypro\Retrocore.Machines.Kaypro.csproj" />

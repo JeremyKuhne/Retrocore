@@ -108,9 +108,9 @@ internal sealed partial class PcDebugTarget
             machine.CassetteDrive.Play(tape, full);
         }
 
+        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
-        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         return target;
     }
 

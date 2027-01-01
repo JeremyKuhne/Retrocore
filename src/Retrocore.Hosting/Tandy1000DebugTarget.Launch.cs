@@ -119,9 +119,9 @@ internal sealed partial class Tandy1000DebugTarget
         }
 
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
+        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Bus.Midi, machine);
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
-        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Bus.Midi, machine);
         return target;
     }
 

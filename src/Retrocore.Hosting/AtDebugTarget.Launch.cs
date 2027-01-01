@@ -100,9 +100,9 @@ internal sealed partial class AtDebugTarget
             if (hardDisks[index] is { } disk) { HardDiskMedia.Insert(places[index], disk); }
         }
 
+        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.Bool("controllers") ?? true) { target.ReadControllers(); }
-        target.MidiOut = PcLaunch.ConnectMidi(args, machine.Midi, machine);
         return target;
     }
 

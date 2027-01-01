@@ -230,6 +230,6 @@ internal struct RolandBoard : IIntel8098Bus
         int mode = (((_output << up) & 4) >> 1) | ((modeBits & 8) >> 3);
         int time = (timeBits >> 1) & 7;
         int level = (modeBits & 6) | ((timeBits >> 4) & 1);
-Console.WriteLine($"S{mode} {time} {level} O{_output:X2} {_reverbTime:X2} {_reverbMode:X2}");         Reverb.Select(mode, time, level);
+        Reverb.Select(mode, time, level);
     }
 }

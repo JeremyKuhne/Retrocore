@@ -65,6 +65,11 @@ public sealed class Mpu401Card : IPcCard
     public OutputDevice Device { get; }
 
     /// <summary>
+    ///  Gets or sets the sound module that plays what MIDI OUT sends, or null for none.
+    /// </summary>
+    public MidiModule? Module { get; set; }
+
+    /// <summary>
     ///  Gets or sets what to do after a reset, which ends what the unit was sending in the middle.
     /// </summary>
     public Action? WasReset { get; set; }
@@ -118,6 +123,7 @@ public sealed class Mpu401Card : IPcCard
 
     private void Record(byte value)
     {
+        Module?.Receive(value);
         if (Device.Media is not null || Device.Watched) { Device.Send(value); }
     }
 
@@ -134,6 +140,7 @@ public sealed class Mpu401Card : IPcCard
     public void Reset()
     {
         Unit.Reset();
+        Module?.Reset();
         WasReset?.Invoke();
     }
 }

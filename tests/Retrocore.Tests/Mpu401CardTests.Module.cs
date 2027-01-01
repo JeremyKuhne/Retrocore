@@ -40,7 +40,7 @@ public partial class Mpu401CardTests
         PcLaunch.MidiCardRow(card).Value.Should()
             .Contain(midiCard == "lapci" ? "LAPC-I" : "MPU-401")
             .And.Contain(midiOut == "mt32" ? "MT-32: 1 2 3 4 5 R" : "CM-32L")
-            .And.Contain(midiCard == "lapci" ? "CM-32L" : "");
+            .And.Contain(midiCard == "lapci" ? "CM-32L" : "MPU-401");
 
         WritePort(machine, 0x331, 0x3F);
         Run(machine, 0.001);

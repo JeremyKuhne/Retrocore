@@ -615,7 +615,9 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
-    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped. SOS's kernel,
+    ///   The boot ROM's source, <c>BootRom.asm</c>, applies where the ROM is mapped and has the source's bytes. A dump that
+    ///   differs only in the copyright notice, and a boot ROM whose source isn't there, have the symbol file's names, and a
+    ///   source of the user's own comes before both. SOS's kernel,
     ///   <c>Sos/SosKernel.asm</c>, 1.3, 1.1 of either date or 1.0, applies wherever memory holds its bytes: the loader
     ///   and INIT while they run, and the rest of the kernel in the system bank once the loader has moved it there.
     ///   Business BASIC's interpreter, <c>BusinessBasic/BusinessBasic.asm</c>, 1.23, 1.0, 1.1, 1.2 or 1.3, applies where
@@ -626,11 +628,18 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string roms = Apple3SdkModules.Directory(directory ?? SdkRoms);
-        string path = Path.Join(roms, "BootRom.asm");
-        if (RomMatchesSource && SdkFiles.Exists(path))
-        {
-            debug.Add(new SourceMapModule(Apple3SdkModules.AssembleBootRom(path), Apple3MemoryArea.Rom));
-        }
+        AssemblyResult? bootRom = SdkRomPart.Find(
+            debug,
+            Apple3SdkModules.Symbols,
+            roms,
+            Apple3SdkModules.BootRomSource,
+            Apple3SdkModules.AssembleBootRom,
+            Apple3MemoryArea.Rom,
+            _machine.Bus.Rom,
+            Apple3SdkModules.BootRomOrigin,
+            "Mos6502");
+
+        if (bootRom is not null) { debug.Add(new SourceMapModule(bootRom, Apple3MemoryArea.Rom)); }
 
         // The bootstrap loader runs from $A000, where the boot ROM reads block 0: Apple's, the System Demo's copy, or
         // On Three's revision.

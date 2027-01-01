@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Assembler;
 using Retrocore.Machines.Atari;
 
 namespace Retrocore.Hosting;
@@ -36,22 +35,43 @@ internal sealed partial class AtariDebugTarget
     /// </remarks>
     public override IReadOnlyList<DebugMemoryBank> Banks => _banks ??= [.. DriveProcessors.Select(view => view.Bank)];
 
-    // The drives' firmware source, for each drive, where the SDK builds the revision they have. They all have the same.
+    // The drives' firmware's source, for each drive, where the SDK has the revision they have. They all have the same.
     private void AddDriveFirmware(DebugInfo debug, string sdk)
     {
         if (_machine.Drives.OfType<IAtariDriveProcessor>().FirstOrDefault() is not { } drive) { return; }
-        AssemblyResult? firmware = drive switch
+        (string Source, int Origin, int Version) build = drive switch
         {
-            Atari810 { Revision: 'B' or 'C' } atari810 => AtariSdkModules.Assemble810(sdk, atari810.Revision),
+            Atari810 { Revision: 'B' } => ("Atari810.asm", AtariSdkModules.DriveOrigin, 2),
+            Atari810 { Revision: 'C' } => ("Atari810.asm", AtariSdkModules.DriveOrigin, 3),
             Atari1050 { Revision: 'H' or 'J' or 'K' or 'L' } atari1050 =>
-                AtariSdkModules.Assemble1050(sdk, atari1050.Revision),
-            _ => null
+                ("Atari1050.asm", AtariSdkModules.Drive1050Origin, atari1050.Revision - 'A' + 1),
+            Atari810 => Users("Atari810.asm", AtariSdkModules.DriveOrigin, 3, 2),
+            Atari1050 => Users("Atari1050.asm", AtariSdkModules.Drive1050Origin, 12, 11, 10, 8),
+            _ => default
         };
 
-        if (firmware is null || !firmware.Sections[0].Bytes.Span.SequenceEqual(drive.Firmware)) { return; }
+        if (build.Source is null
+            || FindSource(
+                debug,
+                sdk,
+                build.Source,
+                drive.Firmware,
+                build.Origin,
+                build.Version,
+                DriveProcessors[0].Area).Shown is not { } firmware)
+        {
+            return;
+        }
+
         foreach (AtariDriveDebugProcessor view in DriveProcessors)
         {
             debug.Add(new SourceMapModule(firmware, view.Area));
         }
+
+        // A revision that Retrocore doesn't know can be what a source of the user's own builds.
+        (string Source, int Origin, int Version) Users(string source, int origin, params int[] versions) =>
+            AtariSdkModules.UsersVersion(sdk, source, drive.Firmware, origin, versions) is { } version
+                ? (source, origin, version)
+                : default;
     }
 }

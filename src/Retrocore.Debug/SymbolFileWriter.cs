@@ -44,9 +44,19 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     internal (string Shared, string Path)[] Includes { get; init; } = [];
 
     /// <summary>
-    ///  Gets a file of a ROM's entry points and the module that defines them, to which a link to one goes.
+    ///  Gets the files of ROMs' entry points, each with the module that defines them, to which a link to one goes.
     /// </summary>
-    internal (string File, string Module)? Entries { get; init; }
+    internal (string File, string Module)[] Entries { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the names of the values, 0 by default, that choose what the included file defines.
+    /// </summary>
+    internal string[] Choices { get; init; } = [];
+
+    /// <summary>
+    ///  Gets the names of locations at a ROM's addresses that are never its own, as of hardware that can cover the ROM.
+    /// </summary>
+    internal string[] Elsewhere { get; init; } = [];
 
     /// <summary>
     ///  Gets the names in capitals that are locations, where a location's name is otherwise in PascalCase.
@@ -63,6 +73,11 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
     ///  and don't count when the ROM is checked. A W65C816's always are.
     /// </summary>
     internal bool HasGaps { get; init; }
+
+    /// <summary>
+    ///  Gets whether a location within an instruction is a table's start less an index, and so an equate and no label.
+    /// </summary>
+    internal bool HasIndexBases { get; init; }
 
     /// <summary>
     ///  Gets what else of a ROM doesn't count when it is checked, though the source has statements for it, such as a sum over
@@ -194,7 +209,17 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         List<(int From, int To, int Distance)> runs = Runs(result, origin, size);
         List<(int Place, string Name)> movedLabels = [];
         HashSet<string> locations = CapitalLocations ? Addressed(result) : [];
+        HashSet<string> used = [.. SourceMapModule.AddressedOperands(result)
+            .SelectMany(operand => Word().Matches(operand.Operand))
+            .Select(match => match.Value)];
+
         HashSet<string> labels = [with(StringComparer.Ordinal)];
+
+        // The addresses within instructions, where a location isn't a statement.
+        HashSet<long> inside = [.. result.SourceMap
+            .Where(entry => HasIndexBases && entry.AddressMode.Length != 0)
+            .SelectMany(entry => Enumerable.Range(1, Math.Max(entry.Size - 1, 0)).Select(offset => entry.Address + (long)offset))];
+
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
             if (!symbol.IsConstant) { labels.Add(symbol.Name); }
@@ -206,10 +231,10 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         HashSet<string> known = [with(StringComparer.Ordinal)];
         HashSet<(string Path, int Line)> places = [];
         Dictionary<(string Path, int Line, long Value), int> copies = [];
-        HashSet<string> entries = [with(StringComparer.Ordinal)];
+        Dictionary<string, string> entries = [with(StringComparer.Ordinal)];
         HashSet<string> paths = [with(StringComparer.Ordinal)];
-        List<string> equates = [];
-        HashSet<string> used = [with(StringComparer.Ordinal)];
+        List<string> equates = [], included = [];
+        HashSet<string> files = [with(StringComparer.Ordinal)];
         foreach (AssemblySymbol symbol in result.SymbolDefinitions)
         {
             // A build's own symbols, such as ROM_VERSION, have a path like <predefined>.
@@ -221,17 +246,33 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
 
             string file = Path.GetFileName(location.Path);
-            used.Add(file);
+            files.Add(file);
 
             // A ROM defines its entry points itself, so a link to one names the ROM. An address in this one is of another
             // bank, whose routine has the same address.
-            if (file == Entries?.File && (symbol.Value < origin || symbol.Value >= origin + size))
+            if (Array.Find(Entries, entry => entry.File == file).Module is { } module
+                && (symbol.Value < origin || symbol.Value >= origin + size))
             {
-                entries.Add(symbol.Name);
+                entries[symbol.Name] = module;
                 continue;
             }
 
-            if (Shared.Contains(file)) { known.Add(symbol.Name); continue; }
+            string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
+            if (Shared.Contains(file))
+            {
+                // The file doesn't tell a location in capitals from a value, and the listing needs to know.
+                known.Add(symbol.Name);
+                if (Includes.Any(include => files.Contains(include.Shared))
+                    && CapitalLocations
+                    && used.Contains(plain)
+                    && !LocationName().IsMatch(plain)
+                    && (locations.Contains(symbol.Name) || Historical.Contains(plain)))
+                {
+                    (symbol.Value >= origin && symbol.Value < origin + size ? equates : included).Add(symbol.Name);
+                }
+
+                continue;
+            }
 
             // What the assembler has itself, as <ascii.inc>, is no file here.
             if (!SdkFiles.Exists(location.Path) || LeftOut(symbol)) { continue; }
@@ -240,7 +281,6 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             if (Variable().IsMatch(Lines(location.Path)[location.Line])) { continue; }
 
             paths.Add(location.Path);
-            string plain = symbol.Name[(symbol.Name.LastIndexOf(':') + 1)..];
             bool isNumbered = Numbered is not null && symbol.Name.StartsWith($"{Numbered}::", StringComparison.Ordinal);
             bool isLinked = isNumbered
                 || Keep.Contains(symbol.Name)
@@ -285,7 +325,11 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             kept.Add((symbol.Name, symbol.IsConstant || place is not null ? symbol.Value : symbol.Value | ((long)(bank ?? 0) << 16), isValue, comment));
 
             bool isOwn = OwnInBank(symbol.Name, origin, origin + size - 1);
-            if (banked && !isOwn && symbol.IsConstant && !isValue && symbol.Value >= origin && symbol.Value < origin + size)
+            if (symbol.IsConstant
+                && !isValue
+                && symbol.Value >= origin
+                && symbol.Value < origin + size
+                && ((banked && !isOwn) || inside.Contains(symbol.Value) || Elsewhere.Contains(symbol.Name)))
             {
                 equates.Add(symbol.Name);
             }
@@ -322,10 +366,16 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
         }
 
         // These name no statement of this ROM's own, though their addresses are in it: the IIc's two banks have the same
-        // addresses, the IIc Plus's MIG is at some of them, and a table can have a name for its start less an index.
+        // addresses, the IIc Plus's MIG is at some of them, a table can have a name for its start less an index, and the
+        // BBC Micro's hardware covers a part of its ROM.
         foreach (string name in equates.Order(StringComparer.Ordinal))
         {
             text.Append(CultureInfo.InvariantCulture, $"; equate: {name}\n");
+        }
+
+        foreach (string[] names in included.Order(StringComparer.Ordinal).Chunk(4))
+        {
+            text.Append(CultureInfo.InvariantCulture, $"; location: {string.Join(", ", names)}\n");
         }
 
         foreach (string name in Ports(result).Where(known.Contains).Order(StringComparer.Ordinal))
@@ -344,8 +394,13 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
 
         // The documents' registers and flags are this CPU's. A 6502's need no line, as the symbol files are its by default.
         if (Cpu(result) is { } cpu) { text.Append(CultureInfo.InvariantCulture, $".cpu {cpu}\n\n"); }
-        foreach ((string file, string path) in Includes.Where(include => used.Contains(include.Shared)))
+        foreach ((string file, string path) in Includes.Where(include => files.Contains(include.Shared)))
         {
+            foreach (AssemblySymbol symbol in result.SymbolDefinitions.Where(symbol => Choices.Contains(symbol.Name) && symbol.Value != 0))
+            {
+                text.Append(CultureInfo.InvariantCulture, $"{symbol.Name} = {symbol.Value}\n");
+            }
+
             text.Append(CultureInfo.InvariantCulture, $".include \"{path}\"\n\n");
         }
 
@@ -842,17 +897,33 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             }
         }
 
-        return found;
+        return found is [";; Inherit:"] ? Other() : found;
+
+        // The documentation of the same name in another branch of a condition, which is what this one has.
+        List<string> Other()
+        {
+            for (int line = 0; line < lines.Length; line++)
+            {
+                if (line == location.Line || name.Length == 0 || Defined(lines[line]) != name) { continue; }
+                int end = line;
+                while (end > 0 && Conditional().IsMatch(lines[end - 1].Trim())) { end--; }
+                int start = end;
+                while (start > 0 && lines[start - 1].StartsWith(";;", StringComparison.Ordinal)) { start--; }
+                if (start < end && lines[start] != ";; Inherit:") { return [.. lines[start..end]]; }
+            }
+
+            return found;
+        }
 
         // The name a line starts with.
         static string Defined(string text) => LineName().Match(text.Trim()).Value;
     }
 
     // A link to a name the file has stays; another becomes the name alone.
-    private string Linked(
+    private static string Linked(
         Match match,
         HashSet<string> known,
-        HashSet<string> entries,
+        Dictionary<string, string> entries,
         string scope,
         Dictionary<string, string> scopeUses)
     {
@@ -869,7 +940,7 @@ internal sealed partial class SymbolFileWriter(string folder, string roms)
             if (at.Length == 0) { break; }
         }
 
-        if (entries.Contains(name)) { return $"<{Entries?.Module}:{name}>"; }
+        if (entries.TryGetValue(name, out string? module)) { return $"<{module}:{name}>"; }
         return ModuleLink().IsMatch(name) ? match.Value : $"`{name}`";
     }
 

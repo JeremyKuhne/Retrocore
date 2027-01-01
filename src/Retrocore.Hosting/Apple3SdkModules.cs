@@ -39,15 +39,26 @@ internal static class Apple3SdkModules
     internal const int Sos10KernelSize = 18944;
 
     /// <summary>
-    ///  Gets the directory of the Apple III's ROM sources: a directory that holds them, or its <c>Apple3</c> folder.
+    ///  The boot ROM's source, in <see cref="Directory"/>.
+    /// </summary>
+    internal const string BootRomSource = "BootRom.asm";
+
+    /// <summary>
+    ///  Gets the symbol files of the boot ROM.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["Apple3"],
+        static directory => [Path.Join(Directory(directory), BootRomSource)],
+        new() { ["apple3"] = "Apple3" });
+
+    /// <summary>
+    ///  Gets the directory of the Apple III's ROM sources: a directory's <c>Apple3</c> folder, or the directory itself when
+    ///  it has none.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
-    internal static string Directory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "BootRom.asm")) ? root : Path.Join(root, "Apple3");
-    }
+    internal static string Directory(string? directory) => SdkFamily.Directory(directory, "Apple3");
 
     /// <summary>
     ///  Assembles the boot ROM.
@@ -95,7 +106,7 @@ internal static class Apple3SdkModules
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The file's 22,016 bytes, which start with its label, <c>SOS KRNL</c>.</returns>
     /// <exception cref="FileNotFoundException">
-    ///  The Apple III sources (the directory, or its <c>Apple3</c> folder when it has no <c>BootRom.asm</c>) have no
+    ///  The Apple III sources (the directory's <c>Apple3</c> folder, or the directory when it has none) have no
     ///  <c>Sos/SosKernel.asm</c>.
     /// </exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
@@ -108,7 +119,7 @@ internal static class Apple3SdkModules
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The block's 512 bytes.</returns>
     /// <exception cref="FileNotFoundException">
-    ///  The Apple III sources (the directory, or its <c>Apple3</c> folder when it has no <c>BootRom.asm</c>) have no
+    ///  The Apple III sources (the directory's <c>Apple3</c> folder, or the directory when it has none) have no
     ///  <c>Sos/SosBoot.asm</c>.
     /// </exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
@@ -124,7 +135,7 @@ internal static class Apple3SdkModules
     /// <returns>The header's <see cref="SosDriverFile.HeaderSize"/> bytes, after its count.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The drive count is not 1-4.</exception>
     /// <exception cref="FileNotFoundException">
-    ///  The Apple III sources (the directory, or its <c>Apple3</c> folder when it has no <c>BootRom.asm</c>) have no
+    ///  The Apple III sources (the directory's <c>Apple3</c> folder, or the directory when it has none) have no
     ///  <c>Sos/SosDriverHeader.asm</c>.
     /// </exception>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
@@ -440,7 +451,7 @@ internal static class Apple3SdkModules
         string full = Path.GetFullPath(path);
         AssemblyOptions options = new(cpu, origin, size)
         {
-            SourceResolver = new SdkSourceResolver()
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full))
         };
 
         AssemblyResult result = SourceBuild.AssembleForMachine(new AssemblySource(text ?? SdkFiles.ReadAllText(full), full), options, symbols: true);

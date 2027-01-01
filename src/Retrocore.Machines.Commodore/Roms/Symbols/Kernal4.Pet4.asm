@@ -6,6 +6,10 @@
 ; data: $F7AC-$F7AE
 ; data: $FD4C-$FF92
 ; data: $FFED-$FFFF
+; location: PIA1_CRA, PIA1_CRB, PIA1_PA, PIA1_PB
+; location: PIA2_CRA, PIA2_CRB, PIA2_PA, PIA2_PB
+; location: VIA_IER, VIA_IFR, VIA_ORB, VIA_T1CH
+; location: VIA_T1CL, VIA_T2CH, VIA_T2CL
 ;; The names of the PET's kernal of BASIC 4, $F000-$FFFF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

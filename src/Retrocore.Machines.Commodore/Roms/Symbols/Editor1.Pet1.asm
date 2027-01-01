@@ -2,6 +2,10 @@
 ; data: $E75C-$E7AB
 ; data: $E7BC-$E7DD
 ; data: $E7EC-$E7FF
+; location: PIA1_CRA, PIA1_CRB, PIA1_PA, PIA1_PB
+; location: PIA2_CRA, PIA2_CRB, PIA2_PB, VIA_DDRB
+; location: VIA_IER, VIA_IFR, VIA_ORB, VIA_PCR
+; location: VIA_T1CH
 ;; The names of the PET's screen editor of BASIC 1, $E1E1-$E7FF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

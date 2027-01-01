@@ -159,16 +159,10 @@ internal sealed partial class AtariDebugTarget
         Stepper.Calls.Reset();
     }
 
-    // Where Atari BASIC runs statements, stops and reports errors, from its source's symbols.
+    // Where Atari BASIC runs statements, stops and reports errors, from the names of the one that is installed.
     private void SetBasic(IReadOnlyDictionary<string, long> symbols)
     {
-        string[] labels =
-        [
-            "EXECUTE_NEXT_STATEMENT", "EXECUTE_STATEMENT", "EDIT_LINE", "HANDLE_ERROR", "STATEMENT_RUN",
-            "STATEMENT_CONT", "STATEMENT_STOP", "STATEMENT_END"
-        ];
-
-        if (!labels.All(symbols.ContainsKey)) { return; }
+        if (!AtariSdkModules.BasicNames.All(symbols.ContainsKey)) { return; }
         ushort At(string label) => (ushort)symbols[label];
         _basicRom = new BasicRom(
             StatementStart: At("EXECUTE_NEXT_STATEMENT"),

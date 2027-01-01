@@ -65,6 +65,46 @@ internal static class CocoSdkModules
     /// </summary>
     internal const int DragonDosOrigin = 0xC000;
 
+    /// <summary>
+    ///  Color BASIC's source, in <see cref="SdkDirectory"/>.
+    /// </summary>
+    internal const string ColorBasicSource = "ColorBasic.asm";
+
+    /// <summary>
+    ///  Extended Color BASIC's source.
+    /// </summary>
+    internal const string ExtendedBasicSource = "ExtendedBasic.asm";
+
+    /// <summary>
+    ///  Disk Extended Color BASIC's source.
+    /// </summary>
+    internal const string DiskBasicSource = "DiskBasic.asm";
+
+    /// <summary>
+    ///  The source of the CoCo 3's own part of its ROM.
+    /// </summary>
+    internal const string Coco3Source = "Coco3.asm";
+
+    /// <summary>
+    ///  The source of the Micro-SEP 1600's Spanish BASIC.
+    /// </summary>
+    internal const string SpanishBasicSource = "SpanishBasic.asm";
+
+    /// <summary>
+    ///  The source of the RS-232 Pak's ROM.
+    /// </summary>
+    internal const string Rs232PakSource = "Rs232Pak.asm";
+
+    /// <summary>
+    ///  The source of the Dragons' BASIC.
+    /// </summary>
+    internal const string DragonBasicSource = "Dragon/DragonBasic.asm";
+
+    /// <summary>
+    ///  DragonDOS's source.
+    /// </summary>
+    internal const string DragonDosSource = "Dragon/DragonDos.asm";
+
     // The sign-on messages, "COLOR BASIC 1." and "EXTENDED COLOR BASIC 1." and then the version's digit, in every
     // version; Disk BASIC's, "DISK EXTENDED COLOR BASIC 1.", moves in 1.1.
     private const int ColorSignOn = 0x147;
@@ -78,16 +118,82 @@ internal static class CocoSdkModules
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Coco");
 
     /// <summary>
-    ///  Gets the directory of the Color Computer ROM sources: a directory that holds them, or its <c>Coco</c>
-    ///  folder.
+    ///  Gets the symbol files of the ROMs, whose variants are their versions, by number for Tandy's own and by machine for
+    ///  the others.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        [
+            "Coco12", "Coco13", "Coco11", "Coco10", "CocoPak", "Cp400", "Mx1600", "Cd6809", "Microsep1600", "Coco3",
+            "Dragon32", "Dragon64", "Dragon64Ram", "Dragon200E", "Dragon200ERam", "DragonDos10", "SuperDosE7T"
+        ],
+        static directory =>
+        [
+            .. from name in (string[])
+               [
+                   ColorBasicSource, ExtendedBasicSource, DiskBasicSource, Coco3Source, SpanishBasicSource, Rs232PakSource,
+                   DragonBasicSource, DragonDosSource
+               ]
+               select Path.Join(SdkDirectory(directory), name)
+        ],
+        new()
+        {
+            ["coco1"] = "Coco12",
+            ["coco2"] = "Coco12",
+            ["coco3"] = "Coco3",
+            ["cp400"] = "Cp400",
+            ["mx1600"] = "Mx1600",
+            ["color64"] = "Coco11",
+            ["cd6809"] = "Cd6809",
+            ["microsep1600"] = "Microsep1600",
+            ["microsep3"] = "Coco3",
+            ["dragon32"] = "Dragon32",
+            ["dragon64"] = "Dragon64",
+            ["tano64"] = "SuperDosE7T",
+            ["dragon200"] = "Dragon64",
+            ["dragon200e"] = "Dragon200E"
+        })
+    {
+        // A Dragon's own are before the Color Computers', and for those Tandy's, by their place above, before a clone's or
+        // the CoCo 3's.
+        Nearness = static (other, variant) =>
+        {
+            const int Count = 20;
+
+            // The Tano, whose DOS is SuperDOS, has the Dragon 64's names in BASIC.
+            if (other == "Dragon64" && variant == "SuperDosE7T") { return 1; }
+
+            // The CP 400's and the CD-6809's Color BASIC is 1.1. The CD-6809 has Extended BASIC 1.0, which has the same
+            // addresses but for one.
+            if (other == "Coco11" && variant is ("Cp400" or "Cd6809")) { return 1; }
+            int place = Array.IndexOf(Symbols?.Variants ?? [], other) + 2;
+            return IsDragon(other) == IsDragon(variant) ? place : Count + place;
+        }
+    };
+
+    /// <summary>
+    ///  Gets the names BASIC debugging looks up in Color BASIC.
+    /// </summary>
+    internal static string[] BasicNames { get; } = ["GONE2", "OKPRMT", "ERROR", "RUN", "CONT", "STOP", "END", "ENDPRG"];
+
+    /// <summary>
+    ///  Gets the names it looks up in Extended Color BASIC: where the statement loop runs CLOAD and CSAVE
+    ///  itself, and where it runs a statement.
+    /// </summary>
+    internal static string[] CassetteNames { get; } = ["XVEC20_CLOAD", "XVEC20_CSAVE", "XVEC20_RUN"];
+
+    /// <summary>
+    ///  The name it looks up in the CoCo 3's own part: where a missing <c>ON ERR</c> or <c>ON BRK</c> line raises its error.
+    /// </summary>
+    internal const string UnhookedErrorName = "ONTRAP_UL_RAISE";
+
+    /// <summary>
+    ///  Gets the directory of the Color Computer ROM sources: a directory's <c>Coco</c> folder, or the directory itself
+    ///  when it has none.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The directory.</returns>
-    internal static string SdkDirectory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "ColorBasic.asm")) ? root : Path.Join(root, "Coco");
-    }
+    internal static string SdkDirectory(string? directory) => SdkFamily.Directory(directory, "Coco");
 
     /// <summary>
     ///  Identifies the Color BASIC version of a ROM image from its sign-on message.
@@ -171,13 +277,27 @@ internal static class CocoSdkModules
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static Coco3Assembly AssembleCoco3(string directory, CocoModel model = CocoModel.Coco3)
     {
-        Dictionary<string, long> coco3 = Clone(model);
-        coco3["COCO3"] = 1;
-        AssemblyResult extended = Assemble(Path.Join(directory, "ExtendedBasic.asm"), ExtendedBasicOrigin, RomSize, 11, coco3);
-        AssemblyResult color = Assemble(Path.Join(directory, "ColorBasic.asm"), ColorBasicOrigin, RomSize, 12, coco3);
-        AssemblyResult top = Assemble(Path.Join(directory, "Coco3.asm"), Coco3Origin, 2 * RomSize, version: null, Clone(model));
+        AssemblyResult extended = AssembleCoco3Part(Path.Join(directory, ExtendedBasicSource), ExtendedBasicOrigin, model);
+        AssemblyResult color = AssembleCoco3Part(Path.Join(directory, ColorBasicSource), ColorBasicOrigin, model);
+        AssemblyResult top = AssembleCoco3Part(Path.Join(directory, Coco3Source), Coco3Origin, model);
         byte[] image = [.. extended.Sections[0].Bytes.Span, .. color.Sections[0].Bytes.Span, .. top.Sections[0].Bytes.Span];
         return new(extended, color, top, image);
+    }
+
+    /// <summary>
+    ///  Assembles one of the three parts of the CoCo 3's ROM.
+    /// </summary>
+    /// <param name="path">The part's source.</param>
+    /// <param name="origin">The part's first address, which tells which it is.</param>
+    /// <param name="model">The Micro-SEP Model 3, for its ROM, or any other model for Tandy's.</param>
+    /// <returns>The assembly, byte-identical to that part.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult AssembleCoco3Part(string path, int origin, CocoModel model = CocoModel.Coco3)
+    {
+        Dictionary<string, long> symbols = Clone(model);
+        if (origin == Coco3Origin) { return Assemble(path, origin, 2 * RomSize, version: null, symbols); }
+        symbols["COCO3"] = 1;
+        return Assemble(path, origin, RomSize, origin == ExtendedBasicOrigin ? 11 : 12, symbols);
     }
 
     /// <summary>
@@ -299,6 +419,9 @@ internal static class CocoSdkModules
     internal static AssemblyResult AssembleRs232Pak(string path) =>
         Assemble(path, Rs232PakOrigin, CocoRs232Pak.RomSize, version: null, []);
 
+    private static bool IsDragon(string variant) =>
+        variant.StartsWith("Dragon", StringComparison.Ordinal) || variant.StartsWith("SuperDos", StringComparison.Ordinal);
+
     // The CLONE symbol that builds a clone's ROMs, as CloneEquates.asm numbers them, or nothing for Tandy's.
     private static Dictionary<string, long> Clone(CocoModel model) => model switch
     {
@@ -330,7 +453,7 @@ internal static class CocoSdkModules
         if (version is { } value) { symbols["VERSION"] = value; }
         AssemblyOptions options = new(M6809Isa.Name, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

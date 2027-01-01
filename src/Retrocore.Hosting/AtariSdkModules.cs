@@ -106,12 +106,35 @@ internal static class AtariSdkModules
     /// </summary>
     internal const int DosSize = 0x2C06;
 
-    private const int OsSize = 0x2000;
-    private const int FloatingPointSize = 0x0800;
-    private const int BasicSize = 0x2000;
-    private const int DriveOrigin = 0x0800;
-    private const int DriveSize = 0x0800;
-    private const int Drive1050Origin = 0xF000;
+    /// <summary>
+    ///  The bytes of the OS's two chips.
+    /// </summary>
+    internal const int OsSize = 0x2000;
+
+    /// <summary>
+    ///  The bytes of the floating point package's chip.
+    /// </summary>
+    internal const int FloatingPointSize = 0x0800;
+
+    /// <summary>
+    ///  The bytes of Atari BASIC.
+    /// </summary>
+    internal const int BasicSize = 0x2000;
+
+    /// <summary>
+    ///  Where the 810's firmware starts.
+    /// </summary>
+    internal const int DriveOrigin = 0x0800;
+
+    /// <summary>
+    ///  The bytes of the 810's firmware.
+    /// </summary>
+    internal const int DriveSize = 0x0800;
+
+    /// <summary>
+    ///  Where the 1050's firmware starts.
+    /// </summary>
+    internal const int Drive1050Origin = 0xF000;
 
     private static readonly Dictionary<string, int> s_os = new(StringComparer.Ordinal)
     {
@@ -139,14 +162,76 @@ internal static class AtariSdkModules
     private const string FloatingPointHash = "B1F7774BAD07E02E03EF53ECE3C29A5B7546FE967A42A73D0A4F65CE6248BDE7";
 
     /// <summary>
-    ///  Gets the directory that holds the Atari's sources.
+    ///  Gets the symbol files of the OSes, the floating point package, Atari BASIC and the drives' firmware, whose variants
+    ///  are their revisions.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        [
+            "AtariB", "AtariA", "AtariC", "AtariPal", "AtariXl2", "AtariXl1", "AtariXl3", "AtariXl11", "AtariXl10", "AtariH", "AtariJ",
+            "AtariK", "AtariL"
+        ],
+        static directory =>
+        [
+            .. from name in (string[])["Os", "OsXl", "FloatingPoint", "AtariBasic", "Atari810", "Atari1050"]
+               select Path.Join(SdkDirectory(directory), $"{name}.asm")
+        ],
+        new()
+        {
+            ["atari400"] = "AtariB",
+            ["atari800"] = "AtariB",
+            ["atari600xl"] = "AtariXl1",
+            ["atari800xl"] = "AtariXl2",
+            ["atari65xe"] = "AtariXl2",
+            ["atari130xe"] = "AtariXl2",
+            ["atari1200xl"] = "AtariXl11"
+        })
+    {
+        // An XL's own OS is before the 800's, and BASIC's revision B, which has revision C's names, before A.
+        Nearness = static (other, variant) => (other.StartsWith("AtariXl", StringComparison.Ordinal), other) switch
+        {
+            (true, _) when variant.StartsWith("AtariXl", StringComparison.Ordinal) => 1,
+            (true, _) => 3,
+            (_, "AtariB") => 1,
+            _ => 2
+        }
+    };
+
+    /// <summary>
+    ///  Gets the names BASIC debugging looks up in Atari BASIC.
+    /// </summary>
+    internal static string[] BasicNames { get; } =
+    [
+        "EXECUTE_NEXT_STATEMENT", "EXECUTE_STATEMENT", "EDIT_LINE", "HANDLE_ERROR", "STATEMENT_RUN", "STATEMENT_CONT",
+        "STATEMENT_STOP", "STATEMENT_END"
+    ];
+
+    /// <summary>
+    ///  Gets the directory that holds the Atari's sources: a directory's <c>Atari</c> folder, or the directory itself
+    ///  when it has none.
     /// </summary>
     /// <param name="directory">The SDK's ROM sources, or null for those beside the host.</param>
     /// <returns>The directory.</returns>
-    internal static string SdkDirectory(string? directory)
+    internal static string SdkDirectory(string? directory) => SdkFamily.Directory(directory, "Atari");
+
+    /// <summary>
+    ///  Gets the version that a source of the user's own builds exactly a ROM as, when Retrocore doesn't know the ROM.
+    /// </summary>
+    /// <param name="directory">The Atari's sources.</param>
+    /// <param name="source">The source's name.</param>
+    /// <param name="rom">The ROM.</param>
+    /// <param name="origin">Its first address.</param>
+    /// <param name="versions">The source's versions.</param>
+    /// <returns>The version, or null when there is no such source.</returns>
+    internal static int? UsersVersion(string directory, string source, ReadOnlySpan<byte> rom, int origin, params int[] versions)
     {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "Os.asm")) ? root : Path.Join(root, "Atari");
+        int size = rom.Length;
+        return SdkFamily.UsersVersion(
+            Path.Join(directory, source),
+            versions,
+            (path, version) => Assemble(path, origin, size, version),
+            rom,
+            origin);
     }
 
     /// <summary>
@@ -259,15 +344,23 @@ internal static class AtariSdkModules
 
     private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
-    // Assembles a ROM source at its origin, with VERSION, when given.
-    private static AssemblyResult Assemble(string path, int origin, int size, int? version)
+    /// <summary>
+    ///  Assembles a ROM's source, the SDK's or one of the user's own.
+    /// </summary>
+    /// <param name="path">The source.</param>
+    /// <param name="origin">The ROM's first address.</param>
+    /// <param name="size">Its size.</param>
+    /// <param name="version">The source's <c>VERSION</c>, or null when it has none.</param>
+    /// <returns>The assembly.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static AssemblyResult Assemble(string path, int origin, int size, int? version)
     {
         string full = Path.GetFullPath(path);
         Dictionary<string, long> symbols = [];
         if (version is { } value) { symbols["VERSION"] = value; }
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

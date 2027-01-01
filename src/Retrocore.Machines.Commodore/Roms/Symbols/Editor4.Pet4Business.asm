@@ -2,6 +2,10 @@
 ; data: $E535-$E535
 ; data: $E5D0-$E5FF
 ; data: $E60B-$E7FF
+; location: PIA1_CRA, PIA1_CRB, PIA1_PA, PIA1_PB
+; location: PIA2_CRA, PIA2_CRB, PIA2_PB, SCREEN
+; location: VIA_DDRB, VIA_IER, VIA_IFR, VIA_ORB
+; location: VIA_PCR, VIA_T1CH
 ;; The names of the PET's screen editor of BASIC 4, for the business keyboard, $E000-$E7FF
 ;;
 ;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the

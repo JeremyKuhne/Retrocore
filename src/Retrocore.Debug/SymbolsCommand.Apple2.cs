@@ -38,7 +38,7 @@ internal static partial class SymbolsCommand
         SymbolFileWriter writer = new(folder, roms)
         {
             Shared = ["IIeEquates.asm", "ControlCodes.asm", "ascii.inc"],
-            Entries = ("MonitorEntries.asm", "Monitor"),
+            Entries = [("MonitorEntries.asm", "Monitor")],
             Include = ("IIeEquates.asm", "../IIeEquates.asm"),
 
             // DOS has names of its own spelled like the current ones.

@@ -2079,6 +2079,15 @@ internal static class MachineCatalog
             };
         }
 
+        if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "sol"
+            && configuration["disks"] is JsonArray solDisks
+            && Equals(value, AltairDebugTarget.NorthStar)
+            && SolDebugTarget.ImpliedController(solDisks) == SolDebugTarget.NorthStarDoubleDensity)
+        {
+            return $"{name} starts with a double-density disk or more than three drives, so it keeps the North Star MDS-A-D.";
+        }
+
         if (choice.Option is "diskController" or "expansionInterface" or "diskInterface" && Equals(value, objB: false) && StartsWithDisks(configuration))
         {
             return $"{name} starts with disks in its drives, so it keeps its {choice.Label.ToLowerInvariant()}.";

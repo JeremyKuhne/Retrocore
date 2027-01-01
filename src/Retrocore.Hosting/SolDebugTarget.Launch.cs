@@ -161,7 +161,7 @@ internal sealed partial class SolDebugTarget
             count++;
             if (disk is null) { continue; }
             hasAny = true;
-            if (PackedImage.LengthOf(disk) == NorthStarDisk.DoubleDensityImageBytes)
+            if (DiskImageLengthOf(disk) == NorthStarDisk.DoubleDensityImageBytes)
             {
                 return NorthStarDoubleDensity;
             }
@@ -173,6 +173,37 @@ internal sealed partial class SolDebugTarget
         }
 
         return hasAny ? AltairDebugTarget.NorthStar : null;
+    }
+
+    private static long? DiskImageLengthOf(string path)
+    {
+        if (PackedImage.LengthOf(path) is { } direct)
+        {
+            return direct;
+        }
+
+        if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using System.IO.Compression.ZipArchive archive = System.IO.Compression.ZipFile.OpenRead(path);
+            foreach (System.IO.Compression.ZipArchiveEntry entry in archive.Entries)
+            {
+                if (entry.Name.EndsWith(".nsi", StringComparison.OrdinalIgnoreCase))
+                {
+                    return entry.Length;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            // Unreadable or corrupt archive; let launch report it.
+        }
+
+        return null;
     }
 
     /// <summary>

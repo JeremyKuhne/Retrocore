@@ -3788,8 +3788,9 @@ function imageSize(file: string): number | undefined {
 
 /**
  * The North Star disk controller a Sol-20 launch's disks imply, matching SolDebugTarget.ImpliedController: MDS-A-D
- * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; otherwise
- * MDS-A when any disk is present.
+ * when any disk image is 179,200 bytes (single-sided double density) or more than three drives are listed; undefined
+ * when a disk's size cannot be read here (such as a .zip archive, whose image the debug host inspects after
+ * unpacking); otherwise MDS-A when any disk is present.
  */
 export function solDiskControllerFor(configuration: Record<string, unknown>): typeof northStarController | typeof northStarDoubleDensityController | undefined {
     if (configuration.machine !== "sol"
@@ -3798,15 +3799,32 @@ export function solDiskControllerFor(configuration: Record<string, unknown>): ty
         || configuration.disks.length === 0) {
         return undefined;
     }
+    if (configuration.disks.length > 3) return northStarDoubleDensityController;
+    let hasZip = false;
     for (const disk of configuration.disks) {
         if (typeof disk !== "string") continue;
+        if (/\.zip$/i.test(disk)) {
+            hasZip = true;
+            continue;
+        }
         try {
             if (imageSize(disk) === 179_200) return northStarDoubleDensityController;
         } catch {
             // Missing or unreadable path; keep checking remaining disks.
         }
     }
-    return configuration.disks.length > 3 ? northStarDoubleDensityController : northStarController;
+    return hasZip ? undefined : northStarController;
+}
+
+/**
+ * Why a Sol-20 launch with a double-density disk or more than three drives cannot switch its disk controller to the
+ * single-density MDS-A.
+ */
+export function solDiskRefusal(label: string, configuration: Record<string, unknown>, option: string, value: unknown): string | undefined {
+    if (option !== "diskController" || configuration.machine !== "sol" || value !== northStarController) return undefined;
+    return solDiskControllerFor(configuration) === northStarDoubleDensityController
+        ? `${label} starts with a double-density disk or more than three drives, so it keeps the North Star MDS-A-D.`
+        : undefined;
 }
 
 /** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */

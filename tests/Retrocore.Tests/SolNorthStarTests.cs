@@ -1331,6 +1331,43 @@ public sealed class SolNorthStarTests
         return path;
     }
 
+    /// <summary>
+    ///  Verifies zipped double-density <c>.nsi</c> images infer MDS-A-D and <see cref="MachineCatalog.Refusal"/>
+    ///  rejects switching to single-density MDS-A for double-density disks or more than three drives while still
+    ///  allowing MDS-A-D for single-density disks.
+    /// </summary>
+    [TestMethod]
+    public void ZippedDoubleDensityInfersMdsadAndRefusesMdsa()
+    {
+        string sdPath = WriteBlankDisk("sd-refusal.nsi");
+        string ddPath = WriteBlankDoubleDensityDisk("dd-refusal.nsi");
+        string zipPath = Path.Join(_folder, "dd-packed.zip");
+        using (System.IO.Compression.ZipArchive archive = System.IO.Compression.ZipFile.Open(
+            zipPath,
+            System.IO.Compression.ZipArchiveMode.Create))
+        {
+            System.IO.Compression.ZipArchiveEntry entry = archive.CreateEntry("cpm-dd.nsi");
+            using Stream stream = entry.Open();
+            stream.Write(File.ReadAllBytes(ddPath));
+        }
+
+        CatalogMachine sol20 = MachineCatalog.Machines.Single(machine => machine.Id == "sol20");
+        MachineChoice diskChoice = sol20.Choices.Single(choice => choice.Option == "diskController");
+
+        JsonObject zipConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(zipPath) };
+        MachineCatalog.Implied(diskChoice, zipConfig).Should().Be(SolDebugTarget.NorthStarDoubleDensity);
+        MachineCatalog.Refusal("Sol-20", zipConfig, diskChoice, AltairDebugTarget.NorthStar)
+            .Should().Contain("MDS-A-D");
+
+        JsonObject fourDriveConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(sdPath, null, null, null) };
+        MachineCatalog.Refusal("Sol-20", fourDriveConfig, diskChoice, AltairDebugTarget.NorthStar)
+            .Should().Contain("MDS-A-D");
+
+        JsonObject sdConfig = new() { ["machine"] = "sol", ["disks"] = new JsonArray(sdPath) };
+        MachineCatalog.Refusal("Sol-20", sdConfig, diskChoice, SolDebugTarget.NorthStarDoubleDensity)
+            .Should().BeNull();
+    }
+
     private string WriteBlankDoubleDensityDisk(string fileName)
     {
         string path = Path.Join(_folder, fileName);

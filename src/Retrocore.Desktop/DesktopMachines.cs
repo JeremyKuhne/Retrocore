@@ -28,10 +28,16 @@ internal sealed class DesktopMachines
 
     private readonly string? _path;
     private string? _readText;
+    private bool _isRead;
 
-    // The ROM folders and ES-DE's as a launcher's window opened, which it writes only when they were changed in it.
+    // The ROM folders and ES-DE's as they were last read or written: only those changed here since then are written.
     private List<string> _romFoldersBefore = [];
     private string? _esDeFolderBefore;
+
+    // The images opened here since the last save, the latest first, and the folders that moved, to put in a file that
+    // another copy of the app may have written since.
+    private readonly List<string> _newImages = [];
+    private readonly List<(string From, string To)> _movedFolders = [];
 
     // The machine files moved or renamed in a launcher's window. Their new paths go into desktop.json with the next save.
     private readonly List<(string From, string To)> _moved = [];
@@ -107,6 +113,7 @@ internal sealed class DesktopMachines
             {
                 machines._readText = File.ReadAllText(path);
                 root = JsonNode.Parse(machines._readText) as JsonObject;
+                machines._isRead = root is not null;
             }
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
@@ -138,6 +145,8 @@ internal sealed class DesktopMachines
             machines.EsDeFolder = chosen;
         }
 
+        machines._romFoldersBefore = [.. machines.RomFolders];
+        machines._esDeFolderBefore = machines.EsDeFolder;
         machines.LastMedia.Read(root?["lastMedia"]);
         return machines;
 
@@ -178,9 +187,15 @@ internal sealed class DesktopMachines
     /// <param name="path">Its full path.</param>
     internal void AddRecentImage(string path)
     {
-        RecentImages.RemoveAll(recent => PathComparer.Equals(recent, path));
-        RecentImages.Insert(0, path);
-        if (RecentImages.Count > MaximumRecentImages) { RecentImages.RemoveAt(MaximumRecentImages); }
+        PutFirst(RecentImages, path);
+        PutFirst(_newImages, path);
+    }
+
+    private static void PutFirst(List<string> images, string path)
+    {
+        images.RemoveAll(recent => PathComparer.Equals(recent, path));
+        images.Insert(0, path);
+        if (images.Count > MaximumRecentImages) { images.RemoveAt(MaximumRecentImages); }
     }
 
     /// <summary>
@@ -190,9 +205,10 @@ internal sealed class DesktopMachines
     /// <param name="to">Its full path now.</param>
     internal void MoveImages(string from, string to)
     {
-        for (int index = 0; index < RecentImages.Count; index++)
+        _movedFolders.Add((from, to));
+        foreach (List<string> images in (List<string>[])[RecentImages, _newImages])
         {
-            RecentImages[index] = Now(RecentImages[index]) ?? RecentImages[index];
+            for (int index = 0; index < images.Count; index++) { images[index] = Now(images[index]) ?? images[index]; }
         }
 
         LastMedia.ChangePaths(Now);
@@ -231,6 +247,7 @@ internal sealed class DesktopMachines
     {
         if (_path is null) { return false; }
         DesktopMachines shown = IsForLauncher ? current : this;
+        if (!IsForLauncher && current._isRead) { Merge(current); }
         foreach ((string from, string to) in _moved)
         {
             if (PathComparer.Equals(current.MachineFile, from)) { current.MachineFile = to; }
@@ -257,6 +274,11 @@ internal sealed class DesktopMachines
             if (text == current._readText) { return true; }
             AtomicFile.WriteAllText(_path, text);
             _moved.Clear();
+            _movedFolders.Clear();
+            _newImages.Clear();
+            LastMedia.Saved();
+            _romFoldersBefore = [.. RomFolders];
+            _esDeFolderBefore = EsDeFolder;
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -264,6 +286,22 @@ internal sealed class DesktopMachines
             // Kept in memory: the next change tries again.
             return false;
         }
+    }
+
+    // Takes what another copy of the app wrote since this one read or wrote the file, under what was changed here.
+    private void Merge(DesktopMachines current)
+    {
+        foreach ((string from, string to) in _movedFolders) { current.MoveImages(from, to); }
+        RecentImages.Clear();
+        RecentImages.AddRange(_newImages.Concat(current.RecentImages).Distinct(PathComparer).Take(MaximumRecentImages));
+        LastMedia.Merge(current.LastMedia);
+        if (RomFolders.SequenceEqual(_romFoldersBefore))
+        {
+            RomFolders.Clear();
+            RomFolders.AddRange(current.RomFolders);
+        }
+
+        if (PathComparer.Equals(EsDeFolder, _esDeFolderBefore)) { EsDeFolder = current.EsDeFolder; }
     }
 
     /// <summary>

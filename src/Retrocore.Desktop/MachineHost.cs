@@ -184,8 +184,8 @@ internal sealed partial class MachineHost : DisposableBase
                 _journal = RecoveryJournal.Open(recoveryId, problems, name, claim: false, machineFile);
                 if (_journal is null)
                 {
-                    problems.Add("Another Retrocore session keeps this machine's recovery journal, so this one keeps none: "
-                        + "its changed disks and tapes are not kept when it stops.");
+                    problems.Add("This machine is also open in another window. "
+                        + "Save changed disks and tapes here before you stop it, or the changes are lost.");
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

@@ -307,7 +307,7 @@ public sealed class DesktopRecoveryTests
             using MachineSession second = Session(woz, settings);
             second.Host.HasJournal.Should().BeFalse();
             second.KeepsChanges.Should().BeFalse("so Stop and closing ask about its changed disks");
-            second.Problems.Should().Contain(problem => problem.Contains("Another Retrocore session keeps this machine's recovery journal", StringComparison.Ordinal));
+            second.Problems.Should().Contain(problem => problem.Contains("This machine is also open in another window", StringComparison.Ordinal));
             second.Start();
             second.Host.HasJournal.Should().BeFalse();
             client.Request("disconnect", []);

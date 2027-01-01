@@ -435,6 +435,16 @@ internal sealed partial class MachinePane
     private async Task ShowMachine(string path)
     {
         if (_session.MachineFile is { } shown && DesktopMachines.PathComparer.Equals(shown, path)) { return; }
+        if (MachineSession.ElsewhereId(path) is { } elsewhere)
+        {
+            if (!await WindowCaller.Call(elsewhere))
+            {
+                _window.Notify($"{Path.GetFileName(path)} is open in VS Code or another window. Close it there first.", "info");
+            }
+
+            return;
+        }
+
         if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.Show(path), keeping: true);

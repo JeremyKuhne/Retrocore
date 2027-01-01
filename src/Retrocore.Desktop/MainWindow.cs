@@ -42,6 +42,9 @@ internal sealed partial class MainWindow : Window
     private readonly DesktopSettings _settings;
     private readonly ScreenView _screen;
     private readonly MachinePane _machinePane;
+
+    // Listens for another copy of the app that is asked for the machine this window has.
+    private readonly WindowCaller _caller;
     private readonly DockPanel _root = new();
     private MediaWindow? _mediaLibrary;
     private MediaWindow? _explorer;
@@ -280,6 +283,7 @@ internal sealed partial class MainWindow : Window
         _mediaButton.Click += (_, _) => ShowMediaLibrary();
         Closed += (_, _) =>
         {
+            _caller?.Dispose();
             _mediaLibrary?.Close();
             _explorer?.Close();
             _comparison?.Close();
@@ -379,8 +383,11 @@ internal sealed partial class MainWindow : Window
             _screen.ForgetPicture();
         };
 
+        _caller = new(ComeForward);
+        _caller.Listen(session.ListensAs);
         session.Changed += (_, _) =>
         {
+            _caller.Listen(session.ListensAs);
             UpdateTitle();
             Refresh();
             FollowFrontPanel();

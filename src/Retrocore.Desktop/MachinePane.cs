@@ -97,7 +97,11 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             Children =
             {
-                _header, _problems, _mediaSection, _expansions, _builtIn
+                new PaneFit(this, _header, widens: true),
+                new PaneFit(this, _problems, widens: false),
+                _mediaSection,
+                _expansions,
+                _builtIn,
             }
         };
 

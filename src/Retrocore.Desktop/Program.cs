@@ -271,6 +271,16 @@ internal static class Program
         if (game is not null) { open = null; }
         DesktopMachines? machines = trial ? null : launcher ? DesktopMachines.ForLauncher(RetrocorePlaces.Current) : DesktopMachines.Load(RetrocorePlaces.Current);
         string? last = machines?.MachineFile;
+
+        // A machine file that another window has is shown there.
+        if (machines is not null
+            && open is not null
+            && MachineSession.ElsewhereId(open) is { } elsewhere
+            && WindowCaller.Call(elsewhere).GetAwaiter().GetResult())
+        {
+            return 0;
+        }
+
         using MachineSession session = machines is null
             ? new(configuration, settings)
             : new(settings, machines, open, named ? configuration : null);

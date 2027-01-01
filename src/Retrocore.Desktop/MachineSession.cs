@@ -111,6 +111,17 @@ internal sealed partial class MachineSession : DisposableBase
         List<Func<string>> candidates = [];
         if (open is not null) { candidates.Add(() => OpenedFile(open)); }
         if (named is not null) { candidates.Add(() => NewQuickStart(named)); }
+
+        // A machine another window has stays there: the last one used that is free is shown in its place.
+        if (previous is not null && ElsewhereId(previous) is not null)
+        {
+            previous = null;
+            if (open is null && named is null)
+            {
+                candidates.AddRange(FreeQuickStarts(machines).Select(path => (Func<string>)(() => path)));
+            }
+        }
+
         if (previous is not null)
         {
             candidates.Add(() => File.Exists(previous)
@@ -138,6 +149,37 @@ internal sealed partial class MachineSession : DisposableBase
         Host = host;
         Shown(shown, previous);
     }
+
+    // The recent quick starts that no window has, the last used first.
+    private static IEnumerable<string> FreeQuickStarts(DesktopMachines machines) =>
+        (machines.Library.List([])["recent"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .Select(entry => entry["path"]?.GetValue<string>())
+            .OfType<string>()
+            .Where(path => IdOf(path) is not null && ElsewhereId(path) is null);
+
+    /// <summary>
+    ///  Gets the id of a machine that another window or VS Code has.
+    /// </summary>
+    /// <param name="machineFile">Its machine file, not the one this window shows.</param>
+    /// <returns>Its id, or null when it is free or its file cannot be read.</returns>
+    internal static string? ElsewhereId(string machineFile)
+    {
+        try
+        {
+            return IdOf(machineFile) is { } id && RecoveryJournal.InUse(id) ? id : null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Nothing says that it is open, so opening it says what is wrong.
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///  Gets the id that another copy of the app calls this window by, or null while it does not have the machine.
+    /// </summary>
+    internal string? ListensAs => Host.HasJournal ? Id : null;
 
     // A failure a machine's setup or move gives, as opposed to a bug.
     private static bool Expected(Exception exception) =>

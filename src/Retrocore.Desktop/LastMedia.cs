@@ -17,6 +17,9 @@ internal sealed class LastMedia
     // The latest first.
     private readonly List<(string Machine, string Device, string Path)> _entries = [];
 
+    // The drives remembered since the list was last merged with the file's.
+    private readonly HashSet<(string Machine, string Device)> _news = [];
+
     /// <summary>
     ///  Keeps what a drive holds.
     /// </summary>
@@ -34,9 +37,28 @@ internal sealed class LastMedia
         }
 
         _entries.Insert(0, (machine, device, path));
+        _ = _news.Add((machine, device));
         if (_entries.Count > Maximum) { _entries.RemoveAt(Maximum); }
         return true;
     }
+
+    /// <summary>
+    ///  Takes what another copy of the app kept, under what was remembered here since the last time.
+    /// </summary>
+    /// <param name="other">What the other kept.</param>
+    internal void Merge(LastMedia other)
+    {
+        List<(string Machine, string Device, string Path)> news = [.. _entries.Where(entry => _news.Contains((entry.Machine, entry.Device)))];
+        _entries.Clear();
+        _entries.AddRange(news);
+        _entries.AddRange(other._entries.Where(entry => IndexOf(entry.Machine, entry.Device) < 0).ToList());
+        if (_entries.Count > Maximum) { _entries.RemoveRange(Maximum, _entries.Count - Maximum); }
+    }
+
+    /// <summary>
+    ///  Notes that the file has what was remembered here.
+    /// </summary>
+    internal void Saved() => _news.Clear();
 
     /// <summary>
     ///  Changes the paths that a file that moved had.

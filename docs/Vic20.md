@@ -150,7 +150,7 @@ standard, dumps included. BASIC's source covers its end in the kernal's chip. Wi
 listing made from the ROM and its [symbol file](C64.md#roms-with-symbols-and-no-source).
 
 **BASIC programs.** VIC-20 BASIC programs have the BASIC thread, the program document and `basic` launches, as the PET's
-do; the [extension's README](../extension/README.md#basic-programs) describes them. The dialect is `cbmbasic` (files
+do; the [extension guide](VSCode.md#basic-programs) describes them. The dialect is `cbmbasic` (files
 named `*.cbmbasic.bas`, or with `REM retrocore cbmbasic`; `petbasic`, its old name, still works), read and written on
 the machine with the VIC-20's BASIC 2: the PET's BASIC 2 with its page-zero pointers three bytes higher, from `TXTTAB`
 at `$2B`, and its program wherever the expansion puts it. The BASIC thread follows NEWSTT and GONE, with every page-zero

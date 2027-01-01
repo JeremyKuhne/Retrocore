@@ -205,7 +205,8 @@ PATTERN_COUNT = * - BatteryPatterns
 ;; Sends a byte to the clock chip, or gets one, and waits for the end of it.
 ;; In: A = the byte
 ;; Out: A = the byte that came
-;; Entry: TransferClockByte::Either
+;; Entry:
+;;   Either = sends or gets the byte, as the overflow flag says
 .proc TransferClockByte
     clv
 

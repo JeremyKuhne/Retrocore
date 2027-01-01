@@ -146,7 +146,7 @@ internal sealed partial class SymbolModule : IDebugModule
             SourceResolver = new SdkSourceResolver()
         };
 
-        AssemblyResult result = SourceBuild.AssembleForMachine(source, options);
+        AssemblyResult result = SdkModules.AssembleAnyCpu(source, options);
         if (!result.Success)
         {
             throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));

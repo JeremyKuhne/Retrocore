@@ -160,6 +160,14 @@ public sealed class Apple2gsBus : ISignaledBus<uint, byte, W65C816BusAccess>, IA
     public Apple2gsRomVersion Version { get; }
 
     /// <summary>
+    ///  Gets a bank of the ROM, whatever the memory map shows.
+    /// </summary>
+    /// <param name="bank">The bank, up to <c>$FF</c>.</param>
+    /// <returns>Its 64 KB, or none for a bank that this ROM doesn't have.</returns>
+    public ReadOnlyMemory<byte> RomBank(int bank) =>
+        bank < _firstRomBank || bank > 0xFF ? ReadOnlyMemory<byte>.Empty : _rom.AsMemory((bank - _firstRomBank) * BankSize, BankSize);
+
+    /// <summary>
     ///  Gets the time.
     /// </summary>
     public Apple2gsClock Clock { get; } = new();

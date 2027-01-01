@@ -2,8 +2,8 @@
 
 What is left of the plan for the standalone app. [Desktop.md](../Desktop.md) describes the app as it is.
 
-- **Linux and macOS.** Testing on both, with Wayland and the macOS menu bar, a package for macOS, and on both the
-  association of `.retrocore` files, which only Windows has now.
+- **Linux and macOS.** Testing on both, with Wayland and the macOS menu bar, the association of `.retrocore` files on
+  Linux, and a signed and notarized macOS package, which macOS opens without asking.
 - **60 Hz on a local display.** The pacing was measured on a PC that drives a 32 Hz remote display: frames kept to its
   rate, with a 99th percentile within 0.7 ms of the median. At 60 Hz the goal is 60 frames a second with a 99th
   percentile under 20 ms, and the machine keeping its clock (`--smoke-seconds`).

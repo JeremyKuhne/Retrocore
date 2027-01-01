@@ -11,6 +11,7 @@
 
 import * as childProcess from "node:child_process";
 import * as vscode from "vscode";
+import { findDotnet, needDotnet, onDidInstallDotnet } from "./dotnet";
 import { chooseWorkspaceHost, workspacePin } from "./host";
 import { restoredHost } from "./pinnedTool";
 
@@ -40,6 +41,7 @@ export function registerToolStatus(context: vscode.ExtensionContext, restartLang
             void vscode.window.showWarningMessage(`Retrocore: retrocore ${pin.version} was restored, but its host is not in the NuGet packages folder Retrocore looks in.`);
             return false;
         }
+        if (await needDotnet() === undefined) return false;
         // The restart also stops a server left running after the language server was turned off.
         const enabled = vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true);
         if (!await restartLanguageServer() && enabled) return false;
@@ -67,8 +69,9 @@ export function registerToolStatus(context: vscode.ExtensionContext, restartLang
         })));
 
     // The debugger's host: the language server's too, unless the setting names that one.
-    void chooseWorkspaceHost(context).then(choice => {
-        if (choice.warning === undefined) return;
+    const check = (): void => void chooseWorkspaceHost(context).then(async choice => {
+        // Without the runtime no host runs, so the pin is checked once it is installed.
+        if (choice.warning === undefined || await findDotnet() === undefined) return;
         const enabled = vscode.workspace.getConfiguration("retrocore").get<boolean>("languageServer.enabled", true);
         const which = configuredHost() === undefined || !enabled
             ? ""
@@ -77,4 +80,6 @@ export function registerToolStatus(context: vscode.ExtensionContext, restartLang
             if (answer === "Restore") void vscode.commands.executeCommand("retrocore.restoreTool");
         });
     }, error => console.warn(`retrocore: the pinned tool could not be checked: ${String(error)}`));
+    check();
+    context.subscriptions.push(onDidInstallDotnet(check));
 }

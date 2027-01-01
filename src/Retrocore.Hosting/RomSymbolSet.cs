@@ -36,6 +36,11 @@ internal sealed record RomSymbolSet(
     internal static RomSymbolSet[] All { get; } =
     [
         SdkModules.Apple2Symbols,
+        LisaDebugTarget.Symbols,
+        MacDebugTarget.Symbols,
+        PcSdkModules.Symbols,
+        Tandy1000SdkModules.Symbols,
+        Ti99SdkModules.Symbols,
         Apple1SdkModules.Symbols,
         Osi400SdkModules.Symbols,
         SpectrumSdkModules.Symbols,
@@ -50,7 +55,8 @@ internal sealed record RomSymbolSet(
         ColecoSdkModules.Symbols,
         MsxSdkModules.Symbols,
         AltairSdkModules.Symbols,
-        CpcSdkModules.Symbols
+        CpcSdkModules.Symbols,
+        StSdkModules.Symbols
     ];
 
     /// <summary>

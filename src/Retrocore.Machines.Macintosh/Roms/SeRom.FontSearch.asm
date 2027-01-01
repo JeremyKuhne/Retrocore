@@ -355,8 +355,8 @@ SCRIPT_BASE = $1F
 
 ;; Loads a family's font: an 'NFNT' resource, or a 'FONT' one.
 ;; In: a0 = the font's style and its resource's number, in <FontFamily::FONTS>, a6 = the <FontFrame>
-;; Out: a0 = a handle to it, or 0, zero = set for 0, overflow = set if another request came in between, FontFrame =
-;;   <FontFrame::STYLE> and <FontFrame::RESOURCE>
+;; Out: a0 = a handle to it, or 0, zero = set for 0, overflow = set if another request came in between,
+;;   FontFrame::STYLE = its style, a word, FontFrame::RESOURCE = the number of its resource, a word
 ;; Keeps: d3-d7, a2-a7
 .proc GetFamilyFont
     move.l [a0],d0

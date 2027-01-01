@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 
 using Retrocore.Assembler;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Roms;
 
 namespace Retrocore.Debug.Language;
 
@@ -70,10 +71,15 @@ internal static partial class SourceIncludes
     }
 
     // The file a source names, or where the shared BASIC sources keep it when that is elsewhere: in the repository
-    // they are in Retrocore.Basic, and in the SDK beside the machines' sources. Null for a name no path can hold.
+    // they are in Retrocore.Basic, and in the SDK beside the machines' sources. Null for a name no path can hold,
+    // or one that a published source may not ask for.
     private static string? Resolve(string fromPath, string request)
     {
-        if (Named(fromPath, request) is not { } direct) { return null; }
+        if (Named(fromPath, request) is not { } direct || RomSourceResolver.IsRefused(fromPath, direct))
+        {
+            return null;
+        }
+
         if (File.Exists(direct)) { return direct; }
         foreach (string fallback in OverlayBaseResolver.Fallbacks(fromPath, request, OverlayBaseResolver.SdkFallback))
         {

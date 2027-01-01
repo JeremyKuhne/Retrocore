@@ -1958,6 +1958,8 @@ PlayFmNote = $5FF7
 
 HaveNumber = $6011
 
+HaveTicks = $601B
+
 .endscope
 
 
@@ -1984,6 +1986,10 @@ ReadTicks = $609E
 .scope ReadTicks
 
 CheckLength = $60AC
+
+FromLength = $60B9
+
+FromTempo = $60BA
 
 .endscope
 

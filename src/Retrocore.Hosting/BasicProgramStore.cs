@@ -137,7 +137,7 @@ internal sealed class BasicProgramStore(IDebugTarget target, IBasicRuntime runti
             throw new InvalidOperationException($"{AwayMessage} Let it run on, and try again.");
         }
 
-        // The ZX81 runs to where BASIC waits for a key, and then until it has shown the program, or gives up.
+        // The ZX81 and the Spectrum run to where BASIC waits for a key, or give up, and the ZX81 then shows the program.
         ulong ticks = target.MachineTicks;
         try
         {

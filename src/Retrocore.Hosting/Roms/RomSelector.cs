@@ -35,6 +35,9 @@ internal sealed class RomSelector(RomCatalog catalog, JsonObject? roms, IReadOnl
     /// </summary>
     internal RomCatalog Catalog => catalog;
 
+    // Patches are applied last, as a place that has the whole ROM needs no other.
+    private readonly IReadOnlyList<IRomSource> _sources = [.. sources, new RomPatchSource(catalog, sources)];
+
     /// <summary>
     ///  Chooses a piece of hardware's ROMs and finds them.
     /// </summary>
@@ -112,7 +115,7 @@ internal sealed class RomSelector(RomCatalog catalog, JsonObject? roms, IReadOnl
         return new(
             socket,
             rom,
-            sources.Select(source => source.Find(rom)).FirstOrDefault(found => found is not null),
+            _sources.Select(source => source.Find(rom)).FirstOrDefault(found => found is not null),
             IsOverride: chosen is not null,
             File: null);
     }

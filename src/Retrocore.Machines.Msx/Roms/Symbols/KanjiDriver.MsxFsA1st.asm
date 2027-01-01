@@ -2741,6 +2741,8 @@ TypeMismatch = $70D1
 
 StringTooLong = $70D4
 
+IllegalCall = $70D7
+
 .endscope
 
 

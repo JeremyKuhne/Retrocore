@@ -4,6 +4,7 @@
 
 using Retrocore.Debug.Project;
 using Retrocore.Hosting.Project;
+using Retrocore.Hosting.Roms;
 using System.Collections.Concurrent;
 
 namespace Retrocore.Debug.Language;
@@ -272,6 +273,8 @@ internal static class ProjectSources
     // A project file's projects, read again when it changes on disk; null when it cannot be read or has errors.
     private static IReadOnlyList<RetrocoreProject>? Projects(string file)
     {
+        // Someone else's: its ordinary targets, whose sources can be anywhere, aren't analyzed.
+        if (RomPackage.FolderOf(file) is not null) { return null; }
         DateTime written;
         try
         {

@@ -1875,6 +1875,8 @@ PlayFmNote = $5DED
 
 HaveNumber = $5E07
 
+HaveTicks = $5E11
+
 .endscope
 
 
@@ -1908,6 +1910,14 @@ CheckLength = $5EA2
 
 ;; Finds a variable, and makes it if it is new.
 FindVariable = $5EA4
+
+.endscope
+
+.scope ReadTicks continued
+
+FromLength = $5EAF
+
+FromTempo = $5EB0
 
 .endscope
 

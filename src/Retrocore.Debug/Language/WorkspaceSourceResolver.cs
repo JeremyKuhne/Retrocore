@@ -42,6 +42,12 @@ internal sealed class WorkspaceSourceResolver : IAssemblySourceResolver, IAssemb
     {
         string path = LanguagePaths.Resolve(fromPath, request);
         if (_sdkFolder is not null) { path = RomSourceResolver.Chosen(_sdkFolder, path); }
+        if (RomSourceResolver.IsRefused(fromPath, path))
+        {
+            source = null;
+            return false;
+        }
+
         if (_openText(path) is { } text)
         {
             Resolved.Add(path);
@@ -81,6 +87,14 @@ internal sealed class WorkspaceSourceResolver : IAssemblySourceResolver, IAssemb
     }
 
     /// <inheritdoc/>
-    public bool TryResolveBinary(string fromPath, string request, [NotNullWhen(returnValue: true)] out byte[]? data) =>
-        _files.TryResolveBinary(fromPath, request, out data);
+    public bool TryResolveBinary(string fromPath, string request, [NotNullWhen(returnValue: true)] out byte[]? data)
+    {
+        if (!RomSourceResolver.IsRefused(fromPath, LanguagePaths.Resolve(fromPath, request)))
+        {
+            return _files.TryResolveBinary(fromPath, request, out data);
+        }
+
+        data = null;
+        return false;
+    }
 }

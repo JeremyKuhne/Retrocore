@@ -5,7 +5,7 @@
 #   .\tools\Install-Extension.ps1                   # build, package and install in your VS Code
 #   .\tools\Install-Extension.ps1 -PackageOnly      # just write artifacts\vsix\retrocore-<version>.vsix
 #   .\tools\Install-Extension.ps1 -UserDataDir <dir> -ExtensionsDir <dir>   # install in another profile
-#   .\tools\Install-Extension.ps1 -VersionSuffix local.<n>   # a host of the tool's version 0.1.0-local.<n>
+#   .\tools\Install-Extension.ps1 -VersionSuffix local.<n>   # a host of the tool's version <VERSION>-local.<n>
 param(
     [switch] $PackageOnly,
     [string] $VersionSuffix,

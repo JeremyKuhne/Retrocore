@@ -1,5 +1,5 @@
 # Preview builds of the retrocore .NET tool and the VS Code extension, from main or by hand, kept as this workflow's
-# artifacts and published to no feed, release or marketplace. The tool is versioned 0.1.0-preview.<run>, and the
+# artifacts and published to no feed, release or marketplace. The tool is versioned <VERSION>-preview.<run>, and the
 # extension packages a host of that same version (the extension's own version stays package.json's), so a repository
 # that pins the preview's tool and the preview's extension agree. To use them, download the run's artifacts:
 # `dotnet tool restore --add-source <the folder holding retrocore.*.nupkg>` in a repository that pins that version,
@@ -44,7 +44,7 @@ jobs:
       - name: Pack the tool
         run: |
           dotnet pack src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:VersionSuffix="$VERSION_SUFFIX" -o "$RUNNER_TEMP/tool-package"
-          version="0.1.0-$VERSION_SUFFIX"
+          version="$(cat VERSION)-$VERSION_SUFFIX"
           test -f "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg"
           unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Schemas/project-1.schema.json
           unzip -l "$RUNNER_TEMP/tool-package/retrocore.$version.nupkg" | grep -qF tools/net11.0/any/Sdk/1/templates/6502/template.json
@@ -57,7 +57,7 @@ jobs:
       - name: Keep the tool's package
         uses: actions/upload-artifact@v7
         with:
-          name: retrocore-tool-0.1.0-${{ env.VERSION_SUFFIX }}
+          name: retrocore-tool-${{ env.VERSION_SUFFIX }}
           path: ${{ runner.temp }}/tool-package/retrocore.*.nupkg
           if-no-files-found: error
           overwrite: true
@@ -93,7 +93,7 @@ jobs:
           # vsce writes into a folder that is there; it makes none.
           mkdir -p "$RUNNER_TEMP/vsix"
           npx vsce package --out "$RUNNER_TEMP/vsix/retrocore-preview.${{ github.run_number }}.vsix"
-          test "$(dotnet server/Retrocore.Debug.dll --version)" = "0.1.0-$VERSION_SUFFIX"
+          test "$(dotnet server/Retrocore.Debug.dll --version)" = "$(cat ../VERSION)-$VERSION_SUFFIX"
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Retrocore.Debug.dll
           unzip -l "$RUNNER_TEMP"/vsix/*.vsix | grep -qF extension/server/Sdk/1/templates/6502/template.json
 

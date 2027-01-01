@@ -203,6 +203,7 @@ internal sealed record CatalogMachine(
         Of("ibmpc", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         // Its 80286 runs the 8088's programs in real mode. No project names the 80286 itself yet.
         Of("ibmpcat", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "5170", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
+        Of("clone286", "ibmpc", "ibmpc", ProjectCpu.I8088, 0x0100, model: "clone286", ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("pcjr", "pcjr", "pcjr", ProjectCpu.I8088, 0x0100, ram: 128, screen: (40, 25), environments: ["msdos"], header: true),
         Of("tandy1000", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, ram: 640, screen: (80, 25), environments: ["msdos"], header: true),
         Of("tandy1000sx", "tandy1000", "tandy1000", ProjectCpu.I8088, 0x0100, model: "1000sx", ram: 640, screen: (80, 25), environments: ["msdos"], header: true)

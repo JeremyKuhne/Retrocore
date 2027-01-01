@@ -1,0 +1,3706 @@
+; rom: $C100-$CFFF sha256=9b80a9814be3f2c49c28f47a4097fb12240005ba0d65d063cb9df8388b56659b
+; data: $C106-$C106
+; data: $C10B-$C110
+; data: $C183-$C183
+; data: $C1FD-$C1FF
+; data: $C206-$C206
+; data: $C20B-$C210
+; data: $C2FC-$C2FF
+; data: $C306-$C306
+; data: $C30B-$C310
+; data: $C3FD-$C3FF
+; data: $C406-$C406
+; data: $C40B-$C41B
+; data: $C4FB-$C4FB
+; data: $C500-$C500
+; data: $C5E8-$C5FF
+; data: $C6FE-$C700
+; data: $C72F-$C751
+; data: $C84C-$C84C
+; data: $C989-$C98E
+; data: $C9A9-$C9A9
+; data: $C9C7-$C9EA
+; data: $CA66-$CA66
+; data: $CA7C-$CA7C
+; data: $CAC5-$CAC5
+; data: $CB22-$CB23
+; data: $CB28-$CB2F
+; data: $CCF8-$CD53
+; data: $CD57-$CD57
+; data: $CDBF-$CDBF
+; data: $CDD3-$CDD3
+; data: $CFFC-$CFFF
+; equate: Serial::ChipIndex
+;; The names of the Apple IIc's firmware, ROM version 255, $C100-$CFFF
+;;
+;; Each routine and table with its address, how to call it and its historical names. It assembles to nothing: the
+;; ROM comes from a file, or from a full source where there is one.
+
+.include "../IIeEquates.asm"
+
+;; <Scroll>'s direction in X: down, toward the bottom of the window.
+SCROLL_DOWN = 0
+
+;; <EightyColumns::Mode>'s bit 0: no MouseText, so inverse capitals written as $40-$5F show as such.
+;; Also: M_MOUSE (IICREF84)
+MODE_MOUSETEXT_OFF = 1
+
+;; <Scroll>'s direction in X: up, toward the top of the window.
+SCROLL_UP = 1
+
+;; The error a Pascal entry returns in X for a request it doesn't know.
+PASCAL_BAD_REQUEST = 3
+
+;; <EightyColumns::Mode>'s bit 2: text is inverse, for Pascal.
+;; Also: M_VMODE (IICREF84)
+MODE_INVERSE = 4
+
+;; Where the numbers of the line "+xxxxx,+yyyyy,+bb" have their signs: at 0, 7 and 14.
+SECOND_SIGN = 7
+
+;; How many of <EscapeKeys>, the first ones, move the cursor and keep escape mode on.
+CURSOR_ESCAPES = 8
+
+;; <EightyColumns::Mode>'s bit 3 in Pascal: a GOTOXY has started, and its column and line come next.
+;; Also: M_GOXY (IICREF84)
+MODE_GOTOXY = 8
+
+;; <EightyColumns::Mode>'s bit 3: the character being read or printed is a program's, so an escape is read as any other
+;; key, and the firmware performs its control characters when they are printed.
+;;
+;; It is clear while the Monitor reads or echoes a line: an escape sequence is then taken, and a control character typed
+;; into the line only echoes. Those of the oldest Apple IIs (Return, line feed, backspace and the bell) are performed
+;; either way.
+;; Also: M_CTL (IICREF84)
+MODE_NO_ESCAPES = 8
+
+;; The third number's sign, as <SECOND_SIGN> is the second's.
+THIRD_SIGN = 14
+
+;; The bit of <RandomSeedHigh> at whose changes the cursor blinks: every 4,096th call of <UpdateCursor>.
+BLINK_BIT = 16
+
+;; <EightyColumns::Mode>'s bit 4: Pascal's cursor is hidden.
+;; Also: M_CURSOR (IICREF84)
+MODE_CURSOR_OFF = 16
+
+;; Writes went to auxiliary memory.
+STATE_AUX_WRITE = 16
+
+;; <EightyColumns::Mode>'s bit 5: an escape sequence turned the control characters off.
+;; Also: M_CTL2 (IICREF84)
+MODE_CONTROLS_OFF = 32
+
+;; Reads came from auxiliary memory.
+STATE_AUX_READ = 32
+
+;; The serial ports' error for a status request other than 0 and 1.
+PASCAL_BAD_STATUS = 64
+
+;; 80STORE and PAGE2 were both on, so auxiliary memory's text page was in.
+STATE_PAGE2 = 64
+
+;; The auxiliary zero page and stack were in.
+STATE_AUX_ZERO_PAGE = 128
+
+;; Starting from a disk: the firmware of port 6, and in the first ROM port 7's for the external drive.
+.scope DiskBoot
+
+;; The nibbles of low bits in a data field: 256 pairs, three to a nibble.
+LOW_BITS_SIZE = 86
+
+;; The disk port's slot times 16.
+DISK_SLOT = 96
+
+;; <DiskBoot::BootDevice> for the external drive.
+EXTERNAL_DRIVE = 224
+
+.endscope
+
+;; The mouse's firmware and its bytes in the screen holes of its port, 4 or 7, and of port 5.
+;;
+;; The mouse has no microcontroller: each step it moves interrupts, and `Mouse::HandleInterrupt` counts it. Its bytes
+;; for Y are $80 above those for X, so X = $00 or <Mouse::Y_AXIS> picks the axis.
+.scope Mouse
+
+;; The mouse is on.
+MODE_ON = 1
+
+;; The program gets an interrupt at the vertical blanking after the mouse has moved.
+;; Also: MOVMODE (IICREF84)
+MODE_MOVE_INTERRUPT = 2
+
+;; The modes that need an interrupt at every vertical blanking.
+;; Also: VBLMODE (IICREF84)
+MODE_EVERY_BLANK = 12
+
+;; The bits of <Mouse::Mode> and <Mouse::MouseStatus> for what interrupts the program.
+MODE_INTERRUPTS = 14
+
+;; The mouse has moved since the program last read it.
+;; Also: MOVARM (IICREF84)
+MOVED = 32
+
+;; X for the mouse's vertical position and bounds.
+Y_AXIS = 128
+
+.endscope
+
+;; The serial ports' bytes in the screen holes, their buffers and the serial chips.
+;;
+;; The firmware keeps the high byte of the port's ROM page in X, $C1 for port 1 and $C2 for port 2, so the addresses
+;; indexed by it are $C0 below the ports' screen holes.
+.scope Serial
+
+;; Y for the serial port's part of the buffer.
+SERIAL_BUFFER = 0
+
+;; The port is for communications: it can be read, and has terminal mode.
+FLAG_COMMUNICATIONS = 1
+
+;; `BASIC`'s comma columns are 16 apart.
+COMMA_COLUMN = 16
+
+;; The interrupt goes on to the program's handler.
+EXTERNAL_TO_USER = 64
+
+;; A line feed follows each Return.
+FLAG_LINE_FEED = 64
+
+;; Terminal mode: the keyboard goes to the port and the port to the screen.
+MODE_TERMINAL = 64
+
+;; The firmware buffers what interrupts: keys only, as port 1's interrupt has nothing to buffer.
+EXTERNAL_BUFFERED = 128
+
+;; What is sent shows on the screen too.
+FLAG_ECHO = 128
+
+;; Y for the keyboard's part of the buffer.
+KEY_BUFFER = 128
+
+;; A command has started, and the next characters belong to it.
+MODE_COMMAND = 128
+
+;; The cursor while a command is typed.
+;; Also: CMDCUR (IICREF84)
+COMMAND_CURSOR = 191
+
+.endscope
+
+;; The memory and switch exercise that a reset with both Apple keys held starts, and never ends.
+;;
+;; It is no diagnosis, as it checks nothing: it writes a changing value to every address of the 64K that the switches
+;; give, and after each page writes the switches again, since the pages at $C000 change them. It never turns on
+;; writes to the language card's RAM, which takes two reads of its switches. After each round it goes on with the next
+;; of 256 settings of the switches.
+.scope MemoryExercise
+
+;; The pointer to the byte it writes, in the page zero that the settings give.
+Pointer = $00
+
+.endscope
+
+
+;; Inherit: <Monitor:LOC1>
+LOC1 = $01
+
+.scope DiskBoot continued
+
+;; What <DiskBoot::ReadSector> counts down from 0 (256) before it gives up: each 255 nibbles that pass, and each time it
+;; starts to look for a field.
+Retries = $03
+
+.endscope
+
+
+;; Inherit: <Monitor:CV>
+CV = $25
+
+.scope DiskBoot continued
+
+;; The pointer to the page the sector goes to, low byte first (2 bytes).
+BufferPointer = $26
+
+;; The disk port's slot times 16, $60: added to the switches' addresses to reach the port's.
+;; Also: SLOTZ (IICREF84)
+SlotTimes16 = $2B
+
+;; Scratch: the nibble being tested, the odd bits of a 4-and-4 pair, or a count.
+;; Also: BOOTTMP (IICREF84)
+Scratch = $3C
+
+;; The sector <DiskBoot::ReadSector> looks for.
+Sector = $3D
+
+;; The byte of the address field just read: at its end, the track.
+FoundTrack = $40
+
+;; The track <DiskBoot::ReadSector> looks for.
+Track = $41
+
+.endscope
+
+
+;; The machine's memory state when a program stopped at a BRK, as the firmware's interrupt handler saves it:
+;; <Address5>'s byte.
+;;
+;; Bit 7 is set for auxiliary page zero, 6 for page two under 80STORE, 5 for reading auxiliary memory, 4 for writing it,
+;; and 3 for reading language card RAM, when bit 2 is set for its bank 1 or bit 1 for its bank 2. From the second ROM
+;; on, bit 0 is set for the second ROM bank, but only with bit 7: a BRK there with the main stack in runs again in the
+;; first bank, without it.
+;; See: <Address5>
+SavedMachineState = $44
+
+.scope DiskBoot continued
+
+;; X for the boot sector, which programs take as the slot times 16: <DISK_SLOT> for the built-in drive and
+;; <EXTERNAL_DRIVE> for the external one. The firmware's own switches are always at <DiskBoot::SlotTimes16>.
+;; Also: BOOTDEV (IICREF84)
+BootDevice = $4F
+
+.endscope
+
+
+;; The 6502's stack page. While the auxiliary one is in, its first byte has main's stack pointer, by the IIe's
+;; convention.
+MainStackPointer = $0100
+
+;; Where <HandleInterrupt> keeps the auxiliary stack's pointer, in that page, while it runs on main's.
+AuxStackPointer = $0101
+
+;; The bytes of <InputBuffer> that <WriteNumber> divides in, past the line it writes.
+;; Also: BINL (IICREF84)
+Dividend = $0214
+
+;; The high byte of <Dividend>.
+;; Also: BINH (IICREF84)
+DividendHigh = $0215
+
+.scope DiskBoot continued
+
+;; <DiskBoot::NibbleValues> indexed by the nibble itself.
+ReadTranslate = $02D6
+
+;; 86 values, each the low bit pairs of three bytes, $0300-$0355.
+;; Also: NBUF1 (IICREF84)
+LowBits = $0300
+
+;; The six-bit value of each nibble from $96, stored from here and indexed by the nibble less $80.
+;; Also: DNIBL (IICREF84)
+NibbleValues = $0356
+
+.endscope
+
+.scope Serial continued
+
+;; The port's mode: <MODE_COMMAND> and <MODE_TERMINAL>.
+;; Also: SERMODE (IICREF84)
+Mode = $03B8
+
+.endscope
+
+
+;; The address <JumpMainAux> jumps to.
+;; See: <TransferAddressHigh>
+TransferAddress = $03ED
+
+;; The high byte of <TransferAddress>.
+TransferAddressHigh = $03EE
+
+.scope Serial continued
+
+;; The serial chip's status when the interrupt handler last looked at the port.
+;; Also: ASTAT (IICREF84)
+InterruptStatus = $0438
+
+.endscope
+
+
+;; The language card's state, which <SwitchRomIn> saves for <RestoreLanguageCard>: what to add to
+;; <LanguageCardRomWriteBank2>'s address for the switch that brings it back. <Mouse::SetMouse> uses it as scratch.
+;; Also: ROMSTATE (IICREF84), MOUTEMP (IICREF84)
+LanguageCardState = $0478
+
+.scope Mouse continued
+
+;; The low byte of the lower bound that <Mouse::SetBounds> is given.
+;; Also: MINL (IICREF84)
+NewMinimum = $0478
+
+.endscope
+
+;; The IIc video firmware's state, in port 3's screen holes: bytes of the text screen's first page that the display does
+;; not show.
+.scope EightyColumns
+
+;; The <CursorColumn at ::CursorColumn> the firmware last stored, so that it can tell when a program has changed
+;; <CursorColumn at ::CursorColumn> itself.
+;; Also: OLDCH (IICREF84)
+LastCursorColumn = $047B
+
+.endscope
+
+.scope Mouse continued
+
+;; The low byte of the horizontal position.
+;; Also: MOUXL (IICREF84)
+PositionX = $047C
+
+;; The low byte of the position's lower bound. The vertical one's is at $04FD.
+;; Also: MINXL (IICREF84)
+Minimum = $047D
+
+.endscope
+
+.scope Serial continued
+
+;; The number typed in a command. The later ROMs have it in port 6's screen holes, as `AppleTalk::DriverPage` and then
+;; the mouse are in port 7's.
+;; Also: NUMBER (IICREF84)
+CommandNumber = $047F
+
+;; The characters of a printer's line, or 0 for a port that sends no Return or blanks of its own.
+;; Also: PWDTH (IICREF84)
+LineWidth = $04B8
+
+.endscope
+
+
+;; The control character <PerformControl> looks up.
+;; Also: TEMP1 (IICREF84)
+ControlCharacter = $04F8
+
+.scope Mouse continued
+
+;; The low byte of the upper bound that <Mouse::SetBounds> is given.
+;; Also: MAXL (IICREF84)
+NewMaximum = $04F8
+
+.endscope
+
+.scope EightyColumns continued
+
+;; The video firmware's mode: bit 7 set for `BASIC` and clear for Pascal, 5 set when an escape sequence turned the
+;; control characters off, 3 set (<MODE_NO_ESCAPES>) while escapes are not taken and control characters are, and 0 set
+;; for no MouseText.
+;; Also: VMODE (IICREF84)
+Mode = $04FB
+
+.endscope
+
+.scope Mouse continued
+
+;; The low byte of the vertical position.
+;; Also: MOUYL (IICREF84)
+PositionY = $04FC
+
+.endscope
+
+
+;; Which serial port owns the serial buffer in auxiliary memory. The IIc has it in port 7's screen holes until its
+;; third ROM ($03), where it is in port 4's.
+;; Also: ACIABUF (IICREF84)
+SerialBufferOwner = $04FF
+
+.scope Serial continued
+
+;; What the port's external interrupt does: <EXTERNAL_BUFFERED> and <EXTERNAL_TO_USER>. Port 1's is a line of the
+;; external drive's connector, and port 2's comes from the keyboard (<KeyInterruptMode>).
+;; Also: EXTINT (IICREF84)
+ExternalInterruptMode = $0538
+
+.endscope
+
+.scope Mouse continued
+
+;; The high byte of <Mouse::NewMinimum>.
+;; Also: MINH (IICREF84)
+NewMinimumHigh = $0578
+
+.endscope
+
+
+;; The line a scroll is at.
+;; Also: TEMPA (IICREF84)
+ScrollLine = $0578
+
+.scope EightyColumns continued
+
+;; The column of the cursor, 0-79, which the firmware copies to <::CursorColumn> in 40 columns.
+;; Also: OURCH (IICREF84)
+CursorColumn = $057B
+
+.endscope
+
+.scope Mouse continued
+
+;; The high byte of <Mouse::PositionX>.
+;; Also: MOUXH (IICREF84)
+PositionXHigh = $057C
+
+;; The high byte of <Mouse::Minimum>. The vertical one's is at $05FD.
+;; Also: MINXH (IICREF84)
+MinimumHigh = $057D
+
+.endscope
+
+.scope Serial continued
+
+;; Where the next character goes in <Buffer>. The keyboard's part of the buffer has its own, $80 bytes further
+;; (<KeyWritePosition>).
+;; Also: TWSER (IICREF84)
+WritePosition = $057F
+
+.endscope
+
+.scope Mouse continued
+
+;; The high byte of <Mouse::NewMaximum>.
+;; Also: MAXH (IICREF84)
+NewMaximumHigh = $05F8
+
+.endscope
+
+
+;; The bytes a scroll copies of a line, or of half a line in 80 columns, less one or not by the window's edges.
+;; Also: TEMPY (IICREF84)
+ScrollWidth = $05F8
+
+.scope Serial continued
+
+;; <ExternalInterruptMode> of port 1.
+;; Also: EXTINT2 (IICREF84)
+Port1InterruptMode = $05F9
+
+;; <ExternalInterruptMode> of port 2, for the keyboard's interrupt: with <EXTERNAL_BUFFERED> the keys typed ahead go
+;; into the keyboard's buffer.
+;; Also: TYPHED (IICREF84)
+KeyInterruptMode = $05FA
+
+.endscope
+
+.scope EightyColumns continued
+
+;; The line of the cursor, 0-23: the firmware's copy of <CV>.
+;; Also: OURCV (IICREF84)
+CursorLine = $05FB
+
+.endscope
+
+.scope Mouse continued
+
+;; The high byte of <Mouse::PositionY>.
+;; Also: MOUYH (IICREF84)
+PositionYHigh = $05FC
+
+.endscope
+
+.scope Serial continued
+
+;; Where the next key goes in <Buffer>, $80-$FF.
+;; Also: TWKEY (IICREF84)
+KeyWritePosition = $05FF
+
+;; The character that starts a command, or 0 for none.
+;; Also: ESCHAR (IICREF84)
+CommandCharacter = $0638
+
+;; The cursor's character before a command started.
+;; Also: OLDCUR (IICREF84)
+CursorBeforeCommand = $0679
+
+;; The cursor's character for the end of terminal mode: <Serial::CursorBeforeCommand> as the mode started.
+;; Also: OLDCUR2 (IICREF84)
+CursorBeforeTerminal = $067A
+
+.endscope
+
+.scope EightyColumns continued
+
+;; Bit 7 is set while the video firmware is off, so that <ScreenOut> prints as the older Apple IIs do.
+;; Also: VFACTV (IICREF84)
+FirmwareOff = $067B
+
+.endscope
+
+.scope Mouse continued
+
+;; What happened since the last look: <Mouse::MOVED>, and <Mouse::MODE_MOVE_INTERRUPT> for the next vertical blanking.
+;; Also: MOUARM (IICREF84)
+Pending = $067C
+
+;; The low byte of the position's upper bound. The vertical one's is at $06FD.
+;; Also: MAXXL (IICREF84)
+Maximum = $067D
+
+.endscope
+
+.scope Serial continued
+
+;; Where the next character comes from in <Buffer>; the buffer is empty when it is the same as <WritePosition>. The
+;; keyboard's is $80 bytes further (<KeyReadPosition>).
+;; Also: TRSER (IICREF84)
+ReadPosition = $067F
+
+;; What the port does with characters: <FLAG_ECHO>, <FLAG_LINE_FEED> and <FLAG_COMMUNICATIONS>.
+;; Also: FLAGS (IICREF84)
+Flags = $06B8
+
+.endscope
+
+
+;; The bits of the serial chip's register that a command keeps.
+;; Also: TEMP (IICREF84)
+KeptBits = $06F8
+
+.scope EightyColumns continued
+
+;; The column of Pascal's GOTOXY, once it came, or $FF while the firmware waits for it.
+;; Also: XCOORD (IICREF84)
+GotoXYColumn = $06FB
+
+.endscope
+
+.scope Serial continued
+
+;; What emptying the keyboard's buffer sets besides <KeyWritePosition>: <KeyReadPosition>, but for the third ROM ($03),
+;; where it is still the first two ROMs' address of that. So <KeyReadPosition> stays as it was, and the buffer isn't
+;; empty but has what lies between the two. The fourth ROM has it right.
+FlushedReadPosition = $06FF
+
+;; Where the next key comes from in <Buffer>, $80-$FF.
+;; Also: TRKEY (IICREF84)
+KeyReadPosition = $06FF
+
+;; The characters printed on this line.
+;; Also: COL (IICREF84)
+LineColumn = $0738
+
+.endscope
+
+.scope EightyColumns continued
+
+;; What the next blink puts at the cursor: the cursor's character, or the one it covers.
+;; Also: NXTCUR (IICREF84)
+NextCursorCharacter = $077B
+
+.endscope
+
+.scope Mouse continued
+
+;; The mouse's status for the program: the button in bits 7 and 6, the movement in bit 5, and what interrupted in bits 3
+;; to 1, which are <Mouse::Mode>'s.
+;; Also: MOUSTAT (IICREF84)
+MouseStatus = $077C
+
+;; The high byte of <Mouse::Maximum>. The vertical one's is at $07FD.
+;; Also: MAXXH (IICREF84)
+MaximumHigh = $077D
+
+.endscope
+
+.scope DiskBoot continued
+
+;; Where the message that the disk does not start goes on the text screen: line 23, from the 12th column.
+;; Also: BOOTSCRN (IICREF84)
+MessageLine = $07DB
+
+.endscope
+
+.scope EightyColumns continued
+
+;; The character that shows the cursor, or 0 for the character under it in inverse, as the firmware shows it.
+;; Also: CURSOR (IICREF84)
+CursorCharacter = $07FB
+
+.endscope
+
+.scope Mouse continued
+
+;; The mouse's mode, 0 to $0F: <Mouse::MODE_ON> and the bits for what interrupts the program.
+;; Also: MOUMODE (IICREF84)
+Mode = $07FC
+
+.endscope
+
+.scope DiskBoot continued
+
+;; Where the boot sector goes; its first byte is the number of sectors to read.
+BootSector = $0800
+
+.endscope
+
+.scope Serial continued
+
+;; The buffers, in auxiliary memory: 128 characters from the serial port, then 128 from the keyboard.
+;; Also: THBUF (IICREF84)
+Buffer = $0800
+
+;; The chip's data register.
+;; Also: SDATA (IICREF84)
+ChipData = $BFF8
+
+;; The chip's status register. Reading it ends the chip's interrupt, and writing it resets the chip.
+;; Also: SSTAT (IICREF84)
+ChipStatus = $BFF9
+
+;; The chip's command register: parity, echo, the transmitter, the receiver's interrupt and DTR.
+;; Also: SCOMD (IICREF84)
+ChipCommand = $BFFA
+
+;; The chip's control register: stop bits, bits of a character, clock and speed.
+;; Also: SCNTL (IICREF84)
+ChipControl = $BFFB
+
+.endscope
+
+
+;; Bit 7 is set while the mouse's horizontal movement interrupts.
+;; Also: MOUXINT (IICREF84)
+MouseXInterrupt = $C015
+
+;; Bit 7 is set while the mouse's vertical movement interrupts.
+;; Also: MOUYINT (IICREF84)
+MouseYInterrupt = $C017
+
+;; Bit 7 is set while the start of vertical blanking interrupts.
+;; Also: VBLINT (IICREF84)
+VerticalBlankInterrupt = $C019
+
+;; Ends the mouse's movement interrupts, on any access.
+;; Also: MOUCLR (IICREF84)
+ClearMouseInterrupts = $C048
+
+;; The first of the eight interrupt switches at $C058-$C05F, which answer in place of the annunciators only between
+;; <InterruptSwitchesOn> and <InterruptSwitchesOff>.
+;;
+;; In order they turn the mouse's interrupts off and on, turn vertical blanking's off and on, and make X0, then Y0,
+;; interrupt as it rises and as it falls: the signals whose edges are the mouse's steps, where <MouseX1> and <MouseY1>
+;; give the direction.
+;; Also: IOU (IICREF84), MOUDSBL (IICREF84)
+InterruptSwitches = $C058
+
+;; Turns vertical blanking's interrupts off, among <InterruptSwitches>.
+VerticalBlankOff = $C05A
+
+;; Turns vertical blanking's interrupts on, among <InterruptSwitches>.
+VerticalBlankOn = $C05B
+
+;; The mouse's button: bit 7 is clear while it is down.
+;; Also: MOUBUT (IICREF84)
+MouseButton = $C063
+
+;; The direction of the mouse's horizontal movement, in bit 7.
+;; Also: MOUX1 (IICREF84)
+MouseX1 = $C066
+
+;; The direction of the mouse's vertical movement, in bit 7.
+;; Also: MOUY1 (IICREF84)
+MouseY1 = $C067
+
+;; Takes <InterruptSwitches> out again, on a write.
+;; Also: IOUDSBL (IICREF84)
+InterruptSwitchesOff = $C078
+
+;; Brings <InterruptSwitches> in, on a write. Like every address from $C070 to $C07F it also ends vertical blanking's
+;; interrupt and starts the paddles' timers.
+;; Also: IOUENBL (IICREF84)
+InterruptSwitchesOn = $C079
+
+;; Turns stepper phase 0 off; Phase0Off + n * 2 turns phase n off (n = 0-3).
+;;
+;; The head moves when the phase next to the one that holds it is turned on and the old one off, half a track at a
+;; time: DOS's seek routine (<Dos33:DiskII::MoveHead>) steps it so, and the boot ROM (<Boot16:Boot>) drives it out to
+;; track 0 this way.
+;; See: <Phase0On>, <Dos33:DiskII::MoveHead>, <Boot16:Boot>
+;; Also: PHASEOFF (DOS33, DOS31)
+Phase0Off = $C080
+
+;; Turns stepper phase 0 on; Phase0On + n * 2 turns phase n on (n = 0-3).
+;; See: <Phase0Off>
+;; Also: PHASEON (DOS33, DOS31)
+Phase0On = $C081
+
+;; Turns stepper phase 1 off.
+Phase1Off = $C082
+
+;; Turns stepper phase 1 on.
+Phase1On = $C083
+
+;; Turns stepper phase 2 off.
+Phase2Off = $C084
+
+;; Turns stepper phase 2 on.
+Phase2On = $C085
+
+;; Turns stepper phase 3 off.
+Phase3Off = $C086
+
+;; Turns stepper phase 3 on.
+Phase3On = $C087
+
+;; Turns off the motor of the card's selected drive.
+;;
+;; The Disk II keeps the motor running for about a second after this, so a call that follows soon finds it still
+;; turning.
+;; See: <MotorOn>
+;; Also: MOTOROFF (DOS33)
+MotorOff = $C088
+
+;; Turns on the motor of the card's selected drive: <SelectDrive1> and <SelectDrive2> choose which.
+;;
+;; A motor that was off takes a moment to come up to speed, which <Dos33:Rwts> waits for (<Dos33:MotorTime>).
+;; See: <MotorOff>, <SelectDrive1>, <SelectDrive2>, <Dos33:Rwts>
+;; Also: MOTORON (DOS33)
+MotorOn = $C089
+
+;; Selects drive 1 of the card; while the motor is on (<MotorOn>), the selected drive runs.
+;; See: <SelectDrive2>
+;; Also: DRV1EN (DOS33)
+SelectDrive1 = $C08A
+
+;; Selects drive 2 of the card.
+;; See: <SelectDrive1>
+;; Also: DRV2EN (DOS33)
+SelectDrive2 = $C08B
+
+;; Turns Q6 off and returns the data latch: in read mode, the nibble being read.
+;;
+;; With Q6 and Q7 off, the controller shifts bits from the disk into the latch, and a nibble is complete when bit 7
+;; is set, so a reader reads it until bit 7 is 1. In write mode, Q6 off shifts the loaded nibble out to the disk. A
+;; stopped disk leaves the latch unchanged, which RWTS reads to tell whether a drive is turning.
+;; See: <LoadLatch>, <ReadMode>, <WriteMode>
+;; Also: Q6L (DOS33, DOS31)
+DataLatch = $C08C
+
+;; Turns Q6 on: load mode in write mode, or sense write protect in read mode.
+;;
+;; In write mode, storing a nibble here loads it into the latch for the controller to write. In read mode, with Q6
+;; on, reading <ReadMode> returns the write-protect switch in bit 7.
+;; See: <DataLatch>, <ReadMode>, <WriteMode>
+;; Also: Q6H (DOS33, DOS31)
+LoadLatch = $C08D
+
+;; Turns Q7 off: read mode.
+;;
+;; With Q6 off as well, the controller reads nibbles into the latch at <DataLatch>. With Q6 on, it returns the
+;; write-protect switch in bit 7.
+;; See: <WriteMode>, <DataLatch>, <LoadLatch>
+;; Also: Q7L (DOS33, DOS31)
+ReadMode = $C08E
+
+;; Turns Q7 on: write mode.
+;;
+;; With Q6 on as well, the value stored is loaded into the latch; then each read of <DataLatch> shifts it out to the
+;; disk, one bit every 4 cycles.
+;; See: <ReadMode>, <LoadLatch>, <DataLatch>
+;; Also: Q7H (DOS33, DOS31)
+WriteMode = $C08F
+
+;; Port 1's page: the entries at the addresses that programs know.
+;;
+;; `PR#1` and `IN#1` call the page's first byte, and the hook then goes to <Port1::InputEntry> or <Port1::OutputEntry>.
+;; Their sec and clc, with the two bytes after them, tell programs of Pascal's entries.
+.scope Port1
+
+;; `PR#1`'s and `IN#1`'s entry: V, set by bit on an rts, says that it is the first call.
+;;
+;; At $C100.
+;; In: A = the character to print, or the one under the cursor
+;; Also: SERSLOT (IICREF84)
+FirstEntry = $C100
+
+;; `BASIC`'s input entry. The port has no input for `BASIC` unless its settings make it a communications port.
+;;
+;; At $C105.
+;; In: A = the character under the cursor
+InputEntry = $C105
+
+;; `BASIC`'s output entry.
+;;
+;; At $C107.
+;; In: A = the character to print
+;; Keeps: A, X, Y
+OutputEntry = $C107
+
+;; Pascal's table: the signature, the kind of device, and the entries for init, read, write and status.
+;;
+;; At $C10B.
+PascalTable = $C10B
+
+;; Goes on for `BASIC` with X = port 1.
+;; Also: ENTR1 (IICREF84)
+Enter = $C111
+
+.endscope
+
+.scope Serial continued
+
+;; `BASIC`'s output, and the end of an input call for a port that has no input.
+;;
+;; It first moves the printer to the column where `BASIC`'s <CursorColumn> has gone by a tab: it sends blanks until it
+;; is there, and a Return when the line is full. After the character it sets <CursorColumn> so that `BASIC`'s
+;; commas and tabs work: near the line's end it is near the window's right edge, and otherwise 0; with the echo on it
+;; leaves it alone. With <Serial::LineWidth> 0 it does none of this.
+;; In: A = the port's <Serial::Flags>, X = the port, carry = set for input, and on the stack the character, Y and X
+;; Out: Y = as it was pushed, and A and X too, but for the later ROMs' input, which ends in `TypeNames`
+;; Also: SERPORT (IICREF84)
+PrintForBasic = $C117
+
+.endscope
+
+.scope Serial continued
+.scope PrintForBasic
+
+;; Puts the echo flag in the carry and the character, which the first ply takes from the stack, in Y.
+;; Also: SERISOUT (IICREF84)
+Print = $C11E
+
+;; A column behind the printer's: 0-16 is a comma's or a tab's from a cursor that was kept near 0, so the printer's
+;; last multiple of 16 is added, with the low bits that both columns have.
+;; Also: CHOK (IICREF84)
+CompareColumns = $C132
+
+;; Also: FIXCH (IICREF84)
+SetColumn = $C142
+
+;; With the echo, a column past the window goes back to its left edge.
+;; Also: SERVID (IICREF84)
+CheckWindow = $C146
+
+;; Sends a blank or a Return until the printer is at <CursorColumn> or past it. The character's bit 7 goes into
+;; each.
+;; Also: PRNT (IICREF84)
+MoveToColumn = $C14C
+
+;; The printer's line is full.
+;; Also: TOOFAR (IICREF84)
+EndLine = $C15E
+
+;; Shifts the bit 7 of the character in Y into the one in A, and sends that.
+;; Also: TAB (IICREF84)
+SendWithBit7 = $C160
+
+;; Sends the character, then sets <CursorColumn>.
+;; Also: PRNOW (IICREF84)
+SendCharacter = $C168
+
+;; Also: SETCH (IICREF84)
+StartOfWindow = $C184
+
+;; Also: DONE (IICREF84)
+Done = $C188
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; The return of <Serial::PrintForBasic>, and of <Serial::Send> after a character that belonged to a command.
+;; Also: SOCMD (IICREF84)
+SendDone = $C18B
+
+;; Sends a character, unless it belongs to a command (<Serial::TakeCommand>).
+;; In: A = the character, X = the port
+;; Keeps: A, X
+;; Also: SEROUT (IICREF84)
+Send = $C18C
+
+;; Sends a character, and shows it on the screen when the port's echo is on. An XON does not show.
+;; In: A = the character, X = the port
+;; Keeps: A, X
+;; Also: SEROUT2 (IICREF84)
+SendAndEcho = $C191
+
+;; Waits until the serial chip can take a character and the other end is ready, and sends it. After a Return it sends
+;; the line feed, when the port has <Serial::FLAG_LINE_FEED>, and starts the line's count again.
+;;
+;; Reading the chip's status ends its interrupt, so with one waiting it does the interrupt handler's work first, with
+;; interrupts off (`Serial::ServicePort`).
+;; In: A = the character, X = the port
+;; Keeps: A, X
+;; Also: SEROUT3 (IICREF84)
+SendDirect = $C19D
+
+.endscope
+
+.scope Serial continued
+.scope SendDirect
+
+;; Also: SORDY (IICREF84)
+Wait = $C1A9
+
+;; Also: SOMAIN (IICREF84)
+MainMemory = $C1BF
+
+;; Also: SORDY2 (IICREF84)
+CheckStatus = $C1C1
+
+;; Also: CLRCOL (IICREF84)
+StartLine = $C1DD
+
+;; Also: SODONE (IICREF84)
+Done = $C1E2
+
+.endscope
+.endscope
+
+.scope Port1 continued
+
+;; Pascal's entry that starts the port, with its settings but without its flags: no echo, no line feeds, and no
+;; terminal mode.
+;;
+;; <Pascal10::Initialize> comes here too.
+;; In: X = the port
+;; Out: X = 0
+;; Keeps: A
+;; Also: P1INIT (IICREF84), PLINIT (IICREF84)
+PascalInitialize = $C1E4
+
+;; Pascal's entry that waits for a character.
+;; In: X = the port
+;; Out: A = the character, X = 0
+;; Entry:
+;;   NoError = returns X = 0
+;; Also: P1READ (IICREF84), PLREAD (IICREF84)
+PascalRead = $C1EE
+
+.endscope
+
+.scope Port1 continued
+.scope PascalRead
+
+;; Returns X = 0, for no error.
+;; Keeps: A, Y
+;; Also: P1READ2 (IICREF84), PLREAD2 (IICREF84)
+NoError = $C1F3
+
+.endscope
+.endscope
+
+.scope Port1 continued
+
+;; Pascal's entry that sends a character.
+;; In: A = the character, X = the port
+;; Out: X = 0
+;; Keeps: A
+;; Also: P1WRITE (IICREF84), PLWRITE (IICREF84)
+PascalWrite = $C1F6
+
+;; Pascal's entry that says whether the port can send, or has a character: <Port2::PascalStatus> does it for both.
+;; Also: P1STATUS (IICREF84), PLSTATUS (IICREF84)
+PascalStatus = $C1FB
+
+.endscope
+
+;; Port 2's page: the entries at the addresses that programs know, as in `Port1`.
+.scope Port2
+
+;; `PR#2`'s and `IN#2`'s entry: V set says that it is the first call.
+;;
+;; At $C200.
+;; In: A = the character to print, or the one under the cursor
+;; Also: COMSLOT (IICREF84)
+FirstEntry = $C200
+
+;; `BASIC`'s input entry.
+;;
+;; At $C205.
+;; It keeps Y, and X too, but for the later ROMs' with a port that is not set for communications.
+;; In: A = the character under the cursor
+;; Out: A = the character read
+;; Also: SIN (IICREF84)
+InputEntry = $C205
+
+;; `BASIC`'s output entry.
+;;
+;; At $C207.
+;; In: A = the character to print
+;; Keeps: A, X, Y
+;; Also: SOUT (IICREF84)
+OutputEntry = $C207
+
+;; Pascal's table: the signature, the kind of device, and the entries for init, read, write and status.
+;;
+;; At $C20B.
+PascalTable = $C20B
+
+;; Pascal's entry that starts the port: <Port1::PascalInitialize>.
+;; Also: P2INIT (IICREF84)
+PascalInitialize = $C211
+
+;; Pascal's entry that waits for a character: <Port1::PascalRead>.
+;; Also: P2READ (IICREF84)
+PascalRead = $C213
+
+;; Pascal's entry that sends a character: <Port1::PascalWrite>.
+;; Also: P2WRITE (IICREF84)
+PascalWrite = $C215
+
+;; Pascal's entry that says whether a port can send, or has a character.
+;;
+;; It also looks at whether the other end is ready, but that never changes the answer.
+;; In: A = 0 to send, 1 to receive, Y = the port times 16
+;; Out: carry = set for yes, X = 0, or <PASCAL_BAD_STATUS> for another A
+;; Keeps: Y
+;; Also: P2STATUS (IICREF84)
+PascalStatus = $C217
+
+.endscope
+
+.scope Port2 continued
+.scope PascalStatus
+
+;; Also: PSTAT2 (IICREF84)
+Test = $C222
+
+;; Also: NOTRDY (IICREF84)
+No = $C22E
+
+;; Also: ISRDY (IICREF84)
+Yes = $C22F
+
+.endscope
+.endscope
+
+.scope Port2 continued
+
+;; Goes on for `BASIC` with X = port 2.
+;; Also: ENTR (IICREF84)
+Enter = $C230
+
+.endscope
+
+.scope Serial continued
+
+;; A call from `BASIC`: at the first one it loads the port's settings and points the hook at the input or the output
+;; entry, then prints or reads.
+;;
+;; `IN#` after `PR#` for the same port finds both hooks in the port's page, and leaves the settings as they are.
+;; In: X = the port, overflow = set for the first call, carry = set for input, and X pushed
+;; Also: SETUP (IICREF84)
+Call = $C233
+
+.endscope
+
+.scope Serial continued
+.scope Call
+
+;; Also: SUDODEF (IICREF84)
+Load = $C246
+
+;; The input hook is $Cn00 when `IN#` made this call.
+;; Also: SUNODEF (IICREF84)
+SetHook = $C249
+
+;; Also: SUOUT (IICREF84)
+Output = $C257
+
+;; Input is for a communications port only.
+;; Also: SUDONE (IICREF84)
+Choose = $C25C
+
+;; Also: COMOUT (IICREF84)
+Print = $C263
+
+;; Also: COMMPORT (IICREF84)
+Communications = $C266
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; A key that is no command: in terminal mode it goes to the port, and otherwise it is `BASIC`'s.
+;; In: A = the key, X = the port
+;; Also: NOESC (IICREF84)
+TakeKey = $C26B
+
+;; Blinks the cursor, and looks for a key while the port has no character. A key can belong to a command
+;; (<Serial::TakeCommand>).
+;; In: X = the port, and on the stack the character under the cursor, Y and X
+;; Entry:
+;;   Return = returns A to `BASIC`, with Y and X from the stack
+;; Also: TESTKBD (IICREF84)
+CheckKeyboard = $C275
+
+.endscope
+
+.scope Serial continued
+.scope CheckKeyboard
+
+;; A Control-X, for which `BASIC` cancels its line.
+;; Also: EXITX (IICREF84)
+Cancel = $C28A
+
+;; Returns A to `BASIC`, with Y and X from the stack.
+;; Also: EXIT1 (IICREF84)
+Return = $C28C
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; A Control-R from the port: ends terminal mode.
+;; In: X = the port
+;; Also: GOREMOTE (IICREF84)
+EndTerminalMode = $C28F
+
+;; A Control-T from the port: starts terminal mode, or with the carry clear ends it.
+;; In: X = the port, carry = set to start it
+;; Also: GOTERM (IICREF84)
+StartTerminalMode = $C290
+
+;; Reads a character for `BASIC` from the port, or from the keyboard when a key comes first. In terminal mode it stays
+;; here: what comes from the port goes to the screen, and keys go to the port, until a command ends it.
+;;
+;; Characters from the port get bit 7, and XONs, $FF and line feeds are left out. Control-R and Control-T from the port
+;; end and start terminal mode. With no <Serial::CommandCharacter> they all come as they are, but the later ROMs' second
+;; bank leaves out the line feeds first, unless a command turned that off, and with XON and XOFF turned on those too.
+;; In: X = the port, and on the stack Y and X
+;; Out: A = the character or key, X, Y = as they were pushed
+;; Entry:
+;;   CheckPort = goes on with A = the character under the cursor
+;; Also: TERM1 (IICREF84)
+Read = $C293
+
+.endscope
+
+.scope Serial continued
+.scope Read
+
+;; Looks for a character, with the one under the cursor in A.
+;; Also: SERIN (IICREF84)
+CheckPort = $C296
+
+;; Also: SINOMOD (IICREF84)
+Take = $C2BE
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Loads a port's settings from auxiliary memory, where <PortDefaults> goes at power-up and a program can change them:
+;; the serial chip's control and command registers, the port's flags, and its line's width.
+;;
+;; It first copies the interrupt vector to the language card (<CopyInterruptVector>). It sets the command character:
+;; Control-I, or Control-A for a communications port, whose value is the flag's.
+;; In: X = the port
+;; Keeps: X
+;; Also: DEFAULT (IICREF84)
+LoadSettings = $C2C8
+
+.endscope
+
+.scope Serial continued
+.scope LoadSettings
+
+;; Pushes the port's four settings, from the last: 7 to 4, or 3 to 0.
+;; Also: DEFLOOP (IICREF84)
+Next = $C2CE
+
+;; Also: DEFFF (IICREF84)
+Store = $C2D9
+
+;; Also: DEFCOM (IICREF84)
+SetCommandCharacter = $C2F1
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; The index of each port's last setting.
+;; Also: DEFIDX (IICREF84)
+LastSetting = $C2FC
+
+.endscope
+
+;; Port 3's page: the entries at the addresses that programs know.
+.scope Port3
+
+;; `PR#3`'s entry: turns the video firmware on in 80 columns, clears the screen and prints the character.
+;;
+;; At $C300.
+;; In: A = the character to print
+;; Also: C3ENTRY (IICREF84)
+FirstEntry = $C300
+
+;; `BASIC`'s input entry. Its sec, and <Port3::OutputEntry>'s clc, tell programs of Pascal's entries.
+;;
+;; At $C305.
+;; In: A = the character under the cursor, Y = <CursorColumn>
+;; Out: A = the key
+;; Also: C3KEYIN (IICREF84)
+InputEntry = $C305
+
+;; `BASIC`'s output entry.
+;;
+;; At $C307.
+;; In: A = the character to print
+;; Also: C3COUT1 (IICREF84)
+OutputEntry = $C307
+
+;; Pascal's table: the signature, the kind of device, and the entries for init, read, write and status.
+;;
+;; At $C30B.
+PascalTable = $C30B
+
+;; Copies memory between main and auxiliary RAM (<CopyMainAux>), as on the IIe.
+;;
+;; At $C311.
+;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Address4/Address4High = the
+;;     destination, carry = set to copy main to auxiliary memory, clear for auxiliary to main
+;; Out: Address1/Address1High = the address after the last, Address4/Address4High = the address after the copy
+;; Keeps: A, X, Y
+AuxMove = $C311
+
+;; Jumps to <TransferAddress> in main or auxiliary memory (<JumpMainAux>), as on the IIe.
+;;
+;; At $C314.
+;; In: carry = set to run in auxiliary memory, clear for main, overflow = set for the auxiliary zero page and stack,
+;;     clear for main's
+AuxTransfer = $C314
+
+;; Turns the firmware on in 80 columns and clears the screen, then prints.
+;;
+;; The stack has Y, X and the character.
+;; Also: BASICINIT (IICREF84)
+Start = $C317
+
+;; Prints or reads, by the carry: the Monitor's screen and keyboard routines do it for 40 or 80 columns.
+;; In: carry = set to read a key, clear to print A
+;; Also: BASICENT (IICREF84)
+PrintOrRead = $C324
+
+;; Prints A.
+;; Also: BPRINT (IICREF84)
+Output = $C326
+
+;; Reads a key.
+;; Also: BINPUT (IICREF84)
+Input = $C329
+
+;; Pascal's entry that starts the screen: <Pascal::Initialize>.
+;; Also: JPINIT (IICREF84)
+PascalInitialize = $C32C
+
+;; Pascal's entry that reads a key: <Pascal::Read>.
+;; Also: JPREAD (IICREF84)
+PascalRead = $C32F
+
+;; Pascal's entry that writes a character: <Pascal::Write>.
+;; Also: JPWRITE (IICREF84)
+PascalWrite = $C332
+
+;; Pascal's entry that says whether the screen can take a character or there is a key: <Pascal::Status>.
+;; Also: JPSTAT (IICREF84)
+PascalStatus = $C335
+
+.endscope
+
+
+;; Copies the Monitor from ROM to the language card's RAM, when a program reads that RAM and what it has there is no
+;; Monitor of the IIe or IIc, so that the hooks find the routines they need.
+;; Keeps: X, Y
+;; Also: COPYROM (IICREF84)
+CopyMonitorToRam = $C338
+
+.scope CopyMonitorToRam
+
+;; Also: COPYROM2 (IICREF84)
+Next = $C348
+
+.endscope
+
+
+;; Puts the language card back as <SwitchRomIn> found it, but for writes, which are on afterwards.
+;; Keeps: A, X, Y
+;; Also: RESETLC (IICREF84)
+RestoreLanguageCard = $C354
+
+;; Reads ROM at $D000-$FFFF and writes the language card's RAM, bank 2, and saves the switch that brings the card back.
+;; It does not see whether writes were on.
+;; Out: LanguageCardState = 0 or 2 for bank 2 and 8 or 10 for bank 1, of which 2 and 10 read RAM
+;; Keeps: A, X, Y
+;; Entry:
+;;   Done = the return, which <CopyMonitorToRam> shares
+;; Also: SETROM (IICREF84)
+SwitchRomIn = $C360
+
+.scope SwitchRomIn
+
+;; Also: NOT1 (IICREF84)
+TestRam = $C36A
+
+;; Also: NOREAD (IICREF84)
+SwitchRom = $C371
+
+;; Also: ROMOK (IICREF84)
+Done = $C37B
+
+.endscope
+
+
+;; Reads a byte of the screen holes' first eight in auxiliary memory, $0478-$047F, where the ports' settings are.
+;; In: Y = the byte, 0-7
+;; Out: A = the byte
+;; Keeps: X, Y
+;; Also: GETALT (IICREF84)
+ReadAuxiliaryHole = $C37C
+
+.scope ReadAuxiliaryHole
+
+;; Also: GETALT1 (IICREF84)
+RestoreStore80 = $C393
+
+;; Also: GETALT2 (IICREF84)
+Done = $C398
+
+.endscope
+
+
+;; Makes the character in A normal and a lowercase letter a capital.
+;; In: A = the character
+;; Out: A = the character
+;; Keeps: X, Y
+;; Entry:
+;;   Letter = for a character that is normal already
+;; Also: UPSHIFT0 (IICREF84)
+MakeUppercase = $C399
+
+.scope MakeUppercase
+
+;; For a character that is normal already.
+;; In: A = the character
+;; Also: UPSHIFT (IICREF84)
+Letter = $C39B
+
+;; Also: X_UPSHIFT (IICREF84)
+Done = $C3A5
+
+.endscope
+
+
+;; Prints the character in A as one typed, then turns escapes off again (<EndEscapes>): of its control
+;; characters only Return, line feed, backspace and the bell are performed (<MODE_NO_ESCAPES>).
+;; In: A = the character
+;; Also: GETCOUT (IICREF84)
+EchoCharacter = $C3A6
+
+;; Stores the character in A at the cursor, whatever <InverseMask> says.
+;; In: A = the character
+;; Out: Y = the cursor's column
+;; Keeps: X
+;; Also: STORY (IICREF84)
+StoreAtCursorDirect = $C3B3
+
+;; Stores the character in A at the cursor, in inverse when <InverseMask> has bit 7 clear.
+;; In: A = the character
+;; Out: Y = the cursor's column
+;; Keeps: X
+;; Also: STORCH (IICREF84)
+StoreAtCursor = $C3B8
+
+;; Stores the character in A in column Y of the cursor's line, in 40 or 80 columns.
+;;
+;; $40-$5F are MouseText in the alternate character set. With that set and <MODE_MOUSETEXT_OFF>, they go to the screen
+;; as $00-$1F, the inverse capitals.
+;; In: A = the character, Y = the column
+;; Keeps: X, Y
+;; Also: STORE (IICREF84)
+StoreInColumn = $C3C1
+
+.scope StoreInColumn
+
+;; Also: STORE1 (IICREF84)
+Store = $C3DB
+
+;; Also: STORE2 (IICREF84)
+HalveColumn = $C3EE
+
+;; Also: STORE3 (IICREF84)
+Store80 = $C3F2
+
+;; Also: STORE4 (IICREF84)
+Done80 = $C3F7
+
+;; Also: STORE5 (IICREF84)
+Store40 = $C3F9
+
+.endscope
+
+.scope Mouse continued
+
+;; The entry of `PR#` and `IN#`.
+;;
+;; At $Cn00, in its port n's page.
+;; In: A = the character to print, or the one under the cursor
+;; Also: MBASIC (IICREF84)
+FirstEntry = $C400
+
+;; Pascal's four entries, which only answer that there is no such request, as the mouse is no device of Pascal's.
+;; Out: X = <PASCAL_BAD_REQUEST>
+;; Keeps: A, Y
+;; Also: PNULL (IICREF84)
+PascalNone = $C402
+
+;; `BASIC`'s input entry. Its sec, and <Mouse::OutputEntry>'s clc, tell programs of Pascal's protocol.
+;;
+;; At $Cn05, in its port n's page.
+;; In: A = the character under the cursor, Y = <CursorColumn>
+;; Also: INENT (IICREF84)
+InputEntry = $C405
+
+;; `BASIC`'s output entry.
+;;
+;; At $Cn07, in its port n's page.
+;; In: A = the character to print
+;; Also: OUTENT (IICREF84)
+OutputEntry = $C407
+
+;; Pascal's table: the signature, the kind of device, and the entries for init, read, write and status; then 0, as
+;; there are no optional ones.
+;;
+;; At $Cn0B, in its port n's page.
+PascalTable = $C40B
+
+;; The offsets in the page of the calls that programs make: SETMOUSE, SERVEMOUSE, READMOUSE, CLEARMOUSE, POSMOUSE,
+;; CLAMPMOUSE, HOMEMOUSE and INITMOUSE. The first ROM has two more: one without use and the interrupt handler for a
+;; program's own.
+;;
+;; At $Cn12, in its port n's page. POSMOUSE does nothing here: a program can store the position itself.
+Calls = $C412
+
+.endscope
+
+
+;; Clears the mouse's state and turns its interrupts off: the bounds become 0 and 1023, and the position 0.
+;; Out: carry = clear
+;; Also: INITMOUSE (IICREF84)
+ResetMouse = $C41C
+
+.scope ResetMouse
+
+;; The bounds of Y, then of X.
+;; Also: XRLOOP (IICREF84)
+Next = $C423
+
+.endscope
+
+.scope Mouse continued
+
+;; SETMOUSE: sets the mouse's mode, and the interrupts it needs.
+;;
+;; With the mouse on or <Mouse::MODE_MOVE_INTERRUPT>, its movement interrupts; the firmware takes these interrupts for
+;; itself. Vertical blanking interrupts for <Mouse::MODE_EVERY_BLANK>; for <Mouse::MODE_MOVE_INTERRUPT> it does so only
+;; once the mouse has moved. It first copies the interrupt vector to the language card (<CopyInterruptVector>).
+;; In: A = the mode, 0-15
+;; Out: carry = clear, or set for another mode, which changes nothing
+;; Also: XSETMOU (IICREF84)
+SetMouse = $C43D
+
+.endscope
+
+.scope Mouse continued
+.scope SetMouse
+
+;; Each bit added to the lower one of its pair moves it to the upper: off becomes on.
+;; Also: XSOFF (IICREF84)
+MakeSwitches = $C452
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; Sets the mode, and those of <InterruptSwitches> whose bits are 1, bit 7 for the last.
+;; In: A = the switches, X = the mode
+;; Out: carry = clear
+;; Keeps: Y
+;; Also: SETIOU (IICREF84)
+SetInterruptSwitches = $C454
+
+.endscope
+
+.scope Mouse continued
+.scope SetInterruptSwitches
+
+;; Also: SILOOP (IICREF84)
+Next = $C45E
+
+;; Also: SINOCH (IICREF84)
+Skip = $C465
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; POSMOUSE, which has nothing to do, and the end of <Mouse::SetInterruptSwitches>.
+;; Out: carry = clear
+;; Keeps: A, X, Y
+;; Entry:
+;;   Return = only returns, with the carry as it is
+;; Also: NOERROR (IICREF84)
+NoError = $C46B
+
+.endscope
+
+.scope Mouse continued
+.scope NoError
+
+;; Only returns, with the carry as it is.
+;; Also: SMINVALID (IICREF84)
+Return = $C46C
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; HOMEMOUSE: puts the mouse at its lower bounds.
+;; Out: carry = clear
+;; Keeps: Y
+;; Also: XMHOME (IICREF84)
+HomeMouse = $C46D
+
+.endscope
+
+.scope Mouse continued
+.scope HomeMouse
+
+;; Also: XMHLOOP (IICREF84)
+NextAxis = $C471
+
+;; Copies an axis's lower bound to its position.
+;; Also: XMH2 (IICREF84)
+Copy = $C473
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; CLEARMOUSE: makes the position 0.
+;; Out: carry = clear
+;; Keeps: A, X, Y
+;; Entry:
+;;   ClearPending = forgets that the mouse moved
+;; Also: XMCLEAR (IICREF84)
+ClearMouse = $C484
+
+.endscope
+
+.scope Mouse continued
+.scope ClearMouse
+
+;; Forgets that the mouse moved.
+;; Out: carry = clear
+;; Keeps: A, X, Y
+;; Also: XMCDONE (IICREF84)
+ClearPending = $C490
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; READMOUSE: brings <Mouse::MouseStatus> up to date with the button and the movement. The position is there at all
+;; times.
+;; Out: carry = clear
+;; Keeps: X, Y
+;; Also: XMREAD (IICREF84)
+ReadMouse = $C495
+
+.endscope
+
+.scope Mouse continued
+.scope ReadMouse
+
+;; Also: XRBUT (IICREF84)
+ButtonBefore = $C4A4
+
+;; Also: XRBUT2 (IICREF84)
+Store = $C4AB
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; CLAMPMOUSE: sets the bounds of one axis, from <Mouse::NewMinimum> and <Mouse::NewMaximum> and their high bytes. The
+;; position stays, even outside them.
+;; In: A = 0 for X, 1 for Y
+;; Out: carry = clear, X = 0 or <Mouse::Y_AXIS>
+;; Keeps: Y
+;; Also: XMCLAMP (IICREF84)
+SetBounds = $C4B0
+
+;; The interrupt handler for a program that has its own at the interrupt vector: <Mouse::HandleInterrupt>, with the
+;; mouse's direction read first.
+;; Out: carry = clear when the mouse's interrupt was the firmware's alone, set when the program has to handle it, or the
+;;   interrupt was not the mouse's
+;; Also: XMINT (IICREF84)
+HandleOwnInterrupt = $C4CF
+
+;; Handles the mouse's interrupts: vertical blanking, then a step of its movement (<Mouse::HandleMovement>).
+;;
+;; At vertical blanking the interrupts stay on for <Mouse::MODE_EVERY_BLANK> only. The program gets it when the mode
+;; asks for it and there is what it asks for: any blanking, the button down, or a movement since the last one.
+;; In: X = <MouseX1>, Y = <MouseY1>, read as soon as the interrupt came
+;; Out: carry = clear when the mouse's interrupt was the firmware's alone, set when the program has to handle it, or the
+;;   interrupt was not the mouse's
+;; Also: MOUSEINT (IICREF84)
+HandleInterrupt = $C4D5
+
+.endscope
+
+.scope Mouse continued
+.scope HandleInterrupt
+
+;; Also: CVNOVBL (IICREF84)
+KeepBlanking = $C4ED
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; The carry of <Mouse::ServeMouse>.
+;; In: carry = clear, and A pushed
+;; Out: carry = set when <Mouse::MouseStatus> has nothing that interrupted, A = what was pushed
+;; Keeps: X, Y
+;; Also: MISTAT (IICREF84)
+TestInterrupts = $C4F1
+
+.endscope
+
+.scope Mouse continued
+.scope TestInterrupts
+
+;; Also: NOSTAT2 (IICREF84)
+Ours = $C4F9
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; The byte at $CnFB that tells a mouse's firmware.
+;;
+;; At $C4FB.
+Signature = $C4FB
+
+;; SERVEMOUSE: tells the program's interrupt handler whether the mouse interrupted; what did is in <Mouse::MouseStatus>.
+;; Out: carry = clear for the mouse, set for another interrupt
+;; Keeps: A, X, Y
+;; Also: XMTSTINT (IICREF84)
+ServeMouse = $C4FC
+
+.endscope
+
+;; `IN#5`'s and `PR#5`'s entry: types the names of three people who wrote the firmware, followed by a Return, into
+;; <InputBuffer>, and gives the hooks back to the keyboard and the screen.
+;;
+;; At $C500, in the page of a port the IIc doesn't have. The first byte is no part of a port's signature, and does
+;; nothing on the 65C02 the ROM was written for. <SetScreen> leaves A = $FD, with which the characters of
+;; <Names::NameCodes> start to decode. The Return has bit 7 set and ends the loop.
+.scope Names
+
+;; The loop over <NameCodes>.
+FirstEntry = $C500
+
+.endscope
+
+.scope Names continued
+.scope FirstEntry
+
+;; Also: QLOOP (IICREF84)
+Next = $C506
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; Goes on at vertical blanking: finds which of the mode's interrupts have a reason.
+;; In: A = <Mouse::MODE_INTERRUPTS>
+;; Also: XMSKIP (IICREF84)
+HandleBlanking = $C50C
+
+.endscope
+
+.scope Mouse continued
+.scope HandleBlanking
+
+;; Also: CVMOVED (IICREF84)
+TestButton = $C516
+
+;; Keeps the reasons in the status, and the carry, which is set until here, only with one.
+;; Also: CVBUT (IICREF84)
+Record = $C51D
+
+.endscope
+.endscope
+
+.scope Mouse continued
+
+;; Moves the position a step each way that the mouse went. It stops at a bound; a position already past one goes on.
+;;
+;; X1 or Y1 says which way: set is right, and for Y up. With <Mouse::MODE_MOVE_INTERRUPT> it turns on vertical
+;; blanking's interrupt, at which the program gets its own.
+;; In: X = <MouseX1>, Y = <MouseY1>, carry = as <Mouse::HandleInterrupt> returns it when the mouse has not moved
+;; Out: carry = clear when the mouse's interrupt was the firmware's alone, set when the program has to handle it, or the
+;;   interrupt was not the mouse's
+;; Also: CHKMOU (IICREF84)
+HandleMovement = $C528
+
+.endscope
+
+.scope Mouse continued
+.scope HandleMovement
+
+;; Goes on with Y, whose direction is the other way round.
+;; Also: CMLOOP (IICREF84)
+NextAxis = $C538
+
+;; Moves along one axis: bit 7 of A set adds 1.
+;; Also: CMXMOV (IICREF84)
+Move = $C542
+
+;; Also: CMLOK (IICREF84)
+Decrease = $C555
+
+;; Also: CMNTO (IICREF84)
+DecreaseLow = $C55D
+
+;; At the upper bound it stays.
+;; Also: CMRGHT (IICREF84)
+Increase = $C562
+
+;; Also: CMROK (IICREF84)
+IncreaseLow = $C56F
+
+;; Also: CMNOINT (IICREF84)
+AxisDone = $C577
+
+;; Ends the interrupts, and marks the movement.
+;; Also: CMNOY (IICREF84)
+Finish = $C57B
+
+;; Also: CMNOVBL (IICREF84)
+MarkMoved = $C58E
+
+;; Also: XMDONE (IICREF84)
+Done = $C59A
+
+.endscope
+.endscope
+
+
+;; Writes a signed 16-bit number into <InputBuffer> in decimal, with its sign and a comma after it.
+;; In: A = the number's low byte, X = its high byte, Y = the last digit's place
+;; Out: A = the sign, X = 0, Y = the sign's place
+;; Also: HEXTODEC (IICREF84)
+WriteSignedNumber = $C59B
+
+;; Writes a 16-bit number into <InputBuffer> in decimal, with the sign the carry gives and a comma after it.
+;;
+;; The digits fill the places down to the next sign's: at 0, <SECOND_SIGN> or <THIRD_SIGN>.
+;; In: A = the number's low byte, X = its high byte, Y = the last digit's place, carry = set for "-"
+;; Out: A = the sign, X = 0, Y = the sign's place
+;; Also: HEXDEC2 (IICREF84)
+WriteNumber = $C5AC
+
+.scope WriteNumber
+
+;; Also: HDPOS2 (IICREF84)
+PushSign = $C5B8
+
+;; Divides by 10: the remainder is the next digit, from the last.
+;; Also: HDLOOP (IICREF84)
+NextDigit = $C5BE
+
+;; Also: DV10LOOP (IICREF84)
+Divide = $C5C3
+
+;; Also: DV10LT (IICREF84)
+ShiftQuotient = $C5CA
+
+;; Also: HDDONE (IICREF84)
+StoreSign = $C5E3
+
+.endscope
+
+.scope Names continued
+
+;; The text of <Names::FirstEntry>, each byte exclusive-ored with the one before it: a quotation mark, Ernie B,Rich W,
+;; James H and Return.
+;; Also: QTBL (IICREF84)
+NameCodes = $C5E8
+
+.endscope
+
+.scope DiskBoot continued
+
+;; Port 6's entry, which `PR#6` and a power-up run: starts from the built-in drive.
+;;
+;; At $C600. Bytes $C601, $C603 and $C605 are those by which programs know a disk controller; the instructions are
+;; chosen to have them.
+;; Entry:
+;;   Start = starts from the drive in Y, 0 or 1, with A = the boot sector's X and X = <DISK_SLOT>
+Boot = $C600
+
+.endscope
+
+.scope DiskBoot continued
+.scope Boot
+
+;; Starts from the drive in Y.
+;; In: A = the boot sector's X, X = <DISK_SLOT>, Y = 0 for the built-in drive, 1 for the external one
+;; Also: DRV2ENT (IICREF84)
+Start = $C60B
+
+;; Takes one step out: the last phase off, the next one down on.
+;; Also: SEEKZERO (IICREF84)
+Seek = $C61F
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; Reads sector <DiskBoot::Sector> of track <DiskBoot::Track> into the page at <DiskBoot::BufferPointer>, and the
+;; sectors after it while the count in <DiskBoot::BootSector>'s first byte is not reached; then it goes to the boot
+;; sector's second byte.
+;;
+;; The carry, on the stack, is clear while it looks for the sector's address field and set when the data field is next.
+;; It gives up when <DiskBoot::Retries> comes to 0 (<DiskBoot::ReadSector::GiveUp>): after about 65,000
+;; nibbles without a field, or sooner with fields that it passes over.
+;; In: Y = nibbles to go before <DiskBoot::Retries> counts down
+;; Also: EXTENT1 (IICREF84)
+ReadSector = $C63D
+
+.endscope
+
+.scope DiskBoot continued
+.scope ReadSector
+
+;; Looks for the address field.
+;; Also: RDADR (IICREF84)
+FindAddress = $C63F
+
+;; Another 255 nibbles have passed.
+;; Also: RETRY1 (IICREF84)
+CountRetry = $C641
+
+;; Looks for the field that the carry says.
+;; Also: RDDHDR (IICREF84)
+FindField = $C642
+
+;; Gives up: stops the motor, and shows that there is no disk to read, for good on the first ROM. The IIc Plus goes
+;; on in `BASIC`, and the ROMs between try port 5 at power-up.
+;; Also: FUGIT (IICREF84)
+GiveUp = $C648
+
+;; X goes on from <DISK_SLOT>.
+;; Also: FUG1 (IICREF84)
+NextCharacter = $C64B
+
+;; The byte after the message has bit 7 clear, and stops here.
+;; Also: HANGING (IICREF84)
+Hang = $C64E
+
+;; Saves the carry.
+;; Also: RDHD0 (IICREF84)
+NextField = $C656
+
+;; Waits for a D5, a nibble at a time.
+;; Also: RETRY (IICREF84)
+NextNibble = $C657
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; The sector reader's address in the Disk II's ROM, which DOS and ProDOS call: <DiskBoot::ReadSector>.
+;;
+;; At $C65C.
+;; Also: EXTENT (IICREF84)
+ReadSectorAgain = $C65C
+
+;; Finds a field's prologue, D5 AA and its mark, and reads the field: <DiskBoot::ReadSector>'s work.
+;;
+;; The loops on the data latch wait for a nibble, which is complete once its top bit is 1.
+;; In: X = <DISK_SLOT>, Y = nibbles to go, and P pushed with the carry for the field
+;; Also: RDHD1 (IICREF84)
+WaitD5 = $C65E
+
+.endscope
+
+.scope DiskBoot continued
+.scope WaitD5
+
+;; Checks for the D5 that starts a prologue.
+;; Also: ISMRK1 (IICREF84)
+CheckD5 = $C663
+
+;; Waits for the AA after it.
+;; Also: RDHD2 (IICREF84)
+WaitAA = $C667
+
+;; Waits for the mark that says which field this is.
+;; Also: RDHD3 (IICREF84)
+WaitMark = $C671
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; Reads an address field's volume, track and sector, each a byte in two 4-and-4 nibbles, odd bits first, and checks the
+;; sector and the track.
+;; In: X = <DISK_SLOT>
+;; Also: RDSECT (IICREF84)
+ReadAddress = $C683
+
+.endscope
+
+.scope DiskBoot continued
+.scope ReadAddress
+
+;; Keeps the byte just read, so that the track is left in <DiskBoot::FoundTrack>.
+;; Also: RDSEC1 (IICREF84)
+NextByte = $C685
+
+;; Also: RDSEC2 (IICREF84)
+WaitOdd = $C687
+
+;; Also: RDSEC3 (IICREF84)
+WaitEven = $C68F
+
+;; Looks for the address field again unless the result is 0, for which the compare set the carry: the data field is
+;; next.
+;; Also: BADRD1 (IICREF84)
+Check = $C6A2
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; Reads the data field: <DiskBoot::LOW_BITS_SIZE> nibbles of low bits into <DiskBoot::LowBits>, backwards, then 256 of
+;; the bytes' top six bits into the buffer, then a checksum.
+;;
+;; Each nibble is its value exclusive-ored with the value before, so A runs as the values themselves.
+;; In: A = 0, X = <DISK_SLOT>
+;; Also: RDATA (IICREF84)
+ReadData = $C6A6
+
+.endscope
+
+.scope DiskBoot continued
+.scope ReadData
+
+;; Also: RDAT0 (IICREF84)
+NextLowBits = $C6A8
+
+;; Also: RDAT1 (IICREF84)
+WaitLow = $C6AA
+
+;; Also: RDAT2 (IICREF84)
+NextHighBits = $C6BA
+
+;; Also: RDAT3 (IICREF84)
+WaitHigh = $C6BC
+
+;; The checksum brings the value to 0.
+;; Also: RDAT4 (IICREF84)
+WaitChecksum = $C6CB
+
+;; Reads the sector again after a bad checksum, or the next one.
+;; Also: BADREAD (IICREF84)
+ReadNext = $C6D3
+
+;; Puts each byte's two low bits back: byte n takes them from the values backwards, over and over.
+;; Also: DENIBL (IICREF84)
+RestartLowBits = $C6D7
+
+;; Also: DENIB1 (IICREF84)
+NextByte = $C6D9
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; Goes on to <DiskBoot::Boot::Start>, too far for <DiskBoot::BootExternal>'s branch.
+;; Also: DODRV2 (IICREF84)
+StartExternal = $C6FB
+
+;; Port 7's entry, which `PR#7` runs: starts from the external drive.
+;;
+;; At $C700. The first byte does nothing on the 65C02 the ROM was written for.
+BootExternal = $C700
+
+.endscope
+
+.scope DiskBoot continued
+.scope BootExternal
+
+;; Also: DRV2BOOT (IICREF84)
+SetDrive = $C701
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; Builds <DiskBoot::NibbleValues>, the table that turns a nibble back into its six bits, and sets the buffer's page.
+;;
+;; It tries each byte from $83 to $FF and gives the next number, from 0, to each that is a valid nibble: one with two
+;; adjacent 1 bits and at most one pair of adjacent 0 bits, below bit 7.
+;; Out: Y = $7F, one more than the nibbles that the first <DiskBoot::ReadSector> reads before <DiskBoot::Retries> counts
+;; down
+;; Also: MAKTBL (IICREF84)
+MakeReadTranslate = $C709
+
+.endscope
+
+.scope DiskBoot continued
+.scope MakeReadTranslate
+
+;; Also: TBLLOOP (IICREF84)
+NextNibble = $C70D
+
+;; Shifts out the marks of adjacent 0 bits, and rejects the nibble at a second one.
+;; Also: TBLLOOP2 (IICREF84)
+CountPairs = $C71B
+
+;; Also: NOPATRN (IICREF84)
+NotValid = $C725
+
+.endscope
+.endscope
+
+.scope DiskBoot continued
+
+;; What <DiskBoot::ReadSector> shows when it gives up. The byte after it must have bit 7 clear.
+;; Also: MSG (IICREF84)
+Message = $C72F
+
+.endscope
+
+.scope MemoryExercise continued
+
+;; The low bytes of the switches at $C000 for a 0 bit of the setting, the last first: the drive motor off, whatever the
+;; setting; the language card's RAM, bank 1, for reading; writes and reads from main memory; 80STORE off; full
+;; graphics; and main page zero.
+;; Also: TBL1 (IICREF84)
+MainSwitches = $C740
+
+;; As <MemoryExercise::MainSwitches>, for a 1 bit: bank 2, auxiliary memory for writes and reads, and its page zero. The
+;; others are the same for both.
+;; Also: TBL2 (IICREF84)
+AuxiliarySwitches = $C749
+
+;; Starts a round at address 2, and writes the rest of memory, a page at a time. The first round with each page zero
+;; starts in the page that the pointer's high byte there happens to give.
+;; In: A = the value to write, X = a switch to write after each byte, Y = the setting
+;; Also: XLOOP1 (IICREF84)
+Round = $C752
+
+.endscope
+
+.scope MemoryExercise continued
+.scope Round
+
+;; Writes each byte of the page, and after it the switch that puts page zero back.
+;; Also: XPAGE (IICREF84)
+Next = $C758
+
+.endscope
+.endscope
+
+.scope MemoryExercise continued
+
+;; Writes each switch by the setting's bits, then goes on with the next page, or with a round.
+;;
+;; The carry goes round with the setting, so that both are as before after the nine switches.
+;; In: Y = the setting, carry = set to start a round
+;; Also: XMODE (IICREF84)
+SetSwitches = $C763
+
+.endscope
+
+.scope MemoryExercise continued
+.scope SetSwitches
+
+;; Also: XRSET (IICREF84)
+Next = $C766
+
+;; Also: XRST1 (IICREF84)
+Write = $C76E
+
+.endscope
+.endscope
+
+
+;; Starts `MemoryExercise`, and starts each of its rounds with the next setting: a reset with both Apple keys held
+;; comes here.
+;; Also: BANGER (IICREF84)
+SelfTest = $C77C
+
+;; The mouse for `BASIC`: `PR#` and printing a character with the code 0 or 1 turns it off or on, and `IN#` gives
+;; INPUT its position and button.
+;;
+;; The first read after `IN#` comes as a character to print. The routine knows it by the hook, whose low byte, 0, it
+;; then passes to <ReadMouseLine> as the column.
+;; In: carry = set to read, clear to print, A = the character to print or the one under the cursor, Y = <CursorColumn>
+;;   to read
+;; Out: A = a Return, X = its place in <InputBuffer>, when it reads
+;; Keeps: Y
+;; Also: XMBASIC (IICREF84)
+MouseBasic = $C780
+
+.scope MouseBasic
+
+;; Prints: Control-@ turns the mouse off and Control-A on, and other characters do nothing.
+;; Also: XMBOUT (IICREF84)
+Print = $C78D
+
+;; Also: MBBAD (IICREF84)
+Done = $C79B
+
+.endscope
+
+
+;; Puts the line "+xxxxx,+yyyyy,+bb" and a Return into <InputBuffer>: the position, and the button as 1 when it is down
+;; as before, 2 newly down, 3 newly up and 4 up as before, which is negative when a key is waiting.
+;;
+;; It puts the character back that the cursor covered, and points the input hook at <Mouse::InputEntry>.
+;; In: A = the character under the cursor, Y = <CursorColumn>, and Y pushed
+;; Out: A = a Return, X = its place in <InputBuffer>, Y = as it was pushed
+;; Also: BASICIN (IICREF84)
+ReadMouseLine = $C79F
+
+;; Stores A in <InputBuffer> at X.
+;; In: A = the character, X = its place
+;; Keeps: A, X, Y
+;; Also: PUTINBUF (IICREF84)
+PutInInputBuffer = $C7DA
+
+;; Starts the paddles' timers for <ReadPaddle::Timed>, or with the mouse on returns its position in their place.
+;;
+;; The mouse stands for the paddles in the mode that is only <Mouse::MODE_ON>, without interrupts for a program.
+;; In: X = the paddle, 0 or 1 for the mouse's X or Y
+;; Out: Y = the position, at most 255
+;; Also: MPADDLE (IICREF84)
+StartPaddleOrReadMouse = $C7DE
+
+.scope StartPaddleOrReadMouse
+
+;; A is 1: the carry, set for paddle 1, goes into bit 7, and the 1 out.
+;; Also: PDON (IICREF84)
+ReadMouse = $C7EB
+
+;; Also: PDOK (IICREF84)
+LowByte = $C7F6
+
+.endscope
+
+.scope Names continued
+
+;; Decodes a character of <NameCodes> into <InputBuffer>.
+;; In: A = the character before it, X = its place
+;; Out: A = the character, negative = set for the last
+;; Also: ZZNM1 (IICREF84)
+DecodeCharacter = $C7FB
+
+.endscope
+
+;; The entries that the first Pascal system, 1.0, calls in an interface card's expansion ROM. The other one, for
+;; writing, is further on.
+.scope Pascal10
+
+;; Pascal 1.0's init: <Port1::PascalInitialize>.
+;;
+;; At $C800.
+;; In: X = the port
+Initialize = $C800
+
+.endscope
+
+
+;; The IRQ and BRK handler: saves the registers and the memory state on the stack, switches to main memory and ROM, and
+;; handles the interrupt or passes it on.
+;;
+;; The mouse's and the serial ports' handlers see an interrupt first; one that they leave goes through <UserIrqVector>,
+;; whose rti comes back to <EndInterrupt>. A BRK goes to the Monitor. <IrqVector> points here, in the ROM and, by
+;; <CopyInterruptVector>, in the language card's RAM.
+;; Entry:
+;;   WithStatus = enters with the status pulled into A
+;; Also: NEWIRQ (IICREF84)
+HandleInterrupt = $C803
+
+.scope HandleInterrupt
+
+;; Enters with the status pulled into A, and the caller's A in the byte below.
+;; Also: IRQ1 (IICREF84)
+WithStatus = $C806
+
+;; Also: IRQ2 (IICREF84)
+AuxRead = $C827
+
+;; Also: IRQ3 (IICREF84)
+AuxWrite = $C831
+
+;; An interrupt of the mouse, the serial ports or the keyboard needs no more of the state.
+;; Also: IRQ4 (IICREF84)
+CheckOurs = $C83B
+
+;; Also: IRQ5 (IICREF84), PASSKIP1 (IICREF84)
+LanguageCard = $C850
+
+;; Also: IRQ6 (IICREF84)
+SwitchRom = $C85E
+
+;; Also: IRQ7 (IICREF84)
+ZeroPage = $C861
+
+;; The program's handler gets a stack as an interrupt leaves it, with <EndInterrupt> as its return address and a
+;; status with interrupts off.
+;; Also: IRQ8 (IICREF84)
+PassOn = $C873
+
+.endscope
+
+
+;; Puts the memory state and the registers back, and returns from the interrupt.
+;;
+;; The stack has the state, and under it, or on the auxiliary stack if that was in, Y, X, A, and what the interrupt
+;; pushed.
+;; Also: IRQDONE (IICREF84)
+EndInterrupt = $C882
+
+.scope Serial continued
+
+;; Y for each port's chip, indexed by the port: $A0 for port 1's and $B0 for port 2's.
+;;
+;; They are two bytes of <Serial::ServicePort>'s code.
+;; Also: DEVNO (IICREF84)
+ChipIndex = $C885
+
+.endscope
+
+.scope EndInterrupt
+
+;; Each bit from the state's bit 6 down has its switch in <InterruptSwitchBytes>, from the last.
+;; Also: IRQDNE1 (IICREF84)
+RestoreSwitches = $C88C
+
+;; Also: IRQDNE2 (IICREF84)
+Next = $C88F
+
+;; Also: IRQDNE3 (IICREF84)
+Skip = $C899
+
+.endscope
+
+
+;; Passes a BRK on to the Monitor, with the memory state in A and Y, X and A on the stack.
+;;
+;; After a BRK with the auxiliary stack in, they are on that one, but the Monitor takes what main's stack has.
+;; Also: GOBREAK (IICREF84)
+GoToBreak = $C89F
+
+;; Copies the interrupt vector from ROM to the language card's RAM, of main and of auxiliary memory, so that an
+;; interrupt reaches the firmware while a program reads that RAM.
+;; Keeps: X
+;; Also: MOVEIRQ (IICREF84)
+CopyInterruptVector = $C8A2
+
+.scope CopyInterruptVector
+
+;; Also: MIRQLP (IICREF84)
+Next = $C8AB
+
+;; Also: MIRQSTD (IICREF84)
+Done = $C8C2
+
+.endscope
+
+.scope Serial continued
+
+;; Takes a character that came from the port, out of the buffer when the port has it, or else from the chip.
+;; In: X = the port
+;; Out: carry = set for a character, A = the character
+;; Keeps: X
+;; Also: XRDSER (IICREF84)
+Receive = $C8C5
+
+;; Takes the next character out of a buffer.
+;; In: Y = <Serial::SERIAL_BUFFER> or <Serial::KEY_BUFFER>
+;; Out: carry = set for a character, A = the character
+;; Keeps: X
+;; Also: GETBUF (IICREF84)
+TakeFromBuffer = $C8CC
+
+.endscope
+
+.scope Serial continued
+.scope TakeFromBuffer
+
+;; Also: GBNOOVR (IICREF84)
+StorePosition = $C8DB
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Takes a character from the port's chip.
+;; In: X = the port
+;; Out: carry = set for a character, A = the character
+;; Keeps: X
+;; Entry:
+;;   Nothing = returns with the carry clear, for no character, with zero set
+;;   NotServed = returns with the carry set
+;; Also: XNOSBUF (IICREF84)
+FromChip = $C8F0
+
+.endscope
+
+.scope Serial continued
+.scope FromChip
+
+;; Returns with the carry clear when zero is set.
+;; Also: GBEMPTY (IICREF84)
+Nothing = $C8F8
+
+;; Returns with the carry set: a character came, or for <Serial::HandlePort> the interrupt is not its own.
+;; Also: NOTACIA (IICREF84)
+NotServed = $C8FE
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; The return that the routines before and after share.
+;; Also: ACDONE (IICREF84), XRDSNO (IICREF84)
+ReceiveDone = $C8FF
+
+;; Handles an interrupt of either serial port, port 2 first. Port 2's chip also has the keyboard's.
+;; Out: carry = clear when it is done, set when the program has to handle it, or it was another interrupt
+;; Also: ACIAINT (IICREF84)
+HandleInterrupt = $C900
+
+;; Handles an interrupt of one port.
+;;
+;; A port whose transmitter interrupts is the program's, and its status is not read.
+;; In: X = the port
+;; Out: carry = clear when it is done, set when the program has to handle it, or the port did not interrupt
+;; Keeps: X
+;; Also: ACIATST (IICREF84)
+HandlePort = $C908
+
+;; Does what a port's status asks for: a key into its buffer, or a character into the serial buffer.
+;;
+;; The external interrupt, at the chip's DSR input, is a line of the external drive's connector on port 1, and the
+;; keyboard's on port 2. By <Serial::ExternalInterruptMode> it goes to the program or is dropped, and a key can be
+;; buffered. While keys are buffered, Control-X with Closed Apple down empties their buffer.
+;;
+;; A character that came is only taken when the chip's receiver interrupts and the port has the buffer. Without the
+;; receiver's interrupt the character waits in the chip; without the buffer it is the program's.
+;; In: A = the chip's status, X = the port, Y = the port's byte in <ChipIndex>
+;; Out: carry = clear when it is done, set when the program has to handle it
+;; Keeps: X
+;; Also: AITST2 (IICREF84)
+ServicePort = $C91C
+
+.endscope
+
+.scope Serial continued
+.scope ServicePort
+
+;; Also: AIPORT2 (IICREF84)
+CheckExternal = $C922
+
+;; Also: AINOFLSH (IICREF84)
+EndKey = $C943
+
+;; Also: AIEATIT (IICREF84)
+DropExternal = $C94B
+
+;; The carry takes the external interrupt that is left for the program, and bit 5 whether a character came.
+;; Also: AIPASS (IICREF84)
+CheckCharacter = $C94D
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Puts a character into a buffer. When the buffer is full, the character is lost.
+;;
+;; It leaves writes going to main memory.
+;; In: A = the character, Y = <Serial::SERIAL_BUFFER> or <Serial::KEY_BUFFER>
+;; Keeps: A, X, Y, carry
+;; Entry:
+;;   Done = the return, which <Serial::ServicePort> shares
+;; Also: PUTBUF (IICREF84)
+PutInBuffer = $C967
+
+.endscope
+
+.scope Serial continued
+.scope PutInBuffer
+
+;; Also: PBOK (IICREF84)
+CheckFull = $C973
+
+;; Also: PBFULL (IICREF84)
+Store = $C97C
+
+;; Also: ACIADONE (IICREF84)
+Done = $C988
+
+.endscope
+.endscope
+
+
+;; The switch for each bit of the memory state from bit 1 up, as its address's low byte in page $C0.
+;; Also: IRQTBLE (IICREF84)
+InterruptSwitchBytes = $C989
+
+;; Reads a key if there is one: out of the buffer when keys are buffered, or else from the keyboard.
+;; Out: negative = set for a key, A = the key
+;; Keeps: X, Y
+;; Also: XRDKBD (IICREF84)
+ReadKeyIfAny = $C98F
+
+;; Reads the key from the keyboard, unless the interrupt handler has put it into the buffer since.
+;; Out: negative = set for a key, A = the key
+;; Keeps: X, Y
+;; Entry:
+;;   Done = the return, which <ReadKeyIfAny> shares
+;; Also: XRKBD1 (IICREF84)
+FromKeyboard = $C9A0
+
+.scope FromKeyboard
+
+;; Also: XNOKEY (IICREF84)
+Done = $C9A8
+
+.endscope
+
+.scope Pascal10 continued
+
+;; Pascal 1.0's write: <Port1::PascalWrite>.
+;;
+;; At $C9AA.
+;; In: A = the character, X = the port
+Write = $C9AA
+
+.endscope
+
+
+;; Tells whether there is a key, in the buffer when keys are buffered, or at the keyboard.
+;; Out: negative = set for a key, carry = set for one in the buffer
+;; Keeps: A, X, Y
+;; Also: XBITKBD (IICREF84)
+TestKeyboard = $C9AD
+
+.scope TestKeyboard
+
+;; Also: XBKB1 (IICREF84)
+Empty = $C9C0
+
+;; Also: XBKB2 (IICREF84)
+Direct = $C9C2
+
+.endscope
+
+.scope Serial continued
+
+;; Each command's routine, for <Serial::CommandLetters>, as the low byte of its address less 1: they are all in page
+;; $CA.
+;; Also: CMDTABLE (IICREF84)
+CommandRoutines = $C9C7
+
+;; The bits of <Serial::Flags> that each of the first five commands keeps: I the echo's others, K and L those but the
+;; line feed's, N as I, and a Return all.
+;; Also: MASK1 (IICREF84)
+FlagsKept = $C9D4
+
+;; The bits of <Serial::Flags> that each of the first five commands sets.
+;; Also: MASK2 (IICREF84)
+FlagsSet = $C9D9
+
+;; The commands: I turns the echo on; K turns the line feed after a Return off, and L on; a number and N turn the echo
+;; off and set the line's width, and a number and Return only set the width; a number and B set the speed, and D the
+;; bits of a character, and P the parity; Q ends terminal mode, and T starts it; R resets the port; S sends a break; and
+;; Z turns the commands off.
+;; Also: CMDLIST (IICREF84)
+CommandLetters = $C9DE
+
+;; Takes a character that belongs to a command: the command character, or while a command runs, what follows it.
+;;
+;; The cursor becomes <Serial::COMMAND_CURSOR> meanwhile.
+;; In: A = the character, X = the port
+;; Out: carry = clear when it took the character, set when it is no command's
+;; Keeps: A, X
+;; Also: COMMAND (IICREF84)
+TakeCommand = $C9EB
+
+.endscope
+
+.scope Serial continued
+.scope TakeCommand
+
+;; Also: NOCMD (IICREF84)
+NotTaken = $CA09
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Runs a character of a command: a letter of <Serial::CommandLetters>, a digit, or a control character, which becomes
+;; the new command character. Any other ends the command, but for "-", which counts as a Return.
+;;
+;; The commands' routines get Y = the port's chip, X = the command's index in <Serial::CommandLetters>, and the port on
+;; the stack, under it the character.
+;; In: A = the character, X = the port, and the character pushed
+;; Out: carry = clear, A = as it was pushed
+;; Keeps: X
+;; Entry:
+;;   StoreCommandCharacter = makes A the command character, and ends the command
+;;   StoreNumber = stores A as the number, and goes on with the command
+;;   End = ends the command
+;; Also: INCMD (IICREF84)
+RunCommand = $CA0C
+
+.endscope
+
+.scope Serial continued
+.scope RunCommand
+
+;; Also: CMDLOOP (IICREF84)
+Next = $CA14
+
+;; Makes A the command character, and ends the command, as such a character is no digit.
+;; Also: CMDZ2 (IICREF84)
+StoreCommandCharacter = $CA25
+
+;; Adds a digit to ten times the number.
+;; Also: CKDIG (IICREF84)
+CheckDigit = $CA28
+
+;; Also: DIGLOOP (IICREF84)
+AddNumber = $CA30
+
+;; Stores A as the number, and goes on with the command.
+;; Also: COMINIT (IICREF84)
+StoreNumber = $CA36
+
+;; Ends the command.
+;; Also: CDONE (IICREF84)
+End = $CA3C
+
+;; Makes the carry <Serial::MODE_COMMAND>.
+;; Also: CMSET (IICREF84)
+SetMode = $CA43
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Goes to a command's routine, through an rts.
+;; In: X = the command's index in <Serial::CommandLetters>
+;; Also: CMFOUND (IICREF84)
+GoToCommand = $CA4D
+
+;; Z: turns the commands off, and the line's width with them.
+;; Also: CMDZ (IICREF84)
+TurnCommandsOff = $CA55
+
+;; N and Return: set the line's width, unless the number is 0, and the flags.
+;; In: X = the command's index
+;; Also: CMDCR (IICREF84), CMDN (IICREF84)
+SetWidth = $CA5D
+
+;; I, K and L: change the flags.
+;; In: X = the command's index
+;; Entry:
+;;   ForPort = does it for the port in Y
+;;   EndCommand = ends the command, for the port in X
+;; Also: CMDI (IICREF84), CMDK (IICREF84), CMDL (IICREF84)
+SetFlags = $CA67
+
+.endscope
+
+.scope Serial continued
+.scope SetFlags
+
+;; Does it for the port in Y.
+;; In: X = the command's index, Y = the port
+;; Also: CMDI2 (IICREF84)
+ForPort = $CA68
+
+;; Ends the command, for the port in X.
+;; Also: CDONE2 (IICREF84)
+EndCommand = $CA76
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; P: puts the number's last three bits in the command register's upper three, for the parity.
+;; In: Y = the port's chip
+;; Also: CMDP (IICREF84)
+SetParity = $CA78
+
+;; D: puts the number's last three bits in the control register's upper three, for the stop bits and the character's.
+;; In: Y = the port's chip
+;; Also: CMDD (IICREF84)
+SetFormat = $CA79
+
+;; B: puts the number's last four bits in the control register's lower four, for the speed.
+;; In: Y = the port's chip
+;; Also: CMDB (IICREF84)
+SetSpeed = $CA7D
+
+.endscope
+
+.scope Serial continued
+.scope SetSpeed
+
+;; Also: NOSHIFT (IICREF84)
+Combine = $CA93
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; S: sends a break for about 233 milliseconds.
+;; In: Y = the port's chip
+;; Entry:
+;;   Store = stores A in the command register, or with Y one further the control register, and ends the command
+;; Also: CMDS (IICREF84)
+SendBreak = $CA99
+
+.endscope
+
+.scope Serial continued
+.scope SendBreak
+
+;; Waits about a millisecond.
+;; Also: MSWAIT (IICREF84)
+Wait = $CAA4
+
+;; Also: MSLOOP (IICREF84)
+WaitLoop = $CAA6
+
+;; Stores A in the command register, or with Y one further in the control register, and ends the command.
+;; In: A = the value, X = the port, Y = the port's chip
+;; Also: CMDP2 (IICREF84)
+Store = $CAB0
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; R: resets the port's chip and the hooks, and ends terminal mode.
+;; In: Y = the port's chip
+;; Also: CMDR (IICREF84)
+ResetPort = $CAB5
+
+;; Q: ends terminal mode.
+;; Also: CMDQ (IICREF84)
+EndTerminal = $CAC4
+
+;; T: starts terminal mode.
+;; Also: CMDT (IICREF84)
+StartTerminal = $CAC6
+
+;; Starts or ends terminal mode, with its cursor and the receiver's interrupt, which fills the serial buffer, and with
+;; the keyboard's buffer.
+;;
+;; It starts it only while the input hook is the port's, and otherwise does nothing. When it is on already, it leaves
+;; the mode and the cursor, and does the rest: the interrupts, and both buffers emptied. It leaves interrupts on.
+;; In: X = the port, carry = set to start it, clear to end it
+;; Keeps: X
+;; Also: SETTERM (IICREF84)
+SetTerminalMode = $CACD
+
+.endscope
+
+.scope Serial continued
+.scope SetTerminalMode
+
+;; Also: STCLR (IICREF84)
+End = $CAE6
+
+;; The cursor of the mode is the one that comes back after a command.
+;; Also: STSET (IICREF84)
+Store = $CAED
+
+;; Also: STWASOK (IICREF84)
+SetInterrupts = $CAF6
+
+;; Also: CMDT2 (IICREF84)
+StoreCommand = $CB05
+
+;; Also: CMDT3 (IICREF84)
+SetOwner = $CB17
+
+.endscope
+.endscope
+
+.scope Serial continued
+
+;; Empties the keyboard's buffer: both positions become the same, the port's number, which is as good as any. The third
+;; ROM ($03) fails to set the second (<FlushedReadPosition>).
+;; In: X = $C1 or $C2
+;; Keeps: A, X, Y
+;; Entry:
+;;   Return = the return, which <Serial::SetTerminalMode> shares
+;; Also: FLUSH (IICREF84)
+FlushKeys = $CB1B
+
+.endscope
+
+.scope Serial continued
+.scope FlushKeys
+
+;; Also: STRTS (IICREF84)
+Return = $CB21
+
+.endscope
+.endscope
+
+.scope Names continued
+
+;; Goes to the next character of <NameCodes>.
+;; In: A = the character before, X = the one's place before
+;; Also: ZZNM2 (IICREF84)
+NextCharacter = $CB24
+
+.endscope
+
+
+;; The ports' settings at power-up, which the Monitor copies to $0478 up in auxiliary memory: for each port the serial
+;; chip's control and command registers, <Serial::Flags> and <Serial::LineWidth>.
+;;
+;; Port 1, for a printer: 9600 baud, 8 bits and 2 stop bits, no parity, a line feed after each Return, 80 columns. Port
+;; 2, for a modem: 300 baud, 8 bits and 1 stop bit, no parity, communications.
+;; Also: COMTBL (IICREF84)
+PortDefaults = $CB28
+
+;; Control-V: scrolls the text window down a line and clears its top line.
+;; Keeps: X
+;; Also: SCROLLDN (IICREF84)
+ScrollWindowDown = $CB30
+
+;; Control-W, and the Monitor's scroll: scrolls the text window up a line and clears its bottom line.
+;; Keeps: X
+;; Also: SCROLLUP (IICREF84)
+ScrollWindowUp = $CB35
+
+;; Scrolls the window a line, clears the line it leaves, and sets <TextBase> for the cursor's line again.
+;;
+;; Each line is copied from its neighbor. In 80 columns the auxiliary and the main halves are copied apart: how many
+;; bytes each has depends on whether the window's left edge and its width are odd.
+;; In: X = <SCROLL_UP> or <SCROLL_DOWN>, and the caller's X pushed
+;; Out: X = as it was pushed
+;; Entry:
+;;   Overflow = an rts, whose opcode $60 makes bit set overflow
+;; Also: SCROLLIT (IICREF84)
+Scroll = $CB38
+
+.scope Scroll
+
+;; The carry is set when just one of the left edge and the width is odd. With both even, the last byte is one less.
+;; Also: CHKRT (IICREF84)
+CheckRightEdge = $CB4E
+
+;; Also: GETST (IICREF84)
+SaveWidth = $CB57
+
+;; Also: SETDBAS (IICREF84)
+FirstLine = $CB67
+
+;; The line that was copied from, or the first, is copied into next.
+;; Also: SCRLIN (IICREF84)
+NextLine = $CB6D
+
+;; Also: SETUP2 (IICREF84)
+LineBelow = $CB83
+
+;; Copies line A. The flags saved are negative for 80 columns, overflow for an odd left edge, and carry when the
+;; left edge and the width add up to an odd number.
+;; Also: SETSRC (IICREF84)
+CopyLine = $CB88
+
+;; Also: SCRLEVEN (IICREF84)
+CopyAuxiliary = $CB9B
+
+;; The first byte is outside the window when its left edge is odd.
+;; Also: SCRLFT (IICREF84)
+FirstAuxiliary = $CBA2
+
+;; The main half has no last byte with the carry set.
+;; Also: SKPLFT (IICREF84)
+MainHalf = $CBA8
+
+;; Also: SCRLODD (IICREF84)
+CopyMain = $CBB0
+
+;; Also: SKPRT (IICREF84)
+NextMain = $CBB4
+
+;; Also: SCRL3 (IICREF84)
+Finish = $CBB9
+
+;; Also: SEV1 (IICREF84)
+Overflow = $CBC1
+
+.endscope
+
+
+;; Clears the line at <TextBase> with the character in A, from column Y to the window's right edge, in 40 or 80 columns.
+;; In: A = the character, Y = the column
+;; Keeps: A, X
+;; Also: DOCLR (IICREF84)
+ClearLineWith = $CBC2
+
+.scope ClearLineWith
+
+;; Also: CLR40 (IICREF84)
+Fill40 = $CBC7
+
+.endscope
+
+
+;; Clears columns 40-79 of the line at <TextBase> with a blank, inverse when text is, for the change to 80 columns.
+;; Keeps: X
+;; Also: CLRHALF (IICREF84)
+ClearRightHalf = $CBCF
+
+;; Fills an 80-column line with the character in A, from column Y to the window's right edge, a column at a time.
+;; In: A = the character, Y = the column
+;; Keeps: A, X
+;; Entry:
+;;   Auxiliary = goes on from an even column of the screen, with X = minus the columns to fill, Y = the byte, and the
+;;     caller's X pushed
+;; Also: CLR80 (IICREF84)
+Fill80 = $CBDA
+
+.scope Fill80
+
+;; Also: CLR0 (IICREF84)
+Start = $CBEE
+
+;; Goes on from an even column of the screen.
+;; Also: CLR2 (IICREF84)
+Auxiliary = $CBF1
+
+;; Also: CLR1 (IICREF84)
+Main = $CBFC
+
+;; Also: CLR3 (IICREF84)
+Done = $CC02
+
+.endscope
+
+
+;; Clears the flags of the keyboard and serial interrupts, for a reset: keys are no longer buffered.
+;; Keeps: A, X, Y
+;; Also: CLRPORT (IICREF84)
+ClearPortFlags = $CC04
+
+;; Turns Pascal's cursor on or off, unless a program has hidden it: the character under the cursor changes between
+;; normal and inverse.
+;; Keeps: X
+;; Also: PASINVERT (IICREF84)
+InvertPascalCursor = $CC0B
+
+;; Changes the character under the cursor between normal and inverse.
+;; Out: A = the character as it was
+;; Keeps: X
+;; Entry:
+;;   Done = the return, which <InvertPascalCursor> shares
+;; Also: INVERT (IICREF84)
+InvertUnderCursor = $CC12
+
+.scope InvertUnderCursor
+
+;; Also: INVX (IICREF84)
+Done = $CC1C
+
+.endscope
+
+
+;; Reads the character under the cursor, in 40 or 80 columns.
+;;
+;; In the alternate character set, an inverse capital at $00-$1F comes as $40-$5F, which <StoreInColumn> turns back
+;; while <MODE_MOUSETEXT_OFF> is set.
+;; Out: A = the character
+;; Keeps: X, Y
+;; Also: PICKY (IICREF84)
+ReadUnderCursor = $CC1D
+
+.scope ReadUnderCursor
+
+;; Also: PICK2 (IICREF84)
+HalveColumn = $CC33
+
+;; Also: PICK1 (IICREF84)
+Read40 = $CC3D
+
+;; Also: PICK3 (IICREF84)
+CheckCapital = $CC3F
+
+;; Also: PICK4 (IICREF84)
+Done = $CC4A
+
+.endscope
+
+
+;; Shows the cursor: <EightyColumns::CursorCharacter>, or when that is 0 the character under it in inverse.
+;;
+;; For a character of its own, <EightyColumns::NextCursorCharacter> gets the one that was there, for <UpdateCursor> to
+;; blink with. On an inverse character the cursor is inverse, but for $FF, the older Apples' cursor.
+;; Out: A = the character that was there
+;; Keeps: X
+;; Also: SHOWCUR (IICREF84)
+ShowCursor = $CC4C
+
+.scope ShowCursor
+
+;; Also: NOTINV (IICREF84)
+Character = $CC53
+
+;; Also: NOTINV1 (IICREF84)
+Mask = $CC68
+
+;; Also: NOTINV2 (IICREF84)
+Store = $CC6B
+
+.endscope
+
+
+;; Blinks the cursor, and looks for a key: with one it takes the cursor off the screen.
+;;
+;; It counts <RandomSeed> up, and changes the character at the cursor with <EightyColumns::NextCursorCharacter> each
+;; time bit 4 of <RandomSeedHigh> changes. The cursor that is the character in inverse does not blink.
+;;
+;; From the second ROM ($00) on it keeps Y too.
+;; In: A = the character under the cursor
+;; Out: negative = set when there is a key, A = the key, or the character
+;; Keeps: X
+;; Also: UPDATE (IICREF84)
+UpdateCursor = $CC70
+
+.scope UpdateCursor
+
+;; Also: UD2 (IICREF84)
+CheckKey = $CC91
+
+.endscope
+
+
+;; Puts the character back that the cursor covered, and takes the key.
+;;
+;; From the second ROM ($00) on it keeps Y too, for which it had to move (`RestoreAndReadKey`).
+;; In: A = the character
+;; Out: negative = set, A = the key
+;; Keeps: X
+;; Also: CLRKBD (IICREF84)
+TakeKeyAtCursor = $CC97
+
+;; Loads the cursor's column into Y, for 40 or 80 columns, after a program may have changed it.
+;;
+;; A <CursorColumn> that is not the one the firmware last stored is a program's, and counts; otherwise the column is
+;; <EightyColumns::CursorColumn>. One at the window's right edge or past it becomes 0.
+;; Out: Y = the column
+;; Keeps: A, X
+;; Also: GETCUR (IICREF84)
+GetCursorColumn = $CC9D
+
+.scope GetCursorColumn
+
+;; Also: GETCUR1 (IICREF84)
+CheckWindow = $CCA7
+
+.endscope
+
+
+;; Sets the cursor's column to Y. In 80 columns <CursorColumn> becomes 0, so that a column a program stores there is
+;; always seen as new, but for 0.
+;; In: Y = the column
+;; Out: Y = the column
+;; Keeps: A, X
+;; Entry:
+;;   Done = the return, which <UpdateCursor> shares
+;; Also: GETCUR2 (IICREF84)
+SetCursorColumnToY = $CCAD
+
+.scope SetCursorColumnToY
+
+;; Also: GETCUR3 (IICREF84)
+Store = $CCB7
+
+;; Also: GETCURX (IICREF84)
+Done = $CCBF
+
+.endscope
+
+
+;; Performs an escape sequence that <EscapeMode> found. After one of the first <CURSOR_ESCAPES>, escape mode goes on.
+;; In: Y = its index in <EscapeKeys>
+;; Also: ESC3 (IICREF84)
+RunEscape = $CCC0
+
+;; Escape mode: shows a "+" for the cursor and performs the escape sequences typed, then reads the next key.
+;;
+;; The "+" is inverse on a normal character, and normal on an inverse one.
+;; Out: A = the key after the last sequence, or after a key that is none
+;; Also: NEWESC (IICREF84)
+EscapeMode = $CCCC
+
+.scope EscapeMode
+
+;; Also: ESC0 (IICREF84)
+Wait = $CCD7
+
+;; Also: ESC1 (IICREF84)
+Find = $CCE3
+
+;; Also: ESC2 (IICREF84)
+Next = $CCE5
+
+.endscope
+
+
+;; Reads a key through <ReadKey>, taking escape sequences: the Monitor's RDCHAR.
+;; Out: A = the key
+;; Also: ESCRDKEY (IICREF84)
+ReadKeyWithEscapes = $CCED
+
+;; The keys after the escape key.
+;;
+;; First the ones that move the cursor and stay in escape mode: J and left arrow, M, up arrow, right arrow, down arrow,
+;; I and K. Then B, C, D and A move it a column or a line and end the mode; @ clears
+;; the window; E clears to the end of the line and F to the end of the window; 4 and 8 pick the columns; Control-Q turns
+;; the firmware off; and Control-D and Control-E turn the control characters off and on.
+;; Also: ESCTAB (IICREF84)
+EscapeKeys = $CCF8
+
+;; The control character that does what each of <EscapeKeys> says. The last eleven are also <ControlCharacters>' first,
+;; so <CONTROL_D> and <CONTROL_E> are there without bit 7, by which no program can print them.
+;; Also: ESCCHAR (IICREF84)
+EscapeControls = $CD0C
+
+;; The control characters that the firmware performs, each with its routine in <ControlRoutines>. The Monitor's Return,
+;; line feed, backspace and bell come before these; the line feed is here for <EscapeControls>.
+;; Also: CTLTAB (IICREF84)
+ControlCharacters = $CD15
+
+;; The routine of each of <ControlCharacters>, which <RunControl> jumps through.
+;; Also: CTLADR (IICREF84)
+ControlRoutines = $CD2A
+
+;; Performs the control character in A if it is one the firmware knows, and the mode allows it: a program's, with
+;; <MODE_NO_ESCAPES> set, while <MODE_CONTROLS_OFF> is clear.
+;;
+;; Return, line feed, backspace and the bell are the Monitor's, and performed always. X stays as it was.
+;; In: A = the character
+;; Also: CTLCHAR0 (IICREF84)
+PerformControl = $CD54
+
+;; Performs the control character in A, whatever the mode is, for an escape sequence and for Pascal.
+;; In: A = the character
+;; Keeps: X
+;; Also: CTLCHAR (IICREF84)
+PerformAnyControl = $CD58
+
+.scope PerformAnyControl
+
+;; Also: FNDCTL (IICREF84)
+Next = $CD67
+
+;; Also: CTLDONE (IICREF84)
+Done = $CD6F
+
+;; Also: CTLGO (IICREF84)
+Found = $CD71
+
+;; Also: CGO (IICREF84)
+Skip = $CD7D
+
+;; Also: CTLGO1 (IICREF84)
+Run = $CD80
+
+.endscope
+
+
+;; Control-E: shows Pascal's cursor.
+;; Also: X_CUR_ON (IICREF84)
+ShowPascalCursor = $CD89
+
+;; Control-F: hides Pascal's cursor.
+;; Also: X_CUR_OFF (IICREF84)
+HidePascalCursor = $CD8D
+
+;; Escape Control-D: turns the control characters off.
+;; Also: CTLOFF (IICREF84)
+TurnControlsOff = $CD91
+
+;; Escape Control-E: turns the control characters on again.
+;; Also: CTLON (IICREF84)
+TurnControlsOn = $CD95
+
+;; Control-[: lets $40-$5F show as MouseText.
+;; Also: MOUSON (IICREF84)
+TurnMouseTextOn = $CD99
+
+;; Clears bits of <EightyColumns::Mode>.
+;; In: A = the bits
+;; Keeps: A, X, Y
+;; Also: CLRIT (IICREF84)
+ClearVideoModeBits = $CD9B
+
+;; Control-X: shows $40-$5F as inverse capitals.
+;; Also: MOUSOFF (IICREF84)
+TurnMouseTextOff = $CD9F
+
+;; Sets bits of <EightyColumns::Mode>.
+;; In: A = the bits
+;; Keeps: A, X, Y
+;; Also: SETIT (IICREF84)
+SetVideoModeBits = $CDA1
+
+;; Control-Y: puts the cursor at the window's top left. The Monitor's <Home> does it too, and then clears the window.
+;; Out: Y = 0
+;; Also: HOMECUR (IICREF84)
+HomeCursor = $CDA5
+
+;; Control-N: normal text.
+;; Also: X_SO (IICREF84)
+SetNormalText = $CDB0
+
+;; Control-O: inverse text.
+;; Also: X_SI (IICREF84)
+SetInverseText = $CDB7
+
+;; Control-R, and escape 8: 80 columns. `PR#3` starts the firmware with it.
+;; Also: SET80 (IICREF84)
+SetEightyColumns = $CDBE
+
+;; Control-Q, and escape 4: 40 columns, with the firmware still on. Pascal keeps its 80 columns.
+;; Also: SET40 (IICREF84)
+SetFortyColumns = $CDC0
+
+;; Goes from 80 columns to 40, for a reset and for the Monitor. In 40 columns it does nothing.
+;; Also: CHK80 (IICREF84)
+LeaveEightyColumns = $CDCD
+
+;; Shows 40 columns, with the left 40 of an 80-column screen.
+;; Also: WIN40 (IICREF84)
+UseFortyColumns = $CDD2
+
+;; Shows 80 columns, with a 40-column screen in the left half.
+;; Also: WIN80 (IICREF84)
+UseEightyColumns = $CDD4
+
+;; Changes the screen to 40 or 80 columns and converts what the window shows, then sets the text window to the whole
+;; screen, or while it shows graphics to its last four lines.
+;;
+;; The cursor stays where it is on the screen, but in 40 columns no further than the last one.
+;; In: carry = set for 80 columns, clear for 40
+;; Also: WIN0 (IICREF84)
+ChangeColumns = $CDD5
+
+.scope ChangeColumns
+
+;; Also: WIN1 (IICREF84)
+Convert = $CDE0
+
+;; Also: WIN2 (IICREF84)
+ToEighty = $CDED
+
+;; Also: WIN3 (IICREF84)
+SetCursor = $CDF2
+
+;; Also: WIN4 (IICREF84)
+StoreColumn = $CE02
+
+.endscope
+
+
+;; Sets the text window to the screen's whole width, 40 or 80 columns, and to its bottom; the top stays.
+;; Keeps: X, Y
+;; Entry:
+;;   Done = the return, which <SetFortyColumns> and <LeaveEightyColumns> share
+;; Also: WNDREST (IICREF84)
+ResetWindow = $CE0A
+
+.scope ResetWindow
+
+;; Also: WIN5 (IICREF84)
+StoreWidth = $CE18
+
+;; Also: SETX (IICREF84)
+Done = $CE1A
+
+.endscope
+
+
+;; Connects the video firmware (<ConnectVideo>) if it is off, and otherwise only sets its mode (<StartBasicMode>).
+;; Also: HOOKITUP (IICREF84)
+ConnectVideoIfOff = $CE1B
+
+;; Turns the video firmware on: the Monitor in the language card's RAM too (<CopyMonitorToRam>), the hooks, and the
+;; mode.
+;; Also: HOOKUP (IICREF84)
+ConnectVideo = $CE20
+
+;; Sets the input and output hooks to port 3's entries, <Port3::InputEntry> and <Port3::OutputEntry>, then the mode.
+;; Also: SETHOOKS (IICREF84)
+SetVideoHooks = $CE23
+
+;; Sets the mode for `BASIC`: normal control characters, no MouseText, and the cursor that is the character in inverse.
+;; <MODE_NO_ESCAPES> stays as it is.
+;; Also: VIDMODE (IICREF84)
+StartBasicMode = $CE31
+
+;; Sets the video firmware's mode, turns it on, and turns the alternate character set on.
+;; In: A = the mode, for <EightyColumns::Mode>
+;; Keeps: A, X, Y
+;; Entry:
+;;   Done = the return, which <QuitVideo> shares
+;; Also: PVMODE (IICREF84)
+StartMode = $CE3B
+
+.scope StartMode
+
+;; Also: QX (IICREF84)
+Done = $CE44
+
+.endscope
+
+
+;; Control-U, and escape Control-Q: goes to 40 columns and turns the video firmware off. Pascal's stays on.
+;; Also: QUIT (IICREF84)
+QuitVideo = $CE45
+
+;; Sets the hooks to the Monitor's own keyboard and screen.
+;; Also: ZZQUIT (IICREF84)
+ResetHooks = $CE4D
+
+;; Converts the window's lines from 80 columns to 40, from the bottom line up, and shows 40 columns. The right half of
+;; each line is lost.
+;;
+;; Column by column from the right, the character that an 80-column line has in auxiliary or main memory moves to the
+;; same column of main memory.
+;; Also: SCRN84 (IICREF84)
+ConvertToForty = $CE53
+
+.scope ConvertToForty
+
+;; Also: SCR1 (IICREF84)
+NextLine = $CE58
+
+;; Also: SCR2 (IICREF84)
+NextColumn = $CE5E
+
+;; Also: SCR3 (IICREF84)
+Move = $CE66
+
+;; Also: SCR4 (IICREF84)
+Show = $CE79
+
+.endscope
+
+
+;; Converts the window's lines from 40 columns to 80, from the bottom line up, clears their right halves and shows 80
+;; columns. 80STORE stays on.
+;; Also: SCRN48 (IICREF84)
+ConvertToEighty = $CE80
+
+.scope ConvertToEighty
+
+;; Also: SCR5 (IICREF84)
+NextLine = $CE82
+
+;; Also: SCR6 (IICREF84)
+NextColumn = $CE8B
+
+;; Also: SCR8 (IICREF84)
+MoveColumn = $CE8D
+
+;; Also: SCR7 (IICREF84)
+Move = $CE96
+
+;; Also: SCR9 (IICREF84)
+Show = $CEAD
+
+.endscope
+
+;; The IIc video firmware's routines for Pascal, $CEB1-$CF85, which port 3's Pascal entries go to: the screen in 80
+;; columns with GOTOXY, the keyboard, and the status.
+;;
+;; Pascal has RAM at $D000-$FFFF, so the Monitor's ROM is switched in only around the calls to it (<SwitchRomIn>).
+.scope Pascal
+
+;; Tells whether the screen can take a character, which it always can, or whether there is a key.
+;; In: A = 0 to ask about writing, 1 about reading
+;; Out: carry = set when ready, X = 0, or <PASCAL_BAD_REQUEST> for any other request
+;; Also: PSTATUS (IICREF84)
+Status = $CEB1
+
+.endscope
+
+.scope Pascal continued
+.scope Status
+
+;; Also: PIORDY (IICREF84)
+Ready = $CEBC
+
+;; Also: PSTERR (IICREF84)
+BadRequest = $CEBE
+
+;; Also: PNOTRDY (IICREF84)
+NotReady = $CEC0
+
+.endscope
+.endscope
+
+.scope Pascal continued
+
+;; Writes the character in A: prints it, performs a control character, or takes it as a GOTOXY's column or line.
+;;
+;; In a GOTOXY, <CONTROL_CARET>, the column and the line each come as a character, 32 more than the number.
+;; In: A = the character
+;; Out: X = 0, for no error
+;; Entry:
+;;   RestoreMemory = brings the language card's RAM back, then shows the cursor
+;;   ShowCursor = shows the cursor and returns
+;;   NoError = sets X and returns
+;; Also: PWRITE (IICREF84)
+Write = $CEC2
+
+.endscope
+
+.scope Pascal continued
+.scope Write
+
+;; Also: PWR1 (IICREF84)
+Store = $CEDD
+
+;; Also: PWRITERET (IICREF84)
+RestoreMemory = $CEF1
+
+;; Also: PWRET (IICREF84)
+ShowCursor = $CEF4
+
+;; Also: PRET (IICREF84)
+NoError = $CEF7
+
+;; A GOTOXY's character, in X: the column first, while <EightyColumns::GotoXYColumn> is still $FF.
+;; Also: GETX (IICREF84)
+GotoXY = $CEFA
+
+;; Also: GETY (IICREF84)
+Line = $CF06
+
+;; Also: PCTL (IICREF84)
+Control = $CF19
+
+;; Also: STARTXY (IICREF84)
+StartGotoXY = $CF29
+
+;; Also: PSETX (IICREF84)
+StoreGotoXYColumn = $CF30
+
+.endscope
+.endscope
+
+.scope Pascal continued
+
+;; Waits for a key.
+;; Out: A = the key without bit 7, X = 0, for no error
+;; Also: PASREAD (IICREF84)
+Read = $CF35
+
+.endscope
+
+.scope Pascal continued
+.scope Read
+
+;; Also: GKEY (IICREF84)
+Wait = $CF38
+
+.endscope
+.endscope
+
+.scope Pascal continued
+
+;; Starts the screen for Pascal: the mode, 80 columns, and a clear screen.
+;; Out: X = 0, for no error
+;; Also: PINIT (IICREF84)
+Initialize = $CF41
+
+;; Switches the ROM in, and sets the page-zero bytes that Pascal may have used: the whole screen as the window, normal
+;; or inverse text by <MODE_INVERSE>, and the cursor's place.
+;; Keeps: X
+;; Entry:
+;;   RomIn = the same without the ROM, for calls that may not need it
+;; Also: PSETUP (IICREF84)
+SetWindow = $CF51
+
+.endscope
+
+.scope Pascal continued
+.scope SetWindow
+
+;; The same without the ROM, for calls that may not need it.
+;; Keeps: X
+;; Also: PSETUP2 (IICREF84)
+RomIn = $CF54
+
+;; Also: PS1 (IICREF84)
+SetPlace = $CF66
+
+.endscope
+.endscope
+
+.scope Pascal continued
+
+;; Sets <TextBase>/<TextBaseHigh> to line A's address, as the Monitor's <BaseAddress> does: the line's bits 000abcde
+;; become the address 0000 01cd e000 0000 plus 40 times ab.
+;; In: A = the line, 0-23
+;; Keeps: X
+;; Also: PASCALC (IICREF84)
+SetLineAddress = $CF71
+
+.endscope
+
+.scope Pascal continued
+.scope SetLineAddress
+
+;; Also: PASCLC2 (IICREF84)
+AddLines = $CF7F
+
+.endscope
+.endscope
+
+
+;; Copies memory between main and auxiliary RAM, for <Port3::AuxMove>, and restores the switches that pick the RAM
+;; that reads and writes reach.
+;; In: Address1/Address1High = the first address, Address2/Address2High = the last, Address4/Address4High = the
+;;     destination, carry = set to copy main to auxiliary memory, clear for auxiliary to main
+;; Out: Address1/Address1High = the address after the last, Address4/Address4High = the address after the copy
+;; Keeps: A, X, Y
+;; Also: MOVEAUX (IICREF84)
+CopyMainAux = $CF86
+
+.scope CopyMainAux
+
+;; Also: MOVEC2M (IICREF84)
+ToMain = $CF99
+
+;; Also: MOVELOOP (IICREF84), MOVESTRT (IICREF84)
+Next = $CF9F
+
+;; Also: NEXTA1 (IICREF84)
+Compare = $CFA9
+
+;; Also: CO1 (IICREF84)
+CheckLast = $CFB7
+
+;; Also: C03 (IICREF84)
+RestoreReads = $CFC2
+
+;; Also: MOVERET (IICREF84)
+Done = $CFCB
+
+.endscope
+
+
+;; Jumps to <TransferAddress> in main or auxiliary memory, for <Port3::AuxTransfer>. The address is read from the
+;; memory that was read before, waits on the stack, and is stored where the program that runs next sees it.
+;; In: carry = set to run in auxiliary memory, clear for main, overflow = set for the auxiliary zero page and stack,
+;;     clear for main's
+;; Also: XFER (IICREF84)
+JumpMainAux = $CFCD
+
+.scope JumpMainAux
+
+;; Also: XFERC2M (IICREF84)
+ToMain = $CFE0
+
+;; Also: XFERZP (IICREF84)
+StoreAddress = $CFE6
+
+;; Also: XFERAZP (IICREF84)
+ToAuxiliaryZeroPage = $CFF6
+
+;; Also: JMPDEST (IICREF84)
+Jump = $CFF9
+
+.endscope
+
+
+;; Inherit: <Monitor:BreakFromFirmware>
+BreakFromFirmware = $FA47
+
+;; The Monitor's paddle routine, after the timers have started.
+.scope ReadPaddle
+
+;; Measures the paddle's time, once its timers run.
+;; In: X = the paddle
+;; Out: Y = the position
+Timed = $FB21
+
+.endscope
+
+
+;; Moves the cursor right, to the next line's start at the window's right edge.
+AdvanceColumns = $FBA0
+
+;; Inherit: <Monitor:ModelId>
+ModelId = $FBB3
+
+;; Inherit: <Monitor:BaseAddress>
+BaseAddress = $FBC1
+
+;; Performing one of the control characters the oldest Apple IIs have.
+.scope ScreenOutDirect
+
+;; Performs Return, line feed, backspace and the bell; any other character it returns as it is.
+;; In: A = the character, with bit 7 set
+;; Out: A = the character when it is none of the four
+Control = $FC04
+
+.endscope
+
+
+;; Inherit: <Monitor:CursorUp>
+CursorUp = $FC1A
+
+;; Inherit: <Monitor:VerticalTab>
+VerticalTab = $FC22
+
+;; Inherit: <Monitor:SetLineBase>
+SetLineBase = $FC24
+
+;; Inherit: <Monitor:ClearToEndOfWindow>
+ClearToEndOfWindow = $FC42
+
+;; Inherit: <Monitor:Home>
+Home = $FC58
+
+;; Inherit: <Monitor:LineFeed>
+LineFeed = $FC66
+
+;; Setting the text base address for the cursor's line.
+.scope SetCursorLine
+
+;; Sets <TextBase>/<TextBaseHigh> for line A, and <EightyColumns::CursorLine> to it.
+;; In: A = the line
+ToA = $FC88
+
+.endscope
+
+
+;; Inherit: <Monitor:ClearToEndOfLine>
+ClearToEndOfLine = $FC9C
+
+;; Clearing a line.
+.scope ClearLineFrom
+
+;; Clears the whole of the line at <TextBase>.
+Whole = $FCA0
+
+.endscope
+
+
+;; Jumps to a routine of `ControlRoutines`. The Monitor has it for want of room here.
+;; In: X = twice the routine's index
+RunControl = $FCA4
+
+;; Inherit: <Monitor:Delay>
+Delay = $FCA8
+
+;; Inherit: <Monitor:ReadKey>
+ReadKey = $FD0C
+
+;; Inherit: <Monitor:KeyboardIn>
+KeyboardIn = $FD1B
+
+;; Turns escape sequences off again (<MODE_NO_ESCAPES>), until the Monitor next reads or echoes a line.
+;; Keeps: A, X, Y
+EndEscapes = $FD44
+
+;; Inherit: <Monitor:CharacterOut>
+CharacterOut = $FDED
+
+;; Inherit: <Monitor:ScreenOut>
+ScreenOut = $FDF0
+
+;; Inherit: <Monitor:ScreenOutNoInverse>
+ScreenOutNoInverse = $FDF6
+
+;; Inherit: <Monitor:SetInverse>
+SetInverse = $FE80
+
+;; Inherit: <Monitor:SetNormal>
+SetNormal = $FE84
+
+;; Inherit: <Monitor:SetKeyboard>
+SetKeyboard = $FE89
+
+;; Inherit: <Monitor:SetScreen>
+SetScreen = $FE93
+
+;; The Monitor's routines that move the cursor along its line, in 40 or 80 columns.
+.scope CursorPosition
+
+;; Moves the cursor to column 0.
+;; Out: A = 0
+;; Keeps: X, Y
+Start = $FEE9
+
+;; Moves the cursor to column A.
+;; In: A = the column
+;; Out: A = the column again
+;; Keeps: X, Y
+SetToA = $FEEC
+
+.endscope
+
+;; Saving the registers.
+.scope SaveRegisters
+
+;; Inherit: <Monitor:SaveRegisters::Return>
+Return = $FF58
+
+.endscope
+
+
+;; Inherit: <Monitor:IrqVector>
+IrqVector = $FFFE
+

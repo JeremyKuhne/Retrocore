@@ -197,7 +197,8 @@ internal static class DebugMachines
     internal const string Cpc = "cpc";
 
     /// <summary>
-    ///  An IBM PC, the 5150, or with the launch's <c>model</c> <c>5170</c> a PC AT.
+    ///  An IBM PC, the 5150, or with the launch's <c>model</c> <c>5170</c> a PC AT, or with
+    ///  <c>clone286</c> a clone of one.
     /// </summary>
     internal const string IbmPc = "ibmpc";
 

@@ -67,6 +67,31 @@ public sealed class PcRomSourceTests
     }
 
     /// <summary>
+    ///  A clone's BIOS is one of its own whose bytes' sum is 0 too, as its startup checks, and the debugger maps its source.
+    /// </summary>
+    [TestMethod]
+    public void AClonesBiosTakesAnySpeed()
+    {
+        byte[] clone = PcSdkModules.BuildAtClone(Inputs, PcAdapter.Cga).System.ToArray();
+        byte sum = 0;
+        foreach (byte value in clone) { sum += value; }
+        sum.Should().Be(0);
+
+        using AtDebugTarget target = AtDebugTarget.Launch(new()
+        {
+            ["model"] = "clone286",
+            ["sdkRoms"] = Inputs,
+            ["controllers"] = false,
+            ["sound"] = "off"
+        });
+
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, Inputs);
+        debug.Modules.Should().HaveCount(2);
+        Path.GetFileName(debug.Modules[0].Position(target, 0xF_336E)?.Chain[0].Path).Should().Be("Keyboard.asm");
+    }
+
+    /// <summary>
     ///  The characters assemble to their ROM's 8K.
     /// </summary>
     [TestMethod]

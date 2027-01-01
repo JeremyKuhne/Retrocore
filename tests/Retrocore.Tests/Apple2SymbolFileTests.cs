@@ -8,11 +8,12 @@ using Retrocore.Debug.Language;
 using Retrocore.Documentation;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The II, II Plus and IIe's symbol files stand in for their ROMs' sources: the names, the documentation, and a listing made from the
+///  The II, II Plus, IIe and IIc's symbol files stand in for their ROMs' sources: the names, the documentation, and a listing made from the
 ///  ROM that is installed.
 /// </summary>
 [TestClass]
@@ -26,7 +27,8 @@ public sealed class Apple2SymbolFileTests
     [
         "System/Monitor", "System/Monitor.asm", "System/Firmware.Original", "System/Firmware.Original.asm",
         "System/Firmware.Enhanced", "System/Firmware.Enhanced.asm", "System/FirmwareFunctions.asm", "AppleSoft",
-        "IntegerBasic", "ProgrammersAid"
+        "IntegerBasic", "ProgrammersAid", "System/Apple2cFirmware", "System/Apple2cFirmware.asm", "System/Apple2cPlus",
+        "System/Apple2cSecondBank", "System/Apple2cSecondBank.asm"
     ];
 
     // The SDK's Apple II sources less those models' ROMs'.
@@ -191,7 +193,7 @@ public sealed class Apple2SymbolFileTests
     {
         string listing = ListingPath(debug, memory, origin) ?? "";
         Path.GetFileName(listing).Should().Be(name);
-        AssemblyOptions options = new(ProcessorVariant.Mos6502, 0, 0x10000)
+        AssemblyOptions options = new(ProcessorVariant.Wdc65C02, 0, 0x10000)
         {
             SourceResolver = new SdkSourceResolver()
         };
@@ -200,6 +202,73 @@ public sealed class Apple2SymbolFileTests
         result.Diagnostics.Should().BeEmpty();
         ReadOnlySpan<byte> image = result.Sections.First(section => section.Bytes.Length != 0).Bytes.Span;
         image.Slice(origin, rom.Length).SequenceEqual(rom).Should().BeTrue(name);
+    }
+
+    /// <summary>
+    ///  Each of the IIc's ROMs has its names and listings, its second bank's while that is the one that is read.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version, 5 being the IIc Plus's.</param>
+    /// <param name="firmware">The variant of the firmware's and the second bank's symbol files.</param>
+    /// <param name="monitor">The variant of the Monitor's.</param>
+    [TestMethod]
+    [DataRow("255", "IIc255", "IIc255")]
+    [DataRow("0", "IIc0", "IIc0")]
+    [DataRow("3", "IIc3", "IIc4")]
+    [DataRow("4", "IIc4", "IIc4")]
+    [DataRow("5", "IIcPlus", "IIcPlus")]
+    public void AnAppleIIcWithoutSourcesHasNamesAndListings(string romVersion, string firmware, string monitor)
+    {
+        // Where both banks have the same code.
+        const int BankCalls = 0xC784;
+        bool plus = romVersion == "5";
+        JsonObject args = new()
+        {
+            ["model"] = plus ? "iic-plus" : "iic",
+            ["roms"] = "sdk",
+            ["controllers"] = false
+        };
+
+        if (!plus) { args["romVersion"] = romVersion; }
+        using Apple2DebugTarget target = Apple2DebugTarget.Launch(args);
+        DebugInfo debug = new();
+        target.AddSdkModules(debug, s_withoutSources);
+        debug.Modules.Count(module => module is SymbolModule).Should().Be(romVersion == "255" ? 3 : 4);
+        debug.Resolve("Home").Should().Be(0xFC58);
+
+        Apple2TestMemory memory = new(target.Machine.Bus);
+        byte[] rom = target.Machine.Bus.Roms.System.ToArray();
+        CheckListing(debug, memory, $"Apple2cFirmware.{firmware}.asm", rom.AsSpan(0x100, 0xF00), 0xC100);
+        CheckListing(debug, memory, "AppleSoft.IIcPlus.asm", rom.AsSpan(0x1000, 0x2800), 0xD000);
+        CheckListing(debug, memory, $"Monitor.{monitor}.asm", rom.AsSpan(0x3800, 0x800), 0xF800);
+        if (romVersion == "255") { return; }
+
+        ListingAt(debug, memory, BankCalls).Should().Be($"Apple2cFirmware.{firmware}.asm");
+
+        // The names of the second bank's routines are no places in the first, where they would cut its instructions.
+        string[] first = File.ReadAllLines(ListingPath(debug, memory, 0xC100) ?? "");
+        bool isOther = false;
+        foreach (string line in first)
+        {
+            if (line.StartsWith(".scope ", StringComparison.Ordinal)) { isOther = line.Split(' ')[1] == "SecondBank"; }
+            (isOther && line.EndsWith(':') && !line.StartsWith(';')).Should().BeFalse(line);
+        }
+
+        first.Should().Contain("HandleInterrupt = $C100");
+        if (romVersion == "4")
+        {
+            first.Should().Contain(line => line.EndsWith("; C80C  AE 66 C0", StringComparison.Ordinal));
+        }
+
+        target.Machine.Bus.Read(0xC028);
+        target.Machine.Bus.IsSecondRomBank.Should().BeTrue();
+        CheckListing(debug, memory, $"Apple2cSecondBank.{firmware}.asm", rom.AsSpan(0x4100, 0x3F00), 0xC100);
+        ListingAt(debug, memory, BankCalls).Should().Be($"Apple2cSecondBank.{firmware}.asm");
+        string[] second = File.ReadAllLines(ListingPath(debug, memory, 0xC100) ?? "");
+        second.Should().Contain("ResetEntry = $FA62").And.NotContain("ResetEntry:");
+
+        // Its calls of its own routines and its operands from a table's start less an index have their names.
+        second.Should().Contain("SwitchRomIn:").And.Contain(line => line.Contains("ChipIndex,X  ", StringComparison.Ordinal));
+        second.Should().NotContain(line => line.Contains("jsr $", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -252,6 +321,18 @@ public sealed class Apple2SymbolFileTests
             debug.Position(memory, 0xFC58)?.Chain[^1].Path.Should().Be(screen);
             SdkIndex.Roots(roms).Should().Contain([monitor, basic]).And.NotContain([sdk, screen]);
 
+            string firmware = Put("System/Apple2cFirmware.asm"), entries = Put("System/Apple2cFirmware/SerialPages.asm");
+            debug = new();
+            JsonObject args = new() { ["model"] = "iic", ["roms"] = "sdk", ["controllers"] = false };
+            using (Apple2DebugTarget target = Apple2DebugTarget.Launch(args))
+            {
+                target.AddSdkModules(debug, directory: null);
+                debug.Position(target, 0xC100)?.Chain[^1].Path.Should().Be(entries);
+            }
+
+            debug.Notices.Should().HaveCount(3).And.OnlyContain(notice => notice.Contains("It builds exactly this ROM."));
+            debug.Notices.Should().Contain(notice => notice.Contains(firmware));
+
             File.AppendAllText(monitor, "\n    notAnInstruction\n");
             debug = Modules(Apple2Model.IIeEnhanced);
             debug.Notices.Should().Contain(notice => notice.Contains(monitor) && notice.Contains("doesn't assemble"));
@@ -292,7 +373,7 @@ public sealed class Apple2SymbolFileTests
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(file => SourceAnalysis.Assemble(file, _ => null))];
 
-        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(10);
+        sdk.Count(analysis => IsSymbols(analysis.Root)).Should().Be(24);
         string[] problems = [.. sdk
             .Where(analysis => IsSymbols(analysis.Root) || Path.GetFileName(analysis.Root) is "BlockController.rom.asm" or "Boot16.asm")
             .SelectMany(analysis => new DocumentationResolver(
@@ -318,11 +399,15 @@ public sealed class Apple2SymbolFileTests
     public void LinksFollowTheModel()
     {
         foreach ((string file, string model) in ((string, string)[])
-            [("Monitor.Original.asm", "Original"), ("Monitor.Enhanced.asm", "Enhanced"), ("Monitor.IIPlus.asm", "IIPlus"), ("IIeEquates.asm", "Enhanced")])
+            [("Monitor.Original.asm", "Original"), ("Monitor.Enhanced.asm", "Enhanced"), ("Monitor.IIPlus.asm", "IIPlus"), ("Monitor.IIc4.asm", "IIc4"), ("IIeEquates.asm", "Enhanced")])
         {
             string path = Path.GetFullPath(file);
             LanguageWorkspace.ModelFor(SourceAnalysis.Assemble(path, member => member == path ? "A = 1\n" : null)).Should().Be(model);
         }
+
+        // Version 3 of the IIc's ROM has version 4's Monitor.
+        string[] models = ["Enhanced", "IIc0", "IIc4", "IIc3"];
+        models.OrderBy(other => LanguageWorkspace.ModelOrder(other, "IIc3")).Should().Equal("IIc3", "IIc4", "IIc0", "Enhanced");
     }
 
     /// <summary>
@@ -336,6 +421,8 @@ public sealed class Apple2SymbolFileTests
         StandsFor("Firmware.Original.asm", "Firmware.Enhanced.asm").Should().BeFalse();
         StandsFor("Monitor.Original.asm", "Monitor.asm").Should().BeTrue();
         StandsFor("Monitor.Enhanced.asm", "Monitor.asm").Should().BeTrue();
+        StandsFor("Apple2cFirmware.IIc4.asm", "Apple2cFirmware.asm").Should().BeTrue();
+        StandsFor("Apple2cSecondBank.IIcPlus.asm", "Apple2cFirmware.asm").Should().BeFalse();
 
         bool StandsFor(string symbols, string source) =>
             SourceIncludes.StandsFor(Path.Join(s_symbols, symbols), Path.Join(system, source));

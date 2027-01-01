@@ -128,7 +128,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     /// <summary>
     ///  Gets or sets whether running outpaces the clock while the disks' controllers are busy.
     /// </summary>
-    internal bool FastDisk { get; set; } = true;
+    internal virtual bool FastDisk { get; set; } = true;
 
     /// <inheritdoc/>
     /// <remarks>

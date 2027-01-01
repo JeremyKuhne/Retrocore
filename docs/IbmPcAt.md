@@ -58,6 +58,7 @@ but its processor's speed and what this section says. Its options are the AT's, 
 | `bootSeconds` | With Retrocore's own BIOS 1 second, 2 with an EGA and 2.25 with a VGA, however much memory there is, and else the AT's |
 | `processorMegahertz` | 12, 16 (the default), 20 or 25 |
 | `bios` | `retrocore` (the default), Retrocore's own, or `ibm`, IBM's changed to take any speed |
+| `fastDisk` | As the AT's, and with Retrocore's own BIOS the disks take almost no time of the machine's either; `false` switches both off |
 | `biosImage` | A 64 KB file with another BIOS for the board, in place of `bios` |
 | `roms` | `auto` or `sdk`, which are the same, as there are no dumps |
 
@@ -84,6 +85,14 @@ It has the services of IBM's, down to the enhanced keyboard's codes, with these 
 - No Cassette BASIC. Without a disk to start, it says so and waits for a key.
 - `POST`'s beeps, error numbers and count of the memory as it is tested are gone. Ctrl+Alt+Del restarts as fast as the power does.
 - Registers that IBM's documents give no value after a call can differ.
+
+**The disk shortcut** is a port that only Retrocore has, `E0h`. While its bit 0 is set, the heads' moves and the disks'
+turns take no time, and a fixed disk's sector takes the controller a tenth of a millisecond. Retrocore's BIOS sets it as
+`INT 13h` begins and clears it at the end, and otherwise does just what it does without it: the same commands, interrupts
+and DMA, which the debugger shows. PC DOS 3.30 then starts from a diskette in half a second of the machine's time at 25 MHz,
+and not in 8. A program that drives the controllers itself, as a copy protection can, finds the disks at their own
+speed. So does everything with `"fastDisk": false`, or with the disks set to their normal speed while the machine runs.
+Only a clone has the port. Nothing reads from it, so a BIOS doesn't have to know whether it is there.
 
 **IBM's**, `"bios": "ibm"`, is that of November 15, 1985, assembled with `ANY_SPEED` 1. IBM's stops with a long beep and a short one on a machine faster than 8 MHz, and this leaves that check
 out. IBM's also counts loops to wait for a drive, the keyboard or the clock, which end too early at 25 MHz, so this

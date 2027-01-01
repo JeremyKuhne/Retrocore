@@ -108,6 +108,9 @@ PrintScreenState = $100
 
 ; The ports.
 
+;; A port that only Retrocore has, where the user allows it: with 1 in it, the disks' turns and the heads' moves take
+;; no time. Without the port, the drives work at their own speed, and nothing else differs.
+DISK_SHORTCUT = $E0
 ;; The first interrupt controller's command port. Its mask is the next port.
 MASTER_PIC = $20
 ;; The second interrupt controller's command port. Its mask is the next port.

@@ -90,6 +90,11 @@ public sealed class AtDisketteAdapter
     public byte Output { get; private set; }
 
     /// <summary>
+    ///  Gets or sets whether the diskettes' turns and the heads' moves take no time.
+    /// </summary>
+    internal bool IsQuick { get; set; }
+
+    /// <summary>
     ///  Gets interrupt 6.
     /// </summary>
     public bool Interrupt => IsGated && Drives.Controller.Interrupt;
@@ -139,6 +144,20 @@ public sealed class AtDisketteAdapter
                 Drives.Controller.DataRate = s_rates[value & 3];
                 break;
         }
+    }
+
+    /// <summary>
+    ///  Runs the controller.
+    /// </summary>
+    /// <param name="clocks">The clocks.</param>
+    internal void Advance(int clocks)
+    {
+        Upd765 controller = Drives.Controller;
+        controller.Advance(clocks);
+        if (!IsQuick || !controller.IsBusy || controller.DataRequest || controller.Interrupt) { return; }
+
+        // What comes next comes now, one event at a time, so that the DMA controller and the program can answer each.
+        if (controller.NextEvent != long.MaxValue) { controller.Advance(controller.NextEvent - controller.Time); }
     }
 
     /// <summary>

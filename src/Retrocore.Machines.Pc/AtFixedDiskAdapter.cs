@@ -108,6 +108,12 @@ public sealed class AtFixedDiskAdapter
     }
 
     /// <summary>
+    ///  Gets or sets whether the disks' turns and the heads' moves take no time, but for the controller's own work on a
+    ///  command, which every sector then has.
+    /// </summary>
+    internal bool IsQuick { get; set; }
+
+    /// <summary>
     ///  Gets whether a command is running or has data to move.
     /// </summary>
     public bool IsBusy => _work != AtFixedDiskWork.None || _length != 0;
@@ -303,7 +309,7 @@ public sealed class AtFixedDiskAdapter
     private void Start(AtFixedDiskWork work, int clocks)
     {
         _work = work;
-        _wait = clocks;
+        _wait = IsQuick ? Math.Min(clocks, CommandClocks) : clocks;
     }
 
     private void Command(byte value)

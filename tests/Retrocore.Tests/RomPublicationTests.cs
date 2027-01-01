@@ -281,9 +281,16 @@ public sealed class RomPublicationTests
         File.WriteAllText(Path.Join(folder, "notes.txt"), "Mine.");
         RomPackage.Unpacked(Zip);
         File.Exists(Path.Join(folder, "notes.txt")).Should().BeTrue();
-        File.WriteAllText(other, "; Mine.");
-        RomPackage.Unpacked(Zip);
-        File.Exists(other).Should().BeFalse();
+
+        // However soon after one another, each changed copy is kept.
+        int kept = Directory.GetDirectories(RomPackage.Folder).Length;
+        for (int change = 1; change <= 50; change++)
+        {
+            File.WriteAllText(other, "; Mine.");
+            RomPackage.Unpacked(Zip).Should().Be(folder);
+            File.Exists(other).Should().BeFalse();
+            Directory.GetDirectories(RomPackage.Folder).Should().HaveCount(kept + change);
+        }
     }
 
     /// <summary>

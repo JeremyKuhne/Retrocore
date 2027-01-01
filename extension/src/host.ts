@@ -62,9 +62,9 @@ export function ownHost(context: vscode.ExtensionContext): string | undefined {
 const versions = new Map<string, Promise<string | undefined>>();
 
 /**
- * A host's version, as `retrocore --version` prints it; undefined when it cannot be run, as when its .NET runtime is
- * missing. Asked once per build of a host (its file's size and time) until a check succeeds, without blocking the
- * extension.
+ * A host's version, the first word that `retrocore --version` prints, before its commit; undefined when it cannot be
+ * run, as when its .NET runtime is missing. Asked once per build of a host (its file's size and time) until a check
+ * succeeds, without blocking the extension.
  */
 export function hostVersion(host: string): Promise<string | undefined> {
     let key = host;
@@ -80,7 +80,7 @@ export function hostVersion(host: string): Promise<string | undefined> {
             void findDotnet().then(dotnet => {
                 if (dotnet === undefined) { resolve(undefined); return; }
                 childProcess.execFile(dotnet, [host, "--version"], { encoding: "utf8", timeout: 20000 },
-                    (error, stdout) => resolve(error === null ? stdout.trim() || undefined : undefined));
+                    (error, stdout) => resolve(error === null ? stdout.trim().split(" ")[0] || undefined : undefined));
             });
         });
         versions.set(key, version);

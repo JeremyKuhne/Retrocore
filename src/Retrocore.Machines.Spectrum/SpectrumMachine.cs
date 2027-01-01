@@ -207,10 +207,10 @@ public sealed class SpectrumMachine
         if (signals != current) { Processor.Signals = signals; }
     }
 
-    // Whether BASIC takes a line that was typed, or shows the program after it, and so doesn't look for a key. It does
-    // when the instruction here tests FLAGS' bit for a new key, as every loop that waits for one does in all the ROMs:
-    // BIT 5,(IY+$01) in the 48K's KEY_INPUT and PAUSE, and BIT 5,(HL) in the 128's editor. A program or a command that
-    // runs may look for keys in its own way, and so may one that has the interrupts or IY for itself.
+    // Whether BASIC may be taking a line that was typed, or showing the program after it, and so doesn't look for a key.
+    // Its editors look for one where they test FLAGS' bit for a new key: with BIT 5,(IY+$01) in the 48K's KEY_INPUT, and
+    // BIT 5,(HL) in the 128's. It isn't taking a line while it runs a program or a command, nor in another interrupt mode
+    // or with another IY. Other code can look the same, such as the 128's tape tester, which reads the keyboard's port.
     private bool IsBasicBusy
     {
         get

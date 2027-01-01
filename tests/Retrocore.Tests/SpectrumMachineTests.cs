@@ -421,8 +421,8 @@ public class SpectrumMachineTests
     }
 
     /// <summary>
-    ///  The key after ENTER waits while BASIC is busy, but not for ever, and not once a program runs, which may look for
-    ///  keys itself.
+    ///  A key queued behind ENTER waits while BASIC is busy, but not for ever, and not once a program runs, which may
+    ///  look for keys itself. One pressed later doesn't wait.
     /// </summary>
     [TestMethod]
     public void TheKeyAfterEnterWaitsForBasicOnly()
@@ -432,6 +432,12 @@ public class SpectrumMachineTests
         bool isBusy = true;
         SpectrumTyping typing = new(keyboard, Frame) { IsBasicBusy = () => isBusy };
         TicksToKey().Should().Be((SpectrumTyping.EnterFrames + SpectrumTyping.LongestWaitFrames) * Frame);
+        typing.Type('\r').Should().BeTrue();
+        while (typing.IsActive) { typing.Tick(); }
+        typing.Type('a').Should().BeTrue();
+        typing.Tick();
+        keyboard.IsDown(SpectrumKey.A).Should().BeTrue();
+        while (typing.IsActive) { typing.Tick(); }
         isBusy = false;
         TicksToKey().Should().Be(SpectrumTyping.EnterFrames * Frame);
 

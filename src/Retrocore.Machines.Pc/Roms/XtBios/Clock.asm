@@ -191,9 +191,9 @@ ClockFunctions:
     ret
 .endproc
 
-;; Tests memory: writes each number (but 0 in version 2) to its first byte, fills it, and goes over it five times, down
-;; and up by turns, reading what the last pass wrote and writing something else. The words are $55AA, $AA55, $FFFE, $0201
-;; and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
+;; Tests memory: writes each number (but 0 in version 2) to its first byte, fills it, and goes over it five times,
+;; down and up by turns, reading what the last pass wrote and writing something else. The words are $55AA, $AA55,
+;; $FFFE, $0201 and at last 0, and in version 1 $FFFF and $0101 in place of the third and the fourth.
 ;; In: CX = the number of words, DS = the memory's segment, ES = the same
 ;; Out: zero = set when it is good, AL = the bits that were wrong, or 0 after a parity error
 ;; Also: STGTST_CNT (XTTR83)

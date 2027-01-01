@@ -216,10 +216,14 @@ public sealed partial class PcKeyboard(PcKeyboardModel model = PcKeyboardModel.K
         {
             if (--_testing != 0) { return; }
 
-            // It looks at its keys only from here on.
-            _codes.Clear();
-            _isOverrun = false;
-            _numLock = false;
+            // The 101-key keyboard looks at its keys only from here on.
+            if (model == PcKeyboardModel.Keys101)
+            {
+                _codes.Clear();
+                _isOverrun = false;
+                _numLock = false;
+            }
+
             _codes.Enqueue(Passed);
             return;
         }

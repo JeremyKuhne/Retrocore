@@ -49,7 +49,7 @@ internal sealed partial class RomLibraryWindow
         Head(set.Name, string.Join(" · ", about), set.Description, own);
         if (!isDefault && _session.RomSetsPath is not null)
         {
-            string tip = $"Every {For(catalog, set)} set to Default has these ROMs from its next start. Those with a set of their own keep it.";
+            string tip = $"Every {Named(catalog, set)} set to Default has these ROMs from its next start. Those with a set of their own keep it.";
             FlatButton standard = FlatButton.Text("Make Default", primary: true, tip);
             standard.Click += (_, _) => Try(() => _session.MakeDefaultRomSet(set));
             Buttons(standard);
@@ -94,7 +94,7 @@ internal sealed partial class RomLibraryWindow
             uses.Children.Add(Link(name, "Show this machine", () => MachineAsked?.Invoke(this, file)));
         }
 
-        if (isDefault) { uses.Children.Add(Text($"Every {For(catalog, set)} set to Default", 13, Palette.Text)); }
+        if (isDefault) { uses.Children.Add(Text($"Every {Named(catalog, set)} set to Default", 13, Palette.Text)); }
         if (uses.Children.Count == 0) { uses.Children.Add(Text("No machine yet", 13, Palette.Dim)); }
         Section("Used By", uses);
     }

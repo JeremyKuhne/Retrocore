@@ -3648,8 +3648,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
-    // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
-    // build.
+    // The PC AT, on the ROM library's ROMs.
     {
         id: "ibmpcat",
         label: "IBM PC AT",

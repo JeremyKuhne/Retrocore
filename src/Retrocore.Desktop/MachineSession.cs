@@ -2084,12 +2084,12 @@ internal sealed partial class MachineSession : DisposableBase
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <returns>How many there are.</returns>
-    internal static int KnownRoms(string folder) => RomScanner.BuiltIn.Scan(folder)
-        .Keys
-        .Select(key => RomCatalog.BuiltIn.Identify(key, out _))
-        .OfType<RomEntry>()
-        .Distinct()
-        .Count();
+    internal static int KnownRoms(string folder)
+    {
+        // One file can have two of them, as a PC AT's joined BIOS does.
+        RomKey[] found = [.. RomScanner.BuiltIn.Scan(folder).Keys];
+        return RomCatalog.BuiltIn.Roms.Count(rom => found.Contains(rom.Key) || rom.Readings.Any(reading => found.Contains(reading.Key)));
+    }
 
     /// <summary>
     ///  Adds a place to look for ROMs in, just before the SDK, or switches on one that is there.

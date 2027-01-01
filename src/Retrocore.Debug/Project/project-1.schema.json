@@ -127,6 +127,10 @@
         }
       }
     },
+    "romAddress": {
+      "type": "string",
+      "pattern": "^\\$[0-9A-Fa-f]{1,6}$"
+    },
     "romTarget": {
       "type": "object",
       "description": "A ROM that the folder's sources build, for the ROM library: with the folder in the list that ROMs are looked for in, a machine can have it in a socket. A source that isn't in the folder comes from Retrocore's SDK, so the folder needs only the files it changes, at the paths they have in the SDK.",
@@ -142,9 +146,13 @@
           "items": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
           "description": "The sockets it is for, such as \"apple2-iie/ef\". The first gives the ROM's size and address unless the target does."
         },
-        "cpu": { "$ref": "#/definitions/cpu", "description": "The CPU the sources start in. The project's by default." },
-        "address": { "$ref": "#/definitions/address", "description": "The address of the chip's first byte. The socket's by default." },
+        "cpu": {
+          "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286"] }],
+          "description": "The CPU the sources start in, which can be the 80286 too. The project's by default."
+        },
+        "address": { "$ref": "#/definitions/romAddress", "description": "The address of the chip's first byte. The socket's by default." },
         "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "The chip's size in bytes. The socket's by default." },
+        "checksum": { "$ref": "#/definitions/romAddress", "description": "The address of a byte that is set so that all of the ROM's bytes add up to 0, as a PC's BIOS checks. For one of an AT's two BIOS chips it is both chips' bytes." },
         "sha256": {
           "type": "string",
           "pattern": "^[0-9A-Fa-f]{64}$",
@@ -164,7 +172,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "path": { "type": "string", "minLength": 1, "description": "A file from the folder, or one in angle brackets from the SDK." },
-                  "address": { "$ref": "#/definitions/address", "description": "Where it starts, for a source that doesn't say." },
+                  "address": { "$ref": "#/definitions/romAddress", "description": "Where it starts, for a source that doesn't say." },
+                  "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "How many bytes it has, for a source that is followed by another's, as Cassette BASIC is in an AT's ROM." },
+                  "defines": { "$ref": "#/definitions/defines", "description": "Symbols for this source alone, which come before the target's." },
                   "dialect": {
                     "enum": ["native", "ca65", "merlin", "macro10"],
                     "description": "The file's dialect; native by default."

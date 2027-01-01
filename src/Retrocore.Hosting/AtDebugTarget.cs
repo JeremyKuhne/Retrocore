@@ -234,11 +234,14 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
     /// <remarks>
     ///  <para>
     ///   The BIOS's source, whichever of its versions the machine runs, a clone's too, Cassette BASIC's, and that of an
-    ///   Enhanced Graphics Adapter's BIOS, in a machine that has one.
+    ///   Enhanced Graphics Adapter's BIOS, in a machine that has one. The sources of chips that an SDK folder built come
+    ///   first.
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        PcRomLibrary.AddFolderModules(debug, _boardRoms, PcMemoryArea.Rom);
+        PcRomLibrary.AddFolderModules(debug, _adapterRoms, PcMemoryArea.AdapterRom);
         PcSdkModules.AddAt(debug, directory, PeekRom(SystemRomAddress, AtRoms.HalfSize * 2));
         base.AddSdkModules(debug, directory);
     }
@@ -261,8 +264,11 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
             _machine.IsClone
                 ? "Built from the SDK. The launch's bios option: retrocore, Retrocore's own, or ibm, IBM's of November 15, 1985 "
                     + "for any speed. Its biosImage option: a file with another."
-                : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                    + "build of the same."),
+                : _boardRoms is { } board
+                    ? $"{board.Set.Name} from the ROM library: {string.Join(" and ", board.Chips.Select(chip => chip.Name ?? "nothing"))}. "
+                        + "The launch's roms option chooses the set and each chip."
+                    : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                        + "build of the same."),
         new(
             "memory",
             "Memory",

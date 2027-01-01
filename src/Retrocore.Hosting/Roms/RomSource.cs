@@ -15,4 +15,11 @@ namespace Retrocore.Hosting.Roms;
 /// </param>
 /// <param name="Address">The address it starts at, or null when it says so itself.</param>
 /// <param name="Dialect">Its assembler's dialect, or null for native.</param>
-internal sealed record RomSource(string Path, int? Address, AssemblyDialect? Dialect);
+/// <param name="Size">How many bytes it has at most, or null for no limit but the address space's.</param>
+/// <param name="Defines">The symbols it alone is given, which come before the target's.</param>
+internal sealed record RomSource(
+    string Path,
+    int? Address,
+    AssemblyDialect? Dialect,
+    int? Size = null,
+    IReadOnlyDictionary<string, long>? Defines = null);

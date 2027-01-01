@@ -5,7 +5,7 @@ ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folder
 Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
 
 The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the Commodore 64 and its 1541
-and 1581 drives. The other machines still follow
+and 1581 drives, and the IBM PC AT and its display adapter. The other machines still follow
 [the older rule](Development.md#roms-dumps-or-the-sdks-build).
 
 ## Where ROMs come from
@@ -24,7 +24,8 @@ the places, which are looked in from the top. Each ROM comes from the first plac
 
 - **A folder of ROM files** is looked through with the folders below it and the `.zip` files in them. Nothing in it is
   changed or copied. A file, or one in a `.zip`, is read only when a known ROM has its size, and again when its size or
-  date changes. A path can also be one file's.
+  date changes. A path can also be one file's. One file with both of a PC AT's BIOS chips' bytes in turn fills both
+  sockets.
 - **A published ROM** is a `.zip` that [Publish](#publishing-a-rom) wrote. Its ROM joins the library.
 - **An SDK folder** has a `retrocore.json` that [builds ROMs](#building-a-rom). It can have ROM files too.
 - **Retrocore's SDK** (`"sdk": true`) builds every ROM of its own in the library from source, with the chips' own bytes. It
@@ -46,11 +47,13 @@ A set has a ROM for each socket of a piece of hardware. Retrocore has:
 - **Original IIe** and **Enhanced IIe**, and the Disk II's **16-sector** and **13-sector**;
 - **Kernal revision 1**, **2** and **3** for the Commodore 64;
 - **DOS 2.6** for the 1541, in 901229's revisions 01, 02, 03, 05 and 06, and **DOS 10** for the 1581, in 318045's
-  revisions 01 and 02.
+  revisions 01 and 02;
+- **BIOS 06/10/85** and **BIOS 01/10/84** for a PC AT at 6 MHz and **BIOS 11/15/85** for one at 8, and the ROM of each
+  display adapter.
 
-The last revision is the default of the 64 and its drives. Hardware with no set of its own has its default one, which **Make Default** in
-the library window changes. A Disk II card for disks of the other kind than the default **16-sector** or **13-sector**
-set, or than the one yours is based on, has the set for its own.
+The last revision is the default of the 64 and its drives, and the last BIOS for its speed is the AT's. Hardware with no
+set of its own has its default one, which **Make Default** in the library window changes. A Disk II card for disks of the
+other kind than the default **16-sector** or **13-sector** set, or than the one yours is based on, has the set for its own.
 
 In the Desktop, a machine's **ROMs** section chooses its sets, and a ROM for any one socket: one of the library's, one
 that an SDK folder builds, or a file. **Save as Set** makes a set of a machine's changed ROMs. Your sets and defaults
@@ -95,6 +98,9 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | Commodore 64 | `c64` | `basic`, `kernal` (BASIC's last part too), `characters` |
 | 1541, any on a 64, or one by its device as `c1541@8` | `c1541` | `c000`, `e000` |
 | 1581, likewise | `c1581` | `dos` |
+| IBM PC AT at 6 MHz, and at 8 | `ibm-at`, `ibm-at-8` | `even` (U27), `odd` (U47) |
+| CGA and MDA | `ibm-cga`, `ibm-mda` | `characters` |
+| EGA and VGA | `ibm-ega`, `ibm-vga` | `bios` |
 
 A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
 size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
@@ -145,6 +151,29 @@ A Commodore 64's kernal chip has the last part of BASIC, with the title, so it n
 ```
 
 `REVISION` is the kernal's, `1`, `2` or `3`; for `1`, the kernal's source is at `$E4AD`.
+
+An IBM PC AT's BIOS and its Cassette BASIC are in two chips, one with the even addresses and one with the odd. Each is a
+target, with the same sources:
+
+```json
+"even": {
+  "kind": "rom",
+  "title": "PC AT BIOS with my BASIC, even addresses",
+  "fits": ["ibm-at/even"],
+  "cpu": "80286",
+  "sources": [
+    { "path": "<Roms/Pc/AtBios/AtBios.asm>", "address": "$F0000", "defines": { "VERSION": 3 } },
+    { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+  ],
+  "checksum": "$FFFFF"
+}
+```
+
+The other target is the same with `"fits": ["ibm-at/odd"]`. The BIOS's `VERSION` is `1` for 01/10/84, `2` for 06/10/85 and
+`3` for 11/15/85, and BASIC's is `2`. A source's own `defines` come before the target's. Where two sources have bytes for
+the same address, the later one's are used, so BASIC has a `size`, which keeps it from the BIOS after it.
+
+The BIOS halts when its bytes don't add up to 0. `checksum` is the address of a byte that is set so that they do.
 
 A machine that has the ROM by name builds it again each time it starts: it is **live**. With a `sha256`, the target
 also supplies the ROM of that size and hash to any set that has it, for as long as its sources build exactly that.

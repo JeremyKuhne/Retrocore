@@ -100,25 +100,57 @@ internal static class SolSdkModules
     /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
     /// <param name="card">The fitted North Star controller.</param>
     /// <returns><see langword="true"/> when the module matched and was added.</returns>
-    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarController card)
+    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarController card) =>
+        AddNorthStar(
+            debug,
+            directory,
+            card,
+            AltairSdkModules.NorthStarSource,
+            NorthStarController.BootAddress,
+            AltairSdkModules.AssembleNorthStar);
+
+    /// <summary>
+    ///  Adds North Star MDS-A-D boot PROM symbols and source lines to <paramref name="debug"/> when
+    ///  <see cref="AltairSdkModules.NorthStarDoubleDensitySource"/> exists and assembles byte-identically to the
+    ///  card's PROM.
+    /// </summary>
+    /// <param name="debug">The debug info receiving the module.</param>
+    /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
+    /// <param name="card">The fitted North Star double-density controller.</param>
+    /// <returns><see langword="true"/> when the module matched and was added.</returns>
+    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarDoubleDensityController card) =>
+        AddNorthStar(
+            debug,
+            directory,
+            card,
+            AltairSdkModules.NorthStarDoubleDensitySource,
+            NorthStarDoubleDensityController.BootAddress,
+            AltairSdkModules.AssembleNorthStarDoubleDensity);
+
+    private static bool AddNorthStar(
+        DebugInfo debug,
+        string? directory,
+        IS100Card card,
+        string source,
+        int start,
+        Func<string?, AssemblyResult> assemble)
     {
-        if (!SdkFiles.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
+        if (!SdkFiles.Exists(AltairSdkModules.SourceIn(directory, source)))
         {
             return false;
         }
 
-        const int Start = NorthStarController.BootAddress;
-        AssemblyResult assembly = AltairSdkModules.AssembleNorthStar(directory);
+        AssemblyResult assembly = assemble(directory);
         ReadOnlySpan<byte> bytes = assembly.Sections[0].Bytes.Span;
         for (int offset = 0; offset < bytes.Length; offset++)
         {
-            if (card.Peek((ushort)(Start + offset)) != bytes[offset])
+            if (card.Peek((ushort)(start + offset)) != bytes[offset])
             {
                 return false;
             }
         }
 
-        debug.Add(new SourceMapModule(assembly, SolMemoryArea.CardRom, range: (Start, Start + bytes.Length - 1)));
+        debug.Add(new SourceMapModule(assembly, SolMemoryArea.CardRom, range: (start, start + bytes.Length - 1)));
         return true;
     }
 }

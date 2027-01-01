@@ -35,7 +35,9 @@ internal sealed record RomSymbolSet(
     /// </summary>
     internal static RomSymbolSet[] All { get; } =
     [
-        SdkModules.Apple2Symbols
+        SdkModules.Apple2Symbols,
+        Apple1SdkModules.Symbols,
+        Osi400SdkModules.Symbols
     ];
 
     /// <summary>

@@ -170,16 +170,21 @@ internal abstract class Osi400DebugTarget<TStepper>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string folder = Osi400SdkModules.SdkDirectory(directory);
-        foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, ReadOnlyMemory<byte> prom)
+        foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, int origin)
             in Proms())
         {
-            string path = Path.Join(folder, source);
-            if (prom.IsEmpty || !SdkFiles.Exists(path)) { continue; }
-
-            // A source maps a PROM only where it builds the bytes the machine has, so an image of another version
-            // steps by its disassembly.
-            AssemblyResult result = assemble(path);
-            if (result.Sections[0].Bytes.Span.SequenceEqual(prom.Span))
+            // The SDK's source maps a PROM only where it builds the bytes the machine has, so an image of another version
+            // steps by its disassembly. A source of the user's own maps the statements that agree.
+            if (SdkRomPart.Find(
+                debug,
+                Osi400SdkModules.Symbols,
+                folder,
+                source,
+                assemble,
+                area,
+                Prom(origin),
+                origin,
+                Cpu) is { } result)
             {
                 debug.Add(new SourceMapModule(result, area));
             }
@@ -187,10 +192,10 @@ internal abstract class Osi400DebugTarget<TStepper>
     }
 
     /// <summary>
-    ///  Gets the sources that build the PROMs the machine has, with the areas they answer in and their bytes.
+    ///  Gets the sources that build the PROMs the machine has, with the areas they answer in and where they start.
     /// </summary>
-    /// <returns>Each PROM's build, source, area and bytes.</returns>
-    private protected abstract IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms();
+    /// <returns>Each PROM's build, source, area and first address.</returns>
+    private protected abstract IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, int Origin)> Proms();
 
     /// <summary>
     ///  Reads a PROM's bytes from the machine.

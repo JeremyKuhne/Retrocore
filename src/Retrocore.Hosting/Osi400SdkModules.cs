@@ -61,20 +61,30 @@ internal static class Osi400SdkModules
     internal const int SecondPromOrigin = 0xFF00;
 
     /// <summary>
+    ///  Gets the symbol files of the PROMs: the 6502's, the 68A 8K's and the 68A2's.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        "Symbols",
+        ["Osi65A", "Osi68A", "Osi68A2"],
+        static directory =>
+        [
+            .. from source in (string[])[Monitor65ASource, Monitor68ASource, BootSource]
+               select Path.Join(SdkDirectory(directory), source)
+        ],
+        new() { ["osi400-6502"] = "Osi65A", ["osi400-6800"] = "Osi68A" });
+
+    /// <summary>
     ///  Gets the folder of the sources in the SDK.
     /// </summary>
     internal static string RomDirectory => Path.Join(SdkModules.RomDirectory, "Osi");
 
     /// <summary>
-    ///  Gets the folder of the Model 400's sources: a folder that holds them, or its <c>Osi</c> folder.
+    ///  Gets the folder of the Model 400's sources: a folder's <c>Osi</c> folder, or the folder itself when
+    ///  it has none.
     /// </summary>
     /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
     /// <returns>The folder.</returns>
-    internal static string SdkDirectory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, Monitor65ASource)) ? root : Path.Join(root, "Osi");
-    }
+    internal static string SdkDirectory(string? directory) => SdkFamily.Directory(directory, "Osi");
 
     /// <summary>
     ///  Assembles the 65A serial monitor.
@@ -131,7 +141,7 @@ internal static class Osi400SdkModules
         if (page is { } value) { symbols["MONITOR_PAGE"] = value; }
         AssemblyOptions options = new(cpu, origin, Osi400Roms.PromSize)
         {
-            SourceResolver = new SdkSourceResolver(),
+            SourceResolver = new SdkSourceResolver(SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

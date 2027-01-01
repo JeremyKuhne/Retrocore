@@ -101,14 +101,14 @@ internal sealed partial class Osi400M6800DebugTarget : Osi400DebugTarget<M6800St
         _monitor == "68a2" ? "68A2 at $FF00, answering $FE00 too" : "68A 8K at $FE00 and $FF00";
 
     /// <inheritdoc/>
-    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, ReadOnlyMemory<byte> Prom)> Proms()
+    private protected override IEnumerable<(Func<string, AssemblyResult> Assemble, string Source, Osi400MemoryArea Area, int Origin)> Proms()
     {
         int page = _monitor == "68a2" ? 0xFF : 0xFE;
         yield return (
             path => Osi400SdkModules.Assemble68A(path, page),
             Osi400SdkModules.Monitor68ASource,
             Osi400MemoryArea.Prom,
-            Prom(page << 8));
+            page << 8);
     }
 
     /// <inheritdoc/>

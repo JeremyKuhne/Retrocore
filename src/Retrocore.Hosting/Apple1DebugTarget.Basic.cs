@@ -195,7 +195,7 @@ internal sealed partial class Apple1DebugTarget
         if (!BasicActive)
         {
             throw new InvalidOperationException(
-                "Apple-1 BASIC is not in memory: it needs the $E000 bank (highRam) and loadBasic.");
+                "Apple-1 BASIC is not in memory: it needs the $E000 bank (highRam), loadBasic, and its dump or its source.");
         }
 
         ProcessorRegisters registers = _machine.Processor.Registers;
@@ -214,17 +214,16 @@ internal sealed partial class Apple1DebugTarget
         }
 
         byte[] basic = dump
-            ?? (source is { } built ? Image(built) : throw new InvalidOperationException("Apple-1 BASIC's source was not found."));
+            ?? (source is { } built ? Image(built) : throw new InvalidOperationException("Neither Apple-1 BASIC's dump nor its source was found."));
 
         machine.Bus.Load(Apple1SdkModules.BasicOrigin, basic);
     }
 
-    // BASIC's statement and stop addresses, from the SDK's source of it.
+    // BASIC's statement and stop addresses, from the names of the BASIC that is in memory.
     private void SetBasicSymbols(IReadOnlyDictionary<string, long>? symbols)
     {
         if (symbols is null) { return; }
-        string[] names = ["RUNLOOP", "WAITTOKEN", "CMDPROMPT", "ERRMESS", "RUN", "STOPPED_AT", "END", "TRYLINE_END"];
-        if (names.Any(name => !symbols.ContainsKey(name))) { return; }
+        if (Apple1SdkModules.BasicNames.Any(name => !symbols.ContainsKey(name))) { return; }
         _basicColon = (ushort)symbols["WAITTOKEN"];
         ushort line = (ushort)symbols["RUNLOOP"];
 

@@ -29,6 +29,9 @@ internal sealed partial class Apple1DebugTarget
 
     // The terminal is white on black; a monitor of another phosphor shows it in that color.
     private string _screen = DebugScreens.Green;
+    // Where the Monitor waits for a key, and its instructions there, which BASIC's are too: LDA $D011, BPL and LDA $D010.
+    private const ushort MonitorPoll = 0xFF29;
+    private static readonly byte[] s_poll = [0xAD, 0x11, 0xD0, 0x10, 0xFB, 0xAD, 0x10, 0xD0];
     private GuestInputPath? _monitorInput;
     private GuestInputPath? _basicInput;
 
@@ -73,6 +76,7 @@ internal sealed partial class Apple1DebugTarget
     ///  <para>
     ///   With the $E000 bank, Apple-1 BASIC is put in it as its tape would load it, unless <c>loadBasic</c> is false:
     ///   <c>basic.bin</c> from the dumps' folder where it is there, else the SDK's build. E000R then starts it.
+    ///   With neither, the bank stays empty, unless <c>loadBasic</c> is true, which refuses the launch.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -87,7 +91,7 @@ internal sealed partial class Apple1DebugTarget
             CassetteInterface = args.Bool("cassetteInterface") ?? true
         };
 
-        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
+        string sdk = Apple1SdkModules.SdkDirectory(args.FullPath("sdkRoms"));
         bool loadBasic = args.Bool("loadBasic") ?? configuration.HighRam;
         (Apple1Dumps chips, string? dumps) = LaunchRoms.Choose(
             args,
@@ -112,7 +116,11 @@ internal sealed partial class Apple1DebugTarget
             ? Apple1SdkModules.AssembleBasic(basicSource)
             : null;
 
-        if (loadBasic) { LoadBasic(machine, chips.Basic, basic); }
+        // With neither its dump nor a source, only a launch that asks for BASIC fails for want of it.
+        if (loadBasic && (chips.Basic is not null || basic is not null || args.Bool("loadBasic") is true))
+        {
+            LoadBasic(machine, chips.Basic, basic);
+        }
 
         // Power-up's reset sequence takes seven cycles, after which the Monitor's first instruction is next.
         machine.Run(7);
@@ -154,17 +162,6 @@ internal sealed partial class Apple1DebugTarget
     {
         _machine.RunFor(TimeSpan.FromSeconds(seconds));
         while (!_machine.Processor.IsInstructionBoundary) { _machine.StepCycle(); }
-    }
-
-    /// <summary>
-    ///  Gets the directory of the Apple-1 ROM sources: a directory that holds them, or its <c>Apple1</c> folder.
-    /// </summary>
-    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
-    /// <returns>The directory.</returns>
-    internal static string SdkDirectory(string? directory)
-    {
-        string root = directory ?? SdkModules.RomDirectory;
-        return SdkFiles.Exists(Path.Join(root, "WozMonitor.asm")) ? root : Path.Join(root, "Apple1");
     }
 
     /// <summary>
@@ -303,31 +300,87 @@ internal sealed partial class Apple1DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        string roms = SdkDirectory(directory);
-        string monitor = Path.Join(roms, "WozMonitor.asm");
-        if (SdkFiles.Exists(monitor))
+        string roms = Apple1SdkModules.SdkDirectory(directory);
+        const int PromSize = 0x100;
+        if (Part(
+            "WozMonitor",
+            Path.Join(roms, "WozMonitor.asm"),
+            Apple1SdkModules.AssembleMonitor,
+            Apple1SdkModules.MonitorOrigin,
+            PromSize,
+            Apple1MemoryArea.Monitor) is { } monitor)
         {
-            Assembler.AssemblyResult result = Apple1SdkModules.AssembleMonitor(monitor);
-            debug.Add(new SourceMapModule(result, Apple1MemoryArea.Monitor));
-            if (InputFirmware.Matches(this, 0xFF00, result.Sections[0].Bytes.Span))
+            debug.Add(new SourceMapModule(monitor, Apple1MemoryArea.Monitor));
+            if (InputFirmware.Matches(this, MonitorPoll, s_poll))
             {
-                _monitorInput = PiaInput("wozMonitor", 0xFF29);
+                _monitorInput = PiaInput("wozMonitor", MonitorPoll);
             }
         }
 
-        string cassette = Path.Join(roms, "Aci.asm");
-        if (_machine.Configuration.CassetteInterface && SdkFiles.Exists(cassette))
+        if (_machine.Configuration.CassetteInterface
+            && Part(
+                "Aci",
+                Path.Join(roms, "Aci.asm"),
+                Apple1SdkModules.AssembleCassette,
+                Apple1SdkModules.CassetteOrigin,
+                PromSize,
+                Apple1MemoryArea.CassetteRom) is { } cassette)
         {
-            debug.Add(new SourceMapModule(Apple1SdkModules.AssembleCassette(cassette), Apple1MemoryArea.CassetteRom));
+            debug.Add(new SourceMapModule(cassette, Apple1MemoryArea.CassetteRom));
         }
 
-        string basic = Apple1SdkModules.BasicPath(roms);
-        if (_machine.Configuration.HighRam && SdkFiles.Exists(basic))
+        if (!_machine.Configuration.HighRam) { return; }
+
+        string source = Apple1SdkModules.BasicPath(roms);
+
+        // BASIC is in RAM, so without a source its names are for what is there when the session starts.
+        if (Part(
+            "Basic",
+            source,
+            Apple1SdkModules.AssembleBasic,
+            Apple1SdkModules.BasicOrigin,
+            Apple1SdkModules.BasicSize,
+            Apple1MemoryArea.Ram) is { } basic)
         {
-            Assembler.AssemblyResult result = Apple1SdkModules.AssembleBasic(basic);
-            debug.Add(new SourceMapModule(result, Apple1BasicArea.Basic));
-            SetBasicSymbols(result.Symbols);
+            debug.Add(new SourceMapModule(basic, Apple1BasicArea.Basic));
+
+            // A source of the user's own can build another BASIC than the one in memory, which is the SDK's or a dump.
+            ReadOnlySpan<byte> bytes = InputFirmware.Bytes(basic, Apple1SdkModules.BasicOrigin, Apple1SdkModules.BasicSize);
+            Assembler.AssemblyResult? running = basic;
+            if (SdkFiles.IsUsers(SdkFiles.Chosen(source)) && !bytes.SequenceEqual(Memory(Apple1SdkModules.BasicOrigin, bytes.Length)))
+            {
+                running = SdkFiles.Exists(source)
+                    ? Apple1SdkModules.AssembleBasic(source)
+                    : Listing("Basic", Memory(Apple1SdkModules.BasicOrigin, Apple1SdkModules.BasicSize), Apple1SdkModules.BasicOrigin);
+            }
+
+            SetBasicSymbols(running?.Symbols);
             _basicInput = PiaInput("apple1Basic", 0xE003);
+        }
+
+        // The user's source, the SDK's, or the listing of the bytes in memory. A source maps the statements that agree.
+        Assembler.AssemblyResult? Part(
+            string part,
+            string path,
+            Func<string, Assembler.AssemblyResult> assemble,
+            int origin,
+            int size,
+            Apple1MemoryArea area)
+        {
+            byte[] rom = Memory(origin, size);
+            RomParts parts = new(debug, Apple1SdkModules.Symbols, roms, area, Cpu, (rom, origin), second: default);
+            return parts.Build(path, assemble)() ?? Listing(part, rom, origin);
+        }
+
+        Assembler.AssemblyResult? Listing(string part, byte[] rom, int origin) =>
+            RomListing.Find(Apple1SdkModules.Symbols, roms, part, rom, origin, Cpu);
+
+        // The Apple-1 has no banks, so memory has each part's own bytes.
+        byte[] Memory(int origin, int size)
+        {
+            byte[] bytes = new byte[size];
+            for (int index = 0; index < size; index++) { bytes[index] = Peek((uint)(origin + index)); }
+            return bytes;
         }
     }
 
@@ -338,9 +391,13 @@ internal sealed partial class Apple1DebugTarget
     public override GuestInputPath? WaitingForInput()
     {
         ushort pc = (ushort)ProgramCounter;
-        if (pc is not (0xFF29 or 0xE003) || PendingKeys != 0 || (_machine.Bus.Pia.ControlA & 6) != 6) { return null; }
-        if (!InputFirmware.Matches(this, pc, [0xAD, 0x11, 0xD0, 0x10, 0xFB, 0xAD, 0x10, 0xD0])) { return null; }
-        return pc == 0xFF29 ? _monitorInput : BasicActive ? _basicInput : null;
+        if (pc is not (MonitorPoll or 0xE003) || PendingKeys != 0 || (_machine.Bus.Pia.ControlA & 6) != 6)
+        {
+            return null;
+        }
+
+        if (!InputFirmware.Matches(this, pc, s_poll)) { return null; }
+        return pc == MonitorPoll ? _monitorInput : BasicActive ? _basicInput : null;
     }
 
     private GuestInputPath PiaInput(string profile, ushort poll) => new(profile, "keyboardDevice",

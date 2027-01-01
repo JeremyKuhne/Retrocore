@@ -153,6 +153,18 @@ runs BASIC on the machine: loading it from a WAV tape through the cassette inter
 a key that stops a program. It also checks the editor's Apple-1 BASIC dialect against the tokens BASIC stores and
 the text its `LIST` prints.
 
+### ROMs with symbols and no source
+
+The Monitor, the cassette interface's PROM and BASIC each have a symbol file in
+[`Symbols`](../src/Retrocore.Machines.Apple1/Roms/Symbols), which the debugger and the editor use when the source isn't
+there. [The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how they work and where a source of your
+own goes: here it is `WozMonitor.asm`, `Aci.asm` or `Basic\Basic.asm` in `Sdk\Roms\Apple1` in Retrocore's data folder.
+The ROMs then come from dumps in `romDirectory`. BASIC is in RAM, so its names are for what is there when the session
+starts: with neither its source nor its dump, the $E000 bank is empty, and BASIC loaded from a tape later has no names.
+A launch whose `loadBasic` is `true`, or that has a `basic` file, fails then, and any other starts without BASIC.
+
+`Retrocore.Debug --symbols apple1 <folder>` makes the files again after a change to a source.
+
 ## Debugging
 
 The VS Code extension lists the Apple-1 in the Run and Debug dropdown and in **Retrocore: Start Machine…**; a
@@ -166,7 +178,7 @@ launch configuration names it with `"machine": "apple1"`. Its options are:
 | `cassette` | | A `.wav` tape, which plays from the start of the session. |
 | `fastCassette` | true | Run unthrottled while a tape plays or records. |
 | `screen` | `green` | The monitor: `green`, `white` (black and white) or `amber`. The display panel's **Screen** changes it. |
-| `loadBasic` | true | Apple-1 BASIC in the $E000 bank at power-on, as if its tape had been loaded; `E000R` starts it. Needs `highRam`. |
+| `loadBasic` | true | Apple-1 BASIC in the $E000 bank at power-on, as if its tape had been loaded; `E000R` starts it. Needs `highRam`, and BASIC's source or its dump. |
 | `basic` | | An Apple-1 BASIC file (`.apple1.bas`, or `REM retrocore apple1` on its first line) to load and run. |
 | `roms` | `auto` | `auto`: the Monitor's dump when it is found, else the SDK's build of the same PROMs; `sdk` builds from the sources whatever dumps there are; `dumps` refuses the launch without them. |
 | `romDirectory` | `RETROCORE_APPLE1_ROMS`, else the cache's `apple1-roms` | Dumps to use in place of the SDK's builds: `wozmon.bin`, which must be there, and `aci.bin` and `basic.bin` where they are and the launch fits them (the SDK builds the others). One of the wrong size refuses the launch from a folder the launch names; from the cache, the whole set is passed over for the SDK's build. The Machine view's ROM row says when the Monitor is the SDK's build. |

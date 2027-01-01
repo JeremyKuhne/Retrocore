@@ -208,6 +208,7 @@ public sealed partial class Trs80Bus : IBus<ushort, byte>, IPortBus<ushort, byte
     public byte Peek(ushort address)
     {
         if (Area(address) == Trs80MemoryArea.Video) { return Video.Read(address - VideoStart); }
+        if (Area(address) == Trs80MemoryArea.Keyboard) { return Keyboard.Peek(address); }
         if (Area(address) != Trs80MemoryArea.ExpansionInterface) { return Read(address); }
         if (address < Latches + 4) { return Latch(); }
 

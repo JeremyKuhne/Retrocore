@@ -295,9 +295,14 @@ public class Trs80MachineTests
             _ => Trs80Key.At
         };
 
-        // A key typed while the last is being released waits until the release ends.
+        // A key typed while the last is being released waits until the release ends and its row is read.
         keyboard.Type((byte)character).Should().BeTrue();
-        for (int ticks = 0; !keyboard.IsPressed(key) && ticks < 1_000_000; ticks++) { keyboard.Tick(); }
+        for (int ticks = 0; !keyboard.IsPressed(key) && ticks < 1_000_000; ticks++)
+        {
+            keyboard.Read(0x38FF);
+            keyboard.Tick();
+        }
+
         (bool, bool) pressed = (keyboard.IsPressed(key), keyboard.IsPressed(Trs80Key.Shift));
         while (keyboard.IsTyping) { keyboard.Tick(); }
         return pressed;

@@ -92,6 +92,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     private byte _portDirection;
     private byte _portData;
 
+    // The kernal's count of the keys in its buffer, NDX, and the most it holds, XMAX as the kernal sets it.
+    private const int KeyCount = 0xD0;
+    private const int KeyBufferSize = 10;
+
     private readonly byte[] _ram = new byte[0x20000];
     private readonly byte[] _colourRam = new byte[0x800];
     private readonly byte[] _basicLow;
@@ -885,7 +889,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
 
         Sid.Tick();
         Vdc.Tick();
-        Keyboard.Tick(z80: Mmu.Z80Enabled);
+
+        // BASIC 7.0 leaves the keys in the kernal's buffer while it stores a line: over a second in a long program,
+        // where more than ten would be typed.
+        bool z80 = Mmu.Z80Enabled;
+        Keyboard.Tick(z80, full: _ram[KeyCount] == KeyBufferSize && !z80 && !Mmu.C64Mode);
 
         // The tape's read line is CIA 1's FLAG, whose falling edge interrupts. The motor runs while bit 5 drives low;
         // bit 3 writes. The guide's CIA 1 map also names FLAG the serial bus's SRQ input, which is not wired here:

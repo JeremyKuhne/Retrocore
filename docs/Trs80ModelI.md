@@ -34,16 +34,17 @@ With `snow` on, the scanned picture shows the Model I's "snow". Video RAM shares
 video circuit, which draws one of a line's 64 characters each T-state. A CPU read or write while the beam
 draws a character puts the CPU's byte on that bus, so that character's scanline shows the CPU's byte instead.
 
-**Keyboard.** A typed character presses its key, holds it 40 ms and releases it for 60 ms. Level II 1.3 rereads
-a new key after 19 ms to debounce it, then pauses about 50 ms before it scans again, so shorter timing would lose
-doubled letters. BASIC also does not scan the keyboard while it carries out a command, so a script that types
-should wait for `READY` before typing the next command. An uppercase letter is typed as its key alone, and a
-lowercase letter with shift, which Level II reads as the lowercase code; ` is shift and @. Level I reads shift and a
-letter as its control code, so on Level I every letter is typed as its key alone, and ` has no key. Level II's
-exponent sign is the up arrow, so ^ and [ are both typed as that key. Level I has `[`, `\`, `]` and `^` on shift and
-the up, down, left and right arrows. Unlike the Model I's Level II, Level II on the Model III and 4, and the DOSes of
-the Model III, 4 and 4P, type uppercase with shift
-([Typed and pasted text](Trs80Model3And2.md#typed-and-pasted-text)).
+**Keyboard.** A typed character presses its key, holds it 40 ms and releases it for 60 ms. Level II 1.3 rereads a new
+key after 19 ms to debounce it, then pauses about 50 ms before it scans again, so shorter timing would lose doubled
+letters. BASIC also does not scan the keyboard while it stores a line or carries out a command, so the next typed key
+waits until the program reads its row again, for at most 10 seconds, and a pasted program arrives whole. A script that
+types should still wait for `READY` after a command that reads keys itself or takes longer. An uppercase letter is
+typed as its key alone, and a lowercase letter with shift, which Level II reads as the lowercase code; ` is shift and
+@. Level I reads shift and a letter as its control code, so on Level I every letter is typed as its key alone, and `
+has no key. Level II's exponent sign is the up arrow, so ^ and [ are both typed as that key. Level I has `[`, `\`, `]`
+and `^` on shift and the up, down, left and right arrows. Unlike the Model I's Level II, Level II on the Model III and
+4, and the DOSes of the Model III, 4 and 4P, type uppercase with shift ([Typed and pasted
+text](Trs80Model3And2.md#typed-and-pasted-text)).
 
 **Cassette.** Level II records 500 baud and Level I 250 baud pulse cells, to and from CAS images. A CAS image
 drops the silences between blocks. Playback therefore holds a pulse while the ROM still has an unread one,

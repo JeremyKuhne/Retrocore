@@ -421,12 +421,13 @@ the board's RAM is unchecked, as is what a real Model II's bus returns for memor
 ## Typed and pasted text
 
 Text typed or pasted through the debugger (the display panel's paste and the debug protocol's key requests) is pressed
-as the running ROM reads the keys. On the Model I, III, 4 and 4P that is `Trs80Keyboard.Type`'s work. Under Level II
-on the Model III and 4, and the DOSes of the Model III, 4 and 4P, text comes out as written except that a lowercase
-letter comes out in uppercase while caps lock is on, and Level II and the Model III's DOSes read `^` as `[`, Level
-II's exponent sign, and leave out a few characters ([below](#typed-symbols)). There an uppercase letter is typed as
-its key with shift and a lowercase letter as its key alone, as MAME types them; ` is shift and @. That is how their
-Level II ROM and their DOSes read the keys:
+as the running ROM reads the keys. On the Model I, III, 4 and 4P that is `Trs80Keyboard.Type`'s work, and each key
+waits, for at most 10 seconds, until the program reads its row again after the last one, as BASIC doesn't while it
+stores a line. Under Level II on the Model III and 4, and the DOSes of the Model III, 4 and 4P, text comes out as
+written except that a lowercase letter comes out in uppercase while caps lock is on, and Level II and the Model III's
+DOSes read `^` as `[`, Level II's exponent sign, and leave out a few characters ([below](#typed-symbols)). There an
+uppercase letter is typed as its key with shift and a lowercase letter as its key alone, as MAME types them; ` is
+shift and @. That is how their Level II ROM and their DOSes read the keys:
 
 | Running | Caps lock at start | Letter alone | Shift and letter |
 | --- | --- | --- | --- |

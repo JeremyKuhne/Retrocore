@@ -24,6 +24,11 @@ public sealed class CommodoreKeyboard
     private readonly int _holdCycles;
     private readonly int _releaseCycles;
     private readonly int _releaseAfterReturnCycles;
+
+    // The longest that keys wait for the program to take some of a full buffer, 10 seconds; and the cycles they have
+    // waited, from 0 again once it does.
+    private readonly int _longestWait;
+    private int _waited;
     private (CommodoreKey Key, CommodoreKey? Modifier)? _current;
     private int _remaining;
 
@@ -41,6 +46,7 @@ public sealed class CommodoreKeyboard
 
         // BASIC stores a line after RETURN without reading the buffer; a long line can take longer than ten keys.
         _releaseAfterReturnCycles = 12 * jiffy;
+        _longestWait = 600 * jiffy;
     }
 
     /// <summary>
@@ -184,6 +190,7 @@ public sealed class CommodoreKeyboard
         _typed.Clear();
         _current = null;
         _remaining = 0;
+        _waited = 0;
         Restore = false;
     }
 
@@ -228,7 +235,11 @@ public sealed class CommodoreKeyboard
     ///  Advances typing by one bus cycle.
     /// </summary>
     /// <param name="slowly">Whether the next key pressed or released stays so for twice as long.</param>
-    internal void Tick(bool slowly = false)
+    /// <param name="full">
+    ///  Whether the kernal's buffer is full, so that it would drop the next character. Every key waits, function keys too
+    ///  to keep their order, except STOP, which the kernal reads without the buffer.
+    /// </param>
+    internal void Tick(bool slowly = false, bool full = false)
     {
         if (_remaining > 0)
         {
@@ -250,8 +261,19 @@ public sealed class CommodoreKeyboard
             return;
         }
 
-        if (_typed.TryDequeue(out (CommodoreKey Key, CommodoreKey? Modifier) next))
+        if (_typed.TryPeek(out (CommodoreKey Key, CommodoreKey? Modifier) next))
         {
+            if (!full)
+            {
+                _waited = 0;
+            }
+            else if (next.Key != CommodoreKey.Stop && _waited < _longestWait)
+            {
+                _waited++;
+                return;
+            }
+
+            _typed.Dequeue();
             SetModifier(next.Modifier, pressed: true);
             Set(next.Key, pressed: true);
             _current = next;

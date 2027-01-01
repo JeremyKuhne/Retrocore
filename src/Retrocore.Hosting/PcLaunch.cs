@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
 
@@ -121,16 +122,39 @@ internal static class PcLaunch
     };
 
     /// <summary>
+    ///  Connects MIDI OUT to the device that a launch's <c>midiOut</c> names, beside its file.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <param name="card">The machine's MIDI card, or null for none.</param>
+    /// <param name="clock">The machine's clock.</param>
+    /// <returns>The output, or null for none.</returns>
+    internal static MidiOutput? ConnectMidi(JsonObject args, Mpu401Card? card, IMachineClock clock)
+    {
+        if (card is null) { return null; }
+        MidiOutput? output = MidiOutput.Create(args.String("midiOut"), () => clock.Ticks / clock.TicksPerSecond.Hertz);
+        if (output?.Player is { } player)
+        {
+            card.Unit.Transmitted += player.Send;
+            card.WasReset = player.Silence;
+            card.WasCommanded = player.Prepare;
+        }
+
+        return output;
+    }
+
+    /// <summary>
     ///  Gets the hardware row of a MIDI card.
     /// </summary>
     /// <param name="card">The card.</param>
+    /// <param name="output">The host's device that it plays on, or null for none.</param>
     /// <returns>The row.</returns>
-    internal static HardwareRow MidiCardRow(Mpu401Card card) => new(
+    internal static HardwareRow MidiCardRow(Mpu401Card card, MidiOutput? output = null) => new(
         "midiCard",
         "MIDI card",
-        $"Roland MPU-401, {(card.Unit.IsUart ? "UART" : "intelligent")} mode",
-        "Roland's MIDI interface, an MPU-401 at ports 330h and 331h on IRQ 2. What it sends to MIDI OUT goes to a file. "
-            + "The launch's midiCard option: none or mpu401.",
+        $"Roland MPU-401, {(card.Unit.IsUart ? "UART" : "intelligent")} mode" + (output is null ? "" : $"; {output.Description}"),
+        "Roland's MIDI interface, an MPU-401 at ports 330h and 331h on IRQ 2. What it sends to MIDI OUT goes to a file, and "
+            + "to a MIDI device of this computer with the launch's midiOut option. The launch's midiCard option: none or "
+            + "mpu401.",
         [card.Device.Id]);
 
     /// <summary>

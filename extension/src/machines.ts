@@ -1482,7 +1482,17 @@ const pcMidiCard: MachineChoice = {
     label: "MIDI card",
     values: [
         { label: "None", value: "none" },
-        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32; its output goes to a file", value: "mpu401" }
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32", value: "mpu401" }
+    ],
+    default: "none"
+};
+
+const pcMidiOut: MachineChoice = {
+    option: "midiOut",
+    label: "MIDI out",
+    values: [
+        { label: "File only", detail: "What the MIDI card sends goes to the file that its device names", value: "none" },
+        { label: "MIDI device", detail: "Plays on a MIDI device of this computer: one named MT-32, or the first. Windows only", value: "auto" }
     ],
     default: "none"
 };
@@ -3607,7 +3617,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
     // build.
@@ -3621,7 +3631,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // A clone of the PC AT, always on the SDK's build of the ROMs, but for a biosImage.
     {
@@ -3634,7 +3644,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
+        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -3661,7 +3671,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3673,7 +3683,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
+        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, tandySound]
     }
 ];
 

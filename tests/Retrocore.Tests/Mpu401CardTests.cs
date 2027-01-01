@@ -88,6 +88,15 @@ public class Mpu401CardTests
         Run(machine, 0.0001);
         sent.Should().Equal(0x90);
 
+        // Only a file gets what is sent from when it is named.
+        card.Device.Held.Length.Should().Be(0);
+        using MemoryStream file = new();
+        card.Device.Attach(file, "midi.bin", "BIN");
+        WritePort(machine, 0x330, 0x45);
+        Run(machine, 0.001);
+        card.Device.Flush();
+        file.ToArray().Should().Equal(0x45);
+
         card.Unit.Receive(0x42);
         Run(machine, 0.001);
         IsRequested().Should().BeTrue();

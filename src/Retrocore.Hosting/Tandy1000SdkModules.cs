@@ -13,6 +13,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 internal static class Tandy1000SdkModules
 {
+    private const string FolderOfSymbols = "Symbols";
+
     /// <summary>
     ///  Gets the BIOS's source, which includes the others in its folder.
     /// </summary>
@@ -33,6 +35,15 @@ internal static class Tandy1000SdkModules
     /// </summary>
     internal const int CharacterSize = 0x4000;
 
+    /// <summary>
+    ///  Gets the symbol files of the BIOS, which stand for its source where that is missing.
+    /// </summary>
+    internal static RomSymbolSet Symbols { get; } = new(
+        FolderOfSymbols,
+        ["Tandy1000Sx", "Tandy1000"],
+        static directory => [Path.Join(SourceDirectory(directory), BiosSource)],
+        new() { ["tandy1000"] = "Tandy1000", ["tandy1000sx"] = "Tandy1000Sx" });
+
     private const int BiosAddress = 0xF_C000;
 
     /// <summary>
@@ -49,7 +60,10 @@ internal static class Tandy1000SdkModules
     internal static string SourceDirectory(string? directory)
     {
         if (directory is null) { return RomDirectory; }
-        return SdkFiles.Exists(Path.Join(directory, BiosSource)) ? directory : Path.Join(directory, "Tandy1000");
+        return SdkFiles.Exists(Path.Join(directory, BiosSource))
+            || SdkFiles.Exists(Path.Join(directory, FolderOfSymbols, "Tandy1000Bios.Tandy1000.asm"))
+                ? directory
+                : Path.Join(directory, "Tandy1000");
     }
 
     /// <summary>
@@ -60,7 +74,10 @@ internal static class Tandy1000SdkModules
     /// <returns>The 16K assembly at <c>$FC000</c>, byte-identical to the end of the ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleBios(string directory, int version) =>
-        PcSdkModules.Assemble(Path.Join(directory, BiosSource), BiosAddress, BiosSize, new() { ["VERSION"] = version });
+        AssembleBiosAt(Path.Join(directory, BiosSource), version);
+
+    private static AssemblyResult AssembleBiosAt(string path, int version) =>
+        PcSdkModules.Assemble(path, BiosAddress, BiosSize, new() { ["VERSION"] = version });
 
     /// <summary>
     ///  Assembles the video array's characters.
@@ -97,22 +114,24 @@ internal static class Tandy1000SdkModules
     }
 
     /// <summary>
-    ///  Adds the BIOS's source to a session's debug information when the machine runs a version that it assembles to.
+    ///  Adds the BIOS's source to a session's debug information when the machine runs a version that it assembles to, or its
+    ///  symbol file's listing.
     /// </summary>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
     /// <param name="bios">The last 16K of the machine's ROM.</param>
     internal static void Add(DebugInfo debug, string? directory, ReadOnlySpan<byte> bios)
     {
-        string sources = SourceDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sources, BiosSource))) { return; }
-        for (int version = 2; version > 0; version--)
-        {
-            AssemblyResult result = AssembleBios(sources, version);
-            if (!result.Sections[0].Bytes.Span.SequenceEqual(bios)) { continue; }
-            debug.Add(new SourceMapModule(result, Tandy1000MemoryArea.Rom));
-            return;
-        }
+        RomPart part = new(
+            Symbols,
+            SourceDirectory(directory),
+            BiosSource,
+            Path.GetFileNameWithoutExtension(BiosSource),
+            bios.ToArray(),
+            BiosAddress,
+            "I8086");
+
+        part.Add(debug, Tandy1000MemoryArea.Rom, path => AssembleBiosAt(path, 2), path => AssembleBiosAt(path, 1));
     }
 
     // The 1000's chip of 64K has the BIOS at the end of each half, and nothing before it.

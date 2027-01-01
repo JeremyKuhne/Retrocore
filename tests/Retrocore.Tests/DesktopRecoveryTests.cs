@@ -304,7 +304,9 @@ public sealed class DesktopRecoveryTests
             client.Request("launch", Launch(woz, settings));
             (client.Request("retro/devices", [])["recovery"] ?? throw new InvalidOperationException("No recovery flag.")).GetValue<bool>().Should().BeTrue("the debug session has the journal");
 
-            using MachineSession second = Session(woz, settings);
+            // Named on the command line, it opens all the same, as no window of the app has it to show.
+            using MachineSession second = new(settings.Settings, settings.Machines, open: settings.Machines.MachineFile);
+            second.Host.SoundOn = false;
             second.Host.HasJournal.Should().BeFalse();
             second.KeepsChanges.Should().BeFalse("so Stop and closing ask about its changed disks");
             second.Problems.Should().Contain(problem => problem.Contains("This machine is also open in another window", StringComparison.Ordinal));
@@ -577,6 +579,39 @@ public sealed class DesktopRecoveryTests
         Lock(session);
         session.Host.CheckpointNow();
         session.Host.Abandon();
+    }
+
+    /// <summary>
+    ///  A second window takes a machine of its own while the first has the last one, and neither's save loses the
+    ///  images, drives and ROM folders that the other kept.
+    /// </summary>
+    [TestMethod]
+    public void SecondWindowHasItsOwnMachineAndKeepsTheFirstsLists()
+    {
+        DesktopUser user = Settings();
+        string Image(string name) => Path.Join(user.Places.LocalData, name);
+        using MachineSession first = new(user.Settings, user.Machines, named: IIPlus());
+        string firstFile = first.MachineFile ?? throw new InvalidOperationException("No machine shown.");
+        using MachineSession second = new(user.Settings, user.Machines);
+        second.MachineFile.Should().NotBe(firstFile);
+        second.Host.HasJournal.Should().BeTrue();
+        MachineSession.ElsewhereId(firstFile).Should().Be(first.Id);
+        second.ElsewhereIn(second.ListMachines()).Should().Equal(first.Id);
+
+        first.AddRecentImage(Image("one.dsk"));
+        second.AddRecentImage(Image("two.dsk"));
+        first.AddRecentImage(Image("three.dsk"));
+        user.Machines.RecentImages.Should().Equal(Image("three.dsk"), Image("two.dsk"), Image("one.dsk"));
+
+        DesktopMachines one = user.Machines;
+        DesktopMachines other = user.Machines;
+        one.RomFolders.Add(Image("roms"));
+        one.LastMedia.Remember("a", "s6d1", Image("one.dsk"));
+        one.Save(user.Machines).Should().BeTrue();
+        other.LastMedia.Remember("b", "s6d1", Image("two.dsk"));
+        other.Save(user.Machines).Should().BeTrue();
+        user.Machines.RomFolders.Should().Equal(Image("roms"));
+        user.Machines.LastMedia.Paths().Should().Equal(Image("two.dsk"), Image("one.dsk"));
     }
 
     // The app's machine, the one it showed last, or an enhanced IIe with the WOZ in its first drive, made a quick start,

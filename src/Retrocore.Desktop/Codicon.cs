@@ -91,6 +91,7 @@ internal static class Codicon
         ["sync"] = '\uEA77',
         ["star-empty"] = '\uEA6A',
         ["star-full"] = '\uEB59',
+        ["wand"] = '\uEBCF',
         ["triangle-down"] = '\uEB6E',
         ["trash"] = '\uEA81',
         ["whitespace"] = '\uEB7D',

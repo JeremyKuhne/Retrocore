@@ -25,9 +25,6 @@
 ;; The firmware function that prints a character in 80 columns, for <Monitor:ScreenOutByWidth>: 0 on the Enhanced IIe.
 FIRMWARE_OUTPUT = 0
 
-;; Inherit: <Monitor:LOC1>
-LOC1 = $01
-
 ;; The Enhanced IIe's mode bit 0: MouseText off, so that inverse capitals written as $40-$5F show as inverse capitals
 ;; with the alternate character set. Control-X sets it and Control-[ clears it.
 ;; Also: M_MOUSE (IIETRM85)
@@ -36,41 +33,9 @@ MODE_MOUSETEXT_OFF = 1
 ;; The internal $C100-$CFFF ROM was in (INTCXROM on).
 STATE_INTERNAL_CX_ROM = 1
 
-;; The built-in self-test, which the firmware's reset function runs when Solid-Apple is held at reset; it destroys
-;; memory and never returns.
-;;
-;; <SelfTest::Run> starts it. On the original IIe, $C401-$C7FF, it checks the MMU's and the IOU's switches, sums the two
-;; ROMs, then <SelfTest::RamTest> tests the RAM, printing the location of a failing chip; with both Apple keys held,
-;; <SelfTest::Passed> runs it again through the stack page. On the Enhanced IIe, $C600-$C7FF, it tests page zero, then
-;; <SelfTest::RamTest> the main and auxiliary RAM and the soft switches, showing a failure or "System OK" in the middle
-;; of the text screen; with both Apple keys held, <SelfTest::Passed> runs it again.
-.scope SelfTest
-
-;; The page the RAM test is filling or checking, a scoped name for <LOC1>.
-;;
-;; <RamTest> counts it from $01 through $FF on each pass, filling the pages and then checking them. Pages $C0-$CF,
-;; the I/O space, test bank 1 of the language card instead, through <Pointer>.
-;; Also: TESTPAGE (UNKN)
-Page = $01
-
-.endscope
-
-
 ;; The Enhanced IIe's mode bit 1: Pascal 1.0, which <Pascal::Init10> starts.
 ;; Also: M_PAS1_0 (IIETRM85)
 MODE_PASCAL10 = 2
-
-.scope SelfTest continued
-
-;; The RAM test's pointer to the page it is testing, a page address with the low byte 0.
-;;
-;; <RamTest> sets its high byte from <Page>, adding `BANK1_OFFSET` for the pages $C0-$CF so that they reach bank 1
-;; of the language card at $D000-$DFFF, and fills or checks the page through it.
-;; Also: TESTPTR (UNKN)
-Pointer = $02
-
-.endscope
-
 
 ;; The format position at which <LineAssembler::ParseOperand> reads the operand's number: the characters of positions
 ;; 5 down to this one come before it, those of 2 down to 0 after it.
@@ -79,46 +44,9 @@ OPERAND_NUMBER_POSITION = 3
 ;; The error <Pascal::StatusEntry> returns in X for a request other than 0 and 1.
 PASCAL_BAD_REQUEST = 3
 
-.scope SelfTest continued
-
-;; The high byte of <Pointer>.
-PointerHigh = $03
-
-.endscope
-
-
 ;; The Enhanced IIe's mode bit 2: Pascal's text is inverse.
 ;; Also: M_VMODE (IIETRM85)
 MODE_INVERSE = 4
-
-.scope SelfTest continued
-
-;; The number of passes the RAM test has left after this one.
-;;
-;; <RamTest> sets it to 4 and makes five passes, each going on from the pattern the last one ended with.
-;; Also: TESTCOUNT (UNKN)
-PassesLeft = $04
-
-.endscope
-
-;; The control characters the 80-column firmware performs, $00-$1F with bit 7 clear: <Control::Perform> runs a
-;; code's handler through the tables <Control::HandlersLow> and <Control::HandlersHigh> (the handler's address minus
-;; one, split into its low byte and its page), and the handlers move the cursor, ring the bell, clear, scroll, set the
-;; video and the 40 or 80 columns, and quit the firmware.
-;;
-;; BASIC's output, Pascal's write and escape mode perform their codes here. Other code calls many handlers directly,
-;; as the 80-column functions call <Control::ScrollUp> and <Control::ClearToEndOfLine>. On the Enhanced IIe,
-;; <Control::PerformUnlessDisabled> skips the codes without <Control::RUNS_WHEN_DISABLED> while escape mode or
-;; escape Control-D turns them off, and Control-E, Control-F, Control-X and Control-[ show and hide Pascal's cursor
-;; and turn MouseText off and on.
-.scope Control
-
-;; The first control code with a handler, Control-E: <Control::HandlersLow> starts there.
-;; Also: CTRL_FIRST (UNKN)
-FIRST_CODE = 5
-
-.endscope
-
 
 ;; The byte the IIe's Monitor has at <Monitor:ModelId>.
 MODEL_ID_IIE = 6
@@ -168,8 +96,113 @@ MODE_CONTROLS_OFF = 32
 ;; Reads came from auxiliary memory (RAMRD on).
 STATE_AUX_READ = 32
 
-;; Inherit: <Monitor:CV>
-CV = $25
+;; The count <WriteCassetteHeader>'s half cycle leaves in Y for the next one; callers adjust it for the time their own
+;; code takes.
+NEXT_HALF_CYCLE_DELAY = 44
+
+;; The count a 1 bit's half cycle adds to a 0 bit's.
+ONE_DELAY = 50
+
+;; 80STORE and PAGE2 were both on, so the auxiliary text page was mapped in.
+STATE_PAGE2 = 64
+
+;; <InverseMask> for inverse text: the 80-column firmware stores characters with bit 7 clear.
+MASK_INVERSE = 127
+
+;; The Enhanced IIe's mode bit 7: the firmware is Pascal's.
+;; Also: M_PASCAL (IIETRM85)
+MODE_PASCAL = 128
+
+;; The count at which <ReadCassetteBit::Transition> tells a 1 from a 0: a bit long enough to count Y down past 0
+;; leaves it at this or above.
+READ_ONE_THRESHOLD = 128
+
+;; The auxiliary zero page and stack were in (ALTZP on).
+STATE_AUX_ZERO_PAGE = 128
+
+;; The byte <TestAuxMemory> writes to auxiliary memory and reads back.
+AUX_TEST_BYTE = 136
+
+;; TXA, TXS, TAX, TSX, DEX and NOP, and the opcodes $DA and $FA, as the Monitor's group bits keep them: they skip the
+;; mnemonic hash's first step.
+TXA_GROUP = 138
+
+;; Inherit: <Monitor:Disassembler::RELATIVE_FORMAT>
+RELATIVE_FORMAT = 157
+
+;; What <LineAssembler::Parse> takes from a letter shifted left: it leaves the letter's code, counted from "?" as
+;; the Monitor's mnemonics count it, in bits 1-5, below bits 6 and 7 set.
+LETTER_OFFSET = 190
+
+;; How many times the bell toggles the speaker.
+BELL_TOGGLES = 192
+
+;; What <Pascal::Read> returns in X for Pascal 1.0, slot 3's page, where Pascal 1.1 gets 0.
+PASCAL10_READ_X = 195
+
+;; The high byte of slot 3's ROM page, which <ExpansionRomSlot> holds while the firmware's $C800 ROM is in.
+SLOT3_ROM_PAGE = 195
+
+;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
+UPPERCASE_MASK = 223
+
+;; The byte <TestAuxRam> writes to auxiliary memory.
+AUX_RAM_TEST_BYTE = 238
+
+;; <InverseMask> for normal text: the 80-column firmware stores characters as they are.
+MASK_NORMAL = 255
+
+;; <EightyColumns::Mode> while the 80-column firmware is not active.
+MODE_INACTIVE = 255
+
+;; AppleSoft's routine that points <DestinationEnd> at an array's data, past its header: two bytes for each dimension, A
+;; of them, and five more.
+;; In: A = the array's dimensions, SourceStart = the array
+;; See: <AppleSoft:Variables::ElementsStart::FromCount>
+FMAPT1 = 57583
+
+;; BASIC's character input and output through slot 3: the common entry of <BasicInitialize>, <BasicInput> and
+;; <BasicOutput>, the firmware's initialization, printing with the control characters, and input with the cursor and
+;; the escape sequences.
+;;
+;; Its first piece, <CharacterIo::Enter>, is in slot 3's page at $C317, where the BASIC entries reach it; the rest is
+;; in the $C800 ROM that Enter claims.
+.scope CharacterIo
+
+;; On a code in <CharacterIo::EscapeCodes>: escape mode goes on after it.
+;; Also: ESC_STAY (UNKN)
+ESCAPE_STAY = 128
+
+.endscope
+
+;; The control characters the 80-column firmware performs, $00-$1F with bit 7 clear: <Control::Perform> runs a
+;; code's handler through the tables <Control::HandlersLow> and <Control::HandlersHigh> (the handler's address minus
+;; one, split into its low byte and its page), and the handlers move the cursor, ring the bell, clear, scroll, set the
+;; video and the 40 or 80 columns, and quit the firmware.
+;;
+;; BASIC's output, Pascal's write and escape mode perform their codes here. Other code calls many handlers directly,
+;; as the 80-column functions call <Control::ScrollUp> and <Control::ClearToEndOfLine>. On the Enhanced IIe,
+;; <Control::PerformUnlessDisabled> skips the codes without <Control::RUNS_WHEN_DISABLED> while escape mode or
+;; escape Control-D turns them off, and Control-E, Control-F, Control-X and Control-[ show and hide Pascal's cursor
+;; and turn MouseText off and on.
+.scope Control
+
+;; <Scroll>'s direction in Y: down, toward the bottom of the window.
+SCROLL_DOWN = 0
+
+;; <Scroll>'s direction in Y: up, toward the top of the window.
+SCROLL_UP = 1
+
+;; The first control code with a handler, Control-E: <Control::HandlersLow> starts there.
+;; Also: CTRL_FIRST (UNKN)
+FIRST_CODE = 5
+
+;; In <Control::HandlersHigh>: the handler runs even while <MODE_CONTROLS_OFF> or <MODE_ESCAPES> turns the control
+;; characters off. It takes the place of the handler's page's bit 7.
+;; Also: CTRL_ALWAYS (UNKN)
+RUNS_WHEN_DISABLED = 128
+
+.endscope
 
 ;; The handlers of the firmware's functions, which <DispatchFunction> performs for the Monitor by the number in Y
 ;; (FirmwareFunctions.asm's FIRMWARE_ constants), and the exits they share.
@@ -179,6 +212,89 @@ CV = $25
 ;; while the 80-column firmware is active. Every function but the reset, when it starts the self-test, leaves through
 ;; <Functions::Return>, which puts the ROM back as <Monitor:CallFirmware> found it.
 .scope Functions
+
+;; The bit of <RandomSeedHigh> whose every change makes <GetKey40> blink.
+BLINK_BIT = 64
+
+;; The highest page <ResetFirmware> spoils.
+SPOIL_FIRST_PAGE = 191
+
+;; The page every handler in <Handlers> is in: <Dispatch> pushes it as the high byte of the handler's address minus one.
+;; Apple's BFUNCPG is the address $C100, the page's start.
+;; Also: CXFUNC_PAGE (UNKN), BFUNCPG (IIEROM82, IIETRM85)
+HANDLER_PAGE = 193
+
+;; The bits of <EightyColumns::Mode> that send the functions from 5 up to the first half of <Handlers>, the 40-column
+;; and shared handlers: Pascal's bits (<MODE_PASCAL>, <MODE_CURSOR_OFF>, <MODE_INVERSE>, <MODE_PASCAL10>) and bit 6,
+;; which the firmware never sets, so that <MODE_INACTIVE> has it. Apple's listing writes the mask
+;; M.PASCAL+M.6+M.4+M.2+M.1: "if any of these 5 bits is on, then the mode is not video firmware" (IIETRM85).
+HANDLERS40_MODE_BITS = 214
+
+;; The block <GetKey40> shows for the cursor, alternating with the character under it.
+CURSOR_BLOCK = 255
+
+.endscope
+
+;; The built-in self-test, which the firmware's reset function runs when Solid-Apple is held at reset; it destroys
+;; memory and never returns.
+;;
+;; <SelfTest::Run> starts it. On the original IIe, $C401-$C7FF, it checks the MMU's and the IOU's switches, sums the two
+;; ROMs, then <SelfTest::RamTest> tests the RAM, printing the location of a failing chip; with both Apple keys held,
+;; <SelfTest::Passed> runs it again through the stack page. On the Enhanced IIe, $C600-$C7FF, it tests page zero, then
+;; <SelfTest::RamTest> the main and auxiliary RAM and the soft switches, showing a failure or "System OK" in the middle
+;; of the text screen; with both Apple keys held, <SelfTest::Passed> runs it again.
+.scope SelfTest
+
+;; The entry that ends a group of switches.
+GROUP_END = 0
+
+;; What a page of the I/O space is moved up by, to bank 1 of the language card's $D000-$DFFF.
+BANK1_OFFSET = 16
+
+;; What a pattern is exclusive-ored with between passes while the screen is drawing, to vary the next pass.
+PATTERN_MIX = 165
+
+;; The <SwitchStates> entry for the speaker, which only clicks and has no state to check.
+STATE_CLICK = 255
+
+.endscope
+
+
+;; Inherit: <Monitor:LOC1>
+LOC1 = $01
+
+.scope SelfTest continued
+
+;; The page the RAM test is filling or checking, a scoped name for <LOC1>.
+;;
+;; <RamTest> counts it from $01 through $FF on each pass, filling the pages and then checking them. Pages $C0-$CF,
+;; the I/O space, test bank 1 of the language card instead, through <Pointer>.
+;; Also: TESTPAGE (UNKN)
+Page = $01
+
+;; The RAM test's pointer to the page it is testing, a page address with the low byte 0.
+;;
+;; <RamTest> sets its high byte from <Page>, adding <BANK1_OFFSET> for the pages $C0-$CF so that they reach bank 1
+;; of the language card at $D000-$DFFF, and fills or checks the page through it.
+;; Also: TESTPTR (UNKN)
+Pointer = $02
+
+;; The high byte of <Pointer>.
+PointerHigh = $03
+
+;; The number of passes the RAM test has left after this one.
+;;
+;; <RamTest> sets it to 4 and makes five passes, each going on from the pattern the last one ended with.
+;; Also: TESTCOUNT (UNKN)
+PassesLeft = $04
+
+.endscope
+
+
+;; Inherit: <Monitor:CV>
+CV = $25
+
+.scope Functions continued
 
 ;; The line the Monitor passes <BaseOfRow> and <BaseOfLine>.
 PassedLine = $28
@@ -209,11 +325,6 @@ PassedOpcode = $2A
 
 .endscope
 
-
-;; The count <WriteCassetteHeader>'s half cycle leaves in Y for the next one; callers adjust it for the time their own
-;; code takes.
-NEXT_HALF_CYCLE_DELAY = 44
-
 .scope ReadCassetteData
 
 ;; The checksum of the bytes read: <PlotMask>'s byte.
@@ -227,10 +338,6 @@ Checksum = $2E
 LastLevel = $2F
 
 .endscope
-
-
-;; The count a 1 bit's half cycle adds to a 0 bit's.
-ONE_DELAY = 50
 
 ;; The internals of the Enhanced IIe's mini-assembler, which <AssembleLine> runs for each line the Monitor reads at its
 ;; "!" prompt: the line's address and mnemonic, its operand, the search for the opcode, the branch offsets, and
@@ -271,10 +378,6 @@ Instruction = $3D
 
 .endscope
 .endscope
-
-
-;; 80STORE and PAGE2 were both on, so the auxiliary text page was mapped in.
-STATE_PAGE2 = 64
 
 .scope LineAssembler continued
 .scope FindOpcode continued
@@ -326,44 +429,6 @@ StringsBottom = $6F
 ;; Also: MEMSIZ (UNKN)
 MemoryTop = $73
 
-;; <InverseMask> for inverse text: the 80-column firmware stores characters with bit 7 clear.
-MASK_INVERSE = 127
-
-;; BASIC's character input and output through slot 3: the common entry of <BasicInitialize>, <BasicInput> and
-;; <BasicOutput>, the firmware's initialization, printing with the control characters, and input with the cursor and
-;; the escape sequences.
-;;
-;; Its first piece, <CharacterIo::Enter>, is in slot 3's page at $C317, where the BASIC entries reach it; the rest is
-;; in the $C800 ROM that Enter claims.
-.scope CharacterIo
-
-;; On a code in <CharacterIo::EscapeCodes>: escape mode goes on after it.
-;; Also: ESC_STAY (UNKN)
-ESCAPE_STAY = 128
-
-.endscope
-
-.scope Control continued
-
-;; In <Control::HandlersHigh>: the handler runs even while <MODE_CONTROLS_OFF> or <MODE_ESCAPES> turns the control
-;; characters off. It takes the place of the handler's page's bit 7.
-;; Also: CTRL_ALWAYS (UNKN)
-RUNS_WHEN_DISABLED = 128
-
-.endscope
-
-
-;; The Enhanced IIe's mode bit 7: the firmware is Pascal's.
-;; Also: M_PASCAL (IIETRM85)
-MODE_PASCAL = 128
-
-;; The count at which <ReadCassetteBit::Transition> tells a 1 from a 0: a bit long enough to count Y down past 0
-;; leaves it at this or above.
-READ_ONE_THRESHOLD = 128
-
-;; The auxiliary zero page and stack were in (ALTZP on).
-STATE_AUX_ZERO_PAGE = 128
-
 .scope SelfTest continued
 
 ;; A byte of page zero that <Passed> shifts right, repeating <SwitchTest> until it is 0; it holds what the zero-page
@@ -372,13 +437,6 @@ SwitchPasses = $80
 
 .endscope
 
-
-;; The byte <TestAuxMemory> writes to auxiliary memory and reads back.
-AUX_TEST_BYTE = 136
-
-;; TXA, TXS, TAX, TSX, DEX and NOP, and the opcodes $DA and $FA, as the Monitor's group bits keep them: they skip the
-;; mnemonic hash's first step.
-TXA_GROUP = 138
 
 ;; Applesoft's block pointer, which the `STORE` and `RECALL` helper takes as the start of the array's data.
 ;;
@@ -396,54 +454,6 @@ DestinationEnd = $94
 ;; Also: LOWTR (UNKN)
 SourceStart = $9B
 
-;; Inherit: <Monitor:Disassembler::RELATIVE_FORMAT>
-RELATIVE_FORMAT = 157
-
-.scope SelfTest continued
-
-;; What a pattern is exclusive-ored with between passes while the screen is drawing, to vary the next pass.
-PATTERN_MIX = 165
-
-.endscope
-
-
-;; What <LineAssembler::Parse> takes from a letter shifted left: it leaves the letter's code, counted from "?" as
-;; the Monitor's mnemonics count it, in bits 1-5, below bits 6 and 7 set.
-LETTER_OFFSET = 190
-
-;; How many times the bell toggles the speaker.
-BELL_TOGGLES = 192
-
-.scope Functions continued
-
-;; The page every handler in <Handlers> is in: <Dispatch> pushes it as the high byte of the handler's address minus one.
-;; Apple's BFUNCPG is the address $C100, the page's start.
-;; Also: CXFUNC_PAGE (UNKN), BFUNCPG (IIEROM82, IIETRM85)
-HANDLER_PAGE = 193
-
-.endscope
-
-
-;; What <Pascal::Read> returns in X for Pascal 1.0, slot 3's page, where Pascal 1.1 gets 0.
-PASCAL10_READ_X = 195
-
-;; The high byte of slot 3's ROM page, which <ExpansionRomSlot> holds while the firmware's $C800 ROM is in.
-SLOT3_ROM_PAGE = 195
-
-.scope Functions continued
-
-;; The bits of <EightyColumns::Mode> that send the functions from 5 up to the first half of <Handlers>, the 40-column
-;; and shared handlers: Pascal's bits (<MODE_PASCAL>, <MODE_CURSOR_OFF>, <MODE_INVERSE>, <MODE_PASCAL10>) and bit 6,
-;; which the firmware never sets, so that <MODE_INACTIVE> has it. Apple's listing writes the mask
-;; M.PASCAL+M.6+M.4+M.2+M.1: "if any of these 5 bits is on, then the mode is not video firmware" (IIETRM85).
-HANDLERS40_MODE_BITS = 214
-
-.endscope
-
-
-;; The mask that turns a lowercase letter into uppercase: it clears bit 5.
-UPPERCASE_MASK = 223
-
 ;; Applesoft's pointer to the shape table that `DRAW` and `XDRAW` use.
 ;;
 ;; <AppleSoftCassette::ShapeTable> sets it to the address where it loads the shape table, just below the new HIMEM.
@@ -451,22 +461,10 @@ UPPERCASE_MASK = 223
 ;; Also: SHPTBL (UNKN), SHAPEPTR (UNKN)
 ShapeTable = $E8
 
-;; The byte <TestAuxRam> writes to auxiliary memory.
-AUX_RAM_TEST_BYTE = 238
-
-;; <InverseMask> for normal text: the 80-column firmware stores characters as they are.
-MASK_NORMAL = 255
-
-;; <EightyColumns::Mode> while the 80-column firmware is not active.
-MODE_INACTIVE = 255
-
 .scope SelfTest continued
 
 ;; A count of <Passed>'s key checks, which starts the patterns when both Apple keys run the test again.
 RerunSeed = $FF
-
-;; The <SwitchStates> entry for the speaker, which only clicks and has no state to check.
-STATE_CLICK = 255
 
 .endscope
 
@@ -936,7 +934,7 @@ ToReturn = $C264
 
 ;; Waits for a key in 40 columns with a blinking cursor, then clears the keyboard strobe.
 ;;
-;; The cursor is a block, `CURSOR_BLOCK`, that alternates with the character under it each time `BLINK_BIT` of
+;; The cursor is a block, <CURSOR_BLOCK>, that alternates with the character under it each time <BLINK_BIT> of
 ;; <RandomSeedHigh> changes while <RandomSeed>/<RandomSeedHigh> count up; the character is put back once the key
 ;; comes.
 ;; In: A = the character under the cursor
@@ -1835,7 +1833,7 @@ NextLetter = $C7A9
 ;; Also: TESTPATTERNS (UNKN), NTBL (IIETRM85), SETV (IIETRM85)
 Patterns = $C7B4
 
-;; The switch <SwitchTest> sets for a 0 bit, at each index of <SwitchStates>; `GROUP_END` ends a group.
+;; The switch <SwitchTest> sets for a 0 bit, at each index of <SwitchStates>; <GROUP_END> ends a group.
 ;;
 ;; The second group ends at the 0 that starts <SwitchesOn>, just past this table.
 ;; Also: TESTSWITCH1 (UNKN), SWTBL0 (IIETRM85)
@@ -2659,7 +2657,7 @@ ScrollUp = $CBEB
 ;; Each line is copied from its neighbor. In 80 columns the auxiliary and main halves of each line are copied
 ;; apart, with <WindowWidth> set for the while to the bytes of a half, which depend on whether <WindowLeft> and the
 ;; width are odd.
-;; In: Y = `SCROLL_UP` or `SCROLL_DOWN`
+;; In: Y = <SCROLL_UP> or <SCROLL_DOWN>
 ;; Keeps: X
 ;; Also: SCROLL1 (IIEROM82), SCROLLIT (IIETRM85)
 Scroll = $CBED
@@ -3503,12 +3501,6 @@ StoreFormat = $CFED
 ;; At $CFFF. <ClaimExpansionRom> reads it.
 ;; Also: CLRROM (A2RM79, IIEROM82, IIETRM85)
 ExpansionRomOff = $CFFF
-
-;; AppleSoft's routine that points <DestinationEnd> at an array's data, past its header: two bytes for each dimension, A
-;; of them, and five more.
-;; In: A = the array's dimensions, SourceStart = the array
-;; See: <AppleSoft:Variables::ElementsStart::FromCount>
-FMAPT1 = 57583
 
 .scope LineAssembler continued
 

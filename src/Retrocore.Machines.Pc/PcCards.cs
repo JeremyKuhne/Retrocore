@@ -16,6 +16,7 @@ internal sealed class PcCards
     private readonly PcPrinterAdapter? _printer;
     private readonly PcGameAdapter? _game;
     private readonly PcSerialAdapter? _serial;
+    private readonly Mpu401Card? _midi;
 
     /// <summary>
     ///  Creates the cards' clock wiring.
@@ -25,12 +26,14 @@ internal sealed class PcCards
     /// <param name="game">The game adapter, if present.</param>
     /// <param name="serial">The serial adapter, if present.</param>
     /// <param name="adLib">The Ad Lib card, if present. It needs no clock.</param>
+    /// <param name="midi">The MIDI card, if present.</param>
     internal PcCards(
         IPcCard display,
         PcPrinterAdapter? printer,
         PcGameAdapter? game,
         PcSerialAdapter? serial,
-        AdLibCard? adLib = null)
+        AdLibCard? adLib = null,
+        Mpu401Card? midi = null)
     {
         _cga = display as Cga;
         _ega = display as Ega;
@@ -39,6 +42,7 @@ internal sealed class PcCards
         _printer = printer;
         _game = game;
         _serial = serial;
+        _midi = midi;
         DisplayInterruptLine = _ega is not null || _vga is not null ? 2 : -1;
 
         List<IPcCard> cards = [display];
@@ -46,6 +50,7 @@ internal sealed class PcCards
         if (game is not null) { cards.Add(game); }
         if (serial is not null) { cards.Add(serial); }
         if (adLib is not null) { cards.Add(adLib); }
+        if (midi is not null) { cards.Add(midi); }
         Slots = [.. cards];
     }
 
@@ -65,7 +70,8 @@ internal sealed class PcCards
     internal bool CanSleep => (_mda is null || _mda.Printer.Port.IsIdle)
         && (_printer is null || _printer.Printer.Port.IsIdle)
         && _game is not { IsActive: true }
-        && _serial is not { IsActive: true };
+        && _serial is not { IsActive: true }
+        && _midi is not { Unit.IsActive: true };
 
     /// <summary>
     ///  Sets the callback for adapters whose host inputs can start work.
@@ -77,6 +83,7 @@ internal sealed class PcCards
         if (_printer is { } printer) { printer.Printer.Port.Wake = wake; }
         if (_game is { } game) { game.Wake = wake; }
         _serial?.SetWake(wake);
+        _midi?.Unit.Wake = wake;
     }
 
     /// <summary>
@@ -144,6 +151,12 @@ internal sealed class PcCards
         {
             serial.Clock();
             requests |= serial.InterruptRequests;
+        }
+
+        if (_midi is { } midi)
+        {
+            midi.Clock();
+            requests |= midi.InterruptRequests;
         }
 
         return requests;

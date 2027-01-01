@@ -1477,6 +1477,16 @@ const pcSoundCard: MachineChoice = {
     default: "none"
 };
 
+const pcMidiCard: MachineChoice = {
+    option: "midiCard",
+    label: "MIDI card",
+    values: [
+        { label: "None", value: "none" },
+        { label: "Roland MPU-401", detail: "Roland's MIDI interface, for a sound module such as the MT-32; its output goes to a file", value: "mpu401" }
+    ],
+    default: "none"
+};
+
 const pcSound: MachineChoice = {
     option: "sound",
     label: "Sound",
@@ -1910,6 +1920,20 @@ const solRam: MachineChoice = {
         { label: "None", detail: "Onboard 1 KB system RAM only", value: 0 }
     ],
     default: 48
+};
+
+const solDiskController: MachineChoice = {
+    option: "diskController",
+    label: "Disk controller",
+    values: [
+        { label: "None", value: false },
+        {
+            label: "North Star MDS-A",
+            detail: "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)",
+            value: northStarController
+        }
+    ],
+    default: false
 };
 
 const solCharacterSet: MachineChoice = {
@@ -2997,12 +3021,12 @@ export const machines: readonly Machine[] = [
         label: "Processor Technology Sol-20",
         detail: "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders, five S-100 slots and 48 KB",
         configuration: { machine: "sol", model: "sol20" },
-        diskFormats: [],
+        diskFormats: ["nsi"],
         tapeFormats: ["wav", "svt", "ent"],
         tapeOption: "cassette1",
         basicDialects: [],
         dos: false,
-        choices: [solPersonality, solRam, ...solCommonChoices]
+        choices: [solPersonality, solRam, solDiskController, ...solCommonChoices]
     },
     {
         id: "sol10",
@@ -3583,7 +3607,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
     },
     // The PC AT: MAME's ibm5170 or, at 8 MHz, ibm5170a set, and cga, ega or ibm_vga, or without them the SDK's
     // build.
@@ -3597,7 +3621,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [atClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
     },
     // A clone of the PC AT, always on the SDK's build of the ROMs, but for a biosImage.
     {
@@ -3610,7 +3634,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcSound]
+        choices: [cloneClock, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -3637,7 +3661,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
     },
     {
         id: "tandy1000sx",
@@ -3649,7 +3673,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, tandySound]
+        choices: [tandyRam, tandyAdapter, pcVgaMonitor, tandyDrives, tandyHardDisk, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, tandySound]
     }
 ];
 
@@ -3770,9 +3794,11 @@ function imageSize(file: string): number | undefined {
     }
 }
 
-/** Whether an Altair launch's first disk is one for North Star's controller, which the debug host then fits. */
+/** Whether an Altair or Sol-20 launch's first disk is one for North Star's controller, which the debug host then fits. */
 export function startsWithNorthStarDisk(configuration: Record<string, unknown>): boolean {
-    if (configuration.machine !== "altair" || !Array.isArray(configuration.disks)) return false;
+    const isSol20 = configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+    if ((configuration.machine !== "altair" && !isSol20) || !Array.isArray(configuration.disks)) return false;
     const first: unknown = configuration.disks.find(disk => typeof disk === "string");
     return typeof first === "string" && plainName(first).toLowerCase().endsWith(".nsi");
 }
@@ -3932,6 +3958,8 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     if (bringsHardDiskController(choice, configuration)) return hardDiskController;
     const altair = choice.option === "diskController" ? altairDiskController(configuration) : undefined;
     if (altair !== undefined) return altair;
+    if (isSol20DiskController(choice, configuration) && startsWithDisks(configuration)) return northStarController;
+    if (choice.option === "diskController" && startsWithNorthStarDisk(configuration)) return northStarController;
     if (choice.option === "diskController" && (startsWithDisks(configuration) || namesDragonDos(configuration))) return true;
     // An Amstrad CPC 464's disks bring its disk interface.
     if (choice.option === "diskInterface" && startsWithDisks(configuration)) return true;
@@ -3962,11 +3990,24 @@ export function impliedValue(choice: MachineChoice, configuration: Record<string
     return choice.default;
 }
 
+function isSol20DiskController(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
+    return choice.option === "diskController"
+        && configuration.machine === "sol"
+        && !["sol10", "sol-10", "10"].includes(String(configuration.model ?? "").toLowerCase());
+}
+
 /** The value a launch configuration gives one of its machine's choices: its own, or what it is left out. */
 export function settingValue(choice: MachineChoice, configuration: Record<string, unknown>): string | number | boolean {
     if (choice.option === "rom" && isRomMachine(configuration)) return romValue(configuration);
     const value = configuration[choice.option];
-    return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : impliedValue(choice, configuration);
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        if (isSol20DiskController(choice, configuration)) {
+            if (value === true) return northStarController;
+            if (value === "" || value === "none") return false;
+        }
+        return value;
+    }
+    return impliedValue(choice, configuration);
 }
 
 // Leaves an option out when it is what the debug host would make it anyway.

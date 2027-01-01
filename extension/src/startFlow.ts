@@ -141,6 +141,7 @@ export function runChoices(machine: Machine): RunChoice[] {
             : machine.configuration.machine === "c128" ? "Puts it in the drive, or a .d81 in a 1581, on the serial bus as device 8"
             : machine.configuration.machine === "bbc" ? "Boots it from drive 0, as SHIFT-BREAK does"
             : machine.configuration.machine === "ti99-4a" ? "Puts it in DSK1 of the disk controller in the expansion box"
+            : machine.configuration.machine === "sol" ? "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it"
             : machine.diskOption === "microdrives" ? "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run"
             : machine.configuration.machine === "spectrum" ? "Puts it in drive A, where the menu's Loader starts it"
             : machine.configuration.machine === "cpc" ? "Puts it in drive A, where CAT lists its programs and RUN\" with a name starts one"
@@ -555,6 +556,7 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
 
     const text = (key: string): string | undefined => typeof configuration[key] === "string" ? configuration[key] as string : undefined;
     const disks = Array.isArray(configuration.disks) ? configuration.disks.filter((disk): disk is string => typeof disk === "string") : [];
+    const hasDiskSlots = Array.isArray(configuration.disks) && configuration.disks.length > 0;
     const first = (list: unknown): string | undefined => Array.isArray(list) && typeof list[0] === "string" ? list[0] : undefined;
     const firstDisk = first(configuration.disks);
 
@@ -564,10 +566,12 @@ export function setupFromConfiguration(configuration: Record<string, unknown>): 
     const controller = machine.choices.find(choice => choice.option === "diskController");
     const trs80 = ["trs80-model1", "trs80-model3"].includes(machine.configuration.machine);
     const implied = controller !== undefined ? controller.default === false : trs80;
-    if (implied && (disks.length !== 0 || namesDragonDos(configuration)) && configuration.diskController === undefined) {
+    if (implied && (disks.length !== 0 || (configuration.machine === "sol" && hasDiskSlots) || namesDragonDos(configuration)) && configuration.diskController === undefined) {
         // An Altair's disk that can't be read here leaves the host to choose by its size.
         const altair = altairDiskController(configuration);
-        if (configuration.machine !== "altair" || altair !== undefined) options.diskController = altair ?? true;
+        if (configuration.machine !== "altair" || altair !== undefined) {
+            options.diskController = altair ?? (configuration.machine === "sol" ? northStarController : true);
+        }
     }
     if (controller !== undefined && bringsHardDiskController(controller, configuration) && configuration.diskController === undefined) options.diskController = impliedValue(controller, configuration);
 

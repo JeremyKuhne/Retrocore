@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.I8080;
+using Retrocore.Machines.S100;
 using Retrocore.Machines.Sol;
 
 namespace Retrocore.Hosting;
@@ -88,6 +89,36 @@ internal static class SolSdkModules
         }
 
         debug.Add(new SourceMapModule(result, SolMemoryArea.PersonalityRom, equates: I8080Isa.Description));
+        return true;
+    }
+
+    /// <summary>
+    ///  Adds North Star MDS-A boot PROM symbols and source lines to <paramref name="debug"/> when
+    ///  <see cref="AltairSdkModules.NorthStarSource"/> exists and assembles byte-identically to the card's PROM.
+    /// </summary>
+    /// <param name="debug">The debug info receiving the module.</param>
+    /// <param name="directory">The SDK ROM directory, or <see langword="null"/> for the one beside the host.</param>
+    /// <param name="card">The fitted North Star controller.</param>
+    /// <returns><see langword="true"/> when the module matched and was added.</returns>
+    internal static bool AddNorthStar(DebugInfo debug, string? directory, NorthStarController card)
+    {
+        if (!SdkFiles.Exists(AltairSdkModules.SourceIn(directory, AltairSdkModules.NorthStarSource)))
+        {
+            return false;
+        }
+
+        const int Start = NorthStarController.BootAddress;
+        AssemblyResult assembly = AltairSdkModules.AssembleNorthStar(directory);
+        ReadOnlySpan<byte> bytes = assembly.Sections[0].Bytes.Span;
+        for (int offset = 0; offset < bytes.Length; offset++)
+        {
+            if (card.Peek((ushort)(Start + offset)) != bytes[offset])
+            {
+                return false;
+            }
+        }
+
+        debug.Add(new SourceMapModule(assembly, SolMemoryArea.CardRom, range: (Start, Start + bytes.Length - 1)));
         return true;
     }
 }

@@ -179,11 +179,11 @@ The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `c
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](../docs/AmstradCpc.md)).
 The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
 `ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
-`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), game controllers as its two joysticks, and a program or an 8086 source file,
+`egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](../docs/AdLib.md) (`soundCard` `adlib`), a [MIDI card](../docs/Mpu401.md) (`midiCard` `mpu401`), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](../docs/IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
 With `model` `5170` it is the PC AT, on MAME's `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same
-places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, game controllers, and an 80286 or 8086 source file
+places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](../docs/IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
 With `model` `clone286` it is a [286 clone](../docs/IbmPcAt.md#the-286-clone), a PC AT at 12, 16 (the default), 20 or 25 MHz with its cards at 8. It takes the PC AT's options, always
 runs the SDK's build, with a BIOS for any speed, or with the 64 KB file that `biosImage` names, and is the project target `clone286`.
@@ -193,7 +193,7 @@ or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a 
 otherwise ([the guide](../docs/Pcjr.md)). A [project](#projects) targets it as `pcjr`, in the `bare` or, with your own PC DOS 2.10 disk, `msdos` environment.
 The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or `t1000sx` set from `romDirectory`,
 `RETROCORE_TANDY1000_ROMS` or the cache's `tandy1000-roms/extract`, or without it on the SDK's build of the same ROMs.
-They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse and an Ad Lib card as the PC does, on the SX a VGA (`displayAdapter` `vga`, with `vgaMonitor` its display), game controllers as the two
+They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, on the SX a VGA (`displayAdapter` `vga`, with `vgaMonitor` its display), game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](../docs/Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
 The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
@@ -1521,10 +1521,12 @@ Self-Contained System and BASICs.
 
 `"machine": "sol"` debugs a Processor Technology Sol-20 (`"model": "sol20"`, default, 48 KB S-100 RAM, 85-key
 keyboard) or Sol-10 (`"model": "sol10"`, 1 KB onboard system RAM, 70-key keyboard), with SOLOS disassembly symbols,
-64×16 video, serial and parallel ports, and two CUTS Kansas City `.wav` cassette recorders. Set `romDirectory` or
-`RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`, `consol.bin`,
-`bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the North Star DOS
-console personalization recipe.
+64×16 video, serial and parallel ports, and two CUTS Kansas City cassette recorders (`.wav`, `.svt`, and `.ent`
+tapes). On the Sol-20, `"diskController": "northStar"` (or `.nsi` images in `"disks"`) fits the single-density North
+Star MDS-A floppy controller at `$E800`–`$EBFF` with three drives; boot drive 1 from SOLOS with `EXEC E900`. Set
+`romDirectory` or `RETROCORE_SOL_ROMS` to a folder containing the personality ROM (`solos.bin`/`4.1_s3.bin`,
+`consol.bin`, `bootload.bin`, or `dpmon.bin`). See [the Sol guide](../docs/Sol.md) for all launch options and the
+North Star DOS console personalization recipe.
 
 ## Debugging on the Ohio Scientific Model 400
 

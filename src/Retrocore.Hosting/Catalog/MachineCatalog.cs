@@ -594,6 +594,12 @@ internal static class MachineCatalog
         new("Ad Lib", "adlib", "The Music Synthesizer Card of 1987: nine voices of FM sound, or six and five drums"),
     ], "none");
 
+    private static readonly MachineChoice s_pcMidiCard = new("midiCard", "MIDI card",
+    [
+        new("None", "none"),
+        new("Roland MPU-401", "mpu401", "Roland's MIDI interface, for a sound module such as the MT-32; its output goes to a file"),
+    ], "none");
+
     private static readonly MachineChoice s_pcSound = new("sound", "Sound",
         [new("On", "speaker", "The speaker, from the timer or a program"), new("Off", "off")], "speaker");
 
@@ -1384,6 +1390,14 @@ internal static class MachineCatalog
                     new("Off", Value: false),
                     new("On", Value: true, "Letters type as capitals"),
                 ], Default: false),
+                new("diskController", "Disk controller",
+                [
+                    new("None", Value: false),
+                    new(
+                        "North Star MDS-A",
+                        AltairDebugTarget.NorthStar,
+                        "5.25-inch single-density S-100 disk controller at $E800 (boot with EXEC E900)"),
+                ], Default: false),
                 .. s_printing,
             ]),
         new("sol10", "Processor Technology Sol-10", "8080A at 2.045 MHz, 64x16 video, CUTS cassette recorders and onboard 1 KB system RAM",
@@ -1562,24 +1576,24 @@ internal static class MachineCatalog
         new("ibmpc", "IBM PC",
             "8088 at 4.77 MHz, 640 KB, a CGA, an EGA, a VGA or an MDA, Cassette BASIC and PC DOS",
             Options(("machine", "ibmpc")),
-                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcSound]),
+                [s_pcRam, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_pcDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcSound]),
         new("ibmpcat", "IBM PC AT",
             "80286 at 6 or 8 MHz, 640 KB and extended memory, a CGA, an EGA, a VGA or an MDA, 1.2 MB diskettes, fixed disks and PC DOS",
             Options(("machine", "ibmpc"), ("model", "5170")),
-            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcSound]),
+            [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcSound]),
         new("clone286", "286 clone",
             "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
             Options(("machine", "ibmpc"), ("model", "clone286")),
-            [s_cloneClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcSound]),
+            [s_cloneClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
         new("tandy1000", "Tandy 1000",
             "8088 at 4.77 MHz, 640 KB, CGA's modes and 16 colors at 320x200, three voices of sound, and MS-DOS",
-            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
+            Options(("machine", "tandy1000")), [s_tandyRam, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_tandySound]),
         new("tandy1000sx", "Tandy 1000 SX",
             "The 1000 of 1986: an 8088 at 7.16 or 4.77 MHz and DMA on the main board",
-            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyAdapter, s_pcVgaMonitor, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_tandySound]),
+            Options(("machine", "tandy1000"), ("model", "1000sx")), [s_tandyRam, s_tandyAdapter, s_pcVgaMonitor, s_tandyDrives, s_tandyHardDisk, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_tandySound]),
     ];
 
     private static readonly string[] s_appleDisks = ["dsk", "do", "po", "woz", "nib", "d13", "2mg", "hdv", "a2r", "scp", "raw"];
@@ -1695,7 +1709,7 @@ internal static class MachineCatalog
         ["megaste"] = new(s_stDisks, [], s_stCartridges, s_stExecutables),
         ["altair"] = new(["dsk", "nsi"], ["tap"], [], []),
         ["imsai"] = new(["dsk", "img", "imd", "dmk", "td0", "hfe", "a2r", "scp", "raw"], [], [], []),
-        ["sol20"] = new([], ["wav", "svt", "ent"], [], [], "cassette1"),
+        ["sol20"] = new(["nsi"], ["wav", "svt", "ent"], [], [], "cassette1"),
         ["sol10"] = new([], ["wav", "svt", "ent"], [], [], "cassette1"),
         ["kaypro2"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
         ["kaypro4"] = new(["img", "dsk", "imd", "dmk", "hfe", "a2r", "scp", "raw"], [], [], []),
@@ -1908,6 +1922,7 @@ internal static class MachineCatalog
                 "bbc" => "Boots it from drive 0, as SHIFT-BREAK does",
                 "trs80-model100" => "Puts it in the Portable Disk Drive on the RS-232 port",
                 "ti99-4a" => "Puts it in DSK1 of the disk controller in the expansion box",
+                "sol" => "Puts it in drive 1 of the North Star MDS-A, where EXEC E900 boots it",
                 "spectrum" when media == s_spectrumMedia => "Puts it in Microdrive 1 of the ZX Interface 1, where RUN starts one with a program named run",
                 "spectrum" => "Puts it in drive A, and starts it with the menu's Loader",
                 "apple2" when media.Disks == s_iicPlusDisks => "Boots it from the first drive of its size",
@@ -2080,6 +2095,7 @@ internal static class MachineCatalog
 
         // A disk that isn't there doesn't say which of MITS's controllers it is for, but it isn't North Star's.
         if (choice.Option == "diskController"
+            && Text(configuration["machine"]) == "altair"
             && Equals(value, AltairDebugTarget.NorthStar)
             && configuration["disks"] is JsonArray named
             && named.Any(disk => Text(disk) is not null)
@@ -2320,8 +2336,15 @@ internal static class MachineCatalog
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The launch configuration.</param>
     /// <returns>The value.</returns>
-    internal static object Value(MachineChoice choice, JsonObject configuration) =>
-        configuration[choice.Option] is JsonValue value && Plain(value) is { } plain ? plain : Implied(choice, configuration);
+    internal static object Value(MachineChoice choice, JsonObject configuration)
+    {
+        if (configuration[choice.Option] is JsonValue value && Plain(value) is { } plain)
+        {
+            return IsSol20DiskController(choice, configuration) ? NormalizeSolDiskController(plain) : plain;
+        }
+
+        return Implied(choice, configuration);
+    }
 
     /// <summary>
     ///  Gets a launch configuration with a setting changed, leaving the option out when it is what it would be without
@@ -2456,6 +2479,11 @@ internal static class MachineCatalog
             return AltairDebugTarget.Minidisk;
         }
 
+        if (IsSol20DiskController(choice, configuration) && StartsWithDisks(configuration))
+        {
+            return AltairDebugTarget.NorthStar;
+        }
+
         if (choice.Option == "diskController" && StartsWithNorthStarDisk(configuration))
         {
             return AltairDebugTarget.NorthStar;
@@ -2504,11 +2532,32 @@ internal static class MachineCatalog
         (configuration["disks"] as JsonArray)?.Count ?? 0,
         Text(configuration["executable"]) is null ? 0 : 1);
 
-    // Whether an Altair's first disk is one for North Star's controller, which the debug host then fits.
-    private static bool StartsWithNorthStarDisk(JsonObject configuration) => Text(configuration["machine"]) == "altair"
-        && configuration["disks"] is JsonArray disks
-        && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
-        && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
+    // Whether the choice is Sol-20's diskController option.
+    private static bool IsSol20DiskController(MachineChoice choice, JsonObject configuration) =>
+        choice.Option == "diskController"
+            && Text(configuration["machine"]) == "sol"
+            && Text(configuration["model"]) is not ("sol10" or "sol-10" or "10");
+
+    // Normalizes documented Sol-20 diskController aliases (true -> "northStar", "none"/"" -> false).
+    private static object NormalizeSolDiskController(object value) => value switch
+    {
+        true => AltairDebugTarget.NorthStar,
+        "" or "none" => false,
+        _ => value
+    };
+
+    // Whether an Altair's or Sol-20's first disk is one for North Star's controller, which the debug host then fits.
+    private static bool StartsWithNorthStarDisk(JsonObject configuration)
+    {
+        string? machine = Text(configuration["machine"]);
+        bool supported = machine == "altair"
+            || (machine == "sol" && Text(configuration["model"]) is not ("sol10" or "sol-10" or "10"));
+
+        return supported
+            && configuration["disks"] is JsonArray disks
+            && disks.Select(Text).FirstOrDefault(disk => disk is not null) is { } first
+            && StartFile.Extension(PackedImage.PlainPath(first)) == "nsi";
+    }
 
     // The option with the disks that bring a setting's drives, or null for another setting.
     private static string? DisksOf(MachineChoice choice) => choice.Option switch

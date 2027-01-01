@@ -1087,7 +1087,12 @@ public class AtMachineTests
         StartTime = new(1986, 3, 4, 5, 6, 7)
     };
 
-    private static AtOptions CloneOptions(int hertz) =>
+    /// <summary>
+    ///  Gets the options of a 286 clone, whose channel runs at 8 MHz.
+    /// </summary>
+    /// <param name="hertz">The processor's clock.</param>
+    /// <returns>The options.</returns>
+    internal static AtOptions CloneOptions(int hertz) =>
         Options with { ClockHertz = hertz, ChannelClockHertz = 8_000_000 };
 
     private static AtRoms EmptyRoms =>

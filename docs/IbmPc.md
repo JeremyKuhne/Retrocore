@@ -50,6 +50,7 @@ adapter's ROM, which the EGA and the VGA have.
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `sound` | `speaker` (the default) or `off` |
 | `soundCard` | `none` (the default) or `adlib`, [the Ad Lib card](AdLib.md) |
+| `midiCard` | `none` (the default) or `mpu401`, [Roland's MIDI interface](Mpu401.md) |
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `controllers` | `false` leaves the joysticks to the display's keys |
 | `bootSeconds` | How long the BIOS runs before a program loads: 5 seconds, 8 with an EGA, 6 with a VGA, or 0 with no program |
@@ -191,6 +192,7 @@ From the schematics of the 64/256K board and of the adapters.
 | Keyboard | 83 keys, with its own processor, buffer and repeat | `PcKeyboard`, `PcTyping` |
 | Speaker | Counter 2 and port B's bit 1 | `PcSpeaker` |
 | [Ad Lib card](AdLib.md) | A YM3812 at `388h` and `389h` | `AdLibCard`, `Ym3812` |
+| [MIDI card](Mpu401.md) | An MPU-401 at `330h` and `331h` on IRQ 2 | `Mpu401Card`, `Mpu401` |
 | Cassette | Port B's bit 3 is the motor, off with a 1. Counter 2 writes, 1 ms for a 1 and 0.5 ms for a 0, and port C's bit 4 reads; with the motor off it reads what counter 2 writes, inverted, which the BIOS tests | `PcCassette`, `PcCassetteDrive` |
 | Diskettes | A µPD765 at `3F4h` and `3F5h` with its drive register at `3F2h` | `Upd765FloppyDrives`, `PcDisketteAdapter` |
 | CGA | A 6845, 16 KB at `B8000h`, ports `3D0h` to `3DFh` | `Crtc6845`, `Cga` |

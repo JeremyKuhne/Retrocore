@@ -206,6 +206,7 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
         VideoRow,
         SoundRow,
         .. SoundCard is { } card ? (HardwareRow[])[PcLaunch.SoundCardRow(card)] : [],
+        .. MidiCard is { } midi ? (HardwareRow[])[PcLaunch.MidiCardRow(midi)] : [],
         .. _game is null
             ? (HardwareRow[])[]
             :
@@ -265,6 +266,11 @@ internal abstract class PcFamilyDebugTarget<TStepper> : MachineDebugTarget<TStep
     ///  Gets the Ad Lib card, or null.
     /// </summary>
     protected virtual AdLibCard? SoundCard => null;
+
+    /// <summary>
+    ///  Gets the MIDI card, or null.
+    /// </summary>
+    protected virtual Mpu401Card? MidiCard => null;
 
     /// <summary>
     ///  Gets the hardware row of the sound.

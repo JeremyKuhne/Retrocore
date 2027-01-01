@@ -108,6 +108,32 @@ internal static class PcLaunch
     }
 
     /// <summary>
+    ///  Gets whether a launch asks for a MIDI card.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>Whether it does.</returns>
+    /// <exception cref="ArgumentException">There is no such card.</exception>
+    internal static bool HasMidiCard(JsonObject args) => args.String("midiCard") switch
+    {
+        null or "" or "none" => false,
+        "mpu401" => true,
+        string other => throw new ArgumentException($"midiCard must be none or mpu401, not {other}.")
+    };
+
+    /// <summary>
+    ///  Gets the hardware row of a MIDI card.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <returns>The row.</returns>
+    internal static HardwareRow MidiCardRow(Mpu401Card card) => new(
+        "midiCard",
+        "MIDI card",
+        $"Roland MPU-401, {(card.Unit.IsUart ? "UART" : "intelligent")} mode",
+        "Roland's MIDI interface, an MPU-401 at ports 330h and 331h on IRQ 2. What it sends to MIDI OUT goes to a file. "
+            + "The launch's midiCard option: none or mpu401.",
+        [card.Device.Id]);
+
+    /// <summary>
     ///  Gets the hardware row of a serial port.
     /// </summary>
     /// <param name="serial">The port.</param>

@@ -144,7 +144,7 @@ internal sealed partial class LanguageWorkspace
         string model = ModelFor(analysis);
         return new(
             analysis.Documentation,
-            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).OrderBy(set => set.Model is { } other && other != model),
+            analysis.OtherModules(SdkAnalyses()).Select(sdk => sdk.Documentation).OrderBy(set => ModelOrder(set.Model, model)),
             isDirective: name => DirectiveDocs.Describe(name) is not null,
             isInstruction: InstructionDocs.IsMnemonic,
             readText: path => OpenText(path) ?? (File.Exists(path) ? File.ReadAllText(path) : null),
@@ -161,17 +161,33 @@ internal sealed partial class LanguageWorkspace
     }
 
     /// <summary>
-    ///  Gets the IIe model whose symbol files a source's names are looked up in first, where both models' have them: its
+    ///  Gets the Apple II model whose symbol files a source's names are looked up in first, where several models' have them: its
     ///  own, or its target's machine's, or the active target's.
     /// </summary>
     /// <param name="analysis">The source's analysis, or null for one not analyzed yet.</param>
-    /// <returns><c>Original</c> or <c>Enhanced</c>, which is also what any other machine gets.</returns>
+    /// <returns>The name the model's symbol files have; <c>Enhanced</c> for any other machine.</returns>
     internal static string ModelFor(SourceAnalysis? analysis)
     {
         if (analysis is not null && SourceAnalysis.ModelOf(analysis.Root) is { } own) { return own; }
         ProjectTarget? target = (analysis is null ? null : ProjectSources.Target(analysis.Root)) ?? ProjectSources.ActiveTarget;
-        return target?.Machine.Id == "apple2-iie" ? "Original" : "Enhanced";
+        return target?.Machine.Id switch
+        {
+            "apple2-ii" => "II",
+            "apple2-iiplus" => "IIPlus",
+            "apple2-iie" => "Original",
+            _ => "Enhanced"
+        };
     }
+
+    /// <summary>
+    ///  Gets the place of a model's symbol files among those a name is looked up in: the source's own model's first, and
+    ///  for a II or II Plus the original IIe's next, whose AppleSoft is the II Plus's too.
+    /// </summary>
+    /// <param name="other">The model of a source, or null for a source for every model.</param>
+    /// <param name="model">The model the name is looked up for, as <see cref="ModelFor"/> gives it.</param>
+    /// <returns>The place, from 0.</returns>
+    internal static int ModelOrder(string? other, string model) =>
+        other is null || other == model ? 0 : other == "Original" && model is ("II" or "IIPlus") ? 1 : 2;
 
     /// <summary>
     ///  Finds the documentation of a definition.

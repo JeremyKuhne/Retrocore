@@ -159,12 +159,16 @@ test("the machines are the ones agreed, each with its own id and name, in order"
     assert.deepEqual(machineById("imsai")?.configuration, { machine: "imsai" });
     assert.deepEqual(machineById("sol20")?.configuration, { machine: "sol", model: "sol20" });
     assert.deepEqual(machineById("sol10")?.configuration, { machine: "sol", model: "sol10" });
+    assert.deepEqual(machineById("sol20")?.diskFormats, ["nsi"]);
+    assert.deepEqual(machineById("sol10")?.diskFormats, []);
     assert.deepEqual(machineById("sol20")?.tapeFormats, ["wav", "svt", "ent"]);
     assert.deepEqual(machineById("sol10")?.tapeFormats, ["wav", "svt", "ent"]);
     assert.equal(machineById("sol20")?.tapeOption, "cassette1");
     assert.equal(machineById("sol10")?.tapeOption, "cassette1");
     assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "ramKilobytes"));
     assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "ramKilobytes"), false);
+    assert.ok(machineById("sol20")?.choices.some(choice => choice.option === "diskController"));
+    assert.equal(machineById("sol10")?.choices.some(choice => choice.option === "diskController"), false);
     assert.equal(catalogMachine({ machine: "sol" })?.id, "sol20", "Sol-20 is the default model");
     assert.equal(catalogMachine({ machine: "sol", model: "sol10" })?.id, "sol10");
     assert.deepEqual(machineById("osi400-6800")?.configuration, { machine: "osi400", model: "6800" });
@@ -461,11 +465,11 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.equal(catalogMachine({ machine: "cpc", model: "664" })?.id, "cpc664");
     const pc = machineById("ibmpc");
     assert.deepEqual(pc?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(pc?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5150" })?.id, "ibmpc", "the 5150, named");
     const at = machineById("ibmpcat");
     assert.deepEqual(at?.diskFormats, pc?.diskFormats);
-    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+    assert.deepEqual(at?.choices.map(choice => [choice.option, choice.default]), [["processorMegahertz", 6], ["ramKilobytes", 640], ["extendedKilobytes", 0], ["displayAdapter", "cga"], ["cgaVersion", "old"], ["monitor", "enhanced"], ["egaKilobytes", 256], ["vgaMonitor", "color"], ["floppyDrives", "auto"], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
     assert.equal(catalogMachine({ machine: "ibmpc", model: "5170" })?.id, "ibmpcat");
     const clone = machineById("clone286");
     assert.deepEqual(clone?.choices[0].values.map(value => value.value), [12, 16, 20, 25]);
@@ -480,7 +484,7 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     for (const [id, model] of [["tandy1000", undefined], ["tandy1000sx", "1000sx"]] as const) {
         const tandy = machineById(id);
         assert.deepEqual(tandy?.diskFormats, ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"]);
-        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ...model ? [["displayAdapter", "tandy"], ["vgaMonitor", "color"]] : [], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
+        assert.deepEqual(tandy?.choices.map(choice => [choice.option, choice.default]), [["ramKilobytes", 640], ...model ? [["displayAdapter", "tandy"], ["vgaMonitor", "color"]] : [], ["floppyDrives", "auto"], ["hardDiskCard", false], ...printing, ["serialPort", "file"], ["soundCard", "none"], ["midiCard", "none"], ["sound", "speaker"]], "as the launch defaults them");
         assert.equal(catalogMachine({ machine: "tandy1000", model })?.id, id);
     }
     assert.equal(catalogMachine({ machine: "tandy1000", model: "1000" })?.id, "tandy1000", "the 1000, named");

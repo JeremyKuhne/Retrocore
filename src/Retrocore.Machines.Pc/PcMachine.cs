@@ -86,7 +86,12 @@ public sealed class PcMachine
             AdLib = new();
         }
 
-        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib));
+        if (options.HasMidiCard)
+        {
+            Midi = new(PcTiming.Clock);
+        }
+
+        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib, Midi));
         Bus.Speaker.Card = AdLib;
         CassetteDrive = new(Bus.Cassette);
 
@@ -150,6 +155,11 @@ public sealed class PcMachine
     public AdLibCard? AdLib { get; }
 
     /// <summary>
+    ///  Gets the MIDI card, or null when the machine has none.
+    /// </summary>
+    public Mpu401Card? Midi { get; }
+
+    /// <summary>
     ///  Gets the cassette recorder as a device.
     /// </summary>
     public PcCassetteDrive CassetteDrive { get; }
@@ -162,7 +172,8 @@ public sealed class PcMachine
         .. Bus.Diskettes.Slots,
         CassetteDrive,
         .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
-        .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
+        .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : [],
+        .. Midi is { } midi ? (IDevice[])[midi.Device] : []
     ];
 
     /// <summary>

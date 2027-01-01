@@ -351,6 +351,10 @@ window of its own, with the highlighting and the checks the extension's editor h
   change to sync.
 - **Open a Program File...** (Ctrl+O) reads a listing, a program stored as the machine's BASIC keeps it, or a TRS-80
   `.cas` tape into the editor. **Save to a File...** (Ctrl+Shift+S) writes the listing. **Find** is Ctrl+F.
+- **Suggest Words as You Type**, the wand, is on at first. As a word is typed, the editor lists the BASIC's words that
+  start with it, with their help, and the program's variables; after `GOTO` and the like it lists the program's lines.
+  Tab takes the one chosen, and so does Enter once the arrow keys have chosen one; until then Enter starts a new line.
+  Ctrl+Space lists them at any time, also with the wand off, and then finds what is typed inside words too.
 
 The editor follows the machine: a line typed at BASIC's prompt, or a program loaded, shows there, and can be undone. The
 dot at Sync says that the editor has changes the machine doesn't. When both changed, the window asks: **Compare** shows

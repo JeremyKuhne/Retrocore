@@ -86,7 +86,12 @@ public sealed class AtMachine
             AdLib = new();
         }
 
-        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib));
+        if (options.HasMidiCard)
+        {
+            Midi = new(PcTiming.Clock);
+        }
+
+        Bus = new(roms, options, new(display, printer, Game, Serial, AdLib, Midi));
         Bus.Speaker.Card = AdLib;
 
         Processor = new(Bus);
@@ -159,6 +164,11 @@ public sealed class AtMachine
     public AdLibCard? AdLib { get; }
 
     /// <summary>
+    ///  Gets the MIDI card, or null when the machine has none.
+    /// </summary>
+    public Mpu401Card? Midi { get; }
+
+    /// <summary>
     ///  Gets the diskette drives, the places for fixed disks, and the printer and serial ports.
     /// </summary>
     public IReadOnlyList<IDevice> Devices =>
@@ -166,7 +176,8 @@ public sealed class AtMachine
         .. Bus.Diskettes.Slots,
         .. Bus.FixedDisks.Drives,
         .. Printer is { } printer ? (IDevice[])[printer.Port.Device] : [],
-        .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : []
+        .. Serial is { Mouse: null } serial ? (IDevice[])[serial.Device] : [],
+        .. Midi is { } midi ? (IDevice[])[midi.Device] : []
     ];
 
     /// <summary>

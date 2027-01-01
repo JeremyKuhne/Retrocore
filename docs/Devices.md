@@ -92,6 +92,7 @@ not device ids alone, distinguish a pending media confirmation from a new contro
 | IBM PC AT, 286 clone | Diskette drives | `disk0`, `disk1` | Drives A and B, or A alone, as the launch's `floppyDrives` says: the IBM PC's images, and those of 1.2 MB disks in a 1.2 MB drive ([IbmPcAt.md](IbmPcAt.md#disks)). |
 | IBM PC AT, 286 clone | Fixed disks | `hd0`, `hd1` | Two places: raw `.img` or `.hda` images of 512-byte blocks, saved to their images, or [`.chd`](DiskImages.md#chd-images), saved as another ([IbmPcAt.md](IbmPcAt.md#disks)). |
 | IBM PC, PC AT, 286 clone | Serial port | `serial` | COM1, IBM's Asynchronous Communications Adapter: what its INS8250 sends, at the rate and format its registers set, to a file as the printer's are (`.txt` or `.bin`); it takes what the host **sends** ([IbmPc.md](IbmPc.md#the-serial-port)). Not with `serialPort` `mouse`, which puts a mouse there. |
+| IBM PC, PC AT, 286 clone, Tandy 1000, 1000 SX | MIDI OUT | `midi` | With the launch's `midiCard`: what Roland's MPU-401 sends, to a `.bin` file ([Mpu401.md](Mpu401.md)). |
 | IBM PCjr | Diskette drive | `disk0` | One, unless the launch's `floppyDrives` is `none`, with the IBM PC's images ([Pcjr.md](Pcjr.md#disks)). |
 | IBM PCjr | Cartridge slots | `cartridge`, `cartridge2` | The left and the right slot: a `.rom` or `.bin` image of up to 64 KB; a change resets the machine ([Pcjr.md](Pcjr.md#cartridges)). |
 | IBM PCjr | Serial port | `serial` | The board's own INS8250, as the IBM PC's COM1 is, with no mouse. |

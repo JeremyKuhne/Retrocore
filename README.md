@@ -220,7 +220,7 @@ example, start their systems from disk, tape or memory images. Each guide says w
 - [Breakpoints](docs/Breakpoints.md) and [memory views](docs/Memory.md)
 - [Retrocore Desktop](docs/Desktop.md) and [machine files](docs/MachineFiles.md)
 - [Devices and media](docs/Devices.md), [disk images](docs/DiskImages.md) and [media libraries](docs/Libraries.md)
-- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md) and [Ad Lib card](docs/AdLib.md)
+- [Printers](docs/Printers.md), [KoalaPad](docs/KoalaPad.md), [Ad Lib card](docs/AdLib.md) and [MIDI card](docs/Mpu401.md)
 
 **Writing programs**
 

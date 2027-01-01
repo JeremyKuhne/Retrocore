@@ -391,6 +391,7 @@ internal sealed partial class Tandy1000DebugTarget
             SoundMode == "off" ? "off" : "SN76489-type generator and speaker",
             "Three tones and noise, and the timer's beeps; the launch's sound option: speaker or off."),
         .. _machine.Bus.AdLib is { } card ? (HardwareRow[])[PcLaunch.SoundCardRow(card)] : [],
+        .. _machine.Bus.Midi is { } midi ? (HardwareRow[])[PcLaunch.MidiCardRow(midi)] : [],
         new(
             "joysticks",
             "Joysticks",

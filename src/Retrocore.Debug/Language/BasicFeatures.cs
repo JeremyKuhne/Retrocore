@@ -3,14 +3,13 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
-using System.Text.RegularExpressions;
 
 namespace Retrocore.Debug.Language;
 
 /// <summary>
 ///  The language features of BASIC documents: hover, definitions, references, completion and the outline.
 /// </summary>
-internal static partial class BasicFeatures
+internal static class BasicFeatures
 {
     /// <summary>
     ///  Describes what is under the cursor: a reserved word's help, a line, or a variable as BASIC names it.
@@ -98,59 +97,25 @@ internal static partial class BasicFeatures
     /// <returns>The items.</returns>
     internal static List<CompletionItem> Complete(BasicDocument document, Position position)
     {
-        BasicSource source = document.Source;
-        if (source.Dialect is not { } dialect || position.Line >= source.Lines.Count) { return []; }
-        string line = source.Lines[position.Line];
-        string before = line[..Math.Min(position.Character, line.Length)];
-        if (before.Count(character => character == '"') % 2 == 1 || RemarkBefore().IsMatch(before)) { return []; }
-        Regex jump = source.Dialect switch
+        List<CompletionItem> items = [];
+        foreach (BasicCompletion completion in BasicCompletion.At(document.Source, position.Line, position.Character))
         {
-            SinclairBasicDialect => SinclairJumpBefore(),
-            LocomotiveBasicDialect => LocomotiveJumpBefore(),
-            _ => JumpBefore()
-        };
-
-        if (jump.IsMatch(before))
-        {
-            List<CompletionItem> targets =
-            [
-                .. source.Sites.Where(site => site.Kind == BasicSiteKind.Label).Select(site => new CompletionItem
+            items.Add(new CompletionItem
+            {
+                Label = completion.Text,
+                Kind = completion.Kind switch
                 {
-                    Label = site.Text.TrimEnd(':'),
-                    Kind = CompletionItemKind.Reference,
-                    Detail = $"line {site.Number}",
-                    SortText = $"0{site.Text}"
-                })
-            ];
-
-            targets.AddRange(source.NumberedLines.Select(numbered => new CompletionItem
-            {
-                Label = numbered.Number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Kind = CompletionItemKind.Reference,
-                Detail = source.Lines[numbered.Line].Trim(),
-                SortText = numbered.Number.ToString("D5", System.Globalization.CultureInfo.InvariantCulture)
-            }));
-
-            return targets;
-        }
-
-        List<CompletionItem> items =
-        [
-            .. dialect.AllKeywords.Where(keyword => keyword.Length > 0 && char.IsAsciiLetter(keyword[0])).Select(keyword => new CompletionItem
-            {
-                Label = keyword,
-                Kind = CompletionItemKind.Keyword,
-                Documentation = BasicKeywordHelp.Markdown(dialect, keyword) is { } help
+                    BasicSiteKind.Keyword => CompletionItemKind.Keyword,
+                    BasicSiteKind.Variable => CompletionItemKind.Variable,
+                    _ => CompletionItemKind.Reference
+                },
+                Detail = completion.Detail,
+                Documentation = completion.Help is { } help
                     ? new MarkupContent { Kind = MarkupKind.Markdown, Value = help }
-                    : null
-            })
-        ];
-
-        items.AddRange(source.Sites
-            .Where(site => site.Kind == BasicSiteKind.Variable)
-            .Select(site => site.Name)
-            .Distinct(StringComparer.Ordinal)
-            .Select(name => new CompletionItem { Label = name, Kind = CompletionItemKind.Variable }));
+                    : null,
+                SortText = completion.Order
+            });
+        }
 
         return items;
     }
@@ -295,18 +260,4 @@ internal static partial class BasicFeatures
         new() { Uri = document.Uri, Range = new LspRange(line, start, line, end) };
 
     private static LspRange Range(BasicSite site) => new(site.Line, site.Start, site.Line, site.End);
-
-    [GeneratedRegex(@"(?i)(GO\s*TO|GO\s*SUB|THEN|ELSE|RUN|LIST|LLIST|DEL|DELETE|RESUME|EDIT)\s*(\d+\s*[,-]\s*)*\d*$")]
-    private static partial Regex JumpBefore();
-
-    // A statement comes after THEN, never a line.
-    [GeneratedRegex(@"(?i)\b(GO\s*TO|GO\s*SUB|RESTORE|RUN|LIST|LLIST)\s*\d*$")]
-    private static partial Regex SinclairJumpBefore();
-
-    // The words the ROM takes a number after for a line's; the word stands alone.
-    [GeneratedRegex(@"(?i)(?<![A-Z.])(GO\s*TO|GO\s*SUB|THEN|ELSE|RESTORE|RUN|LIST|DELETE|RESUME|EDIT|RENUM|AUTO|ERL\s*=)\s*(\d+\s*[,-]\s*)*\d*$")]
-    private static partial Regex LocomotiveJumpBefore();
-
-    [GeneratedRegex(@"(?i)(^\s*\d+\s*(REM|')|:\s*(REM|')|\bREM\b)")]
-    private static partial Regex RemarkBefore();
 }

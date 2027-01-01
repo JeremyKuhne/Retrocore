@@ -50,10 +50,10 @@ On Commodore's serial bus there is then nothing at the printer's address, and BA
 | `.txt` | The text alone, in UTF-8, each line where it was printed, with a form feed after each page. |
 | `.prn`, or any other | The characters as the computer sent them. |
 
-The file has everything printed so far as soon as it is saved, also a page that isn't full yet, and it has each
-sheet again as it comes out. Everything that was printed since the paper was last taken
-out goes into it, also what came before it was named, so a page can be had in another form after it has been printed:
-**Record** again, with another name.
+As soon as it is saved, the file has everything printed so far, also a page that isn't full yet. It is kept up to date
+as each later sheet comes out. Everything that was printed since the paper was last taken out goes into it, also what
+came before it was named, so a page can be had in another form after it has been printed: **Record** again, with another
+name.
 
 **The last sheet** comes out about a second after the paper has moved past it. Closing the file adds the sheet that is
 still in the printer, as **Eject** does, which also takes the paper out: the next file starts with what is printed

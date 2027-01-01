@@ -216,6 +216,28 @@ public sealed class DesktopBasicTests
         Store(target, basic).Should().NotBe("none");
     }
 
+    /// <summary>
+    ///  A Spectrum takes a program as a typed RUN is about to start the one before, which then doesn't run.
+    /// </summary>
+    [TestMethod]
+    public void ASpectrumTakesAProgramAsRunStarts()
+    {
+        (IDebugTarget target, IBasicRuntime basic) = Spectrum();
+        RunFor(target, 2.5);
+        Store(target, basic);
+        target.Input.Key('r');
+        RunFor(target, 0.3);
+        target.Input.Key('\n');
+
+        // RunStatement, before BASIC has the program's first line.
+        RunTo(target, () => target.Processor.ProgramCounter == 0x1EA1);
+        basic.InDirectMode.Should().BeTrue();
+        string version = Store(target, basic);
+        RunFor(target, 0.5);
+        basic.InDirectMode.Should().BeTrue("neither program runs");
+        new BasicProgramStore(target, basic, _ => true).Version().Should().Be(version);
+    }
+
     private static (IDebugTarget Target, IBasicRuntime Basic) Spectrum()
     {
         IDebugTarget target = OffMachine.Build(new JsonObject { ["machine"] = "spectrum" });

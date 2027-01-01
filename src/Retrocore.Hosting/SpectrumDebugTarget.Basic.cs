@@ -328,9 +328,9 @@ internal sealed partial class SpectrumDebugTarget
     /// </remarks>
     public override void WriteBasicProgram(BasicProgram program)
     {
-        if (BasicInDirectMode && !WaitForEditor())
+        if (BasicRom is { } rom && BasicInDirectMode && !WaitForEditor(rom))
         {
-            throw new InvalidOperationException("BASIC is busy with a command. Wait until it ends, or press BREAK.");
+            throw new InvalidOperationException("BASIC is busy with a command. Wait until it ends, or stop it.");
         }
 
         base.WriteBasicProgram(program);
@@ -340,7 +340,8 @@ internal sealed partial class SpectrumDebugTarget
     public override bool InRom(uint address) => _machine.Bus.AreaAt((ushort)address) != SpectrumMemoryArea.Ram;
 
     // Runs until the editor waits for a key of a line, and not of an answer to INPUT. Returns whether it came to that.
-    private bool WaitForEditor()
+    // A program that a typed RUN starts meanwhile is stopped at its first statement.
+    private bool WaitForEditor(BasicRom rom)
     {
         ulong end = MachineTicks + (ulong)(MachineHertz * LongestCommand);
         while (true)
@@ -353,6 +354,12 @@ internal sealed partial class SpectrumDebugTarget
                     && (Peek(AssignmentFlags) & InputMode) == 0;
 
                 if (isEditing || MachineTicks >= end) { return isEditing; }
+                bool isProgram = _machine.Processor.Registers.PC == rom.StatementStart
+                    && !InInterface1
+                    && (Peek(Flags) & Running) != 0
+                    && !BasicDialect.Spectrum.InDirectMode(BasicMemory);
+
+                if (isProgram) { EnterBasicPrompt(rom); }
             }
 
             Processor.StepCycle();

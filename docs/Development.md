@@ -526,14 +526,16 @@ hosts: `Ships="source"` or `Ships="symbols"`. Every source has to be in it, or i
 out, which are our own code and lists of addresses; `RomSourceListTests` checks that.
 
 With `symbols`, a build leaves the source out of the Desktop, the VS Code extension and the `retrocore` tool, and keeps its
-[symbol files](Apple2.md#roms-with-symbols-and-no-source). Programs build as before. A machine then needs the ROM's own file,
-as Retrocore can't build it, and a project's `dos33` or `sos` target fails without DOS's or SOS's source, unless
-`--allow-missing-media` asks for the program alone. To change a ROM, change its
-line, and the lines of the ROMs whose sources include it, which the test names.
+[symbol files](Apple2.md#roms-with-symbols-and-no-source). Programs build as before. A machine then needs the ROM's own file, as
+Retrocore can't build it: its start says which source isn't there, and for the machine's own ROMs where to put the files. Try
+it with its cards and drives too: the Apple-1's character generator, the 286 clone's characters and the OSI 400's 68a monitor
+take no file yet. A project's `dos33` or `sos` target takes DOS or SOS from [the user's own
+disk](../sdk/1/README.md#environments). To change a ROM, change its line, and the lines of the ROMs whose sources include it,
+which the test names. Most tests that fail for want of a source are inconclusive once the repository no longer has it.
 
 `-p:RetrocoreRomSource=source`, or an environment variable of that name, builds with every source that the repository has;
 CI does, as its tests run the ROMs. `symbols` leaves out every one: [`tools/Test-SymbolsOnly.mjs`](../tools/Test-SymbolsOnly.mjs)
-builds the sample projects that way.
+builds the sample projects that way, and checks what every machine's start says without its ROMs.
 
 All system and ROM sources in the repository are maintained by hand. Automated tests pin every build by SHA-256 so CI
 verifies byte identity on every change, and also compare byte for byte against chip or disk dumps when external files

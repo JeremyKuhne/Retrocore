@@ -63,7 +63,8 @@ internal static class BootMedia
                     [.. (set["files"]?.AsArray() ?? []).Select(entry => new BootMediaFile(
                         Required(entry?.AsObject() ?? throw new JsonException("A file is null."), "name"),
                         entry["size"]?.GetValue<int>() ?? throw new JsonException("A file gives no size."),
-                        Required(entry.AsObject(), "sha1").ToLowerInvariant()))]));
+                        Required(entry.AsObject(), "sha1").ToLowerInvariant(),
+                        entry["start"]?.GetValue<int>()))]));
             }
 
             return sets;
@@ -129,13 +130,12 @@ internal static class BootMedia
     internal static Dictionary<string, string>? Find(BootMediaSet set, IEnumerable<string> roots)
     {
         HashSet<long> sizes = [.. set.Files.Select(file => (long)file.Size)];
-        Dictionary<string, BootMediaFile> wanted = set.Files.ToDictionary(file => file.Sha1, StringComparer.Ordinal);
         Dictionary<string, string> found = [];
         foreach (string root in roots)
         {
             foreach (FileInfo file in Files(root))
             {
-                string hash;
+                byte[] bytes;
                 try
                 {
                     // A linked file's size is its target's, as its bytes are; a broken link is passed over.
@@ -144,19 +144,63 @@ internal static class BootMedia
                         : file;
 
                     if (!target.Exists || !sizes.Contains(target.Length)) { continue; }
-                    hash = Convert.ToHexStringLower(SHA1.HashData(File.ReadAllBytes(file.FullName)));
+                    bytes = File.ReadAllBytes(file.FullName);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     continue;
                 }
 
-                if (wanted.TryGetValue(hash, out BootMediaFile? match)) { found.TryAdd(match.Name, file.FullName); }
+                foreach (IGrouping<int, BootMediaFile> part in set.Files.Where(wanted => wanted.Size == bytes.Length).GroupBy(wanted => wanted.Start ?? wanted.Size))
+                {
+                    string hash = Convert.ToHexStringLower(SHA1.HashData(bytes.AsSpan(0, part.Key)));
+                    if (part.FirstOrDefault(wanted => wanted.Sha1 == hash) is { } match)
+                    {
+                        found.TryAdd(match.Name, file.FullName);
+                    }
+                }
+
                 if (found.Count == set.Files.Count) { return found; }
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///  Finds the first of several sets of one file that is there, such as the versions of a system's disk: one in the
+    ///  target's <c>bootImage</c>, if any is, and otherwise one in the other folders.
+    /// </summary>
+    /// <param name="sdk">The SDK's root.</param>
+    /// <param name="ids">The sets' ids, in the order they are wanted.</param>
+    /// <param name="bootImage">The target's <c>bootImage</c>, or null.</param>
+    /// <returns>The file's path, or null when none is found.</returns>
+    /// <exception cref="ProjectException">The catalog cannot be read, or has no such set.</exception>
+    internal static string? FindFirst(string sdk, IReadOnlyList<string> ids, string? bootImage)
+    {
+        // Any of them in the folder the project names, before one that is somewhere else.
+        BootMediaSet[] sets = [.. ids.Select(id => Named(sdk, id))];
+        return (Directory.Exists(bootImage) ? FirstIn(_ => [bootImage]) : null) ?? FirstIn(set => Roots(set, bootImage: null));
+
+        string? FirstIn(Func<BootMediaSet, List<string>> roots) =>
+            sets.Select(set => Find(set, roots(set))?.Values.Single()).FirstOrDefault(found => found is not null);
+    }
+
+    /// <summary>
+    ///  Says that none of several sets of one file was found: all about the first, and the others' titles.
+    /// </summary>
+    /// <param name="sdk">The SDK's root.</param>
+    /// <param name="ids">The sets' ids, in the order they are wanted.</param>
+    /// <param name="bootImage">The target's <c>bootImage</c>, or null.</param>
+    /// <returns>The text, which ends a sentence.</returns>
+    /// <exception cref="ProjectException">The catalog cannot be read, or has no such set.</exception>
+    internal static string MissingFirst(string sdk, IReadOnlyList<string> ids, string? bootImage)
+    {
+        BootMediaSet first = Named(sdk, ids[0]);
+        string missing = Missing(first, Roots(first, bootImage));
+        return ids.Count == 1
+            ? missing
+            : $"{missing}; or instead, {string.Join(", or ", ids.Skip(1).Select(id => Named(sdk, id).Title))}";
     }
 
     // A folder's files and its subfolders', a linked file among them, but not a linked folder's, so no search loops.
@@ -209,7 +253,7 @@ internal static class BootMedia
     /// <returns>The text, which ends a sentence.</returns>
     internal static string Missing(BootMediaSet set, IReadOnlyList<string> roots)
     {
-        string files = string.Join(", ", set.Files.Select(file => $"{file.Name} (SHA-1 {file.Sha1})"));
+        string files = string.Join(", ", set.Files.Select(file => $"{file.Name} (SHA-1 {(file.Start is { } start ? $"of its first {start} bytes " : "")}{file.Sha1})"));
         string searched = roots.Count == 0 ? "any folder, as no folder to look in exists" : string.Join(", ", roots);
         string variable = set.Variable is { } name ? $", or the folder {name} names" : "";
         // A set of one file, such as a system's disk, is named as one thing.

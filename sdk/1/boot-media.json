@@ -1,5 +1,5 @@
 {
-  "description": "The boot media and device dumps the SDK's environments use that are not SDK sources, each file identified by its SHA-1, from its source where that gives one (MAME's sets do), else of the file the source publishes (ProDOS's release gives only a SHA-256). A set's files are found by hash, whatever they are named, in a target's bootImage folder, the launch's ROM folder where the environment gives one, the folder a set's variable names where it has one, and RETROCORE_CACHE.",
+  "description": "The boot media and device dumps the SDK's environments use that are not SDK sources, each file identified by its SHA-1, or that of its first bytes where it gives a start, from its source where that gives one (MAME's sets do), else of the file the source publishes (ProDOS's release gives only a SHA-256). A set's files are found by hash, whatever they are named, in a target's bootImage folder, the launch's ROM folder where the environment gives one, the folder a set's variable names where it has one, and RETROCORE_CACHE.",
   "media": [
     {
       "id": "c4040",
@@ -24,6 +24,48 @@
       "folder": "prodos",
       "files": [
         { "name": "ProDOS_2_4_3.po", "size": 143360, "sha1": "4bd80c2220b48cdcdcbe3876529a34b9a18efe5f" }
+      ]
+    },
+    {
+      "id": "dos33-1983",
+      "title": "the DOS 3.3 System Master of 1983",
+      "for": "an Apple II dos33 target's disk, which takes its DOS",
+      "source": "Apple's 680-0210-A disk, in DOS order, from the Asimov archive's images/masters, which the DOS tests read from iie-disks",
+      "folder": "iie-disks",
+      "files": [
+        { "name": "DOS 3.3 System Master - 680-0210-A (1982).dsk", "size": 143360, "start": 9472, "sha1": "c94197b8e420163ff6f5224301408dcf6e3e0ccb" }
+      ]
+    },
+    {
+      "id": "dos33-1980",
+      "title": "the DOS 3.3 System Master of 1980",
+      "for": "an Apple II dos33 target's disk, when the System Master of 1983 is not found",
+      "source": "Apple's 680-0051 disk, in DOS order, from the Asimov archive's images/masters, which the DOS tests read from iie-disks",
+      "folder": "iie-disks",
+      "files": [
+        { "name": "DOS 3.3 System Master - 680-0051-01 (1980).dsk", "size": 143360, "start": 9472, "sha1": "ac09a139ec4b59143e18436278717c655a4bbfb2" }
+      ]
+    },
+    {
+      "id": "sos13-utilities",
+      "title": "the SOS 1.3 System Utilities' disk",
+      "for": "an Apple III sos target's disk, which takes its boot loader, SOS.KERNEL and console driver",
+      "source": "from the Asimov archive's images/apple3/system, a DOS-order image, which the Apple III's tests read from RETROCORE_APPLE3_DISKS",
+      "variable": "RETROCORE_APPLE3_DISKS",
+      "folder": "apple3-disks",
+      "files": [
+        { "name": "Apple3SOS1.3SysUtils.dsk", "size": 143360, "sha1": "450d2cb602692fae61202914f512769f91454539" }
+      ]
+    },
+    {
+      "id": "sos13-business-basic",
+      "title": "Business BASIC 1.23's disk, which has SOS 1.3",
+      "for": "an Apple III sos target's disk, when the SOS 1.3 System Utilities' is not found",
+      "source": "from the Asimov archive's images/apple3/programming/basic, a DOS-order image, which the Apple III's tests read from RETROCORE_APPLE3_DISKS",
+      "variable": "RETROCORE_APPLE3_DISKS",
+      "folder": "apple3-disks",
+      "files": [
+        { "name": "Apple3BusBasic1.23.dsk", "size": 143360, "sha1": "5d6933ea8f6d14e1d029f5cf071df4301d8b40a0" }
       ]
     },
     {

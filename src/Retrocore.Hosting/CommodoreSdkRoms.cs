@@ -14,6 +14,29 @@ namespace Retrocore.Hosting;
 internal static class CommodoreSdkRoms
 {
     /// <summary>
+    ///  Gets whether the SDK has the sources that one of them is built from: a 64's are built together.
+    /// </summary>
+    /// <param name="name">The name the ROM's entry has, such as <c>c64/kernal-3</c>.</param>
+    /// <param name="sdk">The 64's sources' directory, or null for the SDK's own.</param>
+    /// <param name="dos">The drives' sources' directory, or null for the SDK's own.</param>
+    /// <returns>Whether it can be built.</returns>
+    internal static bool HasSources(string name, string? sdk = null, string? dos = null)
+    {
+        string board = sdk ?? C64SdkModules.RomDirectory;
+        string drives = dos ?? Cbm1541SdkModules.RomDirectory;
+        string[] paths = name switch
+        {
+            "c64/characters" => [Path.Join(board, "CharacterGenerator.asm")],
+            _ when name.StartsWith("c64/", StringComparison.Ordinal) =>
+                [Path.Join(board, "Basic.asm"), Path.Join(board, "Kernal.asm"), Path.Join(board, "CharacterGenerator.asm")],
+            _ when name.StartsWith("c1581/", StringComparison.Ordinal) => [Path.Join(drives, "Dos1581.asm")],
+            _ => [Path.Join(drives, "Dos1541.asm")],
+        };
+
+        return paths.All(SdkFiles.Exists);
+    }
+
+    /// <summary>
     ///  Gets what builds the 64's, the 1541's and the 1581's ROMs.
     /// </summary>
     /// <param name="sdk">The 64's sources' directory, or null for the SDK's own.</param>

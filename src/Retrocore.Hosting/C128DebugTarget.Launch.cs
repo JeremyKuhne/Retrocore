@@ -207,7 +207,7 @@ internal sealed partial class C128DebugTarget
             return C128SdkModules.BuildRoms(year, sdk, sixtyFour);
         }
         catch (Exception exception)
-            when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            when (exception is (IOException or UnauthorizedAccessException or InvalidDataException) and not MissingSourceException)
         {
             throw new ArgumentException(
                 $"The SDK's sources in {sdk} and {sixtyFour} cannot build the 128's ROMs: {exception.Message}");

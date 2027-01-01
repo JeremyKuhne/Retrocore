@@ -9,7 +9,8 @@ namespace Retrocore.Hosting.Roms;
 /// </summary>
 /// <param name="build">Builds a ROM from what its entry's <see cref="RomEntry.Sdk"/> names.</param>
 /// <param name="isOwn">Whether the SDK is a launch's own copy, whose ROMs are used whatever their bytes.</param>
-internal sealed class RomSdkSource(Func<string, byte[]> build, bool isOwn = false) : IRomSource
+/// <param name="has">Whether the SDK has the sources of what an entry names, or null when it has all.</param>
+internal sealed class RomSdkSource(Func<string, byte[]> build, bool isOwn = false, Func<string, bool>? has = null) : IRomSource
 {
     /// <summary>
     ///  The name it is shown by.
@@ -20,7 +21,7 @@ internal sealed class RomSdkSource(Func<string, byte[]> build, bool isOwn = fals
     public string Name => DisplayName;
 
     /// <inheritdoc/>
-    public RomFound? Find(RomEntry rom) => rom.Sdk is { } sdk
+    public RomFound? Find(RomEntry rom) => rom.Sdk is { } sdk && has?.Invoke(sdk) != false
         ? new(DisplayName, Location: null, () => build(sdk)) { IsAnyBytes = isOwn }
         : null;
 }

@@ -243,30 +243,12 @@ internal sealed partial class MsdosEnvironment : TargetEnvironment
     private static string FileName(TargetFile data) => data.Name ?? Path.GetFileName(data.Path).ToUpperInvariant();
 
     // The machine's DOS disk, the first of its sets found by its hash, or null.
-    private static string? Find(ProjectTarget target)
-    {
-        foreach (string id in s_sets.GetValueOrDefault(target.Machine.Id, []))
-        {
-            BootMediaSet set = BootMedia.Named(SdkModules.SdkDirectory, id);
-            if (BootMedia.Find(set, BootMedia.Roots(set, target.BootImage))?.Values.Single() is { } found)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
+    private static string? Find(ProjectTarget target) =>
+        BootMedia.FindFirst(SdkModules.SdkDirectory, s_sets.GetValueOrDefault(target.Machine.Id, []), target.BootImage);
 
     // What the build needs and did not find: the machine's first DOS disk, and any it would take instead.
-    private static string Missing(ProjectTarget target)
-    {
-        string[] ids = s_sets[target.Machine.Id];
-        BootMediaSet first = BootMedia.Named(SdkModules.SdkDirectory, ids[0]);
-        string missing = BootMedia.Missing(first, BootMedia.Roots(first, target.BootImage));
-        return ids.Length == 1
-            ? missing
-            : $"{missing}; or instead, {string.Join(", or ", ids.Skip(1).Select(id => BootMedia.Named(SdkModules.SdkDirectory, id).Title))}";
-    }
+    private static string Missing(ProjectTarget target) =>
+        BootMedia.MissingFirst(SdkModules.SdkDirectory, s_sets[target.Machine.Id], target.BootImage);
 
     [GeneratedRegex(@"^[A-Z0-9_-]{1,8}(\.[A-Z0-9_-]{1,3})?$")]
     private static partial Regex FileNamePattern();

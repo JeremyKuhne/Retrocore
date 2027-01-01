@@ -23,7 +23,7 @@ internal sealed class RomSurvey
             if (place.Path is not { } path)
             {
                 // It is built only when its bytes are read.
-                sources.Add(new RomSdkSource(RomSdkBuilds.All()));
+                sources.Add(new RomSdkSource(RomSdkBuilds.All(), has: RomSdkBuilds.HasSources));
                 continue;
             }
 

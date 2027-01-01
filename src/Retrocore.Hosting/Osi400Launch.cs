@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Machines;
 using Retrocore.Machines.Osi;
 using System.Text.Json.Nodes;
@@ -65,12 +66,12 @@ internal static class Osi400Launch
             {
                 if (monitor != "65a") { throw new ArgumentException("The 6502's monitor is 65a."); }
                 byte[] prom = Image(Osi400SdkModules.Monitor65AImage)
-                    ?? Osi400SdkModules.Bytes(Osi400SdkModules.Assemble65A(Path.Join(sdk, Osi400SdkModules.Monitor65ASource)));
+                    ?? Build(() => Osi400SdkModules.Assemble65A(Path.Join(sdk, Osi400SdkModules.Monitor65ASource)));
 
                 byte[] second = !boot
                     ? []
                     : Image(Osi400SdkModules.BootImage)
-                        ?? Osi400SdkModules.Bytes(Osi400SdkModules.AssembleBoot(Path.Join(sdk, Osi400SdkModules.BootSource)));
+                        ?? Build(() => Osi400SdkModules.AssembleBoot(Path.Join(sdk, Osi400SdkModules.BootSource)));
 
                 target = new Osi400M6502DebugTarget(new Osi400M6502Machine(configuration, new(prom, second)));
                 break;
@@ -82,9 +83,9 @@ internal static class Osi400Launch
                 string source = Path.Join(sdk, Osi400SdkModules.Monitor68ASource);
                 byte[] prom = monitor switch
                 {
-                    "68a" => Osi400SdkModules.Bytes(Osi400SdkModules.Assemble68A(source, 0xFE)),
+                    "68a" => Build68A(source),
                     "68a2" => Image(Osi400SdkModules.Monitor68A2Image)
-                        ?? Osi400SdkModules.Bytes(Osi400SdkModules.Assemble68A(source, 0xFF)),
+                        ?? Build(() => Osi400SdkModules.Assemble68A(source, 0xFF)),
                     _ => throw new ArgumentException("The 6800's monitor is 68a or 68a2.")
                 };
 
@@ -101,6 +102,24 @@ internal static class Osi400Launch
         IMachineLifecycle lifecycle = machine;
         for (int cycle = 0; cycle < 64 && !lifecycle.AtResetEntry; cycle++) { machine.StepCycle(); }
         return target;
+
+        static byte[] Build68A(string source)
+        {
+            try
+            {
+                return Osi400SdkModules.Bytes(Osi400SdkModules.Assemble68A(source, 0xFE));
+            }
+            catch (MissingSourceException exception)
+            {
+                throw new MissingRomsException(
+                    $"This copy of Retrocore has no source to build the 68a monitor from ({exception.SdkName}), which takes no dump. "
+                        + "Set monitor to 68a2, and give its dump.",
+                    exception);
+            }
+        }
+
+        byte[] Build(Func<AssemblyResult> assemble) =>
+            LaunchRoms.Built(args, RomVariable, folder: null, () => Osi400SdkModules.Bytes(assemble()));
 
         // A PROM's dump from the first folder that has it, or null for its build. One of the wrong size refuses the launch
         // from a folder it names, and is passed over in the others.

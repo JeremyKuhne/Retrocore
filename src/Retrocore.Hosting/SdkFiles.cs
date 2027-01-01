@@ -15,7 +15,7 @@ namespace Retrocore.Hosting;
 ///   The archive's files have the paths they would have in the folder, <c>Sdk\Roms\...</c> beside the program, so the
 ///   machines' builders name them the same way wherever they are. A path anywhere else is a file's, so these take the
 ///   place of <see cref="File"/> and <see cref="Directory"/> for every path that can be the SDK's or a folder of the
-///   user's (<c>sdkRoms</c>).
+///   user's (<c>sdkRoms</c>). Reading one of the SDK's that isn't there is a <see cref="MissingSourceException"/>.
 ///  </para>
 /// </remarks>
 internal static class SdkFiles
@@ -48,13 +48,13 @@ internal static class SdkFiles
     internal static string ReadAllText(string path)
     {
         using RomBuildSpan time = RomBuildTimes.Reading();
-        return Find(path) is { } found ? Read(found, path, Text) : File.ReadAllText(path);
+        return Find(path) is { } found ? Read(found, path, Text) : ReadFile(path, File.ReadAllText);
     }
 
     /// <inheritdoc cref="File.ReadAllLines(string)"/>
     internal static string[] ReadAllLines(string path)
     {
-        if (Find(path) is null) { return File.ReadAllLines(path); }
+        if (Find(path) is null) { return ReadFile(path, File.ReadAllLines); }
         List<string> lines = [];
         using StringReader reader = new(ReadAllText(path));
         while (reader.ReadLine() is { } line) { lines.Add(line); }
@@ -63,7 +63,30 @@ internal static class SdkFiles
 
     /// <inheritdoc cref="File.ReadAllBytes(string)"/>
     internal static byte[] ReadAllBytes(string path) =>
-        Find(path) is { } found ? Read(found, path, static bytes => bytes.ToArray()) : File.ReadAllBytes(path);
+        Find(path) is { } found ? Read(found, path, static bytes => bytes.ToArray()) : ReadFile(path, File.ReadAllBytes);
+
+    /// <summary>
+    ///  Makes the exception for a ROM's source that isn't there.
+    /// </summary>
+    /// <param name="path">The source's path.</param>
+    /// <param name="message">What to say of one in a folder that the launch names, not in the SDK's own.</param>
+    /// <returns>The exception.</returns>
+    internal static Exception NoSource(string path, string message) =>
+        IsSdks(path) ? new MissingSourceException(path) : new ArgumentException(message);
+
+    private static bool IsSdks(string path) => Path.GetFullPath(path).StartsWith(Rooted(SdkModules.SdkDirectory), Comparison);
+
+    private static T ReadFile<T>(string path, Func<string, T> read)
+    {
+        try
+        {
+            return read(path);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException && IsSdks(path))
+        {
+            throw new MissingSourceException(Path.GetFullPath(path));
+        }
+    }
 
     /// <summary>
     ///  Gets the archive that a path is in, whose files don't change while the program runs, and its name there.
@@ -128,7 +151,7 @@ internal static class SdkFiles
     private static T Read<T>((SdkArchive Archive, string Name) found, string path, Func<ReadOnlySpan<byte>, T> make) =>
         found.Archive.TryRead(found.Name, make, out T? result)
             ? result
-            : throw new FileNotFoundException($"The SDK's archive has no {found.Name}.", path);
+            : throw (IsSdks(path) ? new MissingSourceException(path) : new FileNotFoundException($"The SDK's archive has no {found.Name}.", path));
 
     // The SDK's sources are UTF-8, a few of them with its mark.
     private static string Text(ReadOnlySpan<byte> bytes) =>

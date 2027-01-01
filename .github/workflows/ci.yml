@@ -352,7 +352,7 @@ jobs:
         run: node tools/Run-CiTasks.mjs samples --plan ../ci-plan.json
 
       # With every ROM in sdk/RomSources.props as symbols only.
-      - name: Build samples without the ROM sources
+      - name: Samples and machines without the ROM sources
         if: ${{ needs.plan.outputs.pack_debug_host == 'true' }}
         run: node tools/Test-SymbolsOnly.mjs
 

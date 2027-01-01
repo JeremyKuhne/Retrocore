@@ -17,7 +17,8 @@ namespace Retrocore.Debug.Project;
 /// <remarks>
 ///  <para>
 ///   The disk, <c>&lt;name&gt;.dsk</c> in DOS 3.3's sector order, holds DOS 3.3 (1983) as <c>INIT</c> writes it on a
-///   48K machine, built from the SDK's sources; <c>HELLO</c>, in the machine's BASIC; the program, a B file at its load
+///   48K machine, built from the SDK's sources, or the DOS of the user's own System Master where there is no source or
+///   the target names a <c>bootImage</c>; <c>HELLO</c>, in the machine's BASIC; the program, a B file at its load
 ///   address named for the project in capitals; and the target's <c>files</c>, each a B file at its <c>address</c>, or
 ///   <c>$0000</c> when it gives none, for a program to <c>BLOAD</c> with <c>,A</c>. <c>HELLO</c> <c>BRUN</c>s the
 ///   program when its entry is its first byte, and otherwise <c>BLOAD</c>s it and <c>CALL</c>s its entry.
@@ -99,16 +100,37 @@ internal sealed class Dos33Environment : TargetEnvironment
         }
 
         FitBootDrive(target, launch);
-        if (target.BuildsImage && !HasDos)
+        if (target.BuildsImage && !HasDos(target) && FindMaster(target) is null)
         {
-            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its DOS 3.3 disk, but {NoDos}.");
+            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its DOS 3.3 disk, but {NoDos(target)}.");
         }
     }
 
-    // Whether DOS, which a target's disk has, can be built: sdk/RomSources.props can leave its source out.
-    private static bool HasDos => SdkFiles.Exists(SdkModules.DosPath("Dos33.asm"));
+    /// <inheritdoc/>
+    internal override bool TakesBootImage => true;
 
-    private const string NoDos = "this copy of Retrocore has no source to build DOS 3.3 from";
+    // The System Masters whose DOS a target's disk can have, by their ids in the boot media's catalog.
+    private static readonly string[] s_masters = ["dos33-1983", "dos33-1980"];
+
+    // Whether a target's disk has the DOS built from the SDK's source: sdk/RomSources.props can leave the source out, and a
+    // target that names a bootImage has the DOS of the disk there.
+    private static bool HasDos(ProjectTarget target) =>
+        target.BootImage is null && SdkFiles.Exists(SdkModules.DosPath("Dos33.asm"));
+
+    private static string? FindMaster(ProjectTarget target) =>
+        BootMedia.FindFirst(SdkModules.SdkDirectory, s_masters, target.BootImage);
+
+    private static string NoDos(ProjectTarget target) =>
+        BootMedia.MissingFirst(SdkModules.SdkDirectory, s_masters, target.BootImage);
+
+    // DOS for a target's disk, its tracks 0 to 2: built from the SDK's source as INIT writes it, or a System Master's own,
+    // which moves itself to the top of memory as it boots and then runs the same.
+    private static byte[]? DosTracks(ProjectTarget target) => HasDos(target)
+        ? DosDisk.Dos33Tracks(SdkModules.AssembleDos(SdkModules.DosPath("Dos33.asm"), master: false).Sections[0].Bytes.Span)
+        : FindMaster(target) is { } master ? File.ReadAllBytes(master)[..DosTracksSize] : null;
+
+    // Tracks 0 to 2's bytes, 16 sectors each.
+    private const int DosTracksSize = 3 * 16 * 256;
 
     /// <summary>
     ///  Has an Apple II's launch fit the drive that a target's own disk boots from: slot 6's Disk II, or a drive
@@ -148,6 +170,11 @@ internal sealed class Dos33Environment : TargetEnvironment
     /// <inheritdoc/>
     protected override IEnumerable<string> OwnProblems(ProjectTarget target)
     {
+        if (target.BootImage is { } folder && !Directory.Exists(folder))
+        {
+            yield return $"its 'bootImage', {folder}, is not a folder of a DOS 3.3 System Master";
+        }
+
         if (!target.BuildsImage && target.BasicFiles().Count != 0)
         {
             yield return "its basic sources go on its disk, which \"image\": false leaves out";
@@ -163,7 +190,7 @@ internal sealed class Dos33Environment : TargetEnvironment
             return new(File: null, FileKind: null, Image: null, ImageKind: null, $"the binary is the B file {program}, which loads at its first address");
         }
 
-        if (!HasDos)
+        if (DosTracks(build.Target) is not { } dos)
         {
             // The BASIC sources are still read, so that their errors as BASIC fail the build.
             BasicDialect dialect = BasicSources.AppleDialect(build.Target);
@@ -174,11 +201,11 @@ internal sealed class Dos33Environment : TargetEnvironment
                 Image: null,
                 ImageKind: null,
                 $"the binary is the B file {program}, which loads at its first address",
-                NoDos);
+                NoDos(build.Target));
         }
 
         string disk = Beside(build, ".dsk");
-        File.WriteAllBytes(disk, Disk(build));
+        File.WriteAllBytes(disk, Disk(build, dos));
         string started = build.Target.BasicEntry is { } entry ? BasicName(entry) : program;
         return new(File: null, FileKind: null, disk, "DOS 3.3 disk", $"boot the disk, and HELLO starts {started}");
     }
@@ -187,13 +214,14 @@ internal sealed class Dos33Environment : TargetEnvironment
     ///  Builds a target's DOS 3.3 disk.
     /// </summary>
     /// <param name="build">The build.</param>
+    /// <param name="dos">DOS, the disk's tracks 0 to 2 in DOS 3.3's sector order.</param>
     /// <returns>The disk's 143,360 bytes, in DOS 3.3's sector order.</returns>
     /// <exception cref="ProjectException">
     ///  A file's name is not a DOS 3.3 name, two files share a name, or the files do not fit on the disk.
     /// </exception>
     /// <exception cref="IOException">A file cannot be read.</exception>
     /// <exception cref="UnauthorizedAccessException">A file cannot be read.</exception>
-    internal static byte[] Disk(TargetBuild build)
+    internal static byte[] Disk(TargetBuild build, ReadOnlySpan<byte> dos)
     {
         ProjectTarget target = build.Target;
         (int start, byte[] bytes) = ProjectBuild.Image(build);
@@ -267,10 +295,9 @@ internal sealed class Dos33Environment : TargetEnvironment
             files.Add(DosFile.Binary(name, file.Address ?? 0, File.ReadAllBytes(file.Path)));
         }
 
-        byte[] dos = SdkModules.AssembleDos(SdkModules.DosPath("Dos33.asm"), master: false).Sections[0].Bytes.ToArray();
         try
         {
-            return DosDisk.Create(DosDisk.Dos33Tracks(dos), files);
+            return DosDisk.Create(dos, files);
         }
         catch (ArgumentException exception)
         {

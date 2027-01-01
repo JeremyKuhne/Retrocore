@@ -482,18 +482,32 @@ internal static class SdkModules
                 glyphs.Sections[0].Bytes.Span);
         }
 
-        string monitor = Path.Join(roms, "System", "Monitor.asm");
+        string[] paths = IIePaths(model, roms, basicSource);
         AssemblyResult[] built = ParallelRomBuild.InOrder(
-            () => AssembleSystem(FirmwarePath(model, roms), FirmwareOrigin, FirmwareSize, model),
-            () => AssembleSystem(monitor, MonitorOrigin, MonitorSize, model, launchAssembly: launchSources?.Monitor),
-            () => AssembleAppleSoft(AppleSoftPath(roms, basicSource), model, launchSources?.AppleSoft),
-            () => AssembleCharacterGenerator(CharacterGeneratorPath(roms), model));
+            () => AssembleSystem(paths[0], FirmwareOrigin, FirmwareSize, model),
+            () => AssembleSystem(paths[1], MonitorOrigin, MonitorSize, model, launchAssembly: launchSources?.Monitor),
+            () => AssembleAppleSoft(paths[2], model, launchSources?.AppleSoft),
+            () => AssembleCharacterGenerator(paths[3], model));
 
         byte[] system = new byte[SystemRomSize];
         Place(system, built[0]);
         Place(system, built[1]);
         AppleSoftImage(built[2]).Span.CopyTo(system.AsSpan(AppleSoftOrigin - SystemRomOrigin));
         return new(system, built[3].Sections[0].Bytes.Span);
+    }
+
+    /// <summary>
+    ///  Gets the sources an IIe's ROMs are built from: the internal firmware's, the Monitor's, AppleSoft's and the character
+    ///  generator's.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <param name="basicSource">The AppleSoft listing used to build the ROM.</param>
+    /// <returns>The four paths.</returns>
+    internal static string[] IIePaths(Apple2Model model, string? directory, BasicSourceKind basicSource)
+    {
+        string roms = Apple2Directory(directory);
+        return [FirmwarePath(model, roms), Path.Join(roms, "System", "Monitor.asm"), AppleSoftPath(roms, basicSource), CharacterGeneratorPath(roms)];
     }
 
     /// <summary>
@@ -689,10 +703,20 @@ internal static class SdkModules
     /// <returns>Its 256 bytes.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static byte[] AssembleDiskIIChip(int sectors, bool boot, string? directory = null) =>
-        AssembleDiskII(DiskIIPath($"{(boot ? "Boot" : "Sequencer")}{sectors}.asm", directory), boot ? DiskIIOrigin : 0)
+        AssembleDiskII(DiskIIChipPath(sectors, boot, directory), boot ? DiskIIOrigin : 0)
             .Sections[0]
             .Bytes
             .ToArray();
+
+    /// <summary>
+    ///  Gets the path of the source of one of the Disk II card's chips.
+    /// </summary>
+    /// <param name="sectors">16 or 13.</param>
+    /// <param name="boot">Whether it is the boot ROM rather than the sequencer's.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>The path.</returns>
+    internal static string DiskIIChipPath(int sectors, bool boot, string? directory = null) =>
+        DiskIIPath($"{(boot ? "Boot" : "Sequencer")}{sectors}.asm", directory);
 
     /// <summary>
     ///  Builds the EPROM of Apple's 3.5 controller (341-0438-A), from the source that assembles to the same bytes.
@@ -1194,6 +1218,30 @@ internal static class SdkModules
             : ParallelRomBuild.InOrder([.. first, () => AssembleApple2cSecondBank(Apple2cSecondBankPath(directory), romVersion)]);
 
         return (built[0], built[1], built[2], built.Length > first.Length ? built[^1] : null);
+    }
+
+    /// <summary>
+    ///  Checks that the SDK has every source <see cref="BuildApple2cRoms"/> needs, without building the ROMs.
+    /// </summary>
+    /// <param name="romVersion">The ROM's version, at $FBBF.</param>
+    /// <param name="directory">The SDK ROM directory, or null for the copy beside the host.</param>
+    /// <exception cref="MissingSourceException">The SDK lacks one.</exception>
+    /// <exception cref="ArgumentException">The folder that <paramref name="directory"/> names lacks one.</exception>
+    internal static void RequireApple2cSources(byte romVersion, string? directory = null)
+    {
+        List<string> paths =
+        [
+            Apple2cFirmwarePath(directory),
+            AppleSoftPath(directory),
+            Path.Join(Apple2Directory(directory), "System", "Monitor.asm"),
+            CharacterGeneratorPath(directory)
+        ];
+
+        if (romVersion != 0xFF) { paths.Add(Apple2cSecondBankPath(directory)); }
+        if (paths.Find(path => !SdkFiles.Exists(path)) is { } missing)
+        {
+            throw SdkFiles.NoSource(missing, $"The SDK's {Path.GetFileName(missing)} is missing: set sdkRoms or roms.");
+        }
     }
 
     /// <summary>

@@ -457,7 +457,10 @@ internal sealed partial class MacDebugTarget
     /// <param name="model">The model.</param>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <returns>The successful assembly, for <see cref="RomBytes"/>.</returns>
-    /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
+    /// <exception cref="MissingSourceException">The SDK has no source.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The source has errors, or the folder that <paramref name="directory"/> names has none.
+    /// </exception>
     internal static AssemblyResult BuildRom(MacModel model, string? directory = null) =>
         Build(directory, RomSource(model), source => RomSource(model) switch
         {
@@ -471,7 +474,10 @@ internal sealed partial class MacDebugTarget
     /// </summary>
     /// <param name="directory">The SDK's ROM source directory, or null for the installed one.</param>
     /// <returns>The successful assembly, for <see cref="RomBytes"/>.</returns>
-    /// <exception cref="ArgumentException">The source is missing or has errors.</exception>
+    /// <exception cref="MissingSourceException">The SDK has no source.</exception>
+    /// <exception cref="ArgumentException">
+    ///  The source has errors, or the folder that <paramref name="directory"/> names has none.
+    /// </exception>
     internal static AssemblyResult BuildTransceiver(string? directory = null) =>
         Build(directory, TransceiverSource, AssembleTransceiver);
 
@@ -481,7 +487,7 @@ internal sealed partial class MacDebugTarget
         string source = SourcePath(root, name);
         if (!SdkFiles.Exists(source))
         {
-            throw new ArgumentException($"The SDK's {name} is missing from {root}: set sdkRoms or roms.");
+            throw SdkFiles.NoSource(source, $"The SDK's {name} is missing from {root}: set sdkRoms or roms.");
         }
 
         AssemblyResult result = assemble(source);

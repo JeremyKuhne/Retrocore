@@ -203,6 +203,43 @@ public sealed class ProjectEnvironmentTests
     }
 
     /// <summary>
+    ///  A <c>dos33</c> target that names a <c>bootImage</c> has the DOS of the System Master there, known by its tracks
+    ///  whatever its files, and fails without one. The SDK's build of each year's master stands for it.
+    /// </summary>
+    /// <param name="year">Which DOS 3.3.</param>
+    [TestMethod]
+    [DataRow(1983)]
+    [DataRow(1980)]
+    public void Dos33TakesDosFromASystemMaster(int year)
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "my-game", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "dos": { "machine": "apple2-iiplus", "environment": "dos33", "bootImage": "masters" } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("masters/readme.txt", "");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("dos");
+        BootMedia.MissingFirst(SdkModules.SdkDirectory, ["dos33-1983", "dos33-1980"], target.BootImage).Should().StartWith("the DOS 3.3 System Master of 1983, for").And.EndWith("or instead, the DOS 3.3 System Master of 1980");
+
+        // A computer can have a master in the cache, which is then taken.
+        if (BootMedia.FindFirst(SdkModules.SdkDirectory, ["dos33-1983", "dos33-1980"], bootImage: null) is null)
+        {
+            TargetMedia missing = ProjectBuild.Build(target).Media;
+            missing.Image.Should().BeNull();
+            missing.Missing.Should().StartWith("the DOS 3.3 System Master of 1983, for");
+        }
+
+        byte[] tracks = DosDisk.Dos33Tracks(SdkModules.AssembleDos(SdkModules.DosPath("Dos33.asm"), master: true, year).Sections[0].Bytes.Span);
+        File.WriteAllBytes(Path.Join(_folder, "masters", "mine.dsk"), DosDisk.Create(tracks, [DosFile.Binary("OTHER", 0x2000, [1, 2, 3])]));
+        TargetBuild build = ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("dos"));
+        build.Media.Missing.Should().BeNull();
+        byte[] disk = File.ReadAllBytes(Path.Join(_folder, "artifacts", "dos", "my-game.dsk"));
+        disk[..tracks.Length].Should().Equal(tracks);
+        DosDisk.ReadFiles(disk).Select(file => file.Name).Should().Equal("HELLO", "MYGAME");
+    }
+
+    /// <summary>
     ///  A <c>dos33</c> target puts its BASIC sources on the disk as programs in the machine's BASIC, named for their
     ///  files up to the first dot, and when the project's entry is one, HELLO RUNs it rather than starting the program.
     ///  A source in another dialect, or with errors, fails the build naming it.
@@ -902,6 +939,38 @@ public sealed class ProjectEnvironmentTests
         Action late = () => ProjectBuild.Build(RetrocoreProject.Load(_folder).Target("sos"));
         late.Should().Throw<ProjectException>().WithMessage(
             "*SOS starts an interpreter at its first byte, $9F00, but the entry is $9F01; start the program at its entry, or with jmp on to it.");
+    }
+
+    /// <summary>
+    ///  A <c>sos</c> target that names a <c>bootImage</c> has the loader, kernel and console driver of the SOS disk there, set
+    ///  to one drive, and fails without one.
+    /// </summary>
+    [TestMethod]
+    public void SosTakesSosFromADisk()
+    {
+        Write("retrocore.json", """
+            { "sdk": "1", "name": "my-game", "cpu": "6502", "sources": ["main.s"],
+              "targets": { "sos": { "machine": "apple3", "environment": "sos", "bootImage": "disks" } } }
+            """);
+
+        Write("main.s", "START:\n    rts\n");
+        Write("disks/readme.txt", "");
+        ProjectTarget target = RetrocoreProject.Load(_folder).Target("sos");
+        BootMedia.MissingFirst(SdkModules.SdkDirectory, ["sos13-utilities", "sos13-business-basic"], target.BootImage).Should()
+            .StartWith("the SOS 1.3 System Utilities' disk, for").And.EndWith("or instead, Business BASIC 1.23's disk, which has SOS 1.3");
+
+        // A computer can have a SOS disk in the cache, which is then taken.
+        if (BootMedia.FindFirst(SdkModules.SdkDirectory, ["sos13-utilities", "sos13-business-basic"], bootImage: null) is null)
+        {
+            ProjectBuild.Build(target).Media.Missing.Should().StartWith("the SOS 1.3 System Utilities' disk, for");
+        }
+
+        // A disk of the SDK's build of SOS with more drives and drivers stands for Apple's.
+        byte[] system = Apple3SdkModules.BuildSosBootDisk(directory: null, "APPLES", 0x2000, [0x60], drives: 4, ["Printer", "Console"]).Build(proDosOrder: false);
+        byte[] expected = Apple3SdkModules.BuildSosBootDisk(directory: null, "MINE", 0x2000, [0x60]).Build(proDosOrder: false);
+        string file = Path.Join(_folder, "disks", "system.dsk");
+        File.WriteAllBytes(file, system);
+        SosEnvironment.OnSystem(file, "MINE", 0x2000, [0x60]).Build(proDosOrder: false).Should().Equal(expected);
     }
 
     /// <summary>

@@ -61,24 +61,45 @@ internal sealed class Apple2gsRomSet
     internal AssemblyResult? Assembly(string path) => _assemblies.GetValueOrDefault(Path.GetFullPath(path));
 
     /// <summary>
+    ///  Checks that the SDK has every source <see cref="Build"/> needs, without building the ROMs.
+    /// </summary>
+    /// <param name="version">The ROM.</param>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <exception cref="MissingSourceException">The SDK lacks one.</exception>
+    /// <exception cref="ArgumentException">The folder that <paramref name="directory"/> names lacks one.</exception>
+    internal static void RequireSources(Apple2gsRomVersion version, string? directory = null)
+    {
+        IEnumerable<string> paths =
+        [
+            SdkModules.AppleSoftPath(directory),
+            SdkModules.CharacterGeneratorPath(directory),
+            SdkModules.Apple2gsMicrocontrollerPath(directory),
+            .. Apple2gsRomSource.For(version, directory).Select(source => source.Path)
+        ];
+
+        if (paths.FirstOrDefault(path => !SdkFiles.Exists(path)) is { } missing)
+        {
+            throw SdkFiles.NoSource(missing, $"The SDK's {Path.GetFileName(missing)} is missing: set sdkRoms or roms.");
+        }
+    }
+
+    /// <summary>
     ///  Builds the ROMs from independent sources in parallel.
     /// </summary>
     /// <param name="version">The ROM.</param>
     /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
     /// <returns>The ROMs.</returns>
-    /// <exception cref="ArgumentException">A source is missing or has errors.</exception>
+    /// <exception cref="MissingSourceException">The SDK lacks a source.</exception>
+    /// <exception cref="ArgumentException">
+    ///  A source has errors, or the folder that <paramref name="directory"/> names lacks one.
+    /// </exception>
     internal static Apple2gsRomSet Build(Apple2gsRomVersion version, string? directory = null)
     {
+        RequireSources(version, directory);
         Apple2gsRomSource[] sources = Apple2gsRomSource.For(version, directory);
         string appleSoft = SdkModules.AppleSoftPath(directory);
         string characters = SdkModules.CharacterGeneratorPath(directory);
         string microcontroller = SdkModules.Apple2gsMicrocontrollerPath(directory);
-        IEnumerable<string> paths = [appleSoft, characters, microcontroller, .. sources.Select(source => source.Path)];
-        if (paths.FirstOrDefault(path => !SdkFiles.Exists(path)) is { } missing)
-        {
-            throw new ArgumentException($"The SDK's {Path.GetFileName(missing)} is missing: set sdkRoms or roms.");
-        }
-
         Func<AssemblyResult>[] assemblers =
         [
             () => SdkModules.AssembleApple2gsAppleSoft(appleSoft),

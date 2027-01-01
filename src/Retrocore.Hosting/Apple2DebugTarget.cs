@@ -2174,7 +2174,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
                 {
                     // A machine that is off, in the Desktop, has the card with an empty socket, and says so when it is started.
                     RomSelection chosen = SelectDiskII(selector, slot, sectors);
-                    if (!_mayMissRoms && chosen.Missing() is { } missing) { throw new MissingRomsException(missing); }
+                    if (!_mayMissRoms) { LaunchRoms.Require(chosen); }
                     diskFirmware = DiskFirmwareIn(chosen);
                     _diskRoms[slot] = chosen;
                 }

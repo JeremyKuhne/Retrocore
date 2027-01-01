@@ -23,6 +23,10 @@ recorded on 2026-12-18 with:
 
 ### Added
 
+- **DOS 3.3 and SOS from your own disk:** a `dos33` or `sos` target may name a `bootImage`, the folder of a DOS 3.3 System
+  Master or a SOS 1.3 disk, to have the system of that disk in place of the SDK's build.
+- **A disk in `bootImage` comes first:** an `msdos` or `trsdos` target that takes one of several DOS disks uses the one its
+  `bootImage` has, before one of the others in another folder.
 - **The Apple IIc and IIc Plus:** `apple2-iic` and `apple2-iic-plus` targets for `bare`, `dos33` and `prodos`, with the
   Apple II's headers and the IIe's memory maps. They define `RC_MODEL_APPLE2_IIC` or `RC_MODEL_APPLE2_IIC_PLUS`.
 - **The 6309:** a Color Computer target may give `"cpu": "6309"`. It defines `RC_CPU_6309` as well as `RC_CPU_6809`, and

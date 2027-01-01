@@ -294,8 +294,13 @@ internal sealed partial class Apple2DebugTarget
     {
         try
         {
-            // The SDK's build is never missing, so blank chips, of 16 KB and 4 KB, stand for it.
-            RomsIIc(args, Model(args.String("model")), static _ => new(new byte[0x4000], new byte[0x1000]));
+            // Where the SDK has the sources, blank chips, of 16 KB and 4 KB, stand for its build.
+            RomsIIc(args, Model(args.String("model")), version =>
+            {
+                SdkModules.RequireApple2cSources(version, args.FullPath("sdkRoms"));
+                return new(new byte[0x4000], new byte[0x1000]);
+            });
+
             return null;
         }
         catch (MissingRomsException exception)

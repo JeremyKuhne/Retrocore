@@ -246,26 +246,37 @@ internal static class TestCommand
         // The model is the machine's, which the project's options can't give.
         JsonObject options = (JsonObject)target.Options.DeepClone();
         if (target.Machine.Model is { } model) { options["model"] = model; }
-        string? reason = machine switch
+        string? reason;
+        try
         {
-            DebugMachines.Apple2 => Apple2DebugTarget.MissingRoms(options),
-            DebugMachines.Apple2gs => Apple2gsDebugTarget.MissingRoms(options),
-            DebugMachines.Dragon => CocoDebugTarget.MissingDragonRoms(options),
-            DebugMachines.AtariSt => StDebugTarget.MissingRoms(options),
-            DebugMachines.Msx => MsxDebugTarget.MissingRoms(options),
-            DebugMachines.Spectrum => SpectrumDebugTarget.MissingRoms(options),
-            DebugMachines.Zx81 => Zx81DebugTarget.MissingRoms(options),
-            DebugMachines.JupiterAce => JupiterAceDebugTarget.MissingRoms(options),
-            DebugMachines.Cpc => CpcDebugTarget.MissingRoms(options),
-            DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(options) => AtDebugTarget.MissingRoms(options),
-            DebugMachines.IbmPc => PcDebugTarget.MissingRoms(options),
-            DebugMachines.Pcjr => PcjrDebugTarget.MissingRoms(options),
-            DebugMachines.Tandy1000 => Tandy1000DebugTarget.MissingRoms(options),
-            _ => MacDebugTarget.MissingRoms(machine, options)
-        };
+            reason = Reason(machine, options);
+        }
+        catch (MissingSourceException exception)
+        {
+            // A card's or a drive's ROM, which the SDK can't build.
+            reason = exception.Message.TrimEnd('.');
+        }
 
         return reason is null ? null : $"its machine can't run: {reason}";
     }
+
+    private static string? Reason(string machine, JsonObject options) => machine switch
+    {
+        DebugMachines.Apple2 => Apple2DebugTarget.MissingRoms(options),
+        DebugMachines.Apple2gs => Apple2gsDebugTarget.MissingRoms(options),
+        DebugMachines.Dragon => CocoDebugTarget.MissingDragonRoms(options),
+        DebugMachines.AtariSt => StDebugTarget.MissingRoms(options),
+        DebugMachines.Msx => MsxDebugTarget.MissingRoms(options),
+        DebugMachines.Spectrum => SpectrumDebugTarget.MissingRoms(options),
+        DebugMachines.Zx81 => Zx81DebugTarget.MissingRoms(options),
+        DebugMachines.JupiterAce => JupiterAceDebugTarget.MissingRoms(options),
+        DebugMachines.Cpc => CpcDebugTarget.MissingRoms(options),
+        DebugMachines.IbmPc when AtDebugTarget.IsAskedFor(options) => AtDebugTarget.MissingRoms(options),
+        DebugMachines.IbmPc => PcDebugTarget.MissingRoms(options),
+        DebugMachines.Pcjr => PcjrDebugTarget.MissingRoms(options),
+        DebugMachines.Tandy1000 => Tandy1000DebugTarget.MissingRoms(options),
+        _ => MacDebugTarget.MissingRoms(machine, options)
+    };
 
     // Plays one transcript on a target, in a session of its own; false, having said why, when a step fails.
     private static bool Play(ProjectTarget target, ProjectTranscript transcript, string play, TextWriter error)

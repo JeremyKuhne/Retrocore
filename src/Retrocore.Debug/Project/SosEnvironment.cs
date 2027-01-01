@@ -10,8 +10,8 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Debug.Project;
 
 /// <summary>
-///  The <c>sos</c> environment: an Apple III program as SOS.INTERP on a SOS 1.3 boot disk built from the SDK's
-///  sources, which SOS loads at a fixed address and starts at its first byte.
+///  The <c>sos</c> environment: an Apple III program as SOS.INTERP on a SOS 1.3 boot disk, built from
+///  the SDK's sources or with the SOS of the user's own disk, which SOS loads at a fixed address and starts at its first byte.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -20,7 +20,7 @@ namespace Retrocore.Debug.Project;
 ///   an interpreter at its first byte, so the program's entry is its first byte, or its first byte is a <c>JMP</c>,
 ///   which the build checks is there, not where it goes; the program
 ///   goes on from it to its entry, where a launch stops, or the launch reports that it did not. The disk, <c>&lt;name&gt;.dsk</c> in DOS order,
-///   holds the SDK's boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver, the program as SOS.INTERP, and
+///   holds SOS's boot loader, SOS.KERNEL, a SOS.DRIVER with the console's driver, the program as SOS.INTERP, and
 ///   the target's <c>files</c>, each a BIN file (type <c>$06</c>) whose aux type is its <c>address</c>, or 0, for a
 ///   program to read with SOS's OPEN and READ. The volume is named for the project. <c>"image": false</c> leaves the
 ///   disk out. A launch boots the disk in the built-in drive, <c>.D1</c>, as the machine powers on.
@@ -79,13 +79,59 @@ internal sealed class SosEnvironment : TargetEnvironment
                 $"{target.Project.File}: target {target.Name}: a sos target boots its own disk in .D1, so its options and its launch cannot give 'disks'.");
         }
 
-        if (target.BuildsImage && !Apple3SdkModules.HasSos)
+        if (target.BuildsImage && !HasSos(target) && FindSos(target) is null)
         {
-            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its SOS disk, but {NoSos}.");
+            throw new ProjectException($"{target.Project.File}: target {target.Name}: it boots its SOS disk, but {NoSos(target)}.");
         }
     }
 
-    private const string NoSos = "this copy of Retrocore has no source to build SOS from";
+    /// <inheritdoc/>
+    internal override bool TakesBootImage => true;
+
+    /// <inheritdoc/>
+    protected override IEnumerable<string> OwnProblems(ProjectTarget target)
+    {
+        if (target.BootImage is { } folder && !Directory.Exists(folder))
+        {
+            yield return $"its 'bootImage', {folder}, is not a folder of a SOS 1.3 disk";
+        }
+    }
+
+    // The disks whose SOS a target's disk can have, by their ids in the boot media's catalog.
+    private static readonly string[] s_systems = ["sos13-utilities", "sos13-business-basic"];
+
+    // Whether a target's disk has SOS built from the SDK's sources: sdk/RomSources.props can leave them out, and a target
+    // that names a bootImage has the SOS of the disk there.
+    private static bool HasSos(ProjectTarget target) => target.BootImage is null && Apple3SdkModules.HasSos;
+
+    private static string? FindSos(ProjectTarget target) =>
+        BootMedia.FindFirst(SdkModules.SdkDirectory, s_systems, target.BootImage);
+
+    private static string NoSos(ProjectTarget target) =>
+        BootMedia.MissingFirst(SdkModules.SdkDirectory, s_systems, target.BootImage);
+
+    /// <summary>
+    ///  Starts a SOS disk around a program with a SOS 1.3 disk's own loader, kernel and console driver, and one drive, as the
+    ///  disk built from the SDK's sources has.
+    /// </summary>
+    /// <param name="system">The path of the SOS disk, in DOS order.</param>
+    /// <param name="name">The volume's name.</param>
+    /// <param name="start">Where the program loads.</param>
+    /// <param name="program">The program.</param>
+    /// <returns>The builder, with the loader and SOS's three files.</returns>
+    internal static SosVolumeBuilder OnSystem(string system, string name, int start, byte[] program)
+    {
+        SosVolume volume = SosVolume.Read(File.ReadAllBytes(system), proDosOrder: false);
+        SosDriverFile drivers = SosDriverFile.Read(volume.ReadFile("SOS.DRIVER"));
+        byte[] header = drivers.Header.ToArray();
+        (header[0], header[1]) = (1, 0);
+        return SosBootDisk.Create(
+            name,
+            volume.Block(0),
+            volume.ReadFile("SOS.KERNEL"),
+            SosDriverFile.Write(header, [.. drivers.Drivers.Where(driver => driver.Name == ".CONSOLE")]),
+            SosInterpreterFile.Write(start, program));
+    }
 
     /// <inheritdoc/>
     internal override TargetMedia Write(TargetBuild build)
@@ -108,15 +154,19 @@ internal sealed class SosEnvironment : TargetEnvironment
             return new(file, "SOS.INTERP", Image: null, ImageKind: null, "put it on a SOS disk as SOS.INTERP");
         }
 
-        if (!Apple3SdkModules.HasSos)
+        bool sources = HasSos(target);
+        string? system = sources ? null : FindSos(target);
+        if (!sources && system is null)
         {
-            return new(file, "SOS.INTERP", Image: null, ImageKind: null, "put it on a SOS disk as SOS.INTERP", NoSos);
+            return new(file, "SOS.INTERP", Image: null, ImageKind: null, "put it on a SOS disk as SOS.INTERP", NoSos(target));
         }
 
         SosVolumeBuilder builder;
         try
         {
-            builder = Apple3SdkModules.BuildSosBootDisk(directory: null, VolumeName(target), start, bytes);
+            builder = system is null
+                ? Apple3SdkModules.BuildSosBootDisk(directory: null, VolumeName(target), start, bytes)
+                : OnSystem(system, VolumeName(target), start, bytes);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidDataException or FileNotFoundException or InvalidOperationException)
         {

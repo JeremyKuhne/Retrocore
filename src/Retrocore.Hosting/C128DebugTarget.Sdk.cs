@@ -12,6 +12,11 @@ internal sealed partial class C128DebugTarget
     // The 64's kernal revision C64 mode's chip, 251913-01, holds.
     private const int C64KernalRevision = 3;
 
+    private const string Z80Cpu = "Z80";
+
+    // Where the Z80's BIOS is in the kernal's chip, as the 8502 sees it.
+    private const int Z80BiosPlace = 0xD000;
+
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     /// <remarks>
     ///  <para>
@@ -27,6 +32,10 @@ internal sealed partial class C128DebugTarget
     ///   (<c>C64/Basic.asm</c>) at <c>$A000-$BFFF</c> and its part of the kernal's half, and the kernal
     ///   (<c>C64/Kernal.asm</c>) from there to <c>$FFFF</c>, while C64 mode maps them.
     ///  </para>
+    ///  <para>
+    ///   The user's own source of a part comes before the SDK's, and a part with neither debugs against the listing made
+    ///   from its symbol file (<see cref="CommodoreSymbols.C128"/>, <see cref="CommodoreSymbols.C64"/>).
+    ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
@@ -35,22 +44,40 @@ internal sealed partial class C128DebugTarget
 
         // BASIC 7.0's, assembled once with the BASIC thread's addresses from the same directory.
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
-        if (_basicAssembly is { } basicSource) { debug.Add(new SourceMapModule(basicSource, C128MemoryArea.Basic)); }
-        AddIfBuilt(() => C128SdkModules.AssembleMonitorSource(sdk, basic), C128MemoryArea.Basic);
-        AddIfBuilt(() => C128SdkModules.AssembleScreenEditorSource(sdk, kernal), C128MemoryArea.Kernal);
-        AddIfBuilt(() => C128SdkModules.AssembleKernalSource(sdk, kernal), C128MemoryArea.Kernal);
+        AssemblyResult? basicSource = Users("Basic7.asm", C128MemoryArea.Basic, folder => C128SdkModules.AssembleBasicSource(folder, basic));
+        if ((basicSource ?? _basicAssembly) is { } basic7)
+        {
+            debug.Add(new SourceMapModule(basic7, C128MemoryArea.Basic));
+        }
+
+        Add("MachineLanguageMonitor", C128MemoryArea.Basic, folder => C128SdkModules.AssembleMonitorSource(folder, basic));
+        Add("ScreenEditor", C128MemoryArea.Kernal, folder => C128SdkModules.AssembleScreenEditorSource(folder, kernal));
+        Add("Kernal", C128MemoryArea.Kernal, folder => C128SdkModules.AssembleKernalSource(folder, kernal));
 
         // The BIOS is the kernal chip's $D000-$DFFF, at the Z80's $0000.
-        if (Build(() => C128SdkModules.AssembleZ80BiosSource(sdk)) is { } bios
-            && Matches(bios, C128MemoryArea.Kernal, 0xD000))
-        {
-            debug.Add(new SourceMapModule(bios, C128Z80MemoryArea.Bios));
-        }
+        byte[] bios = Image(C128MemoryArea.Kernal, Z80BiosPlace, C128SdkModules.Z80BiosSize);
+        AssemblyResult? z80 = CommodoreSymbols.Users(
+            debug,
+            CommodoreSymbols.C128,
+            sdk,
+            Path.Join(sdk, "Z80Bios.asm"),
+            C128SdkModules.AssembleZ80BiosSource,
+            C128Z80MemoryArea.Bios,
+            bios,
+            origin: 0);
+
+        z80 ??= Build(() => C128SdkModules.AssembleZ80BiosSource(sdk)) is { } source && Matches(source, C128MemoryArea.Kernal, Z80BiosPlace)
+            ? source
+            : RomListing.Find(CommodoreSymbols.C128, sdk, "Z80Bios", bios, origin: 0, Z80Cpu);
+
+        if (z80 is not null) { debug.Add(new SourceMapModule(z80, C128Z80MemoryArea.Bios)); }
 
         // C64 mode: BASIC's chip and its part of the kernal's half, assembled once with the BASIC thread's addresses,
         // then the kernal.
         if (sixtyFour != _basic64Sdk) { SetBasic64Symbols(sixtyFour); }
-        if (_basic64Assembly is { } basic64)
+        byte[] rom64 = Image64();
+        AssemblyResult? users64 = Users64("Basic.asm", C128MemoryArea.C64Basic, folder => C64SdkModules.AssembleBasic(folder, C64KernalRevision));
+        if ((users64 ?? _basic64Assembly) is { } basic64)
         {
             SourceMapModule whole = new(basic64, area: null, collapseSingleStatementMacros: true);
             int chipEnd = C64SdkModules.BasicOrigin + C64SdkModules.ChipSize;
@@ -64,17 +91,81 @@ internal sealed partial class C128DebugTarget
                 partEnd));
         }
 
-        AddIfBuilt(() => C64SdkModules.AssembleKernal(sixtyFour, C64KernalRevision), C128MemoryArea.C64Kernal);
+        AssemblyResult? kernal64 = Users64("Kernal.asm", C128MemoryArea.C64Kernal, folder => C64SdkModules.AssembleKernal(folder, C64KernalRevision))
+            ?? Built(() => C64SdkModules.AssembleKernal(sixtyFour, C64KernalRevision), C128MemoryArea.C64Kernal)
+            ?? Listing64(sixtyFour, "Kernal");
 
-        // Adds a part's source when it builds the chip that holds it.
-        void AddIfBuilt(Func<AssemblyResult> assemble, C128MemoryArea area)
+        if (kernal64 is not null) { debug.Add(new SourceMapModule(kernal64, C128MemoryArea.C64Kernal)); }
+
+        // Adds a part's names: from the user's source, the SDK's when it builds the chip that holds it, or its symbol file.
+        void Add(string part, C128MemoryArea area, Func<string, AssemblyResult> assemble)
         {
-            if (Build(assemble) is { } result && Matches(result, area, 0))
-            {
-                debug.Add(new SourceMapModule(result, area));
-            }
+            AssemblyResult? names = Users($"{part}.asm", area, assemble)
+                ?? Built(() => assemble(sdk), area)
+                ?? Listing(sdk, part, area);
+
+            if (names is not null) { debug.Add(new SourceMapModule(names, area)); }
         }
+
+        AssemblyResult? Built(Func<AssemblyResult> assemble, C128MemoryArea area) =>
+            Build(assemble) is { } result && Matches(result, area, 0) ? result : null;
+
+        AssemblyResult? Users(string file, C128MemoryArea area, Func<string, AssemblyResult> assemble)
+        {
+            (int origin, int size) = RomPlace(area);
+            return CommodoreSymbols.Users(debug, CommodoreSymbols.C128, sdk, Path.Join(sdk, file), assemble, area, Image(area, origin, size), origin);
+        }
+
+        AssemblyResult? Users64(string file, C128MemoryArea area, Func<string, AssemblyResult> assemble) => CommodoreSymbols.Users(
+            debug,
+            CommodoreSymbols.C64,
+            sixtyFour,
+            Path.Join(sixtyFour, file),
+            assemble,
+            area,
+            rom64,
+            C64SdkModules.BasicOrigin);
     }
+
+    // The addresses of BASIC 7.0's chips, which hold the monitor too, or of the kernal's.
+    private static (int Origin, int Size) RomPlace(C128MemoryArea area) => area == C128MemoryArea.Basic
+        ? (C128SdkModules.BasicOrigin, C128SdkModules.ScreenEditorOrigin - C128SdkModules.BasicOrigin)
+        : (C128SdkModules.ScreenEditorOrigin, 0x10000 - C128SdkModules.ScreenEditorOrigin);
+
+    // A ROM's bytes from an address, whatever is mapped there.
+    private byte[] Image(C128MemoryArea area, int origin, int size)
+    {
+        byte[] image = new byte[size];
+        for (int i = 0; i < size; i++) { image[i] = _machine.Bus.PeekRom(area, (ushort)(origin + i)) ?? 0; }
+        return image;
+    }
+
+    // C64 mode's BASIC at $A000 and kernal at $E000, with zeros between them.
+    private byte[] Image64()
+    {
+        byte[] image = new byte[0x10000 - C64SdkModules.BasicOrigin];
+        Image(C128MemoryArea.C64Basic, C64SdkModules.BasicOrigin, C64SdkModules.ChipSize).CopyTo(image, 0);
+        Image(C128MemoryArea.C64Kernal, C64SdkModules.KernalChipOrigin, C64SdkModules.ChipSize)
+            .CopyTo(image, C64SdkModules.KernalChipOrigin - C64SdkModules.BasicOrigin);
+
+        return image;
+    }
+
+    // The listing of a part of the 128's ROMs, from its symbol file, or null when it has none.
+    private AssemblyResult? Listing(string sdk, string part, C128MemoryArea area)
+    {
+        (int origin, int size) = RomPlace(area);
+        return RomListing.Find(CommodoreSymbols.C128, sdk, part, Image(area, origin, size), origin, CommodoreSymbols.Mos6502);
+    }
+
+    // The same for C64 mode's.
+    private AssemblyResult? Listing64(string sixtyFour, string part) => RomListing.Find(
+        CommodoreSymbols.C64,
+        sixtyFour,
+        part,
+        Image64(),
+        C64SdkModules.BasicOrigin,
+        CommodoreSymbols.Mos6502);
 
     // A part's assembly, or null when its source is missing or has errors.
     private static AssemblyResult? Build(Func<AssemblyResult> assemble)

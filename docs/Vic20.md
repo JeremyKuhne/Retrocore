@@ -146,7 +146,8 @@ The Drives view shows the Datasette with its keys, and each drive; `retro/media`
 connects a 1541 or a 1540 there.
 
 BASIC and the kernal each debug against their source when the machine runs that source's build for its video
-standard, dumps included. BASIC's source covers its end in the kernal's chip.
+standard, dumps included. BASIC's source covers its end in the kernal's chip. Without a source, each debugs against a
+listing made from the ROM and its [symbol file](C64.md#roms-with-symbols-and-no-source).
 
 **BASIC programs.** VIC-20 BASIC programs have the BASIC thread, the program document and `basic` launches, as the PET's
 do; the [extension guide](VSCode.md#basic-programs) describes them. The dialect is `cbmbasic` (files

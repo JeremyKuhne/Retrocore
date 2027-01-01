@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
@@ -273,29 +274,69 @@ internal sealed partial class Vic20DebugTarget
     ///  <para>
     ///   BASIC and the kernal debug against <c>Vic20/Basic.asm</c> and <c>Vic20/Kernal.asm</c> when the machine's ROMs
     ///   are their builds for its video standard: BASIC from <c>$C000</c> through its end in the kernal chip at
-    ///   <c>$E47B</c>, the kernal from <c>$E47C</c>.
+    ///   <c>$E47B</c>, the kernal from <c>$E47C</c>. The user's own source of either comes before the SDK's, and a part
+    ///   with neither debugs against the listing made from its symbol file (<see cref="CommodoreSymbols.Vic20"/>).
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
-        if (!SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))) { return; }
         VicVideoStandard standard = _machine.Standard;
-        Assembler.AssemblyResult basic = Vic20SdkModules.AssembleBasic(sdk, standard);
-        if (Matches(basic.Sections[0].Bytes.Span, Vic20SdkModules.BasicOrigin))
+        byte[] rom = RomImage();
+        AssemblyResult? sdks = Source("Basic.asm", folder => Vic20SdkModules.AssembleBasic(folder, standard), Vic20SdkModules.BasicOrigin)
+            ?? Listing(sdk, "Basic");
+
+        if (sdks is not null) { SetBasicSymbols(sdks.SymbolsWithHistoricalNames); }
+        AssemblyResult? basic = Users("Basic.asm", Vic20MemoryArea.Basic, folder => Vic20SdkModules.AssembleBasic(folder, standard)) ?? sdks;
+
+        // BASIC's last part is in the kernal's chip, so the module is not tied to BASIC's area; nothing but these
+        // ROMs answers from $C000 to $E47B.
+        if (basic is not null)
         {
-            // BASIC's last part is in the kernal's chip, so the module is not tied to BASIC's area; nothing but these
-            // ROMs answers from $C000 to $E47B, and their bytes were just matched.
             debug.Add(new SourceMapModule(basic, area: null, collapseSingleStatementMacros: true));
-            SetBasicSymbols(basic.SymbolsWithHistoricalNames);
         }
 
-        Assembler.AssemblyResult kernal = Vic20SdkModules.AssembleKernal(sdk, standard);
-        if (Matches(kernal.Sections[0].Bytes.Span, Vic20SdkModules.KernalOrigin))
-        {
-            debug.Add(new SourceMapModule(kernal, Vic20MemoryArea.Kernal));
-        }
+        AssemblyResult? kernal = Users("Kernal.asm", Vic20MemoryArea.Kernal, folder => Vic20SdkModules.AssembleKernal(folder, standard))
+            ?? Source("Kernal.asm", folder => Vic20SdkModules.AssembleKernal(folder, standard), Vic20SdkModules.KernalOrigin)
+            ?? Listing(sdk, "Kernal");
+
+        if (kernal is not null) { debug.Add(new SourceMapModule(kernal, Vic20MemoryArea.Kernal)); }
+
+        // The SDK's source of a part, when it builds the machine's ROM.
+        AssemblyResult? Source(string file, Func<string, AssemblyResult> assemble, int origin) =>
+            SdkFiles.Exists(Path.Join(sdk, file)) && assemble(sdk) is { } result && Matches(result.Sections[0].Bytes.Span, origin)
+                ? result
+                : null;
+
+        AssemblyResult? Users(string file, Vic20MemoryArea area, Func<string, AssemblyResult> assemble) =>
+            CommodoreSymbols.Users(debug, CommodoreSymbols.Vic20, sdk, Path.Join(sdk, file), assemble, area, rom, Vic20SdkModules.BasicOrigin);
     }
+
+    // BASIC's chip and the kernal's, $C000-$FFFF.
+    private byte[] RomImage()
+    {
+        byte[] image = new byte[0x10000 - Vic20SdkModules.BasicOrigin];
+        for (int i = 0; i < image.Length; i++)
+        {
+            image[i] = _machine.Bus.Peek((ushort)(Vic20SdkModules.BasicOrigin + i));
+        }
+
+        return image;
+    }
+
+    /// <summary>
+    ///  Gets the listing of a part of the machine's ROMs, from its symbol file.
+    /// </summary>
+    /// <param name="sdk">The VIC-20's sources' directory.</param>
+    /// <param name="part">The part, <c>Basic</c> or <c>Kernal</c>.</param>
+    /// <returns>The listing, or null when the ROM has no symbol file.</returns>
+    internal AssemblyResult? Listing(string sdk, string part) => RomListing.Find(
+        CommodoreSymbols.Vic20,
+        sdk,
+        part,
+        RomImage(),
+        Vic20SdkModules.BasicOrigin,
+        CommodoreSymbols.Mos6502);
 
     /// <inheritdoc cref="IInputService.Key"/>
     /// <remarks>
@@ -444,7 +485,12 @@ internal sealed partial class Vic20DebugTarget
     internal static string SdkDirectory(string? directory)
     {
         if (directory is null) { return Vic20SdkModules.RomDirectory; }
-        if (SdkFiles.Exists(Path.Join(directory, "Kernal.asm"))) { return directory; }
+        if (SdkFiles.Exists(Path.Join(directory, "Kernal.asm"))
+            || SdkFiles.Exists(Path.Join(directory, "Symbols", "Kernal.Vic20Ntsc.asm")))
+        {
+            return directory;
+        }
+
         string vic20 = Path.Join(directory, "Vic20");
         return SdkFiles.DirectoryExists(vic20) ? vic20 : Path.Join(directory, "Commodore", "Vic20");
     }

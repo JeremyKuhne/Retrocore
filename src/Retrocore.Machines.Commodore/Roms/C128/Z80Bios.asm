@@ -2409,8 +2409,7 @@ IGNORE_INTERRUPT:
     TAX
     PLA
     RTI
-;; Converts A, 0-99, to two ASCII digits.
-;; Out: X = the tens; A = the ones
+;; Converts A, 0-99, to two ASCII digits, the tens in X and the ones in A.
 TO_DIGITS:
     CLD
     LDX #'0'

@@ -178,7 +178,7 @@ internal sealed partial class Vic20DebugTarget
 
     private ushort Symbol(string name) => _basicSymbols?.TryGetValue(name, out long value) == true
         ? (ushort)value
-        : throw new InvalidOperationException($"BASIC's {name} is not known without the SDK's BASIC source.");
+        : throw new InvalidOperationException($"BASIC's {name} is not known without BASIC's source or the ROM's symbol file.");
 
     private int Word(ushort address) => Peek(address) | (Peek((ushort)(address + 1)) << 8);
 

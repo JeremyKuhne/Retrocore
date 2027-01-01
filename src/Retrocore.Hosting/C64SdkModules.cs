@@ -173,7 +173,7 @@ internal static class C64SdkModules
         AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
         {
             // The shared Microsoft modules, from the SDK's copy beside the host or from the repository's layout.
-            SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic")),
+            SourceResolver = new OverlayBaseResolver(Path.Join(Path.GetDirectoryName(full) ?? full, "..", "..", "Microsoft6502Basic"), SdkFiles.IsUsers(full)),
             PredefinedSymbols = symbols
         };
 

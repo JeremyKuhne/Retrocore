@@ -94,6 +94,9 @@ public sealed partial class BasicRenameGateTests
         // Hands BASIC's symbols to the debug target, as a launch does, and looks no name up itself.
         ["PetSysProgramTests.cs"] = "looks no name up",
 
+        // Publishes a ROM with AppleSoft in it, as its bytes and its source files.
+        ["RomPublicationTests.cs"] = "looks no name up",
+
         // The lookups themselves and this gate.
         ["BasicNames.cs"] = "the lookups",
         ["BasicRenameGateTests.cs"] = "this gate"

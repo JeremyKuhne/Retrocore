@@ -235,6 +235,7 @@ public sealed class RomPublicationTests
         RomSurvey survey = RomSurvey.Look(catalog, places);
         survey.FoundIn(found ?? throw new AssertFailedException("It isn't in the library.")).Should().BeEmpty();
         File.Exists(Path.Join(RomPackage.Folder, "outside.asm")).Should().BeFalse();
+        (RomPackage.Unpacked(Zip) is null).Should().Be(name != "a.asm", "a file that is wrong itself isn't unpacked at all");
 
         static void Add(ZipArchive zip, string name, string text)
         {

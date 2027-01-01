@@ -108,6 +108,11 @@ internal sealed class ProjectCpu
     internal static ProjectCpu I8088 { get; } = new("8088", "I8086");
 
     /// <summary>
+    ///  Gets the Intel 80286. Only a target that builds a ROM can name it, so it is not among <see cref="All"/>.
+    /// </summary>
+    internal static ProjectCpu I80286 { get; } = new("80286", I80286Isa.Name, "8088");
+
+    /// <summary>
     ///  Gets every CPU a project can name.
     /// </summary>
     internal static IReadOnlyList<ProjectCpu> All { get; } =
@@ -152,7 +157,7 @@ internal sealed class ProjectCpu
         if (machineCpus.Any(machine =>
             string.Equals(machine, name, StringComparison.OrdinalIgnoreCase)
 
-                // No project names the 80286 yet, so it is not in the list. It has other instructions in place
+                // Only a ROM names the 80286, so it is not in the list. It has other instructions in place
                 // of the few that Intel didn't document for the 8086, such as POP CS.
                 || (machine == I80286Isa.Name && string.Equals(name, I8086Isa.Name, StringComparison.OrdinalIgnoreCase))
                 || (requested is not null && Find(machine)?.Runs(requested) == true)))

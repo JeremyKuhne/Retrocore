@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Pc;
 using System.Text.Json.Nodes;
 
@@ -51,7 +52,8 @@ internal sealed partial class AtDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are the BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>. Then they are the
+    ///   BIOS of MAME's <c>ibm5170</c> set, or of its <c>ibm5170a</c> set at 8 MHz, and the display
     ///   adapter's, found as <see cref="PcDebugTarget.Launch"/> finds the PC's. Without them, or with <c>roms: sdk</c>, the
     ///   machine runs the SDK's build of the same ROMs.
     ///  </para>
@@ -92,10 +94,24 @@ internal sealed partial class AtDebugTarget
             throw new ArgumentException($"There are {disks.Length} disks for {options.Drives.Count} floppy drives.");
         }
 
-        (AtRoms roms, string bios, bool isQuick) = Roms(args, options.Adapter);
+        // The ROM library's, or what the launch names the old way.
+        RomSelector? selector = IsClone(args) ? null : PcRomLibrary.SelectorFor(args);
+        RomSelection? board = selector is null ? null : SelectBoard(selector, args);
+        RomSelection? adapter = selector is null ? null : PcRomLibrary.Select(selector, options.Adapter);
+        (AtRoms roms, string bios, bool isQuick) = board is not null && adapter is not null
+            ? Chosen(args, board, adapter, options.Adapter)
+            : Roms(args, options.Adapter);
+
         AtMachine machine = new(roms, options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
-        AtDebugTarget target = new(machine, bios, isQuick) { FastDisk = args.Bool("fastDisk") ?? true };
+        AtDebugTarget target = new(machine, bios, isQuick)
+        {
+            _romSelector = selector,
+            _boardRoms = board,
+            _adapterRoms = adapter,
+            FastDisk = args.Bool("fastDisk") ?? true,
+        };
+
         for (int index = 0; index < disks.Length; index++)
         {
             if (disks[index] is { } disk)
@@ -137,7 +153,13 @@ internal sealed partial class AtDebugTarget
     {
         try
         {
-            Roms(args, PcLaunch.AdapterOf(args));
+            PcAdapter adapter = PcLaunch.AdapterOf(args);
+            if (!IsClone(args) && PcRomLibrary.SelectorFor(args) is { } selector)
+            {
+                return SelectBoard(selector, args).Missing()?.TrimEnd('.') ?? PcRomLibrary.Select(selector, adapter).Missing()?.TrimEnd('.');
+            }
+
+            Roms(args, adapter);
             return null;
         }
         catch (MissingRomsException exception)
@@ -225,6 +247,19 @@ internal sealed partial class AtDebugTarget
             () => (PcSdkModules.BuildAt(args.FullPath("sdkRoms"), pairs[0].Version, adapter), pairs[0].Date));
 
         return (roms, bios, false);
+    }
+
+    private static (AtRoms Roms, string Bios, bool IsQuick) Chosen(
+        JsonObject args,
+        RomSelection board,
+        RomSelection adapter,
+        PcAdapter kind)
+    {
+        // A launch that only asks is answered by the last of these.
+        if (!LaunchRoms.MayMiss(args)) { LaunchRoms.Require(board); }
+        LaunchRoms.Require(args, adapter);
+        AtRoms roms = RomsIn(board, adapter, kind);
+        return (roms, DateOf(roms), false);
     }
 
     private static (AtRoms Roms, string Bios, bool IsQuick) CloneRoms(JsonObject args, PcAdapter adapter)

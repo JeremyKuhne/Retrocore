@@ -133,4 +133,6 @@ MODEL = $FC
 ModelByte:
     .byte MODEL
 
-.byte 0
+;; The last byte, which has no use.
+LastByte:
+    .byte 0

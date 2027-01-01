@@ -734,6 +734,7 @@ public class SdkDocumentationTests
         sdk.Select(analysis => Path.GetFileName(analysis.Root)).Should().BeEquivalentTo([
             "PcBios.asm",
             "AtBios.asm",
+            "RetroBios.asm",
             "CassetteBasic.asm",
             "CharacterRom.asm",
             "PcjrBios.asm",

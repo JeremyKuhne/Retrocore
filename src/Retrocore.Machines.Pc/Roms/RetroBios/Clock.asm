@@ -382,7 +382,7 @@ CHANGING_BIT = $80
     pop di
     pop ax
     pop ds
-    jmp EndSlaveInterrupt
+    jmp SlaveInterrupt
 .endproc
 
 ;; Turns the clock's periodic interrupt off.

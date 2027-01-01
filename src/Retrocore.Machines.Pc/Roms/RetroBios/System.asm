@@ -153,11 +153,6 @@ NO_SERVICE = $86
 
 ;; Ends an interrupt of the second controller that nothing handles.
 .proc SlaveInterrupt
-    ; Falls into EndSlaveInterrupt.
-.endproc
-
-;; Ends an interrupt of the second controller, and goes back.
-.proc EndSlaveInterrupt
     push ax
     mov al,END_OF_INTERRUPT
     out SLAVE_PIC,al

@@ -134,9 +134,11 @@ internal static class PictureShape
             // A screen of H's is 7 by 4 7/8 inches (Kaypro Technical Manual, 1484-F, "Video Alignment").
             "kaypro2" => 7 / 4.875,
 
+            // The Teletype's paper has square pixels: 150 an inch each way.
+            "altair" when IsPaper(machine, frame.Height) => frame.Width / (double)frame.Height,
+
             // The ADM-3A's 80 by 24 characters are on 8.3 by 5.8 inches (Lear Siegler's ADM 3A/3A+ Maintenance Manual,
             // "Display Area").
-            "altair" when IsPaper(machine, frame.Height) => frame.Width / (double)frame.Height,
             "altair" or "imsai" or "osi400" => 8.3 / 5.8,
 
             // The SC1224's 640 by 200 are on 210 by 150 mm, and the SM124's 640 by 400 on 210 by 131, square

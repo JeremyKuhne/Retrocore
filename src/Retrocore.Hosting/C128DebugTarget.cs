@@ -184,9 +184,20 @@ internal sealed partial class C128DebugTarget
     public override IDebugProcessor ActiveProcessor => _machine.Mmu.Z80Enabled ? Z80 : this;
 
     /// <summary>
-    ///  Gets or sets the ROMs' year, 1985 or 1986, for the Machine view.
+    ///  Gets or sets the revision of BASIC's chips that its source is assembled as: 4, 1986's, or 2, 1985's.
     /// </summary>
-    internal int RomYear { get; set; } = 1986;
+    internal int BasicRevision { get; set; } = 4;
+
+    /// <summary>
+    ///  Gets or sets the revision of the first of BASIC's chips, when it is another year's than the second, whose is
+    ///  <see cref="BasicRevision"/>.
+    /// </summary>
+    internal int BasicLowRevision { get => field == 0 ? BasicRevision : field; set; }
+
+    /// <summary>
+    ///  Gets or sets the revision of the kernal's chip, likewise: 5, 1986's, or 3, 1985's.
+    /// </summary>
+    internal int KernalRevision { get; set; } = 5;
 
     /// <summary>
     ///  Gets or sets the cartridge's file name, for the Machine view when the cartridge carries no name.
@@ -556,11 +567,13 @@ internal sealed partial class C128DebugTarget
         new(
             "rom",
             "ROM",
-            (RomYear == 1985
-                ? "1985's: BASIC 318018-02 and 318019-02, kernal 318020-03"
-                : "1986's: BASIC 318018-04 and 318019-04, kernal 318020-05")
-                + (SdkRoms ? ", from the SDK's sources" : ""),
-            "MAME's dumps, from romDirectory, RETROCORE_C128_ROMS or the cache's c128-roms folder, or the SDK's "
+            _library?.Board is { } board
+                ? CommodoreRomLibrary.Describe(board)
+                : (KernalRevision == 3
+                    ? "1985's: BASIC 318018-02 and 318019-02, kernal 318020-03"
+                    : "1986's: BASIC 318018-04 and 318019-04, kernal 318020-05")
+                    + (SdkRoms ? ", from the SDK's sources" : ""),
+            _library is not null ? CommodoreRomLibrary.Origin : "MAME's dumps, from romDirectory, RETROCORE_C128_ROMS or the cache's c128-roms folder, or the SDK's "
                 + "build of the same chips; the launch's roms option chooses, and its romYear option the year."),
         new(
             "memory",

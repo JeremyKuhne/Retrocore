@@ -383,7 +383,8 @@ internal sealed class RomCatalog
             entry.String("kind") == "logic",
             entry.Bool("optional") ?? false,
             entry.String("description"),
-            entry.Int("every") ?? 1);
+            entry.Int("every") ?? 1,
+            entry.String("upper") is { } upper ? Address(upper) : null);
 
         RomEntry Rom(JsonObject entry)
         {

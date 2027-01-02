@@ -92,7 +92,8 @@ internal sealed partial class Vic20DebugTarget
     ///   <c>diskUnits</c> lists the drives' device numbers, 8-11, and <c>diskModel</c> says what they are, 1541 (the
     ///   default) or 1540; <c>disks</c> lists images (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c> or flux) for those drives in
     ///   <c>diskUnits</c>' order, a null leaving a drive empty. Disks without units connect as many drives, from 8,
-    ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs are MAME's
+    ///   as they need. With neither, no drive is connected, as a VIC-20 came without one. The ROMs come from
+    ///   the ROM library when the VIC-20's do and there is no <c>driveRomDirectory</c>. Otherwise they are MAME's
     ///   <c>c1541</c> (901229-06) or <c>c1540</c> set, in <c>driveRomDirectory</c>, else the folder the VIC-20's dumps
     ///   are looked for in (<see cref="LaunchRoms.Folders"/>), whichever ROMs it runs; without it, the SDK's build of the same chips from <c>Serial/Dos1541.asm</c>.
     ///  </para>
@@ -107,6 +108,23 @@ internal sealed partial class Vic20DebugTarget
     /// </exception>
     internal void LaunchDisks(JsonObject args, List<string> folders)
     {
+        if (_library is not { HasDrives: true }) { FindDumps(args, folders); }
+
+        string model = args.String("diskModel") ?? "1541";
+        if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 1541 or 1540."); }
+
+        string?[] disks = args.ImagePaths("disks", "game.d64");
+        List<int> units = DiskUnits(args, disks.Length);
+        List<ISerialDrive> added = [.. units.Select(address => AddDisk(model, address))];
+        for (int index = 0; index < disks.Length; index++)
+        {
+            if (disks[index] is { } path) { Insert(added[index].Drive, path); }
+        }
+    }
+
+    // Finds the drives' dumps, for a launch that names its ROMs the old way.
+    private void FindDumps(JsonObject args, List<string> folders)
+    {
         DiskRoms = LoadDiskRoms(args.String("driveRomDirectory"));
         foreach (string folder in folders)
         {
@@ -116,20 +134,12 @@ internal sealed partial class Vic20DebugTarget
                 DiskRoms.TryAdd(found, roms);
             }
         }
-
-        string model = args.String("diskModel") ?? "1541";
-        if (!DiskModels.Contains(model)) { throw new ArgumentException("diskModel is 1541 or 1540."); }
-
-        string?[] disks = args.ImagePaths("disks", "game.d64");
-        List<int> units = DiskUnits(args, disks.Length);
-        if (units.Count == 0) { return; }
-        Cbm1541Roms driveRoms = RomsFor(model);
-        List<Cbm1541> added = [.. units.Select(address => _machine.AddDisk(driveRoms, address))];
-        for (int index = 0; index < disks.Length; index++)
-        {
-            if (disks[index] is { } path) { Insert(added[index].Drive, path); }
-        }
     }
+
+    // Connects a drive of a model.
+    private ISerialDrive AddDisk(string model, int address) => _library is { HasDrives: true } library
+        ? AddLibraryDisk(library, model, address)
+        : _machine.AddDisk(RomsFor(model), address);
 
     /// <summary>
     ///  Reads a launch's <c>diskUnits</c>, the serial bus's device numbers its drives take, 8-11: as many drives as
@@ -231,7 +241,7 @@ internal sealed partial class Vic20DebugTarget
         switch (action)
         {
             case "add1541" or "add1540" when address is >= FirstDiskAddress and <= LastDiskAddress && !present:
-                _machine.AddDisk(RomsFor(action[3..]), address);
+                AddDisk(action[3..], address);
                 break;
             case "removeCard" when present:
                 _machine.RemoveDisk(address);
@@ -277,9 +287,13 @@ internal sealed partial class Vic20DebugTarget
             if (card is null or "empty" || present is not null) { continue; }
             try
             {
-                _machine.AddDisk(RomsFor(card), address);
+                if (_library is not { } library) { AddDisk(card, address); }
+                else if (library.Restore(address, () => AddDisk(card, address)) is { } missing)
+                {
+                    problems.Add(missing);
+                }
             }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {
                 problems.Add($"Device {address}'s {card} has no ROMs: {exception.Message}");
             }

@@ -18,6 +18,9 @@ namespace Retrocore.Hosting.Roms;
 ///  How far apart the addresses of two of its bytes in a row are: 1, or 2 for a chip with every other byte, and -1 for one
 ///  whose bytes are backwards.
 /// </param>
+/// <param name="Upper">
+///  The address its second half's first byte is at, for a chip that is in two places, or null when it goes on from the first.
+/// </param>
 internal sealed record RomSocket(
     string Id,
     string Name,
@@ -26,4 +29,5 @@ internal sealed record RomSocket(
     bool IsLogic,
     bool IsOptional,
     string? Description,
-    int Every = 1);
+    int Every = 1,
+    int? Upper = null);

@@ -9,13 +9,56 @@
         "characters": { "name": "Characters", "size": 4096, "description": "The shapes of the characters on the screen." }
       }
     },
+    "vic20": {
+      "name": "VIC-20",
+      "model": "NTSC",
+      "defaultSet": "vic20-ntsc",
+      "sockets": {
+        "basic": { "name": "BASIC", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: BASIC 2, but for its last part, which is in the Kernal chip." },
+        "kernal": { "name": "Kernal", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the last part of BASIC, and the kernal: the screen, the keyboard, the tape and the serial bus." },
+        "characters": { "name": "Characters", "size": 4096, "description": "The shapes of the characters on the screen." }
+      }
+    },
+    "vic20-pal": {
+      "name": "VIC-20",
+      "model": "PAL",
+      "board": "vic20",
+      "defaultSet": "vic20-pal"
+    },
+    "c128": {
+      "name": "Commodore 128",
+      "defaultSet": "c128-1986",
+      "sockets": {
+        "basic-low": { "name": "BASIC low", "size": 16384, "address": "$4000", "description": "$4000-$7FFF: the first part of BASIC 7.0." },
+        "basic-high": { "name": "BASIC high", "size": 16384, "address": "$8000", "description": "$8000-$BFFF: the rest of BASIC 7.0, and the machine language monitor." },
+        "kernal": { "name": "Kernal", "size": 16384, "address": "$C000", "description": "$C000-$FFFF: the screen editor, the Z80's BIOS, which starts the machine, and the kernal." },
+        "characters": { "name": "Characters", "size": 8192, "description": "The shapes of the characters on the screen, C64 mode's and then the 128's." },
+        "c64": { "name": "C64 mode", "size": 16384, "address": "$A000", "upper": "$E000", "description": "C64 mode's BASIC, for $A000-$BFFF, and its kernal, for $E000-$FFFF." }
+      }
+    },
     "c1541": {
       "name": "1541",
+      "model": "1541",
       "place": "device",
       "defaultSet": "c1541-06",
       "sockets": {
         "c000": { "name": "C000", "size": 8192, "address": "$C000", "description": "$C000-$DFFF: the first half of the drive's DOS: the commands, the files and the relative files." },
         "e000": { "name": "E000", "size": 8192, "address": "$E000", "description": "$E000-$FFFF: the rest of its DOS: the serial bus, start-up, the directory and the disk controller." }
+      }
+    },
+    "c1540": {
+      "name": "1540",
+      "model": "1540",
+      "board": "c1541",
+      "place": "device",
+      "defaultSet": "c1540"
+    },
+    "c1571": {
+      "name": "1571",
+      "place": "device",
+      "defaultSet": "c1571-05",
+      "sockets": {
+        "dos": { "name": "DOS", "size": 32768, "address": "$8000", "description": "$8000-$FFFF: the drive's whole DOS." }
       }
     },
     "c1581": {
@@ -33,12 +76,27 @@
     { "id": "901227-02", "title": "C64 kernal ROM, revision 2", "description": "Tells a PAL 64 from an NTSC one, and has BASIC's repair of PRINT#.", "size": 8192, "sha256": "675CF19A3E04BF68E41CC7A9010B353E51845ED9069DB65496C52B79F1E1385F", "fits": ["c64/kernal"], "names": ["901227-02.u4"], "sdk": "c64/kernal-2" },
     { "id": "901227-03", "title": "C64 kernal ROM, revision 3", "description": "The last kernal, with more repairs to the screen editor and RS-232.", "size": 8192, "sha256": "83C60D47047D7BEAB8E5B7BF6F67F80DAA088B7A6A27DE0D7E016F6484042721", "fits": ["c64/kernal"], "names": ["901227-03.u4"], "sdk": "c64/kernal-3" },
     { "id": "901225-01", "title": "C64 character ROM", "size": 4096, "sha256": "FD0D53B8480E86163AC98998976C72CC58D5DD8EB824ED7B829774E74213B420", "fits": ["c64/characters"], "names": ["901225-01.u5"], "sdk": "c64/characters" },
+    { "id": "901486-01", "title": "VIC-20 BASIC ROM", "description": "Every VIC-20 has this one.", "size": 8192, "sha256": "8BE2D882E0EEB1C6923A43660236EA69D43CA8A3BD0613B1B6C910601584FBED", "fits": ["vic20/basic"], "names": ["901486-01.ue11"], "sdk": "vic20/basic" },
+    { "id": "901486-06", "title": "VIC-20 kernal ROM, NTSC", "size": 8192, "sha256": "8FC94BD895F488AC0AE1A52ABDC32988CD63C777770B89A9D415513098535CC2", "fits": ["vic20/kernal"], "names": ["901486-06.ue12"], "sdk": "vic20/kernal-6" },
+    { "id": "901486-07", "title": "VIC-20 kernal ROM, PAL", "description": "Sets the picture and the timers for PAL.", "size": 8192, "sha256": "FF6D1416B91A71F5240A5BB8ADC9FDC1B955374C48322CA47B3E436334F168FB", "fits": ["vic20/kernal"], "names": ["901486-07.ue12"], "sdk": "vic20/kernal-7" },
+    { "id": "901460-03", "title": "VIC-20 character ROM", "size": 4096, "sha256": "BDA280726CFE069CA70EF5E2F2D95A29F69D3950C859A12E6979464963FCF502", "fits": ["vic20/characters"], "names": ["901460-03.ud7"], "sdk": "vic20/characters" },
+    { "id": "318018-02", "title": "C128 BASIC ROM, low, 1985", "size": 16384, "sha256": "C5DDB7C57DD0B6F259B95B9DD0494BA807CBE6DCE8F1F19410A0A05833AA0B5E", "fits": ["c128/basic-low"], "names": ["318018-02.u33"], "sdk": "c128/basic-low-1985" },
+    { "id": "318018-04", "title": "C128 BASIC ROM, low, 1986", "size": 16384, "sha256": "CCB0D516219F12857FEF3AE7409FFF072E47B9480D7EAFB5EEA7E0B188C958F5", "fits": ["c128/basic-low"], "names": ["318018-04.u33"], "sdk": "c128/basic-low-1986" },
+    { "id": "318019-02", "title": "C128 BASIC ROM, high, 1985", "size": 16384, "sha256": "E1432465B8ABAFD3397B0E6CB4EB8422449FB3F85C6366E8616B48C35A86AD79", "fits": ["c128/basic-high"], "names": ["318019-02.u34"], "sdk": "c128/basic-high-1985" },
+    { "id": "318019-04", "title": "C128 BASIC ROM, high, 1986", "size": 16384, "sha256": "121B7C7F15F9B72E83F293F8FB3C4686730EE02359CEA71D18A72C6F489CD2D7", "fits": ["c128/basic-high"], "names": ["318019-04.u34"], "sdk": "c128/basic-high-1986" },
+    { "id": "318020-03", "title": "C128 kernal ROM, 1985", "size": 16384, "sha256": "DCB17B5CE33C2490005B5D0F2A4D767AE56E8AB7ED41D6AA20C43173449E4786", "fits": ["c128/kernal"], "names": ["318020-03.u35"], "sdk": "c128/kernal-1985" },
+    { "id": "318020-05", "title": "C128 kernal ROM, 1986", "size": 16384, "sha256": "64ED21AD31DA2840AA90EAB70C6ED4731F63268A1B3C5CF85273E28D6CFA6D4D", "fits": ["c128/kernal"], "names": ["318020-05.u35"], "sdk": "c128/kernal-1986" },
+    { "id": "390059-01", "title": "C128 character ROM", "size": 8192, "sha256": "F08D8F525B44F5CBB3F5776739FCDFF737886E1813F1EB7A20AEDB128DB1D4A8", "fits": ["c128/characters"], "names": ["390059-01.u18"], "sdk": "c128/characters" },
+    { "id": "251913-01", "title": "C64 BASIC and kernal ROM", "description": "BASIC 2 and the third kernal in one chip.", "size": 16384, "sha256": "64E40E09124FC452AE97C83A880B82C912C4F7F74A1156C76963E4FF3717DE13", "fits": ["c128/c64"], "names": ["251913-01.u32"], "sdk": "c128/c64" },
     { "id": "325302-01", "title": "1541 DOS ROM at $C000", "description": "Every 1541 and 1540 has this one.", "size": 8192, "sha256": "6FA7B07AFF92DA66B0A28A52BB3C82FFE310AB0FAD2CC473B40137A8D299C7E5", "fits": ["c1541/c000"], "names": ["325302-01.uab4"], "sdk": "c1541/c000" },
     { "id": "901229-01", "title": "1541 DOS ROM at $E000, revision 1", "size": 8192, "sha256": "1B216F85C6FDD91B91BFD256AFFD9661D79FA411441A57D728D113ECF5B5451B", "fits": ["c1541/e000"], "names": ["901229-01.uab5"], "sdk": "c1541/e000-1" },
     { "id": "901229-02", "title": "1541 DOS ROM at $E000, revision 2", "size": 8192, "sha256": "765212AD9B8C44E9304C67536A9256A9D938DC65BCB0C10D2EAEEF15716AB67E", "fits": ["c1541/e000"], "names": ["901229-02.uab5"], "sdk": "c1541/e000-2" },
     { "id": "901229-03", "title": "1541 DOS ROM at $E000, revision 3", "size": 8192, "sha256": "D1E08432D9256124F812D1DA93E199E1A50EAEE42CA1E40731492AF47E3D5961", "fits": ["c1541/e000"], "names": ["901229-03.uab5"], "sdk": "c1541/e000-3" },
     { "id": "901229-05", "title": "1541 DOS ROM at $E000, revision 5", "size": 8192, "sha256": "F973FE75AA79EFC863A2F24E3BF7A90DBA802A2049A32283182C2924A3D45935", "fits": ["c1541/e000"], "names": ["901229-05 ae.uab5"], "sdk": "c1541/e000-5" },
     { "id": "901229-06", "title": "1541 DOS ROM at $E000, revision 6", "size": 8192, "sha256": "9C2AE82314E1D32E4E22018EECE9EF1BB22114AB3A83DE4D1F725C98D4A2EFC0", "fits": ["c1541/e000"], "names": ["901229-06 aa.uab5"], "sdk": "c1541/e000-6" },
+    { "id": "325303-01", "title": "1540 DOS ROM at $E000", "description": "For the VIC-20: it sends data too fast for a 64, whose screen takes some of the processor's time.", "size": 8192, "sha256": "0A12C0379EE74DA83B0BC63CD3B9FF9A112446231B48090CFDA1A61EFA24E3EF", "fits": ["c1541/e000"], "names": ["325303-01.uab5"], "sdk": "c1540/e000" },
+    { "id": "310654-03", "title": "1571 DOS ROM, revision 3", "size": 32768, "sha256": "EFDFF580D42D707ABFF236A5D6D1187D0FA6860970E9CD674B82806991ED03B1", "fits": ["c1571/dos"], "names": ["310654-03.u2"], "sdk": "c1571/dos-3" },
+    { "id": "310654-05", "title": "1571 DOS ROM, revision 5", "size": 32768, "sha256": "1FD73459B54A72A737609A879C283645ACC37835DE2C121633153DB9FAC81D45", "fits": ["c1571/dos"], "names": ["310654-05.u2"], "sdk": "c1571/dos-5" },
     { "id": "318045-01", "title": "1581 DOS ROM, revision 1", "size": 32768, "sha256": "C4F79A344E3289522B6EA6D87BABA2B8998CF2CAF4B62EDB0734DE82092BE650", "fits": ["c1581/dos"], "names": ["318045-01.u2"], "sdk": "c1581/dos-1" },
     { "id": "318045-02", "title": "1581 DOS ROM, revision 2", "size": 32768, "sha256": "8F689277F36BE357F5F105E6E606C35C42E73C581CDEEC14B58F31850DFBCFCB", "fits": ["c1581/dos"], "names": ["318045-02.u2"], "sdk": "c1581/dos-2" }
   ],
@@ -60,6 +118,36 @@
       "description": "The first 64s, for NTSC televisions.",
       "hardware": ["c64"],
       "roms": { "basic": "901226-01", "kernal": "901227-01", "characters": "901225-01" }
+    },
+    "vic20-ntsc": {
+      "name": "NTSC kernal, 901486-06",
+      "description": "For a VIC-20 on an NTSC television.",
+      "hardware": ["vic20"],
+      "roms": { "basic": "901486-01", "kernal": "901486-06", "characters": "901460-03" }
+    },
+    "vic20-pal": {
+      "name": "PAL kernal, 901486-07",
+      "description": "For a VIC-20 on a PAL television.",
+      "hardware": ["vic20-pal"],
+      "roms": { "basic": "901486-01", "kernal": "901486-07", "characters": "901460-03" }
+    },
+    "c128-1986": {
+      "name": "ROMs of 1986",
+      "description": "The last, with repairs to BASIC, the screen editor and the kernal.",
+      "hardware": ["c128"],
+      "roms": { "basic-low": "318018-04", "basic-high": "318019-04", "kernal": "318020-05", "characters": "390059-01", "c64": "251913-01" }
+    },
+    "c128-1985": {
+      "name": "ROMs of 1985",
+      "description": "The first 128s.",
+      "hardware": ["c128"],
+      "roms": { "basic-low": "318018-02", "basic-high": "318019-02", "kernal": "318020-03", "characters": "390059-01", "c64": "251913-01" }
+    },
+    "c1540": {
+      "name": "DOS 2.6, 325303-01",
+      "description": "The 1540's only DOS.",
+      "hardware": ["c1540"],
+      "roms": { "c000": "325302-01", "e000": "325303-01" }
     },
     "c1541-06": {
       "name": "DOS 2.6, 901229-06",
@@ -90,6 +178,18 @@
       "description": "The 1541's first DOS.",
       "hardware": ["c1541"],
       "roms": { "c000": "325302-01", "e000": "901229-01" }
+    },
+    "c1571-05": {
+      "name": "DOS 3.0, 310654-05",
+      "description": "The last, with changes to the serial bus, the fast loader, verifying and MFM formatting.",
+      "hardware": ["c1571"],
+      "roms": { "dos": "310654-05" }
+    },
+    "c1571-03": {
+      "name": "DOS 3.0, 310654-03",
+      "description": "The first 1571s.",
+      "hardware": ["c1571"],
+      "roms": { "dos": "310654-03" }
     },
     "c1581-02": {
       "name": "DOS 10, 318045-02",

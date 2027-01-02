@@ -200,12 +200,15 @@ public sealed class LaunchRomsTests
         string good = Drives("good", 8192);
         try
         {
-            using (Vic20DebugTarget target = Vic20DebugTarget.Launch(Args("vic20")))
+            // A VIC-20 that asks for dumps the old way, as its ROMs otherwise come from the ROM library.
+            JsonObject vic20 = Args("vic20");
+            vic20["roms"] = "auto";
+            using (Vic20DebugTarget target = Vic20DebugTarget.Launch(vic20))
             {
                 target.DiskRoms.Should().ContainKey("1541");
             }
 
-            // A 64 that asks for dumps the old way, as its ROMs otherwise come from the ROM library.
+            // And a 64, likewise.
             JsonObject c64 = Args("c64");
             c64["roms"] = "auto";
             using (C64DebugTarget target = C64DebugTarget.Launch(c64))

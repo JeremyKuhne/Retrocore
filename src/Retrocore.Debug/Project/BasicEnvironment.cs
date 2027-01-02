@@ -124,8 +124,8 @@ internal sealed class BasicEnvironment : TargetEnvironment
     ///  <para>
     ///   On the 64 and the VIC-20 the tape goes in the Datasette with no drive connected, and the disk in a 1541
     ///   connected as device 8, which runs MAME's <c>c1541</c> set from the launch's <c>driveRomDirectory</c>, else
-    ///   the target's <c>bootImage</c>, which must hold it, else, on the 64, the ROM library's ROMs, and
-    ///   on the VIC-20, or a 64 whose <c>roms</c> is text or that has a <c>romDirectory</c>, the folders the launch
+    ///   the target's <c>bootImage</c>, which must hold it, else, on the 64 and the VIC-20, the ROM library's ROMs, and
+    ///   on one whose <c>roms</c> is text or that has a <c>romDirectory</c>, the folders the launch
     ///   searches or the SDK's build. A VIC-20's <c>ramExpansion</c> places BASIC, so a launch that gives
     ///   another expansion than the target's is refused; a target that gives one runs it over its machine file's, and
     ///   one that gives none is refused when its machine file saved one.

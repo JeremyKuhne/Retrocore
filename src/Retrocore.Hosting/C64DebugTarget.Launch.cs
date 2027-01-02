@@ -94,13 +94,11 @@ internal sealed partial class C64DebugTarget
         int port = args.Int("joystickPort") ?? 2;
         if (port is not (1 or 2)) { throw new ArgumentException("joystickPort must be 1 or 2."); }
 
-        string? sources = args.FullPath("sdkRoms");
-        string sdk = SdkDirectory(sources);
+        string sdk = SdkDirectory(args.FullPath("sdkRoms"));
 
         // The ROM library's, or what the launch names the old way.
-        RomSelector? selector = RomsFor(args, sources, sdk);
-        RomSelection? board = selector?.Select(BoardRoms, usual: args.Int("kernal") is { } kernal ? $"{BoardRoms}-{kernal}" : null);
-        LaunchRoms.Require(args, board);
+        CommodoreRomLibrary? library = CommodoreRomLibrary.For(args, SourcesBeside(sdk));
+        RomSelection? board = library?.Choose(args, BoardRoms, args.Int("kernal") is { } kernal ? $"{BoardRoms}-{kernal}" : null);
         (C64Roms roms, string? directory) = board is not null
             ? (RomsIn(board), null)
             : LaunchRoms.Choose(
@@ -110,7 +108,7 @@ internal sealed partial class C64DebugTarget
                 dumps => LoadRoms(DumpFolder(dumps), revision),
                 () => BuildRoms(sdk, revision));
 
-        if (board is not null && selector is not null) { revision = RevisionOf(board, selector.Catalog, revision); }
+        if (board is not null && library is not null) { revision = RevisionOf(board, library.Catalog, revision); }
 
         (C64Cartridge? cartridge, string? cartridgeName) = CommodoreCartridge.Launched(args, "64", C64Cartridge.Load);
         CommodoreRamExpansion? expansion = RamExpansionUnit.Launched(args);
@@ -122,9 +120,7 @@ internal sealed partial class C64DebugTarget
         C64Machine machine = new(roms, model, sid, cia, cartridge, expansion);
         C64DebugTarget target = new(machine)
         {
-            _romSelector = selector,
-            _mayMissRoms = LaunchRoms.MayMiss(args),
-            _boardRoms = board,
+            _library = library,
             KernalRevision = revision,
             ControllerPort = port,
             SdkRoms = directory is null,
@@ -141,7 +137,7 @@ internal sealed partial class C64DebugTarget
         // machine's ROM, or from the ROM's symbol file; a BASIC with none of these gets no thread.
         target.SetBasicSymbols(sdk);
 
-        target.SdkDosDirectory = DosDirectory(sdk);
+        target.SdkDosDirectory = CommodoreSources.DrivesBeside(sdk);
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         UserPortInterface.Connect(args, machine.AddRs232);

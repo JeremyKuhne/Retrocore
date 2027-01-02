@@ -12,6 +12,11 @@ internal sealed partial class C128DebugTarget
     // The 64's kernal revision C64 mode's chip, 251913-01, holds.
     private const int C64KernalRevision = 3;
 
+    // BASIC 7.0's two chips, the second with the monitor.
+    private const int BasicLowOrigin = 0x4000;
+    private const int BasicHighOrigin = 0x8000;
+    private const int BasicChipSize = 0x4000;
+
     private const string Z80Cpu = "Z80";
 
     // Where the Z80's BIOS is in the kernal's chip, as the 8502 sees it.
@@ -33,21 +38,28 @@ internal sealed partial class C128DebugTarget
     ///   (<c>C64/Kernal.asm</c>) from there to <c>$FFFF</c>, while C64 mode maps them.
     ///  </para>
     ///  <para>
-    ///   The user's own source of a part comes before the SDK's, and a part with neither debugs against the listing made
-    ///   from its symbol file (<see cref="CommodoreSymbols.C128"/>, <see cref="CommodoreSymbols.C64"/>).
+    ///   The source that an SDK folder built a ROM from comes first. The user's own source of a part comes
+    ///   before the SDK's, and a part with neither debugs against the listing made from its symbol file (<see cref="CommodoreSymbols.C128"/>, <see cref="CommodoreSymbols.C64"/>).
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         (string sdk, string sixtyFour) = SdkDirectories(directory);
-        (int basic, int kernal) = RomYear == 1985 ? (2, 3) : (4, 5);
+        (int basic, int kernal) = (BasicRevision, KernalRevision);
 
         // BASIC 7.0's, assembled once with the BASIC thread's addresses from the same directory.
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
+        AddFolderModules(debug);
         AssemblyResult? basicSource = Users("Basic7.asm", C128MemoryArea.Basic, folder => C128SdkModules.AssembleBasicSource(folder, basic));
         if ((basicSource ?? _basicAssembly) is { } basic7)
         {
             debug.Add(new SourceMapModule(basic7, C128MemoryArea.Basic));
+        }
+        else
+        {
+            // Another ROM in one of its two sockets, or another year's, leaves the other its source.
+            AddUnchanged(BasicLowRevision, BasicLowOrigin);
+            AddUnchanged(basic, BasicHighOrigin);
         }
 
         Add("MachineLanguageMonitor", C128MemoryArea.Basic, folder => C128SdkModules.AssembleMonitorSource(folder, basic));
@@ -96,6 +108,16 @@ internal sealed partial class C128DebugTarget
             ?? Listing64(sixtyFour, "Kernal");
 
         if (kernal64 is not null) { debug.Add(new SourceMapModule(kernal64, C128MemoryArea.C64Kernal)); }
+
+        // Adds BASIC 7.0's source for one of its two chips alone, when the machine has that one as the source builds it.
+        void AddUnchanged(int revision, int origin)
+        {
+            if (Build(() => C128SdkModules.AssembleBasicSource(sdk, revision)) is not { } built) { return; }
+            (int same, int different) = RomParts.Agreement(built, Image(C128MemoryArea.Basic, origin, BasicChipSize), origin);
+            if (same == 0 || different != 0) { return; }
+            SourceMapModule whole = new(built, C128MemoryArea.Basic);
+            debug.Add(new RangeModule(whole, built, C128MemoryArea.Basic, origin, origin + BasicChipSize));
+        }
 
         // Adds a part's names: from the user's source, the SDK's when it builds the chip that holds it, or its symbol file.
         void Add(string part, C128MemoryArea area, Func<string, AssemblyResult> assemble)

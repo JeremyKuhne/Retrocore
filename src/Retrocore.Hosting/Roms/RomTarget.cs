@@ -29,6 +29,7 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Checksums">
 ///  The bytes that make the sums of its parts 0, in the order they are set, or null for none.
 /// </param>
+/// <param name="Upper">The address of its second half's first byte (<see cref="RomSocket.Upper"/>), or null.</param>
 internal sealed record RomTarget(
     string Folder,
     string Project,
@@ -44,7 +45,8 @@ internal sealed record RomTarget(
     IReadOnlyList<RomSource> Sources,
     IReadOnlyDictionary<string, long> Defines,
     int Every = 1,
-    IReadOnlyList<RomChecksum>? Checksums = null)
+    IReadOnlyList<RomChecksum>? Checksums = null,
+    int? Upper = null)
 {
     /// <summary>
     ///  The most bytes a ROM can have, and a source too: an 8-bit processor's address space, or a segment of an 8086's.
@@ -72,9 +74,11 @@ internal sealed record RomTarget(
     /// <param name="address">The address of the chip's first byte.</param>
     /// <param name="size">The chip's size.</param>
     /// <param name="every">How far apart the addresses of its bytes are, as <see cref="RomSocket.Every"/> says.</param>
+    /// <param name="upper">The address of its second half's first byte, as <see cref="RomSocket.Upper"/> says.</param>
     /// <returns>The first address, and how many there are.</returns>
-    internal static (int Start, int Length) Image(int address, int size, int every)
+    internal static (int Start, int Length) Image(int address, int size, int every, int? upper = null)
     {
+        if (upper is { } half) { return (address, half + (size / 2) - address); }
         int step = Math.Abs(every);
         int first = every < 0 ? address - ((size - 1) * step) : address;
         return (first / step * step, size * step);
@@ -90,7 +94,7 @@ internal sealed record RomTarget(
     internal RomBuild Build()
     {
         // What is assembled has the chip's addresses, and those that a sum also counts, which can be in the chip beside it.
-        (int chipStart, int chipLength) = Image(Address, Size, Every);
+        (int chipStart, int chipLength) = Image(Address, Size, Every, Upper);
         IReadOnlyList<RomChecksum> sums = Checksums ?? [];
         int start = sums.Aggregate(chipStart, static (least, sum) => Math.Min(least, sum.From));
         byte[] image = new byte[sums.Aggregate(chipStart + chipLength, static (most, sum) => Math.Max(most, sum.From + sum.Size)) - start];
@@ -102,13 +106,18 @@ internal sealed record RomTarget(
         {
             AssemblyResult result = Assemble(source, resolver);
             built.Add(result);
+
+            // A source with a place of its own has nothing before it, as what an .org skips would be.
+            int moved = source.Place is { } place ? place - FirstAddress(result, source) : 0;
+            int least = Math.Max(source.Place ?? start, start);
             foreach (AssemblySection section in result.Sections)
             {
                 // A source can reach past the chip, as AppleSoft does, which is in two.
-                int first = Math.Max(section.Origin, start);
-                int end = Math.Min(section.Origin + section.Bytes.Length, start + image.Length);
+                int first = Math.Max(section.Origin + moved, least);
+                int end = Math.Min(section.Origin + moved + section.Bytes.Length, start + image.Length);
                 if (first >= end) { continue; }
-                section.Bytes.Span[(first - section.Origin)..(end - section.Origin)].CopyTo(image.AsSpan(first - start));
+                int from = first - section.Origin - moved;
+                section.Bytes.Span.Slice(from, end - first).CopyTo(image.AsSpan(first - start));
                 isFilled |= first < chipStart + chipLength && end > chipStart;
             }
         }
@@ -128,8 +137,16 @@ internal sealed record RomTarget(
         }
 
         byte[] chip = new byte[Size];
-        for (int index = 0; index < chip.Length; index++) { chip[index] = image[Address + (index * Every) - start]; }
+        for (int index = 0; index < chip.Length; index++) { chip[index] = image[AddressOf(index) - start]; }
         return new(chip, built, resolver.Files, resolver.Outside);
+
+        // Where a source's own first byte is, past what an .org skips.
+        static int FirstAddress(AssemblyResult result, RomSource source) => result.SourceMap
+            .Where(entry => entry.Size != 0 && entry.Operation != ".ORG")
+            .Select(entry => (int?)(result.Sections[entry.Section].Origin + entry.Offset))
+            .Min() ?? throw new InvalidDataException($"{source.Path} has no bytes.");
+
+        int AddressOf(int index) => Upper is { } upper && index >= Size / 2 ? upper + index - (Size / 2) : Address + (index * Every);
     }
 
     /// <summary>
@@ -145,7 +162,7 @@ internal sealed record RomTarget(
             .GroupBy(define => define.Key)
             .ToDictionary(same => same.Key, same => same.Last().Value);
 
-        return new(Cpu.AssemblerName, origin, source.Size ?? (AddressSpace - (origin % AddressSpace)))
+        return new((source.Cpu ?? Cpu).AssemblerName, origin, source.Size ?? (AddressSpace - (origin % AddressSpace)))
         {
             Dialect = source.Dialect ?? AssemblyDialect.Native,
             SourceResolver = resolver,

@@ -4,8 +4,8 @@ The ROM library knows ROMs by their bytes: a file's size and SHA-256 say which R
 ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folders of ROM files, in SDK folders and in
 Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
 
-The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the Commodore 64 and its 1541
-and 1581 drives, and the IBM PC, PC XT and PC AT with their display adapters and the XT's fixed disk adapter. The other
+The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the VIC-20, the Commodore 64,
+the Commodore 128 and their drives, and the IBM PC, PC XT and PC AT with their display adapters and the XT's fixed disk adapter. The other
 machines still follow
 [the older rule](Development.md#roms-dumps-or-the-sdks-build).
 
@@ -47,15 +47,17 @@ A set has a ROM for each socket of a piece of hardware. Retrocore has:
 
 - **Original IIe** and **Enhanced IIe**, and the Disk II's **16-sector** and **13-sector**;
 - **Kernal revision 1**, **2** and **3** for the Commodore 64;
-- **DOS 2.6** for the 1541, in 901229's revisions 01, 02, 03, 05 and 06, and **DOS 10** for the 1581, in 318045's
-  revisions 01 and 02;
+- **NTSC kernal** and **PAL kernal** for the VIC-20, 901486-06 and -07;
+- **ROMs of 1986** and **ROMs of 1985** for the Commodore 128;
+- **DOS 2.6** for the 1541, in 901229's revisions 01, 02, 03, 05 and 06, and for the 1540, 325303-01; **DOS 3.0** for the
+  1571, in 310654's revisions 03 and 05; and **DOS 10** for the 1581, in 318045's revisions 01 and 02;
 - **BIOS 10/27/82**, **BIOS 10/19/81** and **BIOS 04/24/81** for an IBM PC, each with its Cassette BASIC;
 - **BIOS 11/08/82** and **BIOS 08/16/82** for a PC XT, **BIOS 05/09/86** and **BIOS 01/10/86** for the XT of 1986, and the
   ROM of each one's fixed disk adapter;
 - **BIOS 06/10/85** and **BIOS 01/10/84** for a PC AT at 6 MHz and **BIOS 11/15/85** for one at 8, and the ROM of each
   display adapter.
 
-The last revision is the default of the 64 and its drives, and the last BIOS is the PC's, each XT's and, for its speed, the AT's. Hardware with no
+The last revision is the default of the 64, the 128 and the drives, the VIC-20's is for its television standard, and the last BIOS is the PC's, each XT's and, for its speed, the AT's. Hardware with no
 set of its own has its default one, which **Make Default** in the library window changes. A Disk II card for disks of the
 other kind than the default **16-sector** or **13-sector** set, or than the one yours is based on, has the set for its own.
 
@@ -100,8 +102,11 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | Apple IIe, enhanced | `apple2-iie-enhanced` | `cd`, `ef`, `video` |
 | Disk II, in any slot, or in one as `disk2@6` | `disk2` | `p5` (the boot ROM), `p6` (the sequencer) |
 | Commodore 64 | `c64` | `basic`, `kernal` (BASIC's last part too), `characters` |
-| 1541, any on a 64, or one by its device as `c1541@8` | `c1541` | `c000`, `e000` |
-| 1581, likewise | `c1581` | `dos` |
+| VIC-20, and a PAL one | `vic20`, `vic20-pal` | `basic`, `kernal` (BASIC's last part too), `characters` |
+| Commodore 128 | `c128` | `basic-low` (U33), `basic-high` (U34, the monitor too), `kernal` (U35, the screen editor and the Z80 BIOS too), `characters`, `c64` (U32, C64 mode's BASIC and kernal) |
+| 1541, any on a machine, or one by its device as `c1541@8` | `c1541` | `c000`, `e000` |
+| 1540, likewise | `c1540` | `c000`, `e000` |
+| 1571 and 1581, likewise | `c1571`, `c1581` | `dos` |
 | IBM PC | `ibm-pc` | `basic-f6` (U29), `basic-f8` (U30), `basic-fa` (U31), `basic-fc` (U32), `bios` (U33) |
 | IBM PC XT, and with the BIOS of 1986 | `ibm-xt`, `ibm-xt-86` | `low` (U19), `high` (U18) |
 | The XT's fixed disk adapter, and in the XT of 1986 | `ibm-fixed-disk`, `ibm-fixed-disk-85` | `bios` |
@@ -112,9 +117,9 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
 size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
 
-A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library. On a Commodore 64, the
+A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library. On a VIC-20, a Commodore 64 or a 128, the
 drives alone take their ROMs from a `driveRomDirectory`.
-[Apple2.md](Apple2.md#roms) and [C64.md](C64.md#roms) have those options.
+[Apple2.md](Apple2.md#roms), [Vic20.md](Vic20.md#roms), [C64.md](C64.md#roms) and [C128.md](C128.md#roms) have those options.
 
 ## Building a ROM
 
@@ -157,7 +162,29 @@ A Commodore 64's kernal chip has the last part of BASIC, with the title, so it n
 }
 ```
 
-`REVISION` is the kernal's, `1`, `2` or `3`; for `1`, the kernal's source is at `$E4AD`.
+`REVISION` is the kernal's, `1`, `2` or `3`; for `1`, the kernal's source is at `$E4AD`. A VIC-20's is the same with the sources
+in `Roms/Commodore/Vic20`, at `$C000` and `$E47C`, and `"defines": { "PAL": 0 }`, or `1` for the PAL kernal.
+
+A Commodore 128's kernal chip also has a program for its Z80, which runs at `$0000` and is in the chip at `$D000`. A
+source's `cpu` is its processor, when it isn't the project's, and its `place` is where its first byte goes in the chip,
+when that isn't the address it runs at:
+
+```json
+"kernal": {
+  "kind": "rom",
+  "title": "Commodore 128 kernal ROM with my changes",
+  "fits": ["c128/kernal"],
+  "sources": [
+    { "path": "<Roms/Commodore/C128/ScreenEditor.asm>", "address": "$C000" },
+    { "path": "<Roms/Commodore/C128/Z80Bios.asm>", "cpu": "z80", "place": "$D000" },
+    { "path": "<Roms/Commodore/C128/Kernal.asm>", "address": "$E000" }
+  ],
+  "defines": { "REVISION": 5 }
+}
+```
+
+`REVISION` is `5` for 1986's kernal and `3` for 1985's. BASIC 7.0's source, `Basic7.asm` at `$4000`, is in two chips,
+with `REVISION` `4` or `2`. `c128/basic-high` has the monitor after it, `MachineLanguageMonitor.asm` at `$B000`.
 
 An IBM PC AT's BIOS and its Cassette BASIC are in two chips, one with the even addresses and one with the odd. Each is a
 target, with the same sources:

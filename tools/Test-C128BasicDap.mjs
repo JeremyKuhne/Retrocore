@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 128 BASIC 7.0 through the debug adapter, on the ROMs the debug host chooses (MAME's c128 set in
-// RETROCORE_C128_ROMS or the cache's c128-roms/extract, never committed, or the SDK's build of the same chips), for both
+// Commodore 128 BASIC 7.0 through the debug adapter, on the ROM library's ROMs, which the SDK builds unless this
+// computer's library has others, for both
 // years' ROMs, with BASIC's addresses taken from the SDK's C128/Basic7.asm: a file launched on the BASIC thread,
 // stopping on its first statement; stepping through colons; a breakpoint inside a GOSUB inside a FOR inside a DO, with
 // the GOSUB's frame below it; the variables, which BASIC 7.0 keeps in RAM bank 1, and the FOR loop past the DO entry;

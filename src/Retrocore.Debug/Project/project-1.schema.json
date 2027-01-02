@@ -193,6 +193,11 @@
                   "address": { "$ref": "#/definitions/romAddress", "description": "Where it starts, for a source that doesn't say." },
                   "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "How many bytes it has, for a source that is followed by another's, as Cassette BASIC is in an AT's ROM." },
                   "defines": { "$ref": "#/definitions/defines", "description": "Symbols for this source alone, which come before the target's." },
+                  "cpu": {
+                    "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286"] }],
+                    "description": "The CPU this source starts in, when it isn't the target's, as in the kernal's ROM of a Commodore 128, which has a program for its Z80 too."
+                  },
+                  "place": { "$ref": "#/definitions/romAddress", "description": "The address the ROM has the source's first byte at, when it isn't the address the source is assembled for." },
                   "dialect": {
                     "enum": ["native", "ca65", "merlin", "macro10"],
                     "description": "The file's dialect; native by default."

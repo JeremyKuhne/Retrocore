@@ -66,12 +66,17 @@ brings is added; it is volatile and is not saved back. Start Machine offers `.b0
 the other chip extensions. Cartridges are launch inputs here; live hot-swap is not implemented.
 
 **Drives.** 1541s and 1540s on the serial bus as devices 8 to 11, each with its own 6502, 2K of RAM, two VIAs and the
-gate array that reads and writes GCR, running its own DOS from MAME's `c1541` or `c1540` set, or without them from the
+gate array that reads and writes GCR, running its own DOS, from [the ROM library](Roms.md), or with one of the older [ROM options](#roms) from MAME's `c1541` or `c1540` set, or without them from the
 SDK's build of the same chips (`Serial/Dos1541.asm`, 901229-06 for a 1541 and 325303-01 for a 1540). Disks are D64 and
 G64 images, which save back, or [NIB and NBZ](DiskImages.md#1541-nib-and-nbz-images) and [flux captures](DiskImages.md#flux-captures), which save as those; DOS 1's D67 is for the PET's IEEE-488 drives, not these serial drives. The reset line
 resets them with the computer. `LOAD` from either can [Skip](Devices.md#media-speed) the file's transfer.
 
 ## ROMs
+
+The VIC-20's ROMs, and its 1541s' and 1540s', come from [the ROM library](Roms.md), unless the launch's `roms` is `auto`,
+`sdk` or `dumps` or it has a `romDirectory`. They are the chips below, with the kernal for the machine's television
+standard, or others that `roms` chooses, and come from your own places or the SDK's build. With a `driveRomDirectory`,
+the drives take their ROMs from it instead.
 
 | Source | Chip |
 | --- | --- |
@@ -83,11 +88,12 @@ resets them with the computer. `LOAD` from either can [Skip](Devices.md#media-sp
 `Vic20RomSourceTests` and `Dos1541SourceTests` pin each build by its SHA-256 and compare it with MAME's dumps when they
 are present, which they match byte for byte. [The conversion log](conversions/Vic20.md) and [the kernal's rename
 table](conversions/Vic20KernalRenames.md) record how the computer's sources were written, and
-[Dos1541.md](conversions/Dos1541.md) and [its rename table](conversions/Dos1541Renames.md) the DOS's. Dumps from
-`romDirectory` or `RETROCORE_VIC20_ROMS`, MAME's `vic20` and `vic20p` chips, in the folder or its folder for the set,
-replace the sources' builds when given, and without either, those in the cache's `vic20-roms/extract` folder when they
-load. The launch's `roms` chooses: `auto` (the default), `sdk` to build from the sources whatever dumps there are, or
-`dumps` to refuse the launch without them.
+[Dos1541.md](conversions/Dos1541.md) and [its rename table](conversions/Dos1541Renames.md) the DOS's.
+
+With one of those `roms` or a `romDirectory`, dumps from the `romDirectory` or `RETROCORE_VIC20_ROMS`, MAME's `vic20` and
+`vic20p` chips, in the folder or its folder for the set, replace the sources' builds, and without either, those in the
+cache's `vic20-roms/extract` folder when they load. `roms` chooses: `auto`, `sdk` to build from the sources whatever
+dumps there are, or `dumps` to refuse the launch without them.
 
 ## Debugging
 
@@ -124,8 +130,8 @@ The options are:
   fast as it can while the tape moves;
 - `diskUnits`: the device numbers of drives on the serial bus, 8 to 11, such as `[8]`; `diskModel`: `1541` (the
   default) or `1540`; `disks`: `.d64`, `.g64`, `.nib` or `.nbz` images or flux captures for those drives in `diskUnits`' order (without
-  `diskUnits`, as many drives as they need, from 8); and `driveRomDirectory`, the drives' ROMs, MAME's sets (without
-  them, the drives run the SDK's build of their DOS);
+  `diskUnits`, as many drives as they need, from 8); and `driveRomDirectory`, a folder with the drives' ROMs, MAME's sets, in
+  place of the library's;
 - `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout`, `printerFonts`, `printerPaper` and `printerUnit`
   ([Printers.md](Printers.md));
 - `userPort`: `none` (the default), or `rs232` for an [RS-232 interface](C64.md#debugging), whose other end runs at `serialBaud`. The VIC-20
@@ -176,9 +182,10 @@ X, which the kernal's errors 1 to 9 share.
 | `UserPortRs232Tests` | BASIC's device 2 through the RS-232 interface, and the 64's and the 128's. |
 | `Cbm1541GateArrayTests` | The 1541's gate array on its own, with no disk and no ROMs. |
 | `Vic20RomSourceTests` | Every chip's source by digest and against the dumps, the kernal's citations, and the machine booting from the SDK's builds on both standards. `BuildLinkTests` checks the BASIC and kernal builds' links, and the DOS's (`Dos1541LinksOnlyWhatItsBuildAssembles`). |
-| `Vic20DebugTargetTests` | The debug target on the SDK's ROMs: its launch options, the keys that type nothing, its BASIC's pointers, its errors and screen, and the Machine view. |
+| `Vic20RomLibraryTests` | The VIC-20's, 1540's and 1541's ROMs from the ROM library: the sets for NTSC and PAL, a missing ROM, and a live kernal debugged in its source. |
+| `Vic20DebugTargetTests` | The debug target on the ROM library's ROMs: its launch options, the keys that type nothing, its BASIC's pointers, its errors and screen, and the Machine view. |
 | [`tools/Test-Vic20BasicDap.mjs`](../tools/Test-Vic20BasicDap.mjs) | A BASIC file on the BASIC thread unexpanded on NTSC and PAL, and with 3K, 8K and 32K on NTSC: stopping on entry, stepping, a GOSUB's frame, variables and the FOR loop, the program as text, an error, Step Into on SYS, and one hit for each statement though an interrupt returns to GONE. |
-| [`tools/Test-Vic20Dap.mjs`](../tools/Test-Vic20Dap.mjs) | The debugger end to end: BASIC from the sources, breakpoints in BASIC's and the kernal's sources with the call stack, the colour picture, the reset stop, RUN/STOP and RESTORE, a program recorded on tape and saved as TAP, loaded back, a `.prg` on two expansions and a source launched, the free bytes unexpanded and with 3K, 8K and 32K, and PAL. A blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second drive added and removed, with MAME's `c1541` set when it is there and the SDK's build of the DOS when it is not. |
+| [`tools/Test-Vic20Dap.mjs`](../tools/Test-Vic20Dap.mjs) | The debugger end to end: BASIC from the sources, breakpoints in BASIC's and the kernal's sources with the call stack, the colour picture, the reset stop, RUN/STOP and RESTORE, a program recorded on tape and saved as TAP, loaded back, a `.prg` on two expansions and a source launched, the free bytes unexpanded and with 3K, 8K and 32K, and PAL. A blank disk on device 8 formatted, a program saved, the disk saved as D64 and listed, and a second drive added and removed, with MAME's `c1541` set when it is there and the ROM library's ROMs when it is not. |
 
 The ROM-source builds, the debug target's tests and the DAP scripts need nothing external. The machine, cartridge,
 tape and disk tests run on MAME's sets when they are there and otherwise on the SDK's builds of the same chips, the

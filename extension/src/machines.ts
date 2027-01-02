@@ -2763,7 +2763,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pet4032Ram, petSound]
     },
-    // Without dumps, the VIC-20 builds BASIC, the kernal and the character ROM from the SDK's sources. A tape starts in
+    // The VIC-20's ROMs come from the ROM library, which has the SDK's build. A tape starts in
     // the Datasette with PLAY down, a cartridge goes in the expansion port, and a disk brings a 1541 as device 8.
     {
         id: "vic20",
@@ -2792,7 +2792,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, ...userPort, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
-    // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
+    // The 128's ROMs come from the ROM library, which has the SDK's build. A disk goes in a
     // 1571 (or 1541; a .d81 in a 1581) as device 8 and a tape in the Datasette.
     {
         id: "c128",
@@ -4310,6 +4310,8 @@ export function settingValue(choice: MachineChoice, configuration: Record<string
 
 // Leaves an option out when it is what the debug host would make it anyway.
 function dropImplied(configuration: Record<string, unknown>, choice: MachineChoice): void {
+    // A 128 without one has the ROM library's default set, which can be another year's.
+    if (choice.option === "romYear") return;
     const { [choice.option]: value, ...rest } = configuration;
     if (value !== undefined && value === impliedValue(choice, rest)) delete configuration[choice.option];
 }

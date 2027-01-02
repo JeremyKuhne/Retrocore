@@ -33,14 +33,14 @@ public sealed class C64RomLibraryTests
     public void Cleanup() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>
-    ///  Retrocore's SDK builds each ROM of the 64 and its drives with exactly the hash the catalog gives.
+    ///  Retrocore's SDK builds each ROM of the Commodore machines and their drives with exactly the hash the catalog gives.
     /// </summary>
     [TestMethod]
     public void TheSdkBuildsEveryKnownRom()
     {
         Func<string, byte[]> build = RomSdkBuilds.All();
-        RomEntry[] roms = [.. RomCatalog.BuiltIn.Roms.Where(rom => rom.Fits.Any(fit => fit.StartsWith("c64/") || fit.StartsWith("c15")))];
-        roms.Should().HaveCount(13);
+        RomEntry[] roms = [.. RomCatalog.BuiltIn.Roms.Where(rom => rom.Fits.Any(fit => CommodoreSdkRoms.Has(fit)))];
+        roms.Should().HaveCount(28);
         string.Join("\n", roms.Select(rom => $"{rom.Id} {RomKey.Of(build(rom.Sdk ?? ""))}"))
             .Should().Be(string.Join("\n", roms.Select(rom => $"{rom.Id} {rom.Key}")));
     }

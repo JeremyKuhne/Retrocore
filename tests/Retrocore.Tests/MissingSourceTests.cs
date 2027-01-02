@@ -82,8 +82,8 @@ public sealed class MissingSourceTests
             RomSdkBuilds.HasSources(rom.Sdk ?? "").Should().BeTrue(rom.Id);
         }
 
-        CommodoreSdkRoms.HasSources("c64/kernal-3", "no-sdk").Should().BeFalse();
-        CommodoreSdkRoms.HasSources("c1581/dos", dos: "no-sdk").Should().BeFalse();
+        CommodoreSdkRoms.HasSources("c64/kernal-3", new() { C64 = "no-sdk" }).Should().BeFalse();
+        CommodoreSdkRoms.HasSources("c1581/dos-2", new() { Drives = "no-sdk" }).Should().BeFalse();
     }
 
     /// <summary>

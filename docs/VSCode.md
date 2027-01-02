@@ -98,7 +98,7 @@ a separate VS Code window running the in-repo extension, on
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
 without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. An IIe, a Commodore 64 or an IBM PC, PC XT or PC AT uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
+from theirs. An IIe, a VIC-20, a Commodore 64 or 128 or an IBM PC, PC XT or PC AT uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -1785,9 +1785,8 @@ cycle counts and `Keeps:` checks. The machine is configured by:
 - `diskUnits`: the device numbers of drives on the serial bus, 8 to 11, such as `[8]`,
   and `diskModel`, `1541` (the default) or `1540`; `disks`: `.d64` or `.g64` images for
   those drives in the order `diskUnits` lists them (without `diskUnits`, as many drives
-  as they need, from device 8). Each drive runs its own DOS on its own 6502, from MAME's
-  `c1541` set (901229-06) or `c1540` set, in `driveRomDirectory`, else the folder the
-  VIC-20's dumps are looked for in, whatever `roms` says;
+  as they need, from device 8). Each drive runs its own DOS on its own 6502, with the
+  library's ROMs, or those in `driveRomDirectory`;
 - `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
   `printerSpeed`, `printerLayout`, `printerFonts` and `printerPaper`
   ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md));
@@ -1796,12 +1795,12 @@ cycle counts and `Keeps:` checks. The machine is configured by:
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
-to the chips, so the VIC-20 needs no external files, and debugging steps into the
+to the chips, and debugging steps into the
 sources as ROM modules: BASIC in the shared Commodore and Microsoft modules, through its
-end in the kernal's chip, and the kernal in its own files. Dumps from `romDirectory` or
-`RETROCORE_VIC20_ROMS`, MAME's `vic20` or `vic20p` chips, in the folder or its folder
-for the set, replace the sources' ROMs when given, and without either, those in the
-cache's `vic20-roms/extract` folder when they load; `roms` chooses, as on the PET.
+end in the kernal's chip, and the kernal in its own files. The machine's
+ROMs come from [the ROM library](Roms.md), which the SDK builds unless you chose others,
+unless `roms` is `auto`, `sdk` or `dumps` or there is a `romDirectory`
+([Vic20.md](Vic20.md#roms) has those).
 
 A `program` that is a `.prg` loads as the kernal's LOAD does. A BASIC program, one at
 BASIC's start on some VIC-20 (`$0401`, `$1001` or `$1201`), moves to this machine's
@@ -1901,19 +1900,19 @@ view, and the cartridge; its **Add Card** puts a 1541 or a 1581 on a free device
 ## Debugging on the Commodore 128
 
 `"machine": "c128"` debugs a 128, with two threads: **C128 8502** and **C128 Z80**, which
-runs while the MMU gives the Z80 the bus (the BIOS's start-up and CP/M). Its ROMs are MAME's
-`c128` set when the debug host finds it (318018, 318019 and 318020 of the year's revisions,
-251913-01 for C64 mode and the characters 390059-01), from `romDirectory`,
-`RETROCORE_C128_ROMS` or the cache's `c128-roms/extract`, in the folder or its `c128`
-folder; without them, the SDK's build of the same chips, and `roms` chooses, as on the PET.
+runs while the MMU gives the Z80 the bus (the BIOS's start-up and CP/M). Its ROMs (318018, 318019
+and 318020 of the year's revisions, 251913-01 for C64 mode and the characters 390059-01)
+come from [the ROM library](Roms.md), unless `roms` is `auto`, `sdk` or `dumps` or there is
+a `romDirectory` ([C128.md](C128.md#roms) has those).
 Debugging steps into the ROMs' sources in `C128` (BASIC 7.0, the monitor, the screen editor,
 the kernal and the Z80 BIOS) while each is mapped, and in C64 mode the 64's. The machine is
 configured by:
 
 - `video`: `ntsc` (the default: the VIC-IIe 8564 and a 1.02 MHz clock) or `pal` (the 8566 and
   0.99 MHz), on the same ROMs, which find out which they run on; the television choice is NTSC's;
-- `romYear`: `1986` (the default: BASIC 318018-04 and 318019-04, the kernal 318020-05) or
-  `1985` (-02, -02 and -03);
+- `romYear`: `1986` (BASIC 318018-04 and 318019-04, the kernal 318020-05) or `1985` (-02,
+  -02 and -03), when `roms` chooses no set; without it, your default set, 1986's until you
+  change it;
 - `display`: `40` (the default) or `80`, which starts with the 40/80 DISPLAY key down, so the
   screen editor starts on the VDC;
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer
@@ -1927,9 +1926,8 @@ configured by:
 - `userPort`: an RS-232 interface, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
-  (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's
-  `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, as a 1571 takes [other machines' MFM disks](C128.md#debugging), and runs MAME's `c1581` set or the SDK's build likewise;
+  (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, with the
+  library's ROMs, or those in `driveRomDirectory`; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, as a 1571 takes [other machines' MFM disks](C128.md#debugging);
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.

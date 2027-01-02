@@ -118,6 +118,12 @@ internal sealed partial class Vic20DebugTarget
     internal bool SdkRoms { get; set; }
 
     /// <summary>
+    ///  Gets or sets the standard whose kernal the machine has, for its source: the machine's own, unless its ROMs say
+    ///  another.
+    /// </summary>
+    internal VicVideoStandard KernalStandard { get; set; }
+
+    /// <summary>
     ///  Gets or sets the cartridge's files, as the launch named them, for the Machine view.
     /// </summary>
     internal string? CartridgeName { get; set; }
@@ -273,17 +279,20 @@ internal sealed partial class Vic20DebugTarget
     /// <remarks>
     ///  <para>
     ///   BASIC and the kernal debug against <c>Vic20/Basic.asm</c> and <c>Vic20/Kernal.asm</c> when the machine's ROMs
-    ///   are their builds for its video standard: BASIC from <c>$C000</c> through its end in the kernal chip at
-    ///   <c>$E47B</c>, the kernal from <c>$E47C</c>. The user's own source of either comes before the SDK's, and a part
+    ///   are their builds for its kernal's video standard: BASIC from <c>$C000</c> through its end in the kernal chip at
+    ///   <c>$E47B</c>, the kernal from <c>$E47C</c>. The source that an SDK folder built a ROM from comes
+    ///   first, and the user's own source of either before the SDK's. A part
     ///   with neither debugs against the listing made from its symbol file (<see cref="CommodoreSymbols.Vic20"/>).
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         string sdk = SdkDirectory(directory);
-        VicVideoStandard standard = _machine.Standard;
+        VicVideoStandard standard = KernalStandard;
+        AddFolderModules(debug);
         byte[] rom = RomImage();
-        AssemblyResult? sdks = Source("Basic.asm", folder => Vic20SdkModules.AssembleBasic(folder, standard), Vic20SdkModules.BasicOrigin)
+        AssemblyResult? sdks = FolderBasic()
+            ?? Source("Basic.asm", folder => Vic20SdkModules.AssembleBasic(folder, standard), Vic20SdkModules.BasicOrigin)
             ?? Listing(sdk, "Basic");
 
         if (sdks is not null) { SetBasicSymbols(sdks.SymbolsWithHistoricalNames); }
@@ -458,7 +467,7 @@ internal sealed partial class Vic20DebugTarget
                 "Processor",
                 ntsc ? "6502 at 1.02 MHz" : "6502 at 1.11 MHz",
                 "The board's processor, clocked from the VIC's crystal: NTSC's 14.318 MHz divided by 14, PAL's 4.434 MHz divided by 4."),
-            new("rom", "ROM", RomText(), "MAME's dumps, from romDirectory, RETROCORE_VIC20_ROMS or the cache's vic20-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
+            new("rom", "ROM", RomText(), _library is not null ? CommodoreRomLibrary.Origin : "MAME's dumps, from romDirectory, RETROCORE_VIC20_ROMS or the cache's vic20-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", MemoryText(machine.Bus.Expansion), "The launch's ramExpansion option: none, 3k, 8k, 16k, 24k or 32k."),
             new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),
@@ -531,7 +540,8 @@ internal sealed partial class Vic20DebugTarget
 
     private string RomText()
     {
-        string kernal = _machine.Standard == VicVideoStandard.Ntsc ? "901486-06" : "901486-07";
+        if (_library?.Board is { } board) { return CommodoreRomLibrary.Describe(board); }
+        string kernal = KernalStandard == VicVideoStandard.Ntsc ? "901486-06" : "901486-07";
         return $"BASIC 2 and kernal {kernal}" + (SdkRoms ? ", from the SDK's sources" : "");
     }
 

@@ -8,7 +8,7 @@
 // image, loads it back, and launches a .prg BASIC program and an assembly source that prints through the kernal. Then
 // the expansions and PAL change the memory and the thread, and a 1541 on device 8 formats a blank disk, saves a program
 // on it, writes it back as a D64 image and lists its directory: with MAME's c1541 ROM set (in RETROCORE_VIC20_ROMS or
-// %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else from the SDK's build of the drive's DOS.
+// %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else on the ROM library's.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -118,8 +118,8 @@ try {
         "video", "cpu", "rom", "memory", "sound", "cassette", "cartridge", "printer", "userPort", "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.video.value, "NTSC, the 6560");
-    // The SDK's builds, or the dumps the host found in RETROCORE_VIC20_ROMS or the cache.
-    assert.ok(hardware.rom.value.startsWith("BASIC 2 and kernal 901486-06"), hardware.rom.value);
+    // The ROM library's, from the SDK's builds or the places of this computer's library.
+    assert.ok(hardware.rom.value.startsWith("NTSC kernal, 901486-06"), hardware.rom.value);
     assert.equal(hardware.memory.value, "5 KB, unexpanded");
     assert.equal(hardware.cartridge.value, "empty");
     assert.equal(hardware.serial8.value, "empty");
@@ -282,7 +282,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "VIC-20 (PAL) 6502");
     const pal = await rows();
     assert.equal(pal.video.value, "PAL, the 6561");
-    assert.ok(pal.rom.value.startsWith("BASIC 2 and kernal 901486-07"), pal.rom.value);
+    assert.ok(pal.rom.value.startsWith("PAL kernal, 901486-07"), pal.rom.value);
     await request("setExceptionBreakpoints", { filters: ["machineReset"] });
     await request("retro/reset");
     assert.equal((await event("stopped")).reason, "breakpoint");
@@ -291,10 +291,10 @@ try {
     await request("continue", { threadId: 1 });
 
     // A 1541 on device 8: a blank disk formatted, a program saved on it, the disk saved as a D64 image and listed. The
-    // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.
+    // drive runs MAME's c1541 set when it is there, else the ROM library's ROMs.
     {
         const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
-        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the SDK's build of its DOS.");
+        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the ROM library's ROMs.");
         const drives = dumps ? { driveRomDirectory: driveRoms } : {};
         writeFileSync(disk, Buffer.alloc(174848));
         await launch({ ...drives, disks: [disk] });

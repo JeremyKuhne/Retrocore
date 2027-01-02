@@ -42,7 +42,8 @@ internal sealed partial class C128DebugTarget
     ///   (<c>.d64</c>, <c>.g64</c>, <c>.nib</c>, <c>.nbz</c>, <c>.d81</c>, and for a 1571 <c>.d71</c> or <c>.g71</c>)
     ///   for those drives in the order <c>diskUnits</c> lists them, a null leaving a drive empty. Disks without units connect as many drives, from 8,
     ///   as they need; with neither, no drive is connected. <c>diskModel</c> is <c>1571</c> (the default),
-    ///   <c>1541</c> or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581 whatever it says. A 1571
+    ///   <c>1541</c> or <c>1581</c>, and a <c>.d81</c>'s drive is a 1581 whatever it says. Their
+    ///   ROMs come from the ROM library when the 128's do and there is no <c>driveRomDirectory</c>. Otherwise a 1571
     ///   runs MAME's <c>c1571</c> chip 310654-05, and a 1541 its <c>c1541</c> set, from <c>driveRomDirectory</c> or the folders the 128's dumps are in; without them, the SDK's build of the same
     ///   chips from <c>Serial/Dos1571.asm</c> and <c>Serial/Dos1541.asm</c>. A 1581 runs its <c>c1581</c> chip
     ///   318045-02, found likewise, or the SDK's build from <c>Serial/Dos1581.asm</c>. A folder's set may be in the folder, in
@@ -79,12 +80,16 @@ internal sealed partial class C128DebugTarget
     }
 
     // Connects a drive of a model.
-    private ISerialDrive AddDisk(string model, int address) => model switch
+    private ISerialDrive AddDisk(string model, int address)
     {
-        Model1571 => _machine.AddDisk(_roms1571 ??= Roms1571(), address),
-        Cbm1581Drives.Model => _machine.AddDisk(_roms1581 ??= Roms1581(), address),
-        _ => _machine.AddDisk(_roms1541 ??= Roms1541(), address)
-    };
+        if (_library is { HasDrives: true } library) { return AddLibraryDisk(library, model, address); }
+        return model switch
+        {
+            Model1571 => _machine.AddDisk(_roms1571 ??= Roms1571(), address),
+            Cbm1581Drives.Model => _machine.AddDisk(_roms1581 ??= Roms1581(), address),
+            _ => _machine.AddDisk(_roms1541 ??= Roms1541(), address)
+        };
+    }
 
     private static bool IsModel(string? model) => model is Model1571 or Model1541 or Cbm1581Drives.Model;
 
@@ -216,7 +221,11 @@ internal sealed partial class C128DebugTarget
             if (card is not { } model || model == "empty" || present is not null) { continue; }
             try
             {
-                AddDisk(model, address);
+                if (_library is not { } library) { AddDisk(model, address); }
+                else if (library.Restore(address, () => AddDisk(model, address)) is { } missing)
+                {
+                    problems.Add(missing);
+                }
             }
             catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {

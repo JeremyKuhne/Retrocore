@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-// Commodore 128 DAP integration, on the ROMs the debug host chooses (MAME's c128 set in RETROCORE_C128_ROMS or the
-// cache's c128-roms/extract, never committed, or the SDK's build of the same chips): boots BASIC 7.0 to READY. on the
+// Commodore 128 DAP integration, on the ROM library's ROMs, which the SDK builds unless this computer's library has
+// others: boots BASIC 7.0 to READY. on the
 // 40-column screen, with the VDC's 80-column screen as the frame's second display; stops at a breakpoint on a line of
 // the kernal's source (the SDK's C128/Kernal.asm) and shows it; stops on the Z80's thread at a line of the Z80 BIOS's
 // source (C128/Z80Bios.asm) after a reset; boots with 40/80 DISPLAY down onto the 80-column screen, which text reads

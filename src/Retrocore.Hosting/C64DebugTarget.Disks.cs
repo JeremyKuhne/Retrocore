@@ -23,9 +23,6 @@ internal sealed partial class C64DebugTarget
 
     private Cbm1581Roms? _roms1581;
 
-    // Whether the drives' ROMs come from the ROM library.
-    private bool _isDriveLibrary;
-
     // Looks for the 1581's ROM as the launch says; run only once a drive needs it, so a bad chip stops no other launch.
     private Func<Cbm1581Roms?>? _find1581;
 
@@ -63,8 +60,7 @@ internal sealed partial class C64DebugTarget
     /// </exception>
     internal void LaunchDisks(JsonObject args, List<string> folders)
     {
-        _isDriveLibrary = _romSelector is not null && string.IsNullOrWhiteSpace(args.String("driveRomDirectory"));
-        if (!_isDriveLibrary) { FindDumps(args, folders); }
+        if (_library is not { HasDrives: true }) { FindDumps(args, folders); }
 
         string model = args.String("diskModel") ?? DiskModel;
         if (model is not (DiskModel or Cbm1581Drives.Model))
@@ -115,7 +111,7 @@ internal sealed partial class C64DebugTarget
     // Connects a drive of a model.
     private ISerialDrive AddDisk(string model, int address)
     {
-        if (_isDriveLibrary && _romSelector is { } selector) { return AddLibraryDisk(selector, model, address); }
+        if (_library is { HasDrives: true } library) { return AddLibraryDisk(library, model, address); }
         return model == Cbm1581Drives.Model
             ? _machine.AddDisk(_roms1581 ??= Roms1581(), address)
             : _machine.AddDisk(Roms1541(), address);
@@ -224,7 +220,11 @@ internal sealed partial class C64DebugTarget
             if (card is not { } model || model == "empty" || present is not null) { continue; }
             try
             {
-                if (RestoreDisk(model, address) is { } missing) { problems.Add(missing); }
+                if (_library is not { } library) { AddDisk(model, address); }
+                else if (library.Restore(address, () => AddDisk(model, address)) is { } missing)
+                {
+                    problems.Add(missing);
+                }
             }
             catch (Exception exception) when (LaunchRoms.IsUnreadable(exception))
             {

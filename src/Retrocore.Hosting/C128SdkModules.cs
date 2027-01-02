@@ -286,6 +286,26 @@ internal static class C128SdkModules
     /// <exception cref="InvalidDataException">A source has errors.</exception>
     internal static C128Roms BuildRoms(int year = 1986, string? directory = null, string? sixtyFourDirectory = null)
     {
+        C128ProgramRoms board = BuildBoard(year, directory);
+        C64Roms sixtyFour = C64SdkModules.BuildRoms(3, sixtyFourDirectory);
+        return new(
+            board.BasicLow,
+            board.BasicHigh,
+            board.Kernal,
+            AssembleCharacters(directory ?? RomDirectory),
+            [.. sixtyFour.Basic, .. sixtyFour.Kernal]);
+    }
+
+    /// <summary>
+    ///  Builds the 128's own program chips: 318018, 318019 and 318020 of a year.
+    /// </summary>
+    /// <param name="year">The ROMs' year, 1986 or 1985.</param>
+    /// <param name="directory">The 128's sources' directory, or null for the copy beside the host.</param>
+    /// <returns>The chips.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The year is not 1985 or 1986.</exception>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static C128ProgramRoms BuildBoard(int year, string? directory = null)
+    {
         (int basic, int kernal) = year switch
         {
             1986 => (4, 5),
@@ -303,14 +323,7 @@ internal static class C128SdkModules
 
         byte[] basicImage = built[0];
         byte[] high = [.. basicImage.AsSpan(0x4000), .. built[1]];
-        byte[] kernalChip = [.. built[2], .. built[3], .. built[4]];
-        C64Roms sixtyFour = C64SdkModules.BuildRoms(3, sixtyFourDirectory);
-        return new(
-            basicImage.AsSpan(0, 0x4000),
-            high,
-            kernalChip,
-            AssembleCharacters(roms),
-            [.. sixtyFour.Basic, .. sixtyFour.Kernal]);
+        return new(basicImage[..0x4000], high, [.. built[2], .. built[3], .. built[4]]);
     }
 
     /// <summary>

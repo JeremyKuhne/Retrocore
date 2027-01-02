@@ -367,10 +367,14 @@ internal sealed partial class MachinePane
         (ExpansionOption Option, MachineChoice Choice)[] added = [.. ExpansionCatalog.Options(machine, choices)];
         HashSet<string> elsewhere = [.. s_elsewhere, .. added.SelectMany(entry => entry.Option.Rows)];
 
+        // A 128's ROMs are chosen in the ROMs section, by set.
+        bool hasLibrary = _session.Host.Roms.Count != 0;
+
         // Sound is in the status bar, slot 0's card in Expansions, and a cartridge with the disks and tapes.
         MachineChoice[] own =
         [
             .. choices.Where(choice => choice.Option is not ("sound" or "slot0")
+                && !(hasLibrary && choice.Option == "romYear")
                 && !IsCartridgeChoice(choice)
                 && MachineCatalog.IsShown(choice, _session.Configuration)
                 && !added.Any(entry => entry.Choice == choice))

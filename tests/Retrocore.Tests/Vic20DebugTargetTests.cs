@@ -11,13 +11,11 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  The VIC-20 under the debugger, with its ROMs built from the SDK's sources: its launch options, the keys that type
+///  The VIC-20 under the debugger, on the ROM library's ROMs, which the SDK builds: its launch options, the keys that type
 ///  nothing, its BASIC's page zero, its errors and screen, and what the Machine view says.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   With MAME's dumps in <c>RETROCORE_VIC20_ROMS</c> or the cache's <c>vic20-roms/extract</c>, the launches run them
-///   instead, which are the same bytes.
 ///   <c>tools/Test-Vic20Dap.mjs</c> and <c>tools/Test-Vic20BasicDap.mjs</c> run the target through the debug adapter.
 ///  </para>
 /// </remarks>
@@ -137,7 +135,7 @@ public sealed class Vic20DebugTargetTests
     {
         Dictionary<string, string> rows = Rows(new() { ["video"] = "pal", ["ramExpansion"] = "16k" });
         rows["video"].Should().Be("PAL, the 6561");
-        rows["rom"].Should().StartWith("BASIC 2 and kernal 901486-07", "from the SDK's sources, or the dumps the host found");
+        rows["rom"].Should().StartWith("PAL kernal, 901486-07: 901486-01, 901486-07, 901460-03", "they come from the ROM library");
         rows["memory"].Should().Be("21 KB: 5 KB and block 1, block 2");
         rows["cartridge"].Should().Be("empty");
         rows["serial8"].Should().Be("empty");

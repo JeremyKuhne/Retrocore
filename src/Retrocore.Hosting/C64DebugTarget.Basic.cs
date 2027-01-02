@@ -207,7 +207,7 @@ internal sealed partial class C64DebugTarget
         _basicRom = null;
 
         // A live BASIC's names come from the folder that builds it.
-        AssemblyResult? basic = FolderSources().Select(source => source.Built).FirstOrDefault(BuildsTheRom);
+        AssemblyResult? basic = RomFolderModules.SourcesOf(_library?.Board).FirstOrDefault(BuildsTheRom);
         if (basic is null && SdkFiles.Exists(Path.Join(sdk, "Basic.asm")))
         {
             basic = C64SdkModules.AssembleBasic(sdk, KernalRevision);

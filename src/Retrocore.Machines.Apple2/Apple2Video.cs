@@ -28,7 +28,7 @@ namespace Retrocore.Machines.Apple2;
 ///  <para>
 ///   On <see cref="Apple2Monitor.ColorRgb"/>, an RGB card's monitor, hi-res has no fringing: white runs stay white to
 ///   their edges and colored areas are solid. Text is white; lo-res and double hi-res are as on
-///   <see cref="Apple2Monitor.Color"/>.
+///   <see cref="Apple2Monitor.Color"/>, until a program picks another of the card's modes by annunciator 3.
 ///  </para>
 /// </remarks>
 public sealed partial class Apple2Video : IVideoSource, ICharacterSet

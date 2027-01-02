@@ -65,13 +65,13 @@ low four the dark ones. Double hi-res has four modes:
 | Each byte its own: in color with bit 7 set, in black and white without | Off, on |
 | 160 dots in 16 colors, two a byte with the low four bits' first | On, off |
 
-Each access counts only after one to `$C05E`. The card isn't wired to the reset line, so a mode stays until a program changes it.
-A program that leaves annunciator 3 off shows its next hi-res picture in two colors a byte, as on a real card. A real card starts
-with 560 dots; Retrocore starts with 140, so that programs that don't know the card are in color. A IIc's adapter has all but the
+Each access counts only after one to `$C05E`. A program that leaves annunciator 3 off shows its next hi-res picture in two colors a
+byte, as on a real card. A real card starts with 560 dots, and the firmware's reset moves it on by an access to `$C05F`. Retrocore
+starts with 140 and a reset goes back to them, so that programs that don't know the card are in color. A IIc's adapter has all but the
 two-color and 160-dot modes. Video-7's patent (US 4,631,692) describes the modes, and the demonstration disk that came with the card
 shows them.
 
-**Annunciator 3 and 40 columns.** On a IIe, IIc or IIc Plus, 40-column hi-res loses its half-dot delay while annunciator 3 is off,
+**Annunciator 3 and 40 columns.** On a IIe, IIc or IIc Plus, but not on a IIe's **Color RGB**, 40-column hi-res loses its half-dot delay while annunciator 3 is off,
 so orange is green and blue is violet, and lo-res draws its color patterns at half the speed, as broken blocks. Jim Sather's
 *Understanding the Apple IIe* describes both. That a IIc does the same is assumed.
 

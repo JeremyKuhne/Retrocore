@@ -36,10 +36,10 @@ public sealed class Apple2RgbCardTests
             Access(bus, accesses);
             (bus.Switches & Modes).Should().Be(mode);
 
-            // The card isn't wired to the reset line, and turning the annunciator on again when it is on does nothing.
+            // A reset goes back to the first mode, and the annunciator turned on when it is on does nothing.
             bus.ResetSwitches();
-            Access(bus, 0x5F);
-            (bus.Switches & Modes).Should().Be(mode);
+            Access(bus, 0x0C, 0x5F);
+            (bus.Switches & Modes).Should().Be(Apple2Switches.None);
         }
     }
 

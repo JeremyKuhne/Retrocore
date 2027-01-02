@@ -143,6 +143,36 @@ public record struct M68030Registers
     public uint CacheAddress { get; set; }
 
     /// <summary>
+    ///  Gets or sets CRP, the CPU root pointer: the limit and type of the first translation table, and its address.
+    /// </summary>
+    public ulong CpuRootPointer { get; set; }
+
+    /// <summary>
+    ///  Gets or sets SRP, the supervisor root pointer.
+    /// </summary>
+    public ulong SupervisorRootPointer { get; set; }
+
+    /// <summary>
+    ///  Gets or sets TC, the translation control register. With fields that don't add up, its enable bit stays clear.
+    /// </summary>
+    public uint TranslationControl { get; set; }
+
+    /// <summary>
+    ///  Gets or sets TT0, the first transparent translation register.
+    /// </summary>
+    public uint TransparentTranslation0 { get; set; }
+
+    /// <summary>
+    ///  Gets or sets TT1, the second transparent translation register.
+    /// </summary>
+    public uint TransparentTranslation1 { get; set; }
+
+    /// <summary>
+    ///  Gets or sets MMUSR, the memory management unit's status register.
+    /// </summary>
+    public ushort TranslationStatus { get; set; }
+
+    /// <summary>
     ///  Gets the active stack pointer.
     /// </summary>
     public readonly uint A7 => (StatusRegister & M68030StatusBits.Supervisor) == 0 ? UserStackPointer

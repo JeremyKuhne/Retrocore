@@ -28,7 +28,8 @@ namespace Retrocore.Cpu.M68030;
 ///   <c>TAS</c>, <c>CAS</c> and <c>CAS2</c> start over, as the manual says.
 ///  </para>
 ///  <para>
-///   The memory management unit and coprocessors aren't here yet: their instructions take the F-line exception.
+///   The memory management unit is the manual's section 9. Coprocessors aren't here yet: their instructions take the
+///   F-line exception.
 ///  </para>
 /// </remarks>
 public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
@@ -140,7 +141,13 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
             SourceFunctionCode = (byte)_sourceFunctionCode,
             DestinationFunctionCode = (byte)_destinationFunctionCode,
             CacheControl = _cacheControl,
-            CacheAddress = _cacheAddress
+            CacheAddress = _cacheAddress,
+            CpuRootPointer = _cpuRoot,
+            SupervisorRootPointer = _supervisorRoot,
+            TranslationControl = _translationControl,
+            TransparentTranslation0 = _transparent0,
+            TransparentTranslation1 = _transparent1,
+            TranslationStatus = (ushort)_translationStatus
         };
         set
         {
@@ -175,6 +182,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
             _destinationFunctionCode = value.DestinationFunctionCode & 7u;
             _cacheControl = value.CacheControl & CacheControlKept;
             _cacheAddress = value.CacheAddress;
+            SetTranslation(in value);
             _ready = true;
             _halted = false;
             _stopped = false;

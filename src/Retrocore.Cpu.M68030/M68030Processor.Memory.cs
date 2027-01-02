@@ -167,19 +167,51 @@ public sealed partial class M68030Processor<TBus>
         long processor = _clocks;
         long start = Math.Max(_clocks - BusClocks, _busFree);
         _clocks = start;
+        uint physical = address;
+        bool isInhibited = false;
+        if (_translates)
+        {
+            bool translated = TryTranslate(
+                address,
+                ProgramSpace,
+                write: false,
+                locked: false,
+                out physical,
+                out isInhibited);
+
+            // The processor stops for a table search (9.5.2).
+            if (_clocks != start) { processor = Math.Max(processor, _clocks); }
+            if (!translated)
+            {
+                _busFree = _clocks;
+                _clocks = processor;
+                ready = long.MaxValue;
+                return 0;
+            }
+        }
+
         uint tag = M68030CacheLines.Tag(address, (int)(_system >> 13) & 1);
         uint control = _cacheControl & (EnableInstructionCache | FreezeInstructionCache | InstructionBurst);
         bool burst = control == (EnableInstructionCache | InstructionBurst)
+            && !isInhibited
             && _instructionCache.IsLineMissing(address, tag);
 
-        bool good = TryReadLong(address, ProgramSpace, burst, out uint value, out bool cacheable, out bool bursts);
+        bool good = TryReadLong(
+            physical,
+            ProgramSpace,
+            locked: false,
+            burst,
+            out uint value,
+            out bool cacheable,
+            out bool bursts);
+
         ready = good ? _clocks : long.MaxValue;
-        if (good && cacheable && (control & ~InstructionBurst) == EnableInstructionCache)
+        if (good && cacheable && !isInhibited && (control & ~InstructionBurst) == EnableInstructionCache)
         {
             _instructionCache.Fill(address, tag, value);
             if (bursts)
             {
-                BurstLine(ref _instructionCache, address, tag, ProgramSpace);
+                BurstLine(ref _instructionCache, address, physical, tag, ProgramSpace);
                 _instructionBurstLine = address & ~15u;
                 _instructionBurstEnd = _clocks;
             }
@@ -191,14 +223,21 @@ public sealed partial class M68030Processor<TBus>
     }
 
     // Reads a whole longword, with as many cycles as the device's port takes. Counts their clocks.
-    private bool TryReadLong(uint address, int space, bool burst, out uint value, out bool cacheable, out bool bursts)
+    private bool TryReadLong(
+        uint address,
+        int space,
+        bool locked,
+        bool burst,
+        out uint value,
+        out bool cacheable,
+        out bool bursts)
     {
         value = 0;
         cacheable = true;
         bursts = false;
         for (int offset = 0; offset < 4;)
         {
-            M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, 4 - offset, locked: false, burst);
+            M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, 4 - offset, locked, burst);
             M68030BusResponse response = _bus.Read(address + (uint)offset, access, out uint data);
             _clocks += BusClocks + response.WaitClocks;
             if (response.Ending == BusEnding.BusError) { return false; }
@@ -221,13 +260,13 @@ public sealed partial class M68030Processor<TBus>
 
     // The other three longwords of a burst, which wraps around within the line. A failure ends it, and takes no
     // exception (MC68030UM 6.1.3.2).
-    private void BurstLine(ref M68030CacheLines cache, uint address, uint tag, int space)
+    private void BurstLine(ref M68030CacheLines cache, uint address, uint physical, uint tag, int space)
     {
         for (uint i = 4; i < 16; i += 4)
         {
             uint next = (address & ~15u) | ((address + i) & 12);
             M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, size: 4, locked: false, burst: true);
-            M68030BusResponse response = _bus.Read(next, access, out uint value);
+            M68030BusResponse response = _bus.Read((physical & ~15u) | (next & 15), access, out uint value);
             _clocks += 1 + response.WaitClocks;
             if (response.Ending == BusEnding.BusError || response.IsCacheInhibited) { return; }
 
@@ -343,9 +382,21 @@ public sealed partial class M68030Processor<TBus>
             _waited += (int)late;
         }
 
+        uint physical = address;
+        bool isInhibited = false;
+        if (_translates && space != 7)
+        {
+            // The processor stops for a table search (9.5.2), so its clocks aren't among those of _waited.
+            if (!TryTranslate(address, space, write: false, locked, out physical, out isInhibited))
+            {
+                _busFree = _clocks;
+                DataFault(address, size + further, space, write: false, locked, value: 0);
+            }
+        }
+
         uint tag = M68030CacheLines.Tag(address, space);
         uint control = _cacheControl & (EnableDataCache | FreezeDataCache | DataBurst);
-        bool caches = (control & ~DataBurst) == EnableDataCache && space != 7;
+        bool caches = (control & ~DataBurst) == EnableDataCache && space != 7 && !isInhibited;
 
         // The first part of an operand in two lines asks for no burst (6.1.3.2).
         bool burst = caches
@@ -365,7 +416,7 @@ public sealed partial class M68030Processor<TBus>
         while (true)
         {
             M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, remaining, locked, burst);
-            M68030BusResponse response = _bus.Read((address & ~3u) | offset, access, out uint data);
+            M68030BusResponse response = _bus.Read((physical & ~3u) | offset, access, out uint data);
             _clocks += BusClocks + response.WaitClocks;
             if (response.Ending == BusEnding.BusError)
             {
@@ -396,7 +447,7 @@ public sealed partial class M68030Processor<TBus>
                     {
                         // The operand is there already; the rest of the line comes as the processor goes on.
                         long now = _clocks;
-                        BurstLine(ref _dataCache, address, tag, space);
+                        BurstLine(ref _dataCache, address, physical, tag, space);
                         _busFree = _clocks;
                         _dataBurstLine = address & ~15u;
                         _dataBurstEnd = _clocks;
@@ -478,7 +529,28 @@ public sealed partial class M68030Processor<TBus>
         long start = Math.Max(processor - BusClocks, _busFree);
         _writeStart = start;
         _clocks = start;
-        if ((_cacheControl & EnableDataCache) != 0 && space != 7)
+        uint physical = address;
+        bool isInhibited = false;
+        if (_translates && space != 7)
+        {
+            bool translated = TryTranslate(address, space, write: true, locked, out physical, out isInhibited);
+            if (_clocks != start)
+            {
+                // The processor stops for a table search (9.5.2).
+                _writeStart = _clocks;
+                processor = Math.Max(processor, _clocks + BusClocks);
+            }
+
+            if (!translated)
+            {
+                _busFree = _clocks;
+                _clocks = processor;
+                _partialCount = done;
+                DataFault(address, left, space, write: true, locked, value);
+            }
+        }
+
+        if ((_cacheControl & EnableDataCache) != 0 && space != 7 && !isInhibited)
         {
             uint offset = address & 3;
             uint inPlace = value << ((4 - left) * 8) >> (int)(offset * 8);
@@ -490,7 +562,7 @@ public sealed partial class M68030Processor<TBus>
         while (true)
         {
             M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, left, locked);
-            M68030BusResponse response = _bus.Write(address, access, OnBus(value, address & 3, left));
+            M68030BusResponse response = _bus.Write(physical, access, OnBus(value, address & 3, left));
             _clocks += BusClocks + response.WaitClocks;
             if (response.Ending == BusEnding.BusError)
             {
@@ -511,6 +583,7 @@ public sealed partial class M68030Processor<TBus>
             left -= width;
             done += width;
             address += (uint)width;
+            physical += (uint)width;
         }
 
         _busFree = _clocks;

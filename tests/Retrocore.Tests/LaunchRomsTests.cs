@@ -691,7 +691,8 @@ public sealed class LaunchRomsTests
             Directory.CreateDirectory(kaypro);
             File.WriteAllBytes(Path.Join(kaypro, "81-149c.u47"), new byte[0x800]);
             File.WriteAllBytes(Path.Join(kaypro, "81-146.u43"), new byte[100]);
-            KayproDebugTarget.Launch([]).SdkRoms.Should().BeTrue("a bad character generator fails the cache's set");
+            JsonObject oldRule = new() { ["roms"] = "auto" };
+            KayproDebugTarget.Launch(oldRule).SdkRoms.Should().BeTrue("a bad character generator fails the cache's set");
             Action dumps = () => KayproDebugTarget.Launch(new JsonObject { ["roms"] = "dumps" });
             dumps.Should().Throw<ArgumentException>();
             Action kayproNamed = () => KayproDebugTarget.Launch(new JsonObject { ["romDirectory"] = kaypro });
@@ -1030,7 +1031,9 @@ public sealed class LaunchRomsTests
             Environment.SetEnvironmentVariable("RETROCORE_BBC_ROMS", value: null);
 
             File.WriteAllBytes(Path.Join(root, "bbc-roms", "extract", "bbcb", "os12.rom"), new byte[16384]);
-            using (BbcDebugTarget target = BbcDebugTarget.Launch(Quiet()))
+            JsonObject bbc = Quiet();
+            bbc["roms"] = "auto";
+            using (BbcDebugTarget target = BbcDebugTarget.Launch(bbc))
             {
                 target.SdkRoms.Should().BeTrue("the cache's folder holds only the MOS");
             }

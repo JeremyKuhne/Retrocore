@@ -1060,7 +1060,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// </summary>
     public void ResetSwitches()
     {
-        SetSwitches(Apple2Switches.Text);
+        SetSwitches(Apple2Switches.Text | (Switches & RgbModes));
         ResetLanguageCard();
         _internalC8 = false;
         IsSecondRomBank = false;
@@ -1738,9 +1738,35 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             _ => Apple2Switches.None
         };
 
-        bool enabled = flag == Apple2Switches.DoubleHiRes ? (address & 1) == 0 : (address & 1) != 0;
+        if (flag == Apple2Switches.DoubleHiRes)
+        {
+            SetAnnunciator3((address & 1) != 0);
+            return;
+        }
+
+        bool enabled = (address & 1) != 0;
         SetSwitches(enabled ? Switches | flag : Switches & ~flag);
     }
+
+    // Annunciator 3 is on by $C05F, for the single modes, and off by $C05E. As it goes on, an RGB card shifts the
+    // opposite of the 80-column switch into its two mode bits (US patent 4,631,692, Video-7's).
+    private void SetAnnunciator3(bool on)
+    {
+        if (on == !Has(Apple2Switches.DoubleHiRes)) { return; }
+        if (!on)
+        {
+            SetSwitches(Switches | Apple2Switches.DoubleHiRes);
+            return;
+        }
+
+        Apple2Switches switches = Switches & ~(Apple2Switches.DoubleHiRes | RgbModes);
+        if (Has(Apple2Switches.RgbMode1)) { switches |= Apple2Switches.RgbMode2; }
+        if (!Has(Apple2Switches.Column80)) { switches |= Apple2Switches.RgbMode1; }
+        SetSwitches(switches);
+    }
+
+    // An RGB card's bits, which only annunciator 3 changes: the card isn't wired to the machine's reset.
+    private const Apple2Switches RgbModes = Apple2Switches.RgbMode1 | Apple2Switches.RgbMode2;
 
     private void SetSwitches(Apple2Switches switches)
     {

@@ -79,7 +79,11 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
     {
         _bus = bus;
         _roms = roms;
-        _lines = new(roms.Characters);
+        _lines = new(roms.Characters)
+        {
+            HasAnnunciator3Modes = bus.Model.HasIIeFeatures(),
+            HasRgbCard = bus.Model.IsIIe()
+        };
     }
 
     /// <summary>

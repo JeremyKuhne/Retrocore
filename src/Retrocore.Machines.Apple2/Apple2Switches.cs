@@ -79,5 +79,18 @@ public enum Apple2Switches : ushort
     ///  Double graphics is enabled through annunciator three: C05E enables, C05F disables.
     ///  Eighty-column mode must also be selected for double hi-res or double lo-res.
     /// </summary>
-    DoubleHiRes = 4096
+    DoubleHiRes = 4096,
+
+    /// <summary>
+    ///  The newer of an RGB card's two bits for how it shows double hi-res: whether eighty-column mode was off as
+    ///  annunciator three last went on. With neither bit it shows 140 colored dots a line, with this one alone 160, and
+    ///  with both 560 black and white ones.
+    /// </summary>
+    RgbMode1 = 8192,
+
+    /// <summary>
+    ///  The older of an RGB card's two bits for how it shows double hi-res, which was <see cref="RgbMode1"/> until
+    ///  annunciator three last went on. Alone it has each byte's bit 7 pick between color and black and white.
+    /// </summary>
+    RgbMode2 = 16384
 }

@@ -12,6 +12,10 @@ namespace Retrocore.Tests;
 [TestClass]
 public class HelpCommandTests
 {
+    /// <summary>
+    ///  No command, or any way of asking for help, lists every command.
+    /// </summary>
+    /// <param name="arguments">The arguments, separated by spaces.</param>
     [TestMethod]
     [DataRow("")]
     [DataRow("help")]
@@ -29,6 +33,9 @@ public class HelpCommandTests
         }
     }
 
+    /// <summary>
+    ///  A command that isn't one is an error that names it, with the list.
+    /// </summary>
     [TestMethod]
     public void AWrongCommandIsNamed()
     {

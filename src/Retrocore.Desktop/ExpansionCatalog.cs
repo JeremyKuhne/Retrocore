@@ -199,6 +199,7 @@ internal static partial class ExpansionCatalog
         List<Expansion> found = [];
         HardwareRow[] places = [.. hardware.Where(row => IsPlace(row.Id))];
         List<(Card Card, HardwareRow[] Free, HardwareRow? Alone)> printers = [];
+        bool printerPort = Options(machine, choices).Any(entry => entry.Option.Option == "printer");
         foreach (Card card in Card.All)
         {
             HardwareRow[] fits = [.. places.Where(row => Card.For(row.Id, machine).Contains(card))];
@@ -206,7 +207,8 @@ internal static partial class ExpansionCatalog
             if (card.Printer is not null)
             {
                 HardwareRow? alone = fits.FirstOrDefault(card.IsAlone);
-                if (free.Length != 0 || alone is not null) { printers.Add((card, free, alone)); }
+                bool goes = free.Length != 0 || alone is not null || (printerPort && fits.Length != 0);
+                if (goes) { printers.Add((card, free, alone)); }
                 continue;
             }
 
@@ -279,7 +281,7 @@ internal static partial class ExpansionCatalog
     }
 
     // The one entry for the printers that come on a card: each goes on a card of its kind that has none, or comes with one
-    // in the slot that is usual for it. Where the machine has a port for them too, each asks which.
+    // in a free slot. Where the machine has a port for them too, each asks which, or goes there when no slot is free.
     private static Expansion Printer(
         string machine,
         IReadOnlyList<MachineChoice> choices,
@@ -292,12 +294,29 @@ internal static partial class ExpansionCatalog
         List<ExpansionPlace> places = [];
         foreach ((Card card, HardwareRow[] free, HardwareRow? alone) in cards)
         {
-            // A card in an Apple IIgs's slot 1 takes the place of its printer port, which has a printer already.
-            HardwareRow row = alone
-                ?? (fitted is null ? free.FirstOrDefault(row => row.Id == s_usual.GetValueOrDefault(card.Action)) : null)
-                ?? free[^1];
-
             string name = card.Printer ?? card.Label;
+            ChoiceValue? value = choice?.Values.FirstOrDefault(value => Equals(value.Value, card.PrinterId));
+            string? onPort = value?.Detail;
+            if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
+
+            // A card in an Apple IIgs's slot 1 takes the place of its printer port, which has a printer already.
+            HardwareRow? row = alone
+                ?? (fitted is null ? free.FirstOrDefault(row => row.Id == s_usual.GetValueOrDefault(card.Action)) : null)
+                ?? free.LastOrDefault();
+
+            if (row is null)
+            {
+                if (port is null || value is null) { continue; }
+                places.Add(new(name, fitted is null ? $"On the {port.Connector.ToLowerInvariant()}" : onPort)
+                {
+                    Choice = choice,
+                    Value = value,
+                    Taken = value == fitted,
+                });
+
+                continue;
+            }
+
             string slot = row.Name.ToLowerInvariant();
             ExpansionPlace onCard = new(name, card.Detail)
             {
@@ -307,14 +326,17 @@ internal static partial class ExpansionCatalog
                 HasCard = alone is not null,
             };
 
-            if (port is null || choice?.Values.FirstOrDefault(value => Equals(value.Value, card.PrinterId)) is not { } value)
+            if (port is null || value is null)
             {
                 places.Add(onCard);
                 continue;
             }
 
-            string? onPort = value.Detail;
-            if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
+            // The port has no use while a card is in slot 1, and a card of the printer's kind is there to be used.
+            bool cardFirst = alone is not null
+                || !free.Any(other => other.Id == "slot1")
+                || (fitted is not null && row.Id != "slot1");
+
             places.Add(new(name, Detail: null)
             {
                 Places =
@@ -323,14 +345,14 @@ internal static partial class ExpansionCatalog
                     {
                         Choice = choice,
                         Value = value,
-                        Suggested = fitted is null,
+                        Suggested = !cardFirst && value != fitted,
                         Taken = value == fitted,
                     },
                     onCard with
                     {
                         Label = alone is null ? $"{card.Alone}, in {slot}" : $"The {card.Alone} in {slot}",
                         Group = null,
-                        Suggested = fitted is not null,
+                        Suggested = cardFirst,
                     },
                 ],
             });

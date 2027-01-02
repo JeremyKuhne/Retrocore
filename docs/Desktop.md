@@ -86,9 +86,9 @@ closing or dragging it never moves or resizes the machine's picture.
     blanks. None is offered where no disk made would do, such as on a Model I without a doubler;
   - **Expansions**: what was added to the machine: cards, cartridges that add hardware, and devices on its ports. Its
     **+** asks which device, then where it goes when there is more than one place. An Apple II's printers are one entry,
-    **Printer**: each goes on a card of its kind that has none, or comes with the card in the slot that the list names,
-    and on a IIgs the list asks whether it goes on the printer port or a card. The printer is under its card, and can be
-    taken off it alone;
+    **Printer**: each goes on a card of its kind that has none (and isn't set for a modem), or comes with the card in the
+    slot that the list names, and on a IIgs the list asks whether it goes on the printer port or a card. The printer is
+    under its card, and can be taken off it alone;
   - **Built In**: what the machine came with, its settings and its ROMs, closed until it is opened.
 
   What can change only while the machine is off, such as a cartridge, has the same buttons dimmed while it runs, with a

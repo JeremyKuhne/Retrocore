@@ -144,7 +144,7 @@ internal sealed partial class MachinePane
     }
 
     // The Expansions section: what is in the slots and on the buses, what the settings add, then the printers and serial
-    // ports, whose output goes to files.
+    // ports that are not on a card, whose output goes to files.
     private List<TreeNode> ExpansionRows(
         IReadOnlyList<HardwareRow> hardware,
         List<(HardwareRow Row, List<DeviceState> Devices)> rows,

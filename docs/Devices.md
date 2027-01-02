@@ -353,7 +353,9 @@ An empty slot's `value` is `empty`, and its `description` says what installs som
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card, the Videoterm, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0, and `setPrinter` on a Super Serial Card or a
-Grappler+, which connects its `printer`, or takes off the one it has for `none`, and leaves the card in with its switches. A
+Grappler+, which connects its `printer`, or takes off the one it has for `none`, and leaves the card in. Its switches stay as they are,
+but for those a connected printer needs: a Grappler+'s for the kind of printer, and a Super Serial Card's when it was set for
+communications. A card's own ROM and rate from the launch aren't kept once the machine is built again, as when it is stopped. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
 other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the SCSI card, the Mockingboard, the Super Serial Card, the Grappler+ and the 3.5
 controller with Apple's firmware, in any slot. The Videoterm goes only in slot 3 of a II or II Plus.
@@ -369,8 +371,8 @@ controller with Apple's firmware, in any slot. The Videoterm goes only in slot 3
 { "id": "slot1", "action": "addSuperSerialImageWriter2" }
 { "id": "slot1", "action": "addGrappler" }
 { "id": "slot1", "action": "addGrappler", "printer": "fx80" }
-{ "id": "slot1", "action": "setPrinter", "printer": "mx80" }
 { "id": "slot1", "action": "setPrinter", "printer": "none" }
+{ "id": "slot1", "action": "setPrinter", "printer": "mx80" }
 { "id": "slot3", "action": "addVideoterm" }
 { "id": "slot5", "action": "addSoftCard" }
 { "id": "slot4", "action": "addSoftCard3" }

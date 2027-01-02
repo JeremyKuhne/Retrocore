@@ -227,8 +227,8 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
-    ///  A Super Serial Card in slot 2 stays set for a printer when its ImageWriter comes off, and one set for a modem is
-    ///  left to it: the printer comes with another card.
+    ///  A Super Serial Card in slot 2 stays set for a printer when its ImageWriter comes off, and the list leaves one
+    ///  set for a modem to it, though an ImageWriter connected there sets it for a printer.
     /// </summary>
     /// <param name="id">The machine's id in the catalog.</param>
     [TestMethod]
@@ -284,6 +284,25 @@ public sealed class DesktopExpansionTests
             printer.Places[0].Value?.Value.Should().Be(printer.Places[1].Card?.PrinterId);
             printer.Places[0].Suggested.Should().BeTrue();
             printer.Places[1].Suggested.Should().BeFalse();
+        }
+
+        // A Grappler+ without a printer is used first, and with every slot full the others still go on the port.
+        session.Hardware("slot1", new JsonObject { ["action"] = "addGrappler" });
+        Place("Epson MX-80").Places[1].Suggested.Should().BeTrue();
+        Place("Epson MX-80").Places[1].HasCard.Should().BeTrue();
+        for (int slot = 2; slot <= 7; slot++)
+        {
+            session.Hardware($"slot{slot}", new JsonObject { ["action"] = "addMockingboard" });
+        }
+
+        For(session)[0].Places.Should().HaveCount(12);
+        Place("Epson MX-80").Places.Should().HaveCount(2);
+        Place("ImageWriter").Places.Should().BeEmpty();
+        Place("ImageWriter").Value?.Value.Should().Be("imagewriter");
+        Place("ImageWriter").Choice?.Option.Should().Be("printer");
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            session.Hardware($"slot{slot}", new JsonObject { ["action"] = "removeCard" });
         }
 
         ExpansionPlace port = Place("Epson MX-80").Places[0];

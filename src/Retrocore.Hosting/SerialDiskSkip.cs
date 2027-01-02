@@ -19,13 +19,13 @@ namespace Retrocore.Hosting;
 /// <param name="layout">Where its kernal has LOAD.</param>
 /// <remarks>
 ///  <para>
-///   The kernal and the drive's DOS open the file, print their messages and report their errors as ever. When LOAD asks
-///   for one of the program's bytes and the DOS has it ready (<c>Serial::ReceiveByte</c> in the kernal's source,
+///   The kernal and the drive's DOS open the file, print their messages and report their errors as ever. When LOAD
+///   asks for one of the program's bytes and the DOS has it ready (<c>Serial::ReceiveByte</c> in the kernal's source,
 ///   <c>Kernal.Serial.asm</c>), none of that byte has moved yet. This then stores the bytes the DOS has left to send,
 ///   reading the rest of the file from the disk by the DOS's rules, and goes on where LOAD's loop ends, with the
 ///   registers and the status the last byte leaves. The kernal then tells the drive to stop talking and closes the
-///   file, as at the end of any LOAD. To the DOS the file is closed early, as when STOP ends a LOAD, and it puts its own
-///   variables right.
+///   file, as at the end of any LOAD. To the DOS the file is closed early, as when STOP ends a LOAD, and it puts its
+///   own variables right.
 ///  </para>
 ///  <para>
 ///   It can start at any byte, so a moment that doesn't suit, such as an interrupt just then, costs one byte's time.
@@ -164,11 +164,14 @@ internal abstract class SerialDiskSkip<TBus>(
         }
 
         int start = Word(EndAddress);
-        if (drive.RestOfFile() is not { } bytes || !IsSafe(start, bytes.Length))
+        byte[]? bytes = drive.RestOfFile();
+        if (bytes is null || !IsSafe(start, bytes.Length))
         {
-            // Each try reads tracks, and the next byte is seldom luckier.
+            // Each try reads tracks, and the next byte is seldom luckier. A program that goes where it may take over,
+            // or to the I/O registers, runs the drive to its end: what it did there has happened once the address has
+            // moved on.
             _refused = true;
-            _retryAt = now + (ulong)(target.MachineHertz / 10);
+            _retryAt = bytes is null ? now + (ulong)(target.MachineHertz / 10) : ulong.MaxValue;
             return false;
         }
 
@@ -191,7 +194,8 @@ internal abstract class SerialDiskSkip<TBus>(
         registers.ProgramCounter = (ushort)(_loop + LoopLength);
         processor.Registers = registers;
 
-        // Time for the drive to finish a block it was reading ahead, and to close the file.
+        // Time, with much to spare, for the drive to finish a block it was reading ahead, a turn of the disk or two,
+        // and to close the file.
         _skipped = drive;
         _skippedUntil = now + (ulong)(target.MachineHertz / 2);
         device = drive.Drive;

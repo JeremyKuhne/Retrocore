@@ -93,6 +93,7 @@ public class SerialDiskSkipTests
     [DataRow("c64-3", "directory")]
     [DataRow("c64-3", "verify")]
     [DataRow("c64-3", "not memory")]
+    [DataRow("c64-3", "starts low")]
     [DataRow("c64-3", "another DOS")]
     [DataRow("vic20", "directory")]
     [DataRow("vic20", "verify")]
@@ -101,7 +102,15 @@ public class SerialDiskSkipTests
     {
         // The last bytes go to the 64's sprites' places, at $D000, or past the end of the VIC-20's memory, at $2000.
         ushort start = operation != "not memory" ? Start : computer == "vic20" ? (ushort)0x1FF0 : (ushort)0xCDB8;
-        byte[] program = Program(start, 600);
+        int length = 600;
+        if (operation == "starts low")
+        {
+            // From the tape's buffer on to the screen's first lines, which alone could skip.
+            start = 0x033C;
+            length = 400;
+        }
+
+        byte[] program = Program(start, length);
         CommodoreDisk disk = Disk(program);
         SerialDiskComputer made = new(computer, otherDos: operation == "another DOS");
         made.Insert(disk);
@@ -261,7 +270,7 @@ public class SerialDiskSkipTests
         GcrLayout.ReadSectors(bits, count, track + 1, sectors, id).Should().AllSatisfy(sector => sector.Should().BeNull());
         GcrLayout.ReadSectors([], 0, track, sectors, id).Should().AllSatisfy(sector => sector.Should().BeNull());
 
-        // Sync, header, gap and sync come to 40 + 60 + 72 to 90 + 40 cells, so cell 1000 is in sector 0's data.
+        // Sync, header, gap and sync come to 40 + 60 + 90 + 40 cells, so cell 1000 is in sector 0's data.
         bits[1000 / 8] ^= 0x80;
         Check(GcrLayout.ReadSectors(bits, count, track, sectors, id), lost: 0);
 

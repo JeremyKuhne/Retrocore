@@ -80,9 +80,9 @@ public sealed partial class Cbm1541
     internal bool IsMotorStopping => _ram[DriveStatus] == MotorStopping;
 
     /// <summary>
-    ///  Gets whether the DOS has a file's next byte ready and waits for the listener to let go of DATA to send it, with
-    ///  more bytes after it and the place of the next one known: not while the byte is the last of a block, whose buffer
-    ///  the DOS has then left. It holds only while the listener waits for a byte, before it lets go of DATA.
+    ///  Gets whether the DOS has a file's next byte ready and waits for the listener to let go of DATA to send it,
+    ///  with more bytes after it and the place of the next one known: not while the byte is the last of a block, whose
+    ///  buffer the DOS has then left. It holds only while the listener waits for a byte, before it lets go of DATA.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -143,7 +143,8 @@ public sealed partial class Cbm1541
         ReadOnlySpan<byte> block = _ram.AsSpan(Buffers + (buffer * SectorSize), SectorSize);
         int position = _ram[BufferPositions + (buffer * 2)];
         byte ready = _ram[ChannelByte + channel];
-        if (block[position - 1] != ready
+        if (position < 3
+            || block[position - 1] != ready
             || Sector(_ram[JobHeaders + (buffer * 2)], _ram[JobHeaders + (buffer * 2) + 1]) is not { } original
             || !block.SequenceEqual(original))
         {

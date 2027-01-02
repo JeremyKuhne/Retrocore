@@ -18,6 +18,13 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     private MediaSpeed _tape = MediaSpeed.Fast;
     private MediaSpeed _disk = MediaSpeed.Fast;
 
+    private readonly IDiskSkip? _diskSkip = target switch
+    {
+        C64DebugTarget c64 => new C64DiskSkip(c64),
+        Vic20DebugTarget vic => new Vic20DiskSkip(vic),
+        _ => null
+    };
+
     // The last check of each PET Datasette's tape, kept until the tape changes, so neither the status sampling nor each
     // run batch decodes and rebuilds the tape again.
     private (CommodoreTape Tape, long Version, PetTapeSkip? Transfer)? _cassette1;
@@ -307,9 +314,12 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     ///  Gets whether the currently mounted media may reach a supported live Skip boundary.
     /// </summary>
     internal bool MaySkip =>
-        _tape == MediaSpeed.Skip
-            && target is PetDebugTarget pet
-            && (DeckMaySkip(pet.Machine.Bus.Cassette1) || DeckMaySkip(pet.Machine.Bus.Cassette2));
+        DiskMaySkip
+            || (_tape == MediaSpeed.Skip
+                && target is PetDebugTarget pet
+                && (DeckMaySkip(pet.Machine.Bus.Cassette1) || DeckMaySkip(pet.Machine.Bus.Cassette2)));
+
+    private bool DiskMaySkip => _disk == MediaSpeed.Skip && _diskSkip is { MaySkip: true };
 
     private static bool DeckMaySkip(CommodoreDatasette deck) =>
         deck.Mode == TapeMode.Playing && deck.Tape is not null && deck.Position <= PetTapeSkip.HeaderStop;
@@ -321,6 +331,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <returns>Whether a transfer was skipped.</returns>
     internal bool TrySkip(out IDevice? device)
     {
+        if (_disk == MediaSpeed.Skip && _diskSkip is { } disk) { return disk.TryComplete(out device); }
         device = null;
         if (_tape != MediaSpeed.Skip
             || target is not PetDebugTarget pet
@@ -385,7 +396,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     internal IDevice? FallBack(bool tape, bool hostAllowsSkip = true) =>
         (tape ? _tape : _disk) == MediaSpeed.Skip
             && Active(tape) is { } device
-            && !(tape && hostAllowsSkip && TapeSkipPending)
+            && !(hostAllowsSkip && (tape ? TapeSkipPending : _diskSkip?.IsPending(device) == true))
                 ? device
                 : null;
 
@@ -423,6 +434,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
             return pet.RunMediaCycles(cycles, this);
         }
 
+        if (allowSkip && DiskMaySkip && target is IMediaSkipTarget disk) { return disk.RunMediaCycles(cycles, this); }
         target.RunCycles(cycles);
         return null;
     }
@@ -441,6 +453,11 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         {
             int cycles = target.CyclesWithin(ticks, maximum);
             if (NeedsPetCheck(pet, cycles)) { return pet.RunMediaCycles(cycles, this); }
+        }
+
+        if (allowSkip && DiskMaySkip && target is IMediaSkipTarget disk)
+        {
+            return disk.RunMediaCycles(target.CyclesWithin(ticks, maximum), this);
         }
 
         target.RunWithinMachineTicks(ticks, maximum);

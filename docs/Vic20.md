@@ -69,7 +69,7 @@ the other chip extensions. Cartridges are launch inputs here; live hot-swap is n
 gate array that reads and writes GCR, running its own DOS from MAME's `c1541` or `c1540` set, or without them from the
 SDK's build of the same chips (`Serial/Dos1541.asm`, 901229-06 for a 1541 and 325303-01 for a 1540). Disks are D64 and
 G64 images, which save back, or [NIB and NBZ](DiskImages.md#1541-nib-and-nbz-images) and [flux captures](DiskImages.md#flux-captures), which save as those; DOS 1's D67 is for the PET's IEEE-488 drives, not these serial drives. The reset line
-resets them with the computer.
+resets them with the computer. `LOAD` from either can [Skip](Devices.md#media-speed) the file's transfer.
 
 ## ROMs
 
@@ -169,6 +169,7 @@ X, which the kernal's errors 1 to 9 share.
 | `Dos1541SourceTests` | The 1541's and 1540's DOS from its source: each build's digest, its old names, its own code, and a VIC-20 that formats, saves and loads through each build with no dumps. |
 | `Vic20DiskTests` | A 1541 or 1540 on the serial bus through the kernal's and the drive's own DOS. |
 | `CommodorePrintingTests` | What its BASIC prints and lists on a printer on the serial bus, and the 64's and the 128's. |
+| `SerialDiskSkipTests` | [Skip](Devices.md#media-speed) for LOAD from a 1541 or 1540, on the C64 and the VIC-20: what it leaves against a real load's, what runs the drive instead, and the debugger's stops around it. |
 | `Vic20DiskOracleTests` (Conformance) | The 1541's and 1540's DOS against MAME's `c1541` and `c1540`. |
 | `Cbm1541GateArrayTests` | The 1541's gate array on its own, with no disk and no ROMs. |
 | `Vic20RomSourceTests` | Every chip's source by digest and against the dumps, the kernal's citations, and the machine booting from the SDK's builds on both standards. `BuildLinkTests` checks the BASIC and kernal builds' links, and the DOS's (`Dos1541LinksOnlyWhatItsBuildAssembles`). |

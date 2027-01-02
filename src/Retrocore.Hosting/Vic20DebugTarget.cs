@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 ///  keyboard, the Datasette, a cartridge, and 1540 and 1541 drives on the serial bus.
 /// </summary>
 internal sealed partial class Vic20DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>, IControllerTarget
+    : MachineDebugTarget<Mos6502Stepper<Vic20DebugTarget.Core>>, IMediaSkipTarget, IControllerTarget
 {
     /// <inheritdoc cref="Vic20Machine.RestoreKey"/>
     internal const int RestoreKey = Vic20Machine.RestoreKey;
@@ -582,6 +582,23 @@ internal sealed partial class Vic20DebugTarget
     internal void ReleaseWhenDue()
     {
         if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
+    }
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            if (speed.TrySkip(out IDevice? device)) { skipped = device; }
+            _machine.StepCycle();
+            ReleaseWhenDue();
+        }
+
+        Stepper.Calls.Reset();
+        _returnedFromInterrupt = false;
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+        return skipped;
     }
 
     private JsonObject VideoObject() => new JsonObject

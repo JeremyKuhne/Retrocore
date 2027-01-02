@@ -31,7 +31,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class C64DebugTarget
-    : MachineDebugTarget<Mos6502Stepper<C64DebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<C64DebugTarget.Core>>, IMediaSkipTarget
 {
     /// <inheritdoc cref="C64Machine.RestoreKey"/>
     internal const int RestoreKey = C64Machine.RestoreKey;
@@ -173,8 +173,8 @@ internal sealed partial class C64DebugTarget
     /// <remarks>
     ///  <para>
     ///   Never from the 64 itself: the session's media speed runs the machine unthrottled while the Datasette plays at
-    ///   its default Fast speed, as for the other machines' tapes; Skip has no transfer to skip on the 64 and runs at
-    ///   Fast. A busy 1541 runs it unthrottled too, at the default Fast disk speed, as other machines' disks do.
+    ///   its default Fast speed, as for the other machines' tapes; Skip has no tape transfer to skip on the 64 and runs at
+    ///   Fast. A busy drive runs it unthrottled too, at the default Fast disk speed, as other machines' disks do.
     ///  </para>
     /// </remarks>
     public override bool Accelerated => false;
@@ -605,6 +605,23 @@ internal sealed partial class C64DebugTarget
     internal void ReleaseWhenDue()
     {
         if (_held != 0 && CycleCount >= _releaseAt) { Release(); }
+    }
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            if (speed.TrySkip(out IDevice? device)) { skipped = device; }
+            _machine.StepCycle();
+            ReleaseWhenDue();
+        }
+
+        Stepper.Calls.Reset();
+        _returnedFromInterrupt = false;
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+        return skipped;
     }
 
     private static string VideoText(VicIIModel model) => model switch

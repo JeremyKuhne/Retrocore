@@ -87,6 +87,7 @@ internal sealed partial class MachineHost : DisposableBase
     private double _speed = 1;
     private bool _paceAgain = true;
     private long _tapeSkippedAt;
+    private long _diskSkippedAt;
 
     // The newest frame, which the window takes; written only by the run thread, under _frameLock.
     private readonly Lock _frameLock = new();
@@ -362,6 +363,7 @@ internal sealed partial class MachineHost : DisposableBase
         {
             _mediaSpeed.Set(tape, speed);
             if (tape) { _tapeSkippedAt = 0; }
+            else { _diskSkippedAt = 0; }
             _paceAgain = true;
         }
     }
@@ -388,7 +390,7 @@ internal sealed partial class MachineHost : DisposableBase
         {
             using (Gate())
             {
-                return _tapeSkippedAt != 0 && Stopwatch.GetElapsedTime(_tapeSkippedAt).TotalSeconds < 2;
+                return IsRecent(_tapeSkippedAt);
             }
         }
     }
@@ -1951,8 +1953,9 @@ internal sealed partial class MachineHost : DisposableBase
             List<string> outputNotices = MediaActions.TakeOutputNotices(installed);
             bool hostAllowsSkip = _typing.Count == 0;
             bool tapeFellBack = _mediaSpeed.FallBack(tape: true, hostAllowsSkip) is not null;
-            bool tapeSkipped = _tapeSkippedAt != 0 && Stopwatch.GetElapsedTime(_tapeSkippedAt).TotalSeconds < 2;
+            bool tapeSkipped = IsRecent(_tapeSkippedAt);
             bool diskFellBack = _mediaSpeed.FallBack(tape: false, hostAllowsSkip) is not null;
+            bool diskSkipped = IsRecent(_diskSkippedAt);
 
             return new(
                 hardware,
@@ -1963,9 +1966,14 @@ internal sealed partial class MachineHost : DisposableBase
                 outputNotices,
                 tapeFellBack,
                 tapeSkipped,
-                diskFellBack);
+                diskFellBack,
+                diskSkipped);
         }
     }
+
+    // Whether a transfer skipped within the last two seconds, while the window says so.
+    private static bool IsRecent(long skippedAt) =>
+        skippedAt != 0 && Stopwatch.GetElapsedTime(skippedAt).TotalSeconds < 2;
 
     private (string DisplayName, int Lines)? BasicCore()
     {
@@ -2361,9 +2369,10 @@ internal sealed partial class MachineHost : DisposableBase
                         // Stop at the next key's guest time even when a fast slice could run past it.
                         if (_typing.Count != 0) { until = Math.Min(until, _typingDue); }
                         if (_mediaSpeed.RunWithinMachineTicks(
-                            until - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is ITapeDrive)
+                            until - _target.MachineTicks, maximum, allowSkip: _typing.Count == 0) is { } skipped)
                         {
-                            _tapeSkippedAt = Stopwatch.GetTimestamp();
+                            if (skipped is ITapeDrive) { _tapeSkippedAt = Stopwatch.GetTimestamp(); }
+                            else { _diskSkippedAt = Stopwatch.GetTimestamp(); }
                         }
                     }
                 }

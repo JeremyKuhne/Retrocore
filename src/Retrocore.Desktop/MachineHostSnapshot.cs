@@ -18,6 +18,7 @@ namespace Retrocore.Desktop;
 /// <param name="TapeSpeedFellBack">Whether an active tape transfer fell back from Skip to Fast.</param>
 /// <param name="TapeRecentlySkipped">Whether a tape transfer was skipped within the notice window.</param>
 /// <param name="DiskSpeedFellBack">Whether an active disk transfer fell back from Skip to Fast.</param>
+/// <param name="DiskRecentlySkipped">Whether a disk transfer was skipped within the notice window.</param>
 internal sealed record MachineHostSnapshot(
     IReadOnlyList<HardwareRow> Hardware,
     IReadOnlyList<DeviceState> Devices,
@@ -27,4 +28,5 @@ internal sealed record MachineHostSnapshot(
     List<string> OutputNotices,
     bool TapeSpeedFellBack,
     bool TapeRecentlySkipped,
-    bool DiskSpeedFellBack);
+    bool DiskSpeedFellBack,
+    bool DiskRecentlySkipped);

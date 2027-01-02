@@ -384,6 +384,73 @@ public static class GcrLayout
         return written;
     }
 
+    /// <summary>
+    ///  Reads the sectors of a track that the DOS would read without an error: each with one header that names the
+    ///  track, the sector and the disk, and a good data block right after the next sync.
+    /// </summary>
+    /// <param name="bits">The cells, packed eight to a byte.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="track">The track as its headers name it.</param>
+    /// <param name="sectors">How many sectors the DOS expects on it.</param>
+    /// <param name="id">The disk's ID, two bytes, which the DOS checks each header against.</param>
+    /// <returns>Each sector's 256 bytes, or null for one missing, damaged, there twice or another disk's.</returns>
+    internal static byte[]?[] ReadSectors(
+        ReadOnlySpan<byte> bits,
+        int count,
+        int track,
+        int sectors,
+        ReadOnlySpan<byte> id)
+    {
+        byte[]?[] read = new byte[sectors][];
+        if (count == 0) { return read; }
+
+        // Twice round, so a header or a sync that crosses the track's start is found; each header counts once.
+        bool[] named = new bool[sectors];
+        HashSet<int> headers = [];
+        Span<byte> header = stackalloc byte[5];
+        int position = 0;
+        while (NextSync(bits, count, ref position, count * 2) is var start and >= 0)
+        {
+            bool valid = true;
+            if (ReadByte(bits, count, ref position, ref valid) != 0x08 || !valid) { continue; }
+            foreach (ref byte value in header) { value = ReadByte(bits, count, ref position, ref valid); }
+            int sector = header[1];
+            if (!valid
+                || (header[0] ^ header[1] ^ header[2] ^ header[3] ^ header[4]) != 0
+                || header[2] != track
+                || sector >= sectors
+                || !headers.Add(start % count))
+            {
+                continue;
+            }
+
+            // The header has the ID's second byte first. The DOS reads whichever of two headers comes round first.
+            bool isOnly = !named[sector];
+            named[sector] = true;
+            read[sector] = null;
+            if (!isOnly || header[3] != id[1] || header[4] != id[0]) { continue; }
+
+            int at = position;
+            if (NextSync(bits, count, ref at, position + count) < 0
+                || ReadByte(bits, count, ref at, ref valid) != 0x07)
+            {
+                continue;
+            }
+
+            byte[] data = new byte[SectorSize];
+            byte sum = 0;
+            foreach (ref byte value in data.AsSpan())
+            {
+                value = ReadByte(bits, count, ref at, ref valid);
+                sum ^= value;
+            }
+
+            if (ReadByte(bits, count, ref at, ref valid) == sum && valid) { read[sector] = data; }
+        }
+
+        return read;
+    }
+
     // Writes a byte as ten cells.
     private static void WriteByte(Span<byte> bits, int count, ref int position, byte value)
     {

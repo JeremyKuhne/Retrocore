@@ -17,7 +17,7 @@ close to what Retrocore already does well. Four things decide the cost:
 | --- | --- | --- |
 | Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, but another machine's manual describes its registers [20], and what is left open matters little (question 7) | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
-| Will it be fast enough? | Yes, by a trial: a quick ARM2 ran 115 million instructions a second, at least 14 times what the real one can, and with an ARM3's cache at least 4 times. See [Speed](#speed) | Good, if the board doesn't work on every clock |
+| Will it be fast enough? | Yes, by a trial: a quick ARM2 ran at least 110 million instructions a second, 13 times what the real one can, and with an ARM3's cache at least 4 times. See [Speed](#speed) | Good, if the board doesn't work on every clock |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
 
 Two smaller risks:
@@ -39,7 +39,7 @@ Two smaller risks:
 | ADFS disks | 160K, 320K and 640K, with their files | The 800K D and E and the 1.6 MB F formats, and the new map that E, F and RISC OS's later hard disks have |
 | BBC BASIC | The BASIC II dialect, editor and debugger | BASIC V's keywords, tokens and storage, on an ARM |
 | Mouse, windowed desktop | From the ST and the Macintosh | Three buttons |
-| Addresses | The assembler and the code analysis stop at 24 bits | The ARM's 26. The 68030's first step widens them to 32, for every processor |
+| Addresses | The assembler stops at 24 bits | The ARM's 26. The 68030's first step widens them to 32, for every processor |
 | Assembler, debugger, extension, Desktop | Shared by every machine | An ARM instruction set, fixed-width and conditional |
 
 New from nothing: the ARM, the MEMC, VIDC and IOC, the keyboard, the PCF8583 clock and settings memory on its two-wire
@@ -48,28 +48,28 @@ cores.
 
 ### Speed
 
-An Archimedes asks for more than an ST: an ARM2 can use memory on every 125 ns clock [1 6.2.3], where a 68000 takes at
-least four for any access. The first version of this plan worked from the ST's and the PC's speeds of the time and got
-about 4 times real time for the ARM2, and little to spare for an ARM3. Two things have changed that.
+An Archimedes asks for more than an ST: an ARM2's sequential accesses take one 125 ns clock each [1 6.2.3], where a
+68000 takes at least four for any. The first version of this plan worked from the ST's and the PC's speeds of the time
+and got about 4 times real time for the ARM2, and little to spare for an ARM3. Two things have changed that.
 
 **The ST runs its chips on demand** since 2026-12-28, and went from 50 to 139 MHz at its desktop, 17 times real time on
 a Ryzen 7 9700X ([measurements](../CoreOptimization.md#2026-12-28-the-atari-st-on-demand)). Most of its time had gone to
 chips that nobody was looking at. [Running devices on demand](../OnDemandDevices.md) has the rules.
 
-**A trial of the processor** (2027-01-02, thrown away after): an ARM2 in C# that runs an instruction at a time and adds
-up its clocks, on compiled C that sorts, searches, multiplies, copies and scrolls. It got the results that the same C
-gets on the host. On a 2.1 GHz Xeon in the cloud, under the JIT, without a profile:
+**A trial of the processor** (2027-01-02, not part of Retrocore): an ARM interpreter in C# that runs an instruction at a
+time and adds up its clocks, on compiled C that sorts, searches, multiplies, copies and scrolls. It got the results that
+the same C gets on the host. On a shared 2.1 GHz Xeon in the cloud, under the JIT, over several runs:
 
 | Trial | Million instructions a second | An instruction takes |
 | --- | ---: | ---: |
-| The pages mapped, each access priced | 130 to 160 | 6 to 8 ns |
-| With the screen's DMA charged, writes to the screen noticed, and a deadline for the board | 115 to 130 | 8 to 9 ns |
-| With an ARM3's 4K cache as well | 105 | 9.5 ns |
+| The pages mapped, each access priced | 120 to 160 | 6 to 8 ns |
+| With the screen's DMA charged, writes to the screen noticed, and a deadline for the board | 110 to 140 | 7 to 9 ns |
+| With an ARM3's 4K cache as well | 105 to 140 | 7 to 10 ns |
 
-An ARM can't do more than one instruction a clock. So an 8 MHz ARM2 is run at least 14 times as fast as it can go, and a
-25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at least 4 times. The trial left out aborts,
-protection, the banked registers, interrupts, and all drawing and sound, so the machine will be slower. The goals are 10
-times real time for the A310 and 3 for the A5000.
+An ARM can't do more than one instruction a clock. So at the lowest of these an 8 MHz ARM2 runs at 13 times the most it
+can do, and a 25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at 4 times. The trial left out aborts,
+protection, the flags in R15, banked registers, interrupts, and all drawing and sound, so the machine will be slower.
+The goals are 10 times real time for the A310 and 3 for the A5000.
 
 **What the 68030 and the ST teach here:**
 
@@ -77,14 +77,15 @@ times real time for the A310 and 3 for the A5000.
   its instructions don't overlap by amounts that depend on their neighbours, and the manual gives each one's cycles
   one by one [4 section 2].
 - **The machine prices memory, not the core.** On the 68030 that lets other machines share it. Here it is the MEMC,
-  with its sequential, random and ROM cycles, and for the ARM3 and ARM250 the same core with other prices.
-- **The board has one deadline**, as the ST's has: the next time that a timer, the keyboard, the disk controller or the
-  sound can interrupt. Until then only clocks are counted. A register access catches up the chip it is for, and no other.
+  with its sequential, random and ROM cycles, and the ARM250 is the same core with other prices. The ARM3 adds its cache.
+- **The board has one deadline**, as the ST's has: the next time that anything can interrupt, such as a timer, the
+  vertical flyback, the keyboard, the disk controller or the sound. Until then only clocks are counted. A register
+  access catches up the chip it is for, and another only if that one drives a line the access can see.
 - **The screen's DMA must not be a deadline.** At 640 pixels in 16 colours the MEMC takes four words every 16 clocks
   while the line is drawn, and every 8 in 256 colours, so each run would be a few instructions long. Its clocks are
   charged as part of an access's price, as in the trial, and the VIDC draws later, in runs.
-- **Writes that the picture can show catch the VIDC up first**: its own registers, the MEMC's screen addresses and page
-  map, and the part of memory that is displayed and not yet drawn.
+- **Writes that the picture can show catch the VIDC up first**: its own registers, the MEMC's screen addresses and DMA
+  switch, and the part of physical memory that is displayed and not yet drawn.
 - **Measure before building on it.** The 68030 has a benchmark in its processor step, and so has phase 1. The ST was
   made exact first and fast later, which took traces of the old code and a second way through the board. Here the
   board starts on demand.

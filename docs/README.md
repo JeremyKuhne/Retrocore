@@ -35,7 +35,7 @@ app or in VS Code. These guides have the depth.
 
 - [The ROM library](Roms.md): where ROMs come from, ROM sets, and building and debugging ROMs of your own
 - [Cycles and bus arbitration](MachineTiming.md) and the [Disk II controller](DiskII.md)
-- Processors: [8080 and 8085](I8080.md), [6809 and 6309](M6809.md)
+- Processors: [8080 and 8085](I8080.md), [6809 and 6309](M6809.md), [68030](M68030.md)
 - Hardware documents and findings: [Apple IIc](Apple2cHardware.md), [Apple IIgs](AppleIIgsHardware.md),
   [Macintosh](MacintoshHardware.md) and [Xerox Alto](XeroxAltoHardware.md)
 

@@ -527,6 +527,38 @@ public class SidTests
         }
     }
 
+    /// <summary>
+    ///  After a sound the filter comes fully to rest, whatever its cutoff and resonance and the voices it takes, which
+    ///  lets a silent chip run many cycles at once.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(SidModel.Mos6581)]
+    [DataRow(SidModel.Mos8580)]
+    public void TheFilterComesToRestAfterASound(SidModel model)
+    {
+        foreach (byte cutoff in (ReadOnlySpan<byte>)[0x00, 0x60, 0xFF])
+        {
+            foreach (byte routing in (ReadOnlySpan<byte>)[0x01, 0x07, 0xF1, 0xF7])
+            {
+                Sid sid = new(model, 1_000_000) { AudioSink = new SampleRecorder() };
+                SetFrequency(sid, 0, 0x1000);
+                sid.Write(SustainRelease, 0xF0);
+                sid.Write(Control, 0x21);
+                sid.Write(0x16, cutoff);
+                sid.Write(0x17, routing);
+                sid.Write(0x18, 0x1F);
+                Advance(sid, 20_000);
+                sid.FlushAudio();
+                sid.FilterAtRest.Should().BeFalse();
+                sid.Write(Control, 0x20);
+                Advance(sid, 400_000);
+                sid.FlushAudio();
+                sid.FilterAtRest.Should().BeTrue($"cutoff {cutoff:X2}, routing {routing:X2}");
+            }
+        }
+    }
+
     // The swing of a filtered triangle at the sustain given, with the highest resonance, once it has settled.
     private static float Filtered(SidModel model, int cutoff, byte mode, double hertz, byte sustain)
     {

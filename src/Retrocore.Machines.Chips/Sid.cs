@@ -71,10 +71,12 @@ public sealed class Sid
     // A voice's DC level at rest, in units of a full voice's amplitude. C=Hacking 20's 6581 stands at 5.43 V with no
     // voice and 0.26 V higher with one at rest, and a full pulse swings 0.525 V either way, highest when it is $000.
     private const float RestLevel6581 = -0.5f;
+
+    // No measurement of the 8580's was found: a level small enough that its volume alone is barely heard.
     private const float RestLevel8580 = -0.007f;
 
     // The waveform level that the envelope doesn't move. The middle of that 6581's full pulse is 0.385 V above no
-    // voice, so the envelope takes the DC level a quarter of a full voice's amplitude further.
+    // voice, not 0.26 V, so the envelope takes the DC level a quarter of a full voice's amplitude further.
     private const int WaveformCentre6581 = 0x800 + 0x1EC;
     private const int WaveformCentre8580 = 0x800;
 
@@ -120,12 +122,13 @@ public sealed class Sid
     private float _filterRest;
     private float _directRest;
 
-    // The integrators' levels, the low-pass one over the DC level it rests at, so both fade to 0 after a sound.
+    // The integrators' levels. The low-pass one leaves out _filterRest, which is added to the output, so both fade to 0
+    // after a sound.
     private float _lowPass;
     private float _bandPass;
 
     // What each integrator takes of its input a cycle. The 6581's follow the signal, looked up every eighth cycle the
-    // filter runs, 125,000 times a second.
+    // filter runs, about 125,000 times a second.
     private float _bandPassGain;
     private float _lowPassGain;
     private int _gainCycle;
@@ -455,12 +458,17 @@ public sealed class Sid
         }
     }
 
+    /// <summary>
+    ///  Gets whether the filter holds nothing of a sound, so that with every envelope at 0 the output is a constant.
+    /// </summary>
+    internal bool FilterAtRest => _lowPass == 0f && _bandPass == 0f;
+
     private void RunQuiet(int cycles)
     {
         SidVoice one = _voice1;
         SidVoice two = _voice2;
         SidVoice three = _voice3;
-        bool silent = (one.Envelope | two.Envelope | three.Envelope) == 0 && _lowPass == 0f && _bandPass == 0f;
+        bool silent = (one.Envelope | two.Envelope | three.Envelope) == 0 && FilterAtRest;
         if (!_pcm.Listening || silent)
         {
             one.AdvanceOscillator(cycles);
@@ -666,13 +674,14 @@ public sealed class Sid
             _bandPass += _bandPassGain * highPass;
             _lowPass += _lowPassGain * _bandPass;
 
-            // States decaying after a sound would sink into subnormals, slow to compute with; they are silence.
+            // States decaying after a sound would sink into subnormals, slow to compute with; they are silence. The
+            // low-pass one goes at a higher level: one too small to move the band-pass one off 0 would stay as it is for good.
             if (MathF.Abs(_bandPass) < 1e-20f)
             {
                 _bandPass = 0;
             }
 
-            if (MathF.Abs(_lowPass) < 1e-20f)
+            if (MathF.Abs(_lowPass) < 1e-16f)
             {
                 _lowPass = 0;
             }

@@ -620,7 +620,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     ///   expansion connector.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<string> Screens => _model.HasIIeFeatures() ? DebugScreens.Apple2Rgb : DebugScreens.Apple2;
+    public override IReadOnlyList<string> Screens => _model.HasIIeFeatures() ? DebugScreens.Apple2Rgb : DebugScreens.CompositeFirst;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     /// <remarks>

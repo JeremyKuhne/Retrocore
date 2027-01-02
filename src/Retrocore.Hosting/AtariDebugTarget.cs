@@ -99,6 +99,7 @@ internal sealed partial class AtariDebugTarget
 
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Width * machine.Height * 4];
+        Screen = Screens[0];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/media"] = Media,
@@ -654,7 +655,7 @@ internal sealed partial class AtariDebugTarget
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<string> Screens => _machine.Bus.Standard == AtariVideoStandard.Ntsc
-        ? DebugScreens.WithComposite
+        ? DebugScreens.CompositeFirst
         : DebugScreens.WithColor;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>

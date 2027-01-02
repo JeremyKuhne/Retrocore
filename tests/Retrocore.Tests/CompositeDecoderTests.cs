@@ -155,15 +155,16 @@ public class CompositeDecoderTests
     }
 
     /// <summary>
-    ///  An NTSC Atari offers the composite monitor after the plain color one, its default, and shows its picture there; a
-    ///  PAL one has none.
+    ///  An NTSC Atari starts on the composite monitor, where its high-resolution games have their false colors, and offers
+    ///  the plain color one; a PAL one has only that.
     /// </summary>
     [TestMethod]
     public void NtscAtarisOfferIt()
     {
         using AtariDebugTarget target = Launch("ntsc");
-        target.Screen.Should().Be(DebugScreens.Color);
-        target.Screens.Should().Equal("color", "composite", "tv", "white", "green", "amber");
+        target.Screen.Should().Be(DebugScreens.Composite);
+        target.Screens.Should().Equal("composite", "color", "tv", "white", "green", "amber");
+        target.Screen = DebugScreens.Color;
         byte[] plain = target.RenderVideo().ToArray();
         target.Screen = DebugScreens.Composite;
         target.RenderVideo().Length.Should().Be(plain.Length);
@@ -171,11 +172,12 @@ public class CompositeDecoderTests
         target.Screen = DebugScreens.Color;
         target.RenderVideo().SequenceEqual(plain).Should().BeTrue();
 
-        using AtariDebugTarget asked = Launch("ntsc", DebugScreens.Composite);
-        asked.Screen.Should().Be(DebugScreens.Composite, "the launch's screen option chooses it");
+        using AtariDebugTarget asked = Launch("ntsc", DebugScreens.Color);
+        asked.Screen.Should().Be(DebugScreens.Color, "the launch's screen option chooses it");
 
         using AtariDebugTarget pal = Launch("pal");
         pal.Screens.Should().Equal("color", "white", "green", "amber");
+        pal.Screen.Should().Be(DebugScreens.Color);
     }
 
     /// <summary>
@@ -210,7 +212,7 @@ public class CompositeDecoderTests
         with[100..140].Distinct().Should().ContainSingle().Which.Should().NotBe(without[120]);
     }
 
-    private static AtariDebugTarget Launch(string video, string screen = DebugScreens.Color) => AtariDebugTarget.Launch(new JsonObject
+    private static AtariDebugTarget Launch(string video, string? screen = null) => AtariDebugTarget.Launch(new JsonObject
     {
         ["machine"] = "atari800",
         ["roms"] = "sdk",

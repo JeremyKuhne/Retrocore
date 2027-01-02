@@ -49,7 +49,7 @@ Here an Apple II, II Plus or IIe has no disk drives at first, because with one i
 
 ## Choose the ROMs
 
-You can leave these alone. Retrocore has ROMs for a machine unless [its page](machines.md) says otherwise, so this is for when you want your own. To add a folder of ROM files, select the gear icon, **Open ROM Library...**, and then the plus beside **Where ROMs Come From**. An Apple IIe and a Commodore 64 also have **ROMs** in their pane, to choose another revision, or a file for any one chip. [The ROM library](../../../docs/Roms.md)
+You can leave these alone. Retrocore has ROMs for a machine unless [its page](machines.md) says otherwise, so this is for when you want your own. To add a folder of ROM files, select the gear icon, **Open ROM Library...**, and then the plus beside **Where ROMs Come From**. An Apple IIe, a Commodore 64 and an IBM PC, PC XT or PC AT also have **ROMs** in their pane, to choose another revision, or a file for any one chip. [The ROM library](../../../docs/Roms.md)
 
 ## Speed, sound and picture
 

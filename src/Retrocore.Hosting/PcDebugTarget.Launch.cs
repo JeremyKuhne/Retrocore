@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Pc;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
@@ -70,7 +71,8 @@ internal sealed partial class PcDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>. Then they are
+    ///   MAME's <c>ibm5150</c> set's BIOS and Cassette BASIC, which can be missing, and its <c>cga</c>
     ///   set's character generator, for an MDA too, or its <c>ega</c> or <c>ibm_vga</c> set's BIOS, in
     ///   <c>romDirectory</c>, <c>RETROCORE_IBMPC_ROMS</c> or the cache's <c>ibmpc-roms/extract</c> folder, or in the sets'
     ///   folders of it.
@@ -117,10 +119,16 @@ internal sealed partial class PcDebugTarget
             throw new ArgumentException($"There are {disks.Length} disks for {options.Drives.Count} floppy drives.");
         }
 
-        PcMachine machine = new(Roms(args, model, options.Adapter), options);
+        // The ROM library's, or what the launch names the old way.
+        RomSelector? selector = PcRomLibrary.SelectorFor(args);
+        IReadOnlyList<RomSelection> chosen = selector is null ? [] : Select(selector, args, model, is1986, options.Adapter);
+        LaunchRoms.RequireAll(args, chosen);
+        PcMachine machine = new(selector is null ? Roms(args, model, options.Adapter) : RomsIn(chosen, model, options.Adapter), options);
         if (machine.Printer is { } printer) { LaunchPrinter.Connect(args, printer.Port); }
         PcDebugTarget target = new(machine)
         {
+            _romSelector = selector,
+            RomSelections = chosen,
             FastDisk = args.Bool("fastDisk") ?? true,
             FastCassette = args.Bool("fastCassette") ?? true
         };
@@ -169,7 +177,17 @@ internal sealed partial class PcDebugTarget
     {
         try
         {
-            Roms(args, ModelOf(args), PcLaunch.AdapterOf(args));
+            PcModel model = ModelOf(args);
+            PcAdapter adapter = PcLaunch.AdapterOf(args);
+            if (PcRomLibrary.SelectorFor(args) is { } selector)
+            {
+                return Select(selector, args, model, Is1986(args, model), adapter)
+                    .Select(static roms => roms.Missing())
+                    .FirstOrDefault(static missing => missing is not null)
+                    ?.TrimEnd('.');
+            }
+
+            Roms(args, model, adapter);
             return null;
         }
         catch (MissingRomsException exception)

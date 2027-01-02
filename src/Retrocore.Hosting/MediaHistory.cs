@@ -482,6 +482,7 @@ internal sealed partial class MediaHistory
             When = now,
             Why = why,
             Pinned = false,
+            States = [],
             Label = null,
             Image = null,
             Differences = null,
@@ -675,6 +676,23 @@ internal sealed partial class MediaHistory
 
         WriteAtomically(Path.Join(MediumFolder(medium), version.Id + Manifest), Utf8(version.ToManifest()));
         return version;
+    }
+
+    /// <summary>
+    ///  Keeps a version for a saved state, or lets it go again.
+    /// </summary>
+    /// <param name="medium">The history's id.</param>
+    /// <param name="id">The version's id.</param>
+    /// <param name="state">The state's id.</param>
+    /// <param name="needed">Whether the state needs it.</param>
+    internal void KeepForState(Guid medium, string id, string state, bool needed)
+    {
+        using FileStream held = TakeLock();
+        HistoryVersion version = Version(medium, id);
+        List<string> states = [.. version.States.Where(one => one != state)];
+        if (needed) { states.Add(state); }
+        version = version with { States = states };
+        WriteAtomically(Path.Join(MediumFolder(medium), version.Id + Manifest), Utf8(version.ToManifest()));
     }
 
     /// <summary>

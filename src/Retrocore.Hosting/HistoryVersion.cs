@@ -63,6 +63,11 @@ internal sealed record HistoryVersion(
     internal bool Pinned { get; init; }
 
     /// <summary>
+    ///  Gets the ids of the saved states that need it, so thinning never drops it.
+    /// </summary>
+    internal IReadOnlyList<string> States { get; init; } = [];
+
+    /// <summary>
     ///  Gets the label the user gave it, such as <c>before FORMAT</c>, or null.
     /// </summary>
     internal string? Label { get; init; }
@@ -158,6 +163,7 @@ internal sealed record HistoryVersion(
         json["type"] = Type;
         json["kind"] = Kind;
         json["chunks"] = new JsonArray([.. Chunks.Select(chunk => (JsonNode)chunk)]);
+        if (States.Count != 0) { json["states"] = new JsonArray([.. States.Select(state => (JsonNode)state)]); }
         return json;
     }
 
@@ -179,6 +185,7 @@ internal sealed record HistoryVersion(
             ["writeProtected"] = WriteProtected,
             ["length"] = Length,
             ["pinned"] = Pinned,
+            ["inState"] = States.Count != 0,
             ["label"] = Label,
             ["differences"] = Differences?.DeepClone(),
         };
@@ -242,6 +249,7 @@ internal sealed record HistoryVersion(
                 Disk = json.String("disk"),
                 Image = image?.String("path") is { } path && image.String("sha256") is { } sha ? (path, sha) : null,
                 Pinned = json.Bool("pinned") == true,
+                States = [.. (json["states"] as JsonArray ?? []).Select(state => state?.GetValue<string>()).OfType<string>()],
                 Label = json.String("label"),
                 Differences = json["differences"] is JsonObject differences ? (JsonObject)differences.DeepClone() : null,
             };

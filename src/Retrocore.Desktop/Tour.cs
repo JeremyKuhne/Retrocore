@@ -70,6 +70,34 @@ internal static class Tour
         }
         """;
 
+    // The same changed file for the IBM PC, whose third chip of BASIC has it, and for the 1986 PC XT, whose BIOS adds up both chips.
+    private const string SamplePcSdk = """
+        {
+          "sdk": "1", "name": "my-pc", "cpu": "8088",
+          "targets": {
+            "basic": {
+              "kind": "rom",
+              "title": "My Cassette BASIC, third chip",
+              "fits": ["ibm-pc/basic-fa"],
+              "sources": [
+                { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+              ],
+              "checksum": "$FABE4"
+            },
+            "xt": {
+              "kind": "rom",
+              "title": "PC XT BIOS of 1986 with my BASIC",
+              "fits": ["ibm-xt/high"],
+              "sources": [
+                { "path": "<Roms/Pc/XtBios/XtBios.asm>", "address": "$F0000", "defines": { "VERSION": 2 } },
+                { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+              ],
+              "checksum": [{ "address": "$FFFFF", "from": "$F0000", "size": 65536 }]
+            }
+          }
+        }
+        """;
+
     // One with one changed file of Cassette BASIC, which is in the PC AT's two BIOS chips.
     private const string SampleAtSdk = """
         {
@@ -714,7 +742,52 @@ internal static class Tour
                 Until(() => session.Host.ScreenText().Contains("My Own", StringComparison.Ordinal), "the AT starts the folder's BASIC");
             }),
             ("11lg-at-library", () => window.ShowRomLibrary().Select("live/my-at/even")),
-            ("11lh-at-done", () =>
+            ("11lh-pc-live", () =>
+            {
+                window.ShowRomLibrary().Close();
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.ById("ibmpc") ?? throw new InvalidOperationException()));
+                session.Stop();
+                window.Reveal(PaneView.Machine);
+                window.Pane.BuiltIn.Open = false;
+                window.Pane.RomSection.Open = true;
+                string changed = Path.Join("Roms", "Pc", "Basic", "Start.asm");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Join(folder, "my-pc", changed)) ?? folder);
+                File.Copy(Path.Join(folder, "my-at", changed), Path.Join(folder, "my-pc", changed), overwrite: true);
+                File.WriteAllText(Path.Join(folder, "my-pc", RomProject.FileName), SamplePcSdk);
+                session.AddRomPlace(Path.Join(folder, "my-pc"));
+                session.LookForRoms();
+                session.SetRoms("chips", "ibm-pc/basic-fa", new JsonObject { ["sdk"] = "my-pc/basic" });
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                window.Pane.PowerOn();
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("My Own", StringComparison.Ordinal), "the PC starts the folder's BASIC");
+            }),
+            ("11li-xt-roms", () =>
+            {
+                JsonObject xt = MachineCatalog.Configuration(MachineCatalog.ById("ibmpcxt") ?? throw new InvalidOperationException());
+                xt["biosYear"] = 1986;
+                xt["hardDiskCard"] = true;
+                session.Switch(xt);
+                session.Stop();
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                Expect(
+                    session.Host.Roms.Select(roms => roms.Set.Id).SequenceEqual(["ibm-xt-860509", "ibm-cga", "ibm-fixed-disk-1985"]),
+                    "a PC XT with the 1986 BIOS has its ROMs, its display adapter's and its fixed disk adapter's");
+            }),
+            ("11lj-xt-live", () =>
+            {
+                // Without the adapter: with no drive, its BIOS shows error 1701 and the XT waits for F1.
+                JsonObject xt = session.Configuration;
+                xt.Remove("hardDiskCard");
+                session.Switch(xt);
+                session.Stop();
+                session.SetRoms("chips", "ibm-xt-86/high", new JsonObject { ["sdk"] = "my-pc/xt" });
+                window.Pane.PowerOn();
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("My Own", StringComparison.Ordinal), "the PC XT starts the folder's BASIC");
+            }),
+            ("11lk-xt-library", () => window.ShowRomLibrary().Select("live/my-pc/xt")),
+            ("11ll-pc-done", () =>
             {
                 window.ShowRomLibrary().Close();
                 session.Switch(before ?? throw new InvalidOperationException());

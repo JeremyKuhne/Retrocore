@@ -9,15 +9,20 @@ diskette. The PC XT, the 5160 of 1983, is nearly the same machine with room for 
 
 ## The ROMs
 
-When there are no dumps or `roms` is `sdk`, the PC starts on the SDK's build of the BIOS
+The PC's ROMs, and its display adapter's, come from [the ROM library](Roms.md), unless the launch's `roms` is `auto`, `sdk`
+or `dumps` or it has a `romDirectory`. They are the chips below, or others that `roms` chooses, and come from your own files
+or from the SDK's build of the BIOS
 ([`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm)), of Cassette BASIC
 ([`CassetteBasic.asm`](../src/Retrocore.Machines.Pc/Roms/Basic/CassetteBasic.asm)) and of its display adapter's ROM, the
 characters ([`CharacterRom.asm`](../src/Retrocore.Machines.Pc/Roms/Characters/CharacterRom.asm)), the EGA's BIOS
 ([`EgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Ega/EgaBios.asm)) or the VGA's
 ([`VgaBios.asm`](../src/Retrocore.Machines.Pc/Roms/Vga/VgaBios.asm)), which match IBM's byte for byte. The debugger shows
 the sources of the PC's and the adapter's BIOS and of BASIC, for the dumps too, and for any of the three versions of the PC's BIOS and of
-BASIC. The launch looks for the dumps in `romDirectory`, else `RETROCORE_IBMPC_ROMS`, else the cache's `ibmpc-roms/extract`, there
-or in the set's folder:
+BASIC.
+
+With `roms` `auto` or `dumps` or a `romDirectory`, the launch looks for these files in `romDirectory`, else
+`RETROCORE_IBMPC_ROMS`, else the cache's `ibmpc-roms/extract`, there or in the set's folder. With `sdk`, or with `auto` when
+no folder is named and the cache hasn't them, it has the SDK's build:
 
 | What | MAME's set | Files |
 | --- | --- | --- |
@@ -27,8 +32,12 @@ or in the set's folder:
 | The EGA's BIOS, for an EGA | `ega` | `6277356.u44` |
 | The VGA's BIOS, for a VGA | `ibm_vga` | `ibm-vga.bin` |
 
-The two older BIOSes, of April and October 1981, are not looked for. They run on the board, but they don't look for an
-adapter's ROM, which the EGA and the VGA have.
+The ROM library has the two older BIOSes too, in the sets `ibm-pc-810424`, with Cassette BASIC C1.00, and
+`ibm-pc-811019`. They don't look for an adapter's ROM, which the EGA and the VGA have, so they need a CGA or an MDA, and they
+count at most 544 KB of memory: with `ramKilobytes` of 576 or more they find 512 less. A launch
+that looks for the files above doesn't look for theirs.
+
+[A changed BIOS or BASIC](Roms.md#building-a-rom) from your own sources goes in the chip that has it.
 
 ### ROMs with symbols and no source
 
@@ -159,11 +168,11 @@ no cassette to save to.
 
 ### Its ROMs
 
-There are no dumps to find for an XT to run: the SDK's builds of the BIOS, which is
+The XT's ROMs, and its adapters', come from [the ROM library](Roms.md) as the PC's do. The SDK's builds of the BIOS, which is
 [`PcBios.asm`](../src/Retrocore.Machines.Pc/Roms/Bios/PcBios.asm) too with `VERSION` 5, of Cassette BASIC and of the
 fixed disk adapter's ROM ([`FixedDiskBios.asm`](../src/Retrocore.Machines.Pc/Roms/FixedDisk/FixedDiskBios.asm)) match
-IBM's byte for byte, and the debugger shows their sources. Dumps are looked for in [the PC's places](#the-roms), with the
-display adapter's:
+IBM's byte for byte, and the debugger shows their sources. The files have these names, and with `roms` `auto` or `dumps` or
+a `romDirectory` they are looked for in [the PC's places](#the-roms), with the display adapter's:
 
 | What | Folder | Files |
 | --- | --- | --- |
@@ -175,7 +184,7 @@ display adapter's:
 Those of 1986 have sources too, [`XtBios.asm`](../src/Retrocore.Machines.Pc/Roms/XtBios/XtBios.asm) and
 [`FixedDiskBios1985.asm`](../src/Retrocore.Machines.Pc/Roms/FixedDisk1985/FixedDiskBios1985.asm). The sources also build the
 XT's first BIOS, of August 16, 1982 (`PcBios.asm` with `VERSION` 4), whose dump is `5000026.u18`, and the one of January 10,
-1986 (`XtBios.asm` with `VERSION` 1). A launch doesn't look for these two.
+1986 (`XtBios.asm` with `VERSION` 1). The ROM library has both, in the sets `ibm-xt-820816` and `ibm-xt-860110`.
 
 ### Hard disks
 
@@ -509,4 +518,5 @@ In the plans repository, `RetroCore/assets/docs/ibmpc`; its README says where ea
 - Texas Instruments' [*The TTL Data Book*, volume 2, 1985](https://archive.org/details/bitsavers_tidataBook1985_45945352),
   for the delays of the adapters' gates
 
-The ROMs are in `RetroCore/assets/ibmpc-roms/extract` (`RETROCORE_IBMPC_ROMS`).
+Dumps of the ROMs are in `RetroCore/assets/ibmpc-roms/extract` (`RETROCORE_IBMPC_ROMS`), for the tests and for a launch with
+`roms` as text.

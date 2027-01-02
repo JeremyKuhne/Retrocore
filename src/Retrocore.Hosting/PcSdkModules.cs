@@ -393,37 +393,62 @@ internal static class PcSdkModules
         bool is1986 = false)
     {
         string sources = SourceDirectory(directory);
-        byte[] system;
-        ReadOnlySpan<byte> basic = AssembleBasic(sources).Sections[0].Bytes.Span;
-        if (is1986)
-        {
-            system = AssembleXtBios1986(sources).Sections[0].Bytes.ToArray();
-        }
-        else
-        {
-            system = new byte[PcRoms.XtBiosSize];
-            for (int start = 0; start < XtBasicStart; start += PcRoms.BiosSize)
-            {
-                basic[..PcRoms.BiosSize].CopyTo(system.AsSpan(start));
-            }
-
-            AssembleBios(sources, XtBios).Sections[0].Bytes.Span.CopyTo(system.AsSpan(XtBasicStart + PcRoms.BasicSize));
-        }
-
-        basic.CopyTo(system.AsSpan(XtBasicStart));
         return new(
-            system,
+            is1986 ? XtSystem1986(directory) : XtSystem(directory),
             basic: [],
             adapter is PcAdapter.Ega or PcAdapter.Vga ? [] : AssembleCharacters(sources).Sections[0].Bytes.Span,
             adapter == PcAdapter.Ega ? AssembleEgaBios(sources).Sections[0].Bytes.Span : [],
             adapter == PcAdapter.Vga ? AssembleVgaBios(sources).Sections[0].Bytes.Span : [],
             !hasFixedDisks ? [] : is1986 ? FixedDisk1985(sources) : AssembleFixedDisk(sources).Sections[0].Bytes.Span);
+    }
 
-        static byte[] FixedDisk1985(string sources)
+    /// <summary>
+    ///  Builds the 64K of a PC XT's system board from the SDK's sources, as <see cref="BuildXt"/> says.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="version">The BIOS's version, 4 or 5.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static byte[] XtSystem(string? directory, int version = XtBios)
+    {
+        string sources = SourceDirectory(directory);
+        ReadOnlySpan<byte> basic = AssembleBasic(sources).Sections[0].Bytes.Span;
+        byte[] system = new byte[PcRoms.XtBiosSize];
+        for (int start = 0; start < XtBasicStart; start += PcRoms.BiosSize)
         {
-            byte[] rom = AssembleFixedDisk1985(sources).Sections[0].Bytes.ToArray();
-            return [.. rom, .. rom];
+            basic[..PcRoms.BiosSize].CopyTo(system.AsSpan(start));
         }
+
+        basic.CopyTo(system.AsSpan(XtBasicStart));
+        AssembleBios(sources, version).Sections[0].Bytes.Span.CopyTo(system.AsSpan(XtBasicStart + PcRoms.BasicSize));
+        return system;
+    }
+
+    /// <summary>
+    ///  Builds the 64K of the system board of a PC XT of 1986 from the SDK's sources, as <see cref="BuildXt"/> says.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <param name="version">The BIOS's version, 1 or 2.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static byte[] XtSystem1986(string? directory, int version = NewestXtBios1986)
+    {
+        string sources = SourceDirectory(directory);
+        byte[] system = AssembleXtBios1986(sources, version).Sections[0].Bytes.ToArray();
+        AssembleBasic(sources).Sections[0].Bytes.Span.CopyTo(system.AsSpan(XtBasicStart));
+        return system;
+    }
+
+    /// <summary>
+    ///  Builds the ROM of the fixed disk adapter of 1985, which has its BIOS twice.
+    /// </summary>
+    /// <param name="sources">The sources' directory, as <see cref="SourceDirectory"/> gives it.</param>
+    /// <returns>The bytes.</returns>
+    /// <exception cref="InvalidDataException">The source has errors.</exception>
+    internal static byte[] FixedDisk1985(string sources)
+    {
+        byte[] rom = AssembleFixedDisk1985(sources).Sections[0].Bytes.ToArray();
+        return [.. rom, .. rom];
     }
 
     /// <summary>

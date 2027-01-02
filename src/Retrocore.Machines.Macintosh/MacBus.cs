@@ -527,21 +527,28 @@ public sealed class MacBus : ISignaledBus<uint, ushort, M68000BusAccess>
 
         while (_hardDisks.Count < count)
         {
-            int id = _hardDisks.Count;
-            ScsiHardDiskSlot disk = new(
-                id,
-                HardDiskId(id),
-                $"SCSI disk {id}",
-                $"Hard disk with SCSI ID {id}",
-                "NCR 5380 on the logic board",
-                "For Apple's HD SC Setup to initialize, as the size of Apple's Hard Disk 20SC",
-                MacintoshMachine.ClocksPerSecond,
-                () => _clock);
-
+            ScsiHardDiskSlot disk = CreateHardDisk(_hardDisks.Count, MacintoshMachine.ClocksPerSecond, () => _clock);
             _hardDisks.Add(disk);
             ScsiBus?.Add(disk.Drive);
         }
     }
+
+    /// <summary>
+    ///  Creates a place for a hard disk on a Macintosh's SCSI port.
+    /// </summary>
+    /// <param name="id">The SCSI ID.</param>
+    /// <param name="clocksPerSecond">The rate of <paramref name="now"/>'s clock.</param>
+    /// <param name="now">Gets the machine's clock.</param>
+    /// <returns>The place.</returns>
+    internal static ScsiHardDiskSlot CreateHardDisk(int id, ulong clocksPerSecond, Func<ulong> now) => new(
+        id,
+        HardDiskId(id),
+        $"SCSI disk {id}",
+        $"Hard disk with SCSI ID {id}",
+        "NCR 5380 on the logic board",
+        "For Apple's HD SC Setup to initialize, as the size of Apple's Hard Disk 20SC",
+        clocksPerSecond,
+        now);
 
     /// <summary>
     ///  Resets the VIA, the serial, disk and SCSI controllers and the Apple Desktop Bus transceiver, as the reset

@@ -122,6 +122,34 @@ connection. The Classic is that design with one drive inside, no slot and no bri
 drive's speed on the first models set its screen's brightness [39]. Its ROM tells the board by a VIA line, PA3, that
 reads 0, which only the ROM shows.
 
+## The Macintosh SE/30
+
+[`MacSe30Machine`](../src/Retrocore.Machines.Macintosh/MacSe30Machine.cs) is the SE/30 of 1989: the SE's case, screen,
+ports and drives on a board like the Macintosh IIx's, with a [68030](M68030.md) and a 68882 at 15.6672 MHz. The
+extension and the desktop app don't offer it yet. [1] describes the board, and the remarks of
+[`MacSe30Bus`](../src/Retrocore.Machines.Macintosh/MacSe30Bus.cs) say what each part does and how long it takes. The
+rest is from Apple's ROM, version `$97221136`, and the video's declaration ROM, both in MAME's `macse30` set.
+
+What the documents leave open, and where the answer here is from:
+
+- **The video's screen.** [1] has its 64 KB where slot $E's card of a Macintosh II would be, from `$FE000000`. The
+  declaration ROM gives the main screen's offset in them, `$8040`, and its interrupt routine ends an interrupt by turning
+  PB6 of VIA 1 off and on. The Slot Manager looks for the ROM at the top of the slot's sixteen megabytes and of its first
+  one, so it is at the top of each.
+- **The vertical blanking interrupt.** The video's own interrupt is a slot's. The system's 60.15 Hz one is a wave that
+  VIA 2's timer 1 makes on its PB7, which [1] has connected to VIA 1's CA1. The ROM sets the timer to 6510.
+- **The sound chip's registers.** [1] describes what the Apple Sound Chip does, but not its registers. The ROM's startup
+  chord, beep and Sound Driver show most of them. The buffers' status and the fine points of the rates and waves are from
+  MAME's `asc.cpp`, as the remarks of [`AppleSoundChip`](../src/Retrocore.Machines.Chips/AppleSoundChip.cs) and
+  THIRD-PARTY-NOTICES say.
+- **Memory of 64 MB.** The ROM has that size only for two banks, and its memory test fails with four 16 MB SIMMs in one.
+  So 1, 2, 4, 5, 8, 16, 32 and 128 MB are offered.
+- **Times that are guesses.** [1] gives no clocks for the video's memory, or for the end of an access that nothing
+  answers. It gives the SCSI transfers' rate but not a byte's time, and only the average time of a VIA's access.
+
+With new parameter memory, whose startup disk is the one at SCSI ID 0, the ROM waits some 20 seconds for that disk to
+answer before it goes on to a floppy or asks for one.
+
 ## What was found
 
 - **The memory's interleave.** The 1983 prototype's PALs [32], decoded and run with the schematic's counters [7] (the
@@ -199,6 +227,10 @@ reads 0, which only the ROM shows.
   Initialization Package and the ROMs' File Managers, whose volumes, tags and deleted files Retrocore's [media
   code](DiskImages.md) is compared with (`MacVolumeTests`, `MacVolumeChangeTests`, `MacTagsTests`,
   `MacDeletedFileTests`).
+- **The SE/30** starts System 6.0.8 from a 1.4 MB floppy and from a SCSI hard disk. The Finder's screen and the question
+  mark's are the same as MAME's, and so are the startup chord's frequencies. The ROM counts the
+  `DBRA`s in a millisecond as it starts: 2,614 here, which is the six clocks each that the 68030's manual has, and 3,929
+  in MAME, which is four.
 - **The ROMs' sources** assemble to Apple's bytes, but for the startup disk in the Classic's, which is left out, and the
   sums over it. Their logs are those of the [Plus](conversions/MacPlusRom.md), the [128K and
   512K](conversions/Mac64KRom.md) and the [SE, SE FDHD and Classic](conversions/MacSeRom.md).

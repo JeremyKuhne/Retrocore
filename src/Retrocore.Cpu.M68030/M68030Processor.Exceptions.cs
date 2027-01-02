@@ -150,7 +150,8 @@ public sealed partial class M68030Processor<TBus>
         _atBoundary = true;
         SetSystem(Supervisor | InterruptMask);
         _vectorBase = 0;
-        _cacheControl = 0;
+        _cacheRegister = 0;
+        UpdateCacheControl();
         _instructionCache.Clear();
         _dataCache.Clear();
         SetTranslationControl(_translationControl & ~EnableTranslation);
@@ -344,7 +345,7 @@ public sealed partial class M68030Processor<TBus>
             {
                 0 => _sourceFunctionCode,
                 1 => _destinationFunctionCode,
-                2 => _cacheControl,
+                2 => _cacheRegister,
                 0x800 => _userStack,
                 0x801 => _vectorBase,
                 0x802 => _cacheAddress,

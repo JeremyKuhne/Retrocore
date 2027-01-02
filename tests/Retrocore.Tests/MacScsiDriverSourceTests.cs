@@ -63,20 +63,15 @@ public sealed class MacScsiDriverSourceTests
     {
         byte[] system = MacRoms.LoadDiskOrSkip("system-6.0.8-system-tools.img").Data.ToArray();
         byte[] second = MacFormatter.Floppy("Second", kilobytes: 800);
-        byte[] disk = new byte[(VolumeBlock * BlockSize) + system.Length + second.Length];
-        WriteMap(disk, AssembleDriver(), system.Length / BlockSize, second.Length / BlockSize);
-
+        byte[] disk = DiskOfTwo(system, second);
         Span<byte> settings = disk.AsSpan((2 * BlockSize) + 136, 20);
         settings[11] = (byte)transferMode;
         settings[13] = (byte)blindComputers;
-        system.CopyTo(disk, VolumeBlock * BlockSize);
-        second.CopyTo(disk, (VolumeBlock * BlockSize) + system.Length);
-
         MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
         MemoryBlockDevice blocks = new(disk, isReadOnly: false);
         machine.Bus.HardDisks[0].Insert(blocks);
-        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 2, seconds: 60).Should().BeTrue();
-        MountedVolumes(machine).Should().Equal("System Tools", "Second");
+        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine.Bus.Ram).Count == 2, seconds: 60).Should().BeTrue();
+        MountedVolumes(machine.Bus.Ram).Should().Equal("System Tools", "Second");
     }
 
     /// <summary>
@@ -111,8 +106,8 @@ public sealed class MacScsiDriverSourceTests
         MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model(id));
         MemoryBlockDevice blocks = new(image, isReadOnly: false);
         machine.Bus.HardDisks[0].Insert(blocks);
-        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 3, seconds: 90).Should().BeTrue();
-        MountedVolumes(machine).Should().Equal("System Tools", "Added", "Rest");
+        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine.Bus.Ram).Count == 3, seconds: 90).Should().BeTrue();
+        MountedVolumes(machine.Bus.Ram).Should().Equal("System Tools", "Added", "Rest");
 
         byte[] Edit(Func<PartitionedDisk, byte[]> change) => change(Partitions(image));
 
@@ -165,11 +160,26 @@ public sealed class MacScsiDriverSourceTests
         image = disk.Put(3, system);
         MacintoshMachine machine = MacRoms.LoadMachine(MacRomSources.Model("macse"));
         machine.Bus.HardDisks[0].Insert(new MemoryBlockDevice(image, isReadOnly: false));
-        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine).Count == 2, seconds: 90).Should().BeTrue();
-        MountedVolumes(machine).Should().Equal("System Tools", "Untitled");
+        MacDrivesTests.RunUntil(machine, () => MountedVolumes(machine.Bus.Ram).Count == 2, seconds: 90).Should().BeTrue();
+        MountedVolumes(machine.Bus.Ram).Should().Equal("System Tools", "Untitled");
 
         static PartitionedDisk Partitions(byte[] image) =>
             MediaRecognizer.Read(image, "hda").Single().Partitions ?? throw new InvalidOperationException("It has no partitions.");
+    }
+
+    /// <summary>
+    ///  Creates a hard disk's image with the driver and two volumes, the first of which starts the Macintosh.
+    /// </summary>
+    /// <param name="system">The first volume, with a system.</param>
+    /// <param name="second">The second volume.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] DiskOfTwo(ReadOnlySpan<byte> system, ReadOnlySpan<byte> second)
+    {
+        byte[] disk = new byte[(VolumeBlock * BlockSize) + system.Length + second.Length];
+        WriteMap(disk, AssembleDriver(), system.Length / BlockSize, second.Length / BlockSize);
+        system.CopyTo(disk.AsSpan(VolumeBlock * BlockSize));
+        second.CopyTo(disk.AsSpan((VolumeBlock * BlockSize) + system.Length));
+        return disk;
     }
 
     private static byte[] AssembleDriver()
@@ -230,10 +240,11 @@ public sealed class MacScsiDriverSourceTests
     /// <summary>
     ///  Gets the names of the volumes that the system has mounted, in its order.
     /// </summary>
-    private static List<string> MountedVolumes(MacintoshMachine machine)
+    /// <param name="ram">The Macintosh's memory.</param>
+    /// <returns>The names.</returns>
+    internal static List<string> MountedVolumes(ReadOnlySpan<byte> ram)
     {
         List<string> names = [];
-        ReadOnlySpan<byte> ram = machine.Bus.Ram;
         uint volume = BinaryPrimitives.ReadUInt32BigEndian(ram[(int)FirstVolume..]);
         while (volume != 0 && volume < ram.Length - 100 && names.Count < 8)
         {

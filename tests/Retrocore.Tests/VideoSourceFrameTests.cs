@@ -73,6 +73,7 @@ public class VideoSourceFrameTests
         [typeof(LisaVideo)] = () => new LisaBus(new byte[LisaBus.BootRomSize], LisaVideoProms.Synthetic, LisaVideoProms.IdleCop, LisaVideoProms.IdleFloppy, LisaVideoProms.IdleFloppyState).Video,
         [typeof(MacVideo)] = () =>
             new MacBus(MacModel.Mac128K, new byte[MacModel.Mac128K.RomSize]).Video,
+        [typeof(MacSe30Video)] = () => new MacSe30Video(),
         [typeof(Cga)] = () => new Cga(new byte[PcRoms.CharacterSize]),
         [typeof(Ega)] = () => new Ega(new byte[PcRoms.EgaBiosSize]),
         [typeof(Mda)] = () => new Mda(new byte[PcRoms.CharacterSize]),

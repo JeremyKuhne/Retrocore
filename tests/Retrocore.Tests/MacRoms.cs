@@ -157,13 +157,24 @@ internal static class MacRoms
     /// <returns>The 1K of firmware.</returns>
     public static byte[] LoadTransceiverDumpOrSkip() => LoadFileOrSkip(TransceiverDump);
 
+    /// <summary>
+    ///  Creates a Macintosh SE/30 with the dumps of MAME's macse30 set, or ends the test inconclusive without them.
+    /// </summary>
+    /// <param name="megabytes">The size of its memory.</param>
+    /// <returns>The machine, at power-up.</returns>
+    public static MacSe30Machine LoadSe30OrSkip(int megabytes = 4) => new(
+        LoadFileOrSkip("macse30/97221136.rom"),
+        LoadFileOrSkip("macse30/se30vrom.uk6"),
+        LoadTransceiver(),
+        megabytes << 20);
+
     private static Lazy<byte[]> Built(MacModel model) =>
         new(() => MacDebugTarget.RomBytes(MacDebugTarget.BuildRom(model)).ToArray());
 
     private static byte[] LoadFileOrSkip(string name)
     {
         if (LoadFile(name) is { } file) { return file; }
-        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse, macsefd and macclasc sets.");
+        Assert.Inconclusive("Set RETROCORE_MAC_ROMS to a folder with MAME's macse, macsefd, macclasc and macse30 sets.");
         return [];
     }
 

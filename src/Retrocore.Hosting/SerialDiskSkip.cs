@@ -167,9 +167,8 @@ internal abstract class SerialDiskSkip<TBus>(
         byte[]? bytes = drive.RestOfFile();
         if (bytes is null || !IsSafe(start, bytes.Length))
         {
-            // Each try reads tracks, and the next byte is seldom luckier. A program that goes where it may take over,
-            // or to the I/O registers, runs the drive to its end: what it did there has happened once the address has
-            // moved on.
+            // Each try reads tracks, and the next byte is seldom luckier. An address that can't skip refuses the rest of
+            // the file, also once the address has moved on to memory: the bytes before may have taken over a vector.
             _refused = true;
             _retryAt = bytes is null ? now + (ulong)(target.MachineHertz / 10) : ulong.MaxValue;
             return false;

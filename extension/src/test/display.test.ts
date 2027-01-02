@@ -101,7 +101,7 @@ function loadPanel(state?: unknown, audioContext?: unknown, focusOnLoad = true):
     document: PanelDocument; frames: (() => void)[];
 } {
     const posted: unknown[] = [];
-    const ids = ["screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "jupiterace-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "sol-reset", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
+    const ids = ["hiresColors", "hiresColorsChoice", "screen", "display", "text", "status", "disk", "details", "overlay", "ctrl", "reset", "trs80-reset", "model3-reset", "model2-reset", "model2-repeat", "model100-reset", "kaypro-reset", "lisa-reset", "alto-reset", "coleco-reset", "adam-reset", "iigs-reset", "iigs-panel", "ti99-reset", "msx-reset", "spectrum-reset", "zx81-reset", "zx81-function", "zx81-graphics", "zx80-home", "jupiterace-reset", "spectrum-joystick", "cpc-reset", "cpc-joystick", "pc-reset", "pcjr-reset", "pc-joystick", "pcjr-joystick", "tandy-reset", "tandy-joystick", "apple1-reset", "apple1-clear", "coco-reset", "pet-reset", "vic20-reset", "c64-reset", "c128-reset", "shownDisplay", "joystick", "atari-joystick", "atari-help", "atari-functions", "msx-japanese", "msx-pause", "msx-piano", "ti99-joystick", "msx-joystick", "atarist-joystick", "atarist-reset", "altair-reset", "altair-clear", "imsai-reset", "imsai-clear", "sol-reset", "osi400-reset", "osi400-clear", "bbc-reset", "hint", "sound", "volume", "bezel", "scale", "speed", "tapeSpeed", "diskSpeed", "tapeSpeedChoice", "diskSpeedChoice", "mediaSpeedHelp", "off", "offName", "restart", "startMachine", "close", "basic", "screenType", "screenChoice", "mouseState", "frontPanel", "frontPanelButton"];
     const byId = new Map(ids.map(id => [id, new Element()]));
     byId.get("ctrl")?.setAttribute("aria-pressed", "false");
     (byId.get("frontPanel") as Element).hidden = true;
@@ -664,6 +664,32 @@ test("Screen names an Apple IIgs's color monitor Color RGB, and another machine'
     assert.equal(select.value, "color", "a launch still calls it color");
     assert.match((select.children as unknown as { title: string }[])[0].title, /^An RGB monitor/);
     assert.deepEqual(names("apple3"), ["Color", "Black and white", "Green", "Amber"]);
+});
+
+test("Hi-res colors shows on an Apple IIgs alone, and its choice is kept and sent", () => {
+    const frame = (machine: string, hiresColors: string | undefined): Record<string, unknown> => ({
+        machine, rows: [""], cycles: 1, running: true, screen: "color", screens: ["color", "composite"], hiresColors,
+        video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+    });
+    const first = loadPanel();
+    const choice = first.byId.get("hiresColorsChoice") as Element;
+    const select = first.byId.get("hiresColors") as Element;
+    first.window.dispatch("message", { data: frame("apple2", undefined) });
+    assert.equal(choice.hidden, true);
+    first.window.dispatch("message", { data: frame("apple2gs", "iigs") });
+    assert.equal(choice.hidden, false);
+    assert.equal(select.value, "iigs");
+    first.posted.splice(0);
+    select.value = "iie";
+    select.dispatch("change");
+    assert.deepEqual(first.posted.splice(0), [{ command: "hiresColors", hiresColors: "iie" }]);
+
+    const later = loadPanel(first.saved());
+    later.window.dispatch("message", { data: frame("apple2gs", "iigs") });
+    later.window.dispatch("message", { data: frame("apple2gs", "iigs") });
+    assert.deepEqual(later.posted.filter(message => (message as { command?: string }).command === "hiresColors"), [{ command: "hiresColors", hiresColors: "iie" }]);
+    later.window.dispatch("message", { data: frame("apple2gs", "iie") });
+    assert.equal((later.byId.get("hiresColors") as Element).value, "iie");
 });
 
 test("the panel sends control characters, the Apple keys and CONTROL-RESET", () => {

@@ -2388,6 +2388,8 @@ internal sealed partial class MachineSession : DisposableBase
             after.Screen = before.Screen;
         }
 
+        if (!another) { after.HiresColors = before.HiresColors; }
+
         // The display shown stays, unless the change was the one the machine starts on.
         if (!another && changed != "display" && after.Displays.SequenceEqual(before.Displays))
         {

@@ -27,7 +27,7 @@ public class Apple2gsTelevisionTests
         program.CopyTo(rom.AsSpan(0x1_FF00));
         rom[0x1_FFFD] = 0xFF;
         Apple2gsMachine machine = new(Apple2gsRomVersion.Rom01, rom, characters: characters);
-        machine.Bus.Video.IsTelevision = true;
+        machine.Bus.Video.Monitor = Apple2gsMonitor.Television;
         return machine;
     }
 
@@ -127,7 +127,7 @@ public class Apple2gsTelevisionTests
         Write(machine, (0xC021, 0x80));
         byte[] gray = Render(machine);
         Enumerable.Range(0, Apple2gsVideo.Height).Should().OnlyContain(line => IsGray(gray, line));
-        machine.Bus.Video.IsTelevision = false;
+        machine.Bus.Video.Monitor = Apple2gsMonitor.Rgb;
         Pixel(Render(machine), Middle, Top + 100).Should().Be((0x22, 0x22, 0xFF));
     }
 
@@ -155,9 +155,9 @@ public class Apple2gsTelevisionTests
         for (int color = 0; color < 16; color++)
         {
             machine.Bus.MegaII.Ram[0x0400..0x0800].Fill((byte)(color * 0x11));
-            machine.Bus.Video.IsTelevision = false;
+            machine.Bus.Video.Monitor = Apple2gsMonitor.Rgb;
             (int red, int green, int blue) = Pixel(Render(machine), Middle, Top + 50);
-            machine.Bus.Video.IsTelevision = true;
+            machine.Bus.Video.Monitor = Apple2gsMonitor.Television;
             (int shownRed, int shownGreen, int shownBlue) = Pixel(Render(machine), Middle, Top + 50);
             shownRed.Should().BeCloseTo(red, 1);
             shownGreen.Should().BeCloseTo(green, 1);
@@ -220,10 +220,10 @@ public class Apple2gsTelevisionTests
             ram[0x2000 + column] = (byte)((dots >> (into + 7)) & 0x7F);
         }
 
-        machine.Bus.Video.IsTelevision = false;
+        machine.Bus.Video.Monitor = Apple2gsMonitor.Rgb;
         double wanted = Hue(Render(machine));
         Write(machine, (0xC029, 0x21));
-        machine.Bus.Video.IsTelevision = true;
+        machine.Bus.Video.Monitor = Apple2gsMonitor.Television;
         double shown = Hue(Render(machine));
         Math.Abs(Math.IEEERemainder(shown - wanted, 360)).Should().BeLessThan(60);
 

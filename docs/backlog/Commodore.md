@@ -11,8 +11,6 @@ cartridges, 1540, 1541, 1571 and 1581 drives, ROM sources, debuggers and clients
 - [RS-232](../C64.md#debugging) cables that use the CIAs' serial ports to go faster than the kernal's 2400 baud.
 - [Disk speed](MediaSpeed.md): skipping proven standard operations without changing the true-drive path that fast
   loaders and uploaded code need.
-- A closer model of the filter distortion of the 6581 and the 8580. reSID, which MAME and VICE use, is GPL, so the SID
-  is our own model and stays so.
 
 Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV, and third-party ROMs such as JiffyDOS.
 
@@ -53,7 +51,8 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   - sync, which needs voices 1 and 2, and ring modulation by a source whose bit 23 is set;
   - how a voice with no waveform fades (here all at once, after about two seconds), and how long TEST takes to fill the
     noise register (`$A000` cycles here);
-  - the filter's curves, the same for both models, the DAC's non-linearity and the DC offset's size;
+  - the DACs' non-linearity, the 8580's DC level, the mixer's compression on the 6581 and the output's 16 kHz low-pass;
+  - the filters of other chips than the two that the curves come from: 6581s differ widely;
   - how long the data lines hold the last byte (`$2000` cycles on the 6581, `$A2000` on the 8580), and
     whether it fades all at once;
   - the 8580's shift at TEST's end for the pairs of waveforms on which two measured chips differ (one of them is

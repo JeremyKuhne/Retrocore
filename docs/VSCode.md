@@ -1175,8 +1175,8 @@ the panel's width instead; sharp falls back to it when the panel is too small fo
 The panel remembers the choice.
 
 **Screen** picks the machine's monitor: **Color** on the Apple II family, but for the
-IIgs, and the Apple III, **Color composite** (the Apple II family's default) and **Color TV** where the machine's NTSC composite video can be
-decoded (below), **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
+IIgs, and the Apple III, **Color composite** (the Apple II family's default) and **Color TV** on machines with NTSC composite video
+(below), **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,
 **Green** or **Amber**, on any machine but the Model 100 and the STacy with its own panel, which have no menu. The
@@ -1184,11 +1184,13 @@ menu's tooltips say how each looks on the machine shown. On an Apple II, a monoc
 own, so double hi-res text and the mouse desktops are sharp instead of smeared into
 color; on the others it lights the picture in the phosphor's color. The `screen` launch
 option sets where a session starts; once you pick one in the panel, the panel keeps it
-for later sessions on machines that have it.
+for later sessions on machines that have it. On an Apple IIgs **Hi-res colors** beside it shows hi-res in the
+machine's own colors or a IIe's (`hiresColors` in a launch), and is kept likewise.
 
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
 sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
-the IBM PC's CGA, the PCjr and the Tandy 1000.
+the IBM PC's CGA, the PCjr and the Tandy 1000. On the Apple IIgs it is **Color RGB** with Super Hi-Res's fine stripes
+blended into solid colors, which no output of the machine gives.
 **Color TV** shows those machines, the Apple IIgs, and the NTSC VIC-20, 64, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,
 as a television of the time did: text is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.

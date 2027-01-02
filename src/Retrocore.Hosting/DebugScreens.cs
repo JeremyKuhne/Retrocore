@@ -20,7 +20,8 @@ internal static class DebugScreens
 
     /// <summary>
     ///  A composite monitor that shows patterns of fine dots as the machine's artifact colors and leaves other detail
-    ///  sharp, where <see cref="Color"/> shows each dot in its own color.
+    ///  sharp, where <see cref="Color"/> shows each dot in its own color. On the Apple IIgs, its RGB monitor with Super
+    ///  Hi-Res's fine stripes blended.
     /// </summary>
     internal const string Composite = "composite";
 
@@ -61,7 +62,8 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithTelevision { get; } = [Color, Television, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of a machine whose composite signal can be decoded, plain color first.
+    ///  Gets the monitors of a machine whose composite signal can be decoded, and of the Apple IIgs, plain color
+    ///  first.
     /// </summary>
     internal static IReadOnlyList<string> WithComposite { get; } = [Color, Composite, Television, White, Green, Amber];
 

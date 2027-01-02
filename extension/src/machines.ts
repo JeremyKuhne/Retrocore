@@ -4097,22 +4097,25 @@ export function namesDragonDos(configuration: Record<string, unknown>): boolean 
         && (typeof configuration.dragonDos === "string" || typeof configuration.dosRom === "string");
 }
 
-/** Whether a change would give a 128 the 1541, which reads one side, while it starts with a .d71 or .g71 in a drive. */
-export function dropsDoubleSidedDrive(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
+// The disk images that a 1541 cannot read and a 1571 can: of two sides, or of MFM sectors, as other machines' CP/M disks are.
+const only1571 = /\.([dg]71|imd|dmk|td0|img|ima|hfe)$/i;
+
+/** Whether a change would give a 128 the 1541 while it starts with a disk in a drive that a 1541 cannot read. */
+export function drops1571(configuration: Record<string, unknown>, option: string, value: string | number | boolean): boolean {
     return option === "diskModel" && value === "1541" && Array.isArray(configuration.disks)
-        && configuration.disks.some(disk => typeof disk === "string" && /\.[dg]71$/i.test(plainName(disk)));
+        && configuration.disks.some(disk => typeof disk === "string" && only1571.test(plainName(disk)));
 }
 
 /**
- * Whether a change would give a 128 the 1541 while a saved machine's drives hold a .d71 or .g71, such as one put in
- * while it ran: the 1541 reads one side, so the disk would be left out.
+ * Whether a change would give a 128 the 1541 while a saved machine's drives hold a disk that it cannot read, such as
+ * one put in while it ran: the disk would be left out.
  */
-export function holdsDoubleSidedDisk(saved: unknown, option: string, value: string | number | boolean): boolean {
+export function holds1571Disk(saved: unknown, option: string, value: string | number | boolean): boolean {
     const media = (saved as { media?: unknown } | undefined)?.media;
     if (option !== "diskModel" || value !== "1541" || typeof media !== "object" || media === null) return false;
     return Object.values(media).some(medium => {
         const path = (medium as { path?: unknown } | null)?.path;
-        return typeof path === "string" && /\.[dg]71$/i.test(path);
+        return typeof path === "string" && only1571.test(path);
     });
 }
 

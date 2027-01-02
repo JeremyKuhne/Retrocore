@@ -76,8 +76,6 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   guide doesn't settle it.
 - The 1571's motor reaches speed at once. No document at hand gives its start time, and MAME's DOS retries its first
   jobs where ours succeed.
-- The debugger and the clients cannot put an MFM disk in a 1571. `Cbm1571.InsertFloppy` takes one, but a GCR disk put
-  in later takes it out without handing it to anyone, which must be fixed first.
 - Two kinds of 128 cartridge: the Comal 80, whose bank register's bits no document found here gives, and the GMod2,
   whose EEPROM is not built. A `.crt` of either is refused.
 - What the RESET line does to the VDC, which keeps its state here.

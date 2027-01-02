@@ -2248,16 +2248,16 @@ internal static class MachineCatalog
             return $"{name} has a line's cable on its serial port, and a printer needs a printer's cable.";
         }
 
-        if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
+        if (choice.Option == "diskModel" && Equals(value, objB: "1541") && Starts1571Disk(configuration))
         {
-            return $"{name} starts with a double-sided disk, so it keeps its 1571.";
+            return $"{name} starts with a disk that a 1541 cannot read.";
         }
 
         if (choice.Option == "diskModel"
             && Equals(value, objB: "1541")
-            && mediaFormats?.Any(format => format.ToUpperInvariant() is "D71" or "G71") == true)
+            && mediaFormats?.Any(Is1571Format) == true)
         {
-            return $"{name} has a double-sided disk in a drive, so it keeps its 1571.";
+            return $"{name} has a disk in a drive that a 1541 cannot read.";
         }
 
         return null;
@@ -2498,12 +2498,17 @@ internal static class MachineCatalog
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it names one.</returns>
-    internal static bool StartsWithDoubleSidedDisk(JsonObject configuration)
+    internal static bool Starts1571Disk(JsonObject configuration)
     {
         if (configuration["disks"] is not JsonArray disks) { return false; }
 
-        return disks.Select(Text).Any(path => path is not null && StartFile.Extension(PackedImage.PlainPath(path)) is "d71" or "g71");
+        return disks.Select(Text).Any(path => path is not null && Is1571Format(StartFile.Extension(PackedImage.PlainPath(path)) ?? ""));
     }
+
+    // Whether an image, by its extension or its format's name, is of a disk that a 1541 cannot read: one with two
+    // sides, or an MFM one.
+    private static bool Is1571Format(string format) => format.ToUpperInvariant() is
+        "D71" or "G71" or "IMD" or "DMK" or "TD0" or "IMG" or "IMA" or "PC" or "HFE";
 
     /// <summary>
     ///  Gets whether a launch configuration starts with disks in its drives.

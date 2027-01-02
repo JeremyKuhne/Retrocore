@@ -60,7 +60,7 @@ public partial class Cbm1571Tests
 
         // An MFM disk put in and taken out, and its protection.
         FloppyDisk[] disks = [new(), new()];
-        foreach (int side in (int[])[0, 1]) { units[side].InsertFloppy(disks[side]).Should().BeNull(); }
+        foreach (int side in (int[])[0, 1]) { units[side].Drive.Insert(disks[side], "disk", "IMD"); }
         Run(3);
         Same(units);
         Run(200_000);
@@ -94,7 +94,7 @@ public partial class Cbm1571Tests
         slept.Should().BeGreaterThan(100_000, "the drive sleeps once its own motor has stopped");
         Run(50_000);
         Until(asleep: true);
-        foreach (int side in (int[])[0, 1]) { units[side].InsertFloppy(disk: null).Should().BeSameAs(disks[side]); }
+        foreach (int side in (int[])[0, 1]) { units[side].Drive.Eject().Should().BeSameAs(disks[side]); }
         Run(1000);
         Same(units);
         Run(200_000);

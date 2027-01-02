@@ -351,7 +351,9 @@ public sealed class C128DebugTargetTests
             byte[] header = [0x4C, 0x0A, 0x80, 0x4C, 0x0A, 0x80, 0x01, 0x43, 0x42, 0x4D, 0x4C, 0x0A, 0x80];
             header.CopyTo(own, 0);
             File.WriteAllBytes(file, own);
-            StartFile.Best(file)?.Machine.Id.Should().Be("c128");
+            string image = Path.Join(folder, "counter.crt");
+            File.WriteAllBytes(image, C128FunctionRomTests.Crt(hardware: 0, (0, 0x8000, own)));
+            (StartFile.Best(image)?.Machine.Id).Should().Be("c128");
             using (C128DebugTarget target = Launch(new() { ["cartridge"] = file }))
             {
                 target.Boot(1);

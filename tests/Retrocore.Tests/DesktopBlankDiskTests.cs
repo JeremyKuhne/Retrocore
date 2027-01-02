@@ -7,6 +7,7 @@ using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Devices;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -146,6 +147,28 @@ public sealed class DesktopBlankDiskTests
         proDos.VolumeName("2027 budget and more letters.po").Should().Be("budgetandmorele");
         proDos.VolumeName("1234.po").Should().BeNull();
         disks.First(disk => disk.Kind.Id == "dos33").VolumeName("Work.dsk").Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A 1571 offers the same new disks while an MFM disk is in it, whose own formats are others.
+    /// </summary>
+    [TestMethod]
+    public void A1571WithAnMfmDiskOffersItsDisks()
+    {
+        using MachineSession session = Session("c128", setting: null, "serial8 add1571");
+        DeviceState drive = session.Host.DeviceStates().First(device => device.Id == "disk8");
+        (string Id, string Formats)[] empty = Offered(drive);
+        string path = Path.Join(s_root, "kaypro.imd");
+        File.WriteAllBytes(path, NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "cpm-kaypro2"), ".imd"));
+        JsonObject args = [];
+        args["path"] = path;
+        session.Device(drive.Id, "insert", args);
+        drive = session.Host.DeviceStates().First(device => device.Id == "disk8");
+        drive.Info.SaveFormats.Should().Contain("imd").And.NotContain("d64");
+        Offered(drive).Should().Equal(empty).And.NotBeEmpty();
+
+        (string Id, string Formats)[] Offered(DeviceState state) =>
+            [.. For(session, state).Select(disk => (disk.Kind.Id, string.Join(" ", disk.Formats)))];
     }
 
     /// <summary>

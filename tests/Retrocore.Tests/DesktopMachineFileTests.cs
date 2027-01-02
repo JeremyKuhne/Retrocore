@@ -244,7 +244,7 @@ public sealed class DesktopMachineFileTests
 
         Action change = () => session.SetSetting(drives, "1541");
         change.Should().Throw<InvalidOperationException>()
-            .WithMessage("* has a double-sided disk in a drive, so it keeps its 1571.");
+            .WithMessage("* has a disk in a drive that a 1541 cannot read.");
 
         Media(session.Host.DeviceStates().Single(device => device.Id == "disk8")).Label.Should().Be(doubleSided);
 

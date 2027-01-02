@@ -157,6 +157,36 @@ public class C128CpmTests
         CollectionAssert.AreEqual(written.Read("READ.ME"), written.Read("NEW.ME"));
     }
 
+    /// <summary>
+    ///  CP/M reads and writes a Kaypro II's disk in a second 1571, whose MFM sectors its WD1770 finds.
+    /// </summary>
+    [TestMethod]
+    public void AKayproDiskIsDriveB()
+    {
+        byte[] image = NewImage.Create(NewImage.Kinds.Single(made => made.Id == "cpm-kaypro2"), ".img");
+        image = Write(image, ".img", "HELLO.TXT", "FROM A KAYPRO\r\n"u8);
+        FloppyDisk second = KayproFormat.Read(image);
+        C128Machine machine = CpmMachine(eightyColumns: true, out _);
+        machine.AddDisk(Cbm1571Tests.Roms(), 9).Drive.Insert(second, "second", "IMG");
+
+        // CP/M can't tell the Kaypro II's disks from a IV's, so it asks: an arrow key of the top row steps through them, and RETURN takes one.
+        Type(machine, "DIR B:\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "KayPro IV"), Screen(machine, eightyColumns: true));
+        machine.Bus.Keyboard.Set(C128Key.Right, pressed: true);
+        machine.RunUntil(static _ => false, Second / 10);
+        machine.Bus.Keyboard.Set(C128Key.Right, pressed: false);
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "KayPro II "), Screen(machine, eightyColumns: true));
+        Type(machine, "\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "HELLO    TXT"), Screen(machine, eightyColumns: true));
+        Type(machine, "TYPE B:HELLO.TXT\r");
+        Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "FROM A KAYPRO"), Screen(machine, eightyColumns: true));
+        Type(machine, "REN B:NEW.TXT=B:HELLO.TXT\r");
+        Assert.IsTrue(machine.RunUntil(_ => second.IsDirty, 20 * Second), Screen(machine, eightyColumns: true));
+        machine.RunUntil(static _ => false, 3 * Second);
+        IMediaVolume written = MediaRecognizer.Read(KayproFormat.Encode(second).Bytes, ".img")[0].Volumes[0];
+        CollectionAssert.AreEqual("FROM A KAYPRO\r\n"u8.ToArray(), written.Read("NEW.TXT")[..15]);
+    }
+
     private static byte[] Write(byte[] image, string extension, string name, ReadOnlySpan<byte> contents) =>
         ((IEditableVolume)MediaRecognizer.Read(image, extension)[0].Volumes[0]).Write(name, contents, overwrite: true);
 

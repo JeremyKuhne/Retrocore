@@ -1919,7 +1919,7 @@ configured by:
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, and runs MAME's `c1581` set or the SDK's build likewise;
+  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, as a 1571 takes [other machines' MFM disks](C128.md#debugging), and runs MAME's `c1581` set or the SDK's build likewise;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.

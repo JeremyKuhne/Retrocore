@@ -522,7 +522,11 @@ public sealed partial class DesktopStartMediaTests
         // The 1541 reads one side, so a 128 started with a .d71 keeps its 1571; a .d64 goes in either.
         MachineChoice drives = Machine("c128").Choices.Single(choice => choice.Option == "diskModel");
         MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/cpm.D71"), drives, value: "1541")
-            .Should().Be("Commodore 128 starts with a double-sided disk, so it keeps its 1571.");
+            .Should().Be("Commodore 128 starts with a disk that a 1541 cannot read.");
+
+        JsonObject mfm = new() { ["disks"] = new JsonArray("/disks/game.d64", "/disks/kaypro.IMD.gz") };
+        MachineCatalog.Refusal("Commodore 128", mfm, drives, value: "1541")
+            .Should().Be("Commodore 128 starts with a disk that a 1541 cannot read.");
 
         MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/game.d64"), drives, value: "1541")
             .Should().BeNull();

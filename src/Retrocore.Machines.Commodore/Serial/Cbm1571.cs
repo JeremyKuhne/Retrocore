@@ -5,7 +5,6 @@
 using Retrocore.Cpu.M6502;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
-using Retrocore.Media.Floppy;
 
 namespace Retrocore.Machines.Commodore.Serial;
 
@@ -51,7 +50,7 @@ namespace Retrocore.Machines.Commodore.Serial;
 ///   cycles meet the serial bus at the microsecond's time, as the computer steps it a microsecond at a time.
 ///  </para>
 ///  <para>
-///   An MFM disk (<see cref="InsertFloppy"/>), in an empty drive, is the WD1770's (<c>$2000</c>), whose
+///   An MFM disk (<see cref="CommodoreFloppyDrive.Floppy"/>) is the WD1770's (<c>$2000</c>), whose
 ///   stepper lines are not wired: it reads the head where VIA 2's stepper put it, on the side PA2 picks, while VIA 2's
 ///   motor runs, with the index sensor's pulse; its DDEN pin is grounded, so it is always in MFM (<em>1571
 ///   Internals</em>, 5.2.3). Not modelled, as DOS 3.0 has not been seen to need them: the chip's status bit 7 (motor
@@ -147,8 +146,9 @@ public sealed partial class Cbm1571 : ISerialDrive
             $"The 1571's 6502, VIAs and gate arrays, on the serial bus as device {address}",
             ["g71", "d71", "g64", "d64"],
             drive: 0,
-            ["d64", "d71", "g64", "g71", "nib", "nbz", "a2r", "scp", "raw"],
-            sides: 2);
+            ["d64", "d71", "g64", "g71", "nib", "nbz", "a2r", "scp", "raw", "imd", "dmk", "td0", "img", "ima", "hfe"],
+            sides: 2,
+            ["dmk", "imd", "img", "ima", "hfe"]);
 
         _gateArray = new(Drive);
 
@@ -157,6 +157,8 @@ public sealed partial class Cbm1571 : ISerialDrive
         // but wires track 0 (with READY and the index) only with its stepper, so here it goes without track 0, READY
         // is always true, and StepCycle gives it the index and the head's cylinder.
         _controller = new(clockHertz: 1_000_000, wd179x: true, sensorsWired: false, wd1770: true);
+        Drive.Controller = _controller;
+        Drive.FloppyChanging = FloppyChanging;
         _memory = new(this);
         _processor = new(_memory, ProcessorVariant.Mos6502);
         Reset();
@@ -188,41 +190,6 @@ public sealed partial class Cbm1571 : ISerialDrive
     ///  Gets the WD1770, at <c>$2000</c>.
     /// </summary>
     public WesternDigitalFloppyDiskController Controller => Expose(_controller);
-
-    /// <summary>
-    ///  Gets the MFM disk in the drive, which the WD1770 reads and writes, or null.
-    /// </summary>
-    public FloppyDisk? Floppy => _controller.Disk(0);
-
-    /// <summary>
-    ///  Puts an MFM disk in, such as a CP/M disk of another machine's, or takes it out. Its edge passes the write
-    ///  protect sensor as a GCR disk's does.
-    /// </summary>
-    /// <remarks>
-    ///  <para>
-    ///   The drive holds one disk: a GCR disk must be taken out first, and a GCR disk put in takes the MFM disk out,
-    ///   handing it to no one, so the caller keeps the disk it put in to have what the drive wrote on it.
-    ///  </para>
-    /// </remarks>
-    /// <param name="disk">The disk, or null to take it out.</param>
-    /// <returns>The MFM disk taken out, or null.</returns>
-    /// <exception cref="InvalidOperationException">A GCR disk is in the drive.</exception>
-    public FloppyDisk? InsertFloppy(FloppyDisk? disk)
-    {
-        FloppyDisk? old = Floppy;
-        if (disk is null && old is null) { return null; }
-        if (disk is not null && Drive.Disk is not null)
-        {
-            throw new InvalidOperationException("Take the GCR disk out before putting an MFM disk in.");
-        }
-
-        CatchUp();
-        _loop.Forget();
-        if (_ran) { _blocked = BlockedMicroseconds; }
-        _controller.Insert(0, disk);
-        _diskOutputsKnown = false;
-        return old;
-    }
 
     /// <summary>
     ///  Gets the processor's memory map.
@@ -341,9 +308,6 @@ public sealed partial class Cbm1571 : ISerialDrive
         {
             if (_ran) { _blocked = BlockedMicroseconds; }
             _mount = Drive.MountGeneration;
-
-            // A GCR disk put in takes the MFM disk's place.
-            if (Drive.Disk is not null && Floppy is not null) { _controller.Insert(0, disk: null); }
         }
         else if (_blocked > 0)
         {
@@ -352,6 +316,14 @@ public sealed partial class Cbm1571 : ISerialDrive
 
         RunMicrosecond();
         _ran = true;
+    }
+
+    // Before the WD1770's disk changes, the drive runs what it has slept through with the one it had.
+    private void FloppyChanging()
+    {
+        CatchUp();
+        _loop.Forget();
+        _diskOutputsKnown = false;
     }
 
     private void RunMicrosecond()
@@ -369,7 +341,7 @@ public sealed partial class Cbm1571 : ISerialDrive
         // The index sensor sees the hole of whichever disk turns; only the WD1770 reads it. Its head follows the
         // stepper, which may also have been placed from outside (Position). The chip lays its sectors out by its own
         // turn, not in step with this hole (a difference no test sees yet).
-        _controller.IndexPulse = Drive.Motor && (Floppy is not null || Drive.Disk is not null) && Drive.Angle < IndexTicks;
+        _controller.IndexPulse = Drive.Motor && (Drive.Floppy is not null || Drive.Disk is not null) && Drive.Angle < IndexTicks;
         _controller.SetCylinder(0, Drive.Position / 2);
         _controller.Tick();
     }

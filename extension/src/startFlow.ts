@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, solDiskControllerFor, solDiskRefusal, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, drops1571, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, solDiskControllerFor, solDiskRefusal, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -450,7 +450,7 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
         ?? interface1Refusal(machine.label, setupConfiguration(setup), option, value);
     if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
-    if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
+    if (drops1571(setupConfiguration(setup), option, value)) return `${machine.label} starts with a disk that a 1541 cannot read.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
     const changed = withSetting(setupConfiguration(setup), choice, value);
     if (setup.kind === "basic") return setup.path === undefined ? undefined : basicRomRefusal(machine.label, setup.path, changed);

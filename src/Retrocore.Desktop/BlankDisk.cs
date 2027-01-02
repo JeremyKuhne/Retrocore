@@ -122,7 +122,7 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
             string[] formats =
             [
                 .. NewImage.ExtensionsOf(kind, kilobytes).Select(extension => extension.TrimStart('.'))
-                    .Where(format => info.Formats.Contains(format) && info.SaveFormats.Contains(format))
+                    .Where(format => info.Formats.Contains(format) && Saves(info, format))
                     .Where(format => !asksSize || format is "po" or "2mg" or "hdv"),
             ];
 
@@ -133,4 +133,9 @@ internal sealed record BlankDisk(NewImageKind Kind, IReadOnlyList<string> Format
 
         return disks;
     }
+
+    // A new disk for a 1571 is a GCR one, also while an MFM disk is in it, whose own formats the drive then names.
+    private static bool Saves(DeviceInfo info, string format) => info.Formats.Contains("g71")
+        ? format is "d64" or "d71" or "g64" or "g71"
+        : info.SaveFormats.Contains(format);
 }

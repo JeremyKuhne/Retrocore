@@ -310,6 +310,14 @@ public sealed class BusinessBasicModuleTests
 
             using DapTestClient client = new();
             client.Request("initialize", []);
+
+            // A client can set breakpoints before there is a machine.
+            client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = program },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 3 })
+            });
+
             client.Request("launch", new()
             {
                 ["machine"] = DebugMachines.Apple3,
@@ -336,6 +344,8 @@ public sealed class BusinessBasicModuleTests
             Continue();
             Stop("function breakpoint");
             SetFunctionBreakpoints();
+            Continue();
+            Stop("breakpoint").Should().Be("30: A=1");
             Continue();
             Stop("breakpoint").Should().Be("40: A=2");
 

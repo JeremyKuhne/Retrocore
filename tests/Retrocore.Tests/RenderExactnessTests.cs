@@ -58,12 +58,14 @@ public sealed class RenderExactnessTests
                 for (int column = 0; column < 40; column++) { main[column] &= (byte)random.Next(256); }
             }
 
-            // Whole lines of one mode, lines that change mode once or twice, and lines of a mode a column.
-            Apple2Switches state = (Apple2Switches)random.Next();
+            // Whole lines of one mode, lines that change mode once or twice, and lines of a mode a column. An RGB card's
+            // own modes, which the old renderer didn't have, are left out.
+            const Apple2Switches Modes = Apple2Switches.RgbMode1 | Apple2Switches.RgbMode2;
+            Apple2Switches state = (Apple2Switches)random.Next() & ~Modes;
             int change = (step % 3) switch { 0 => 40, 1 => 13, _ => 1 };
             for (int column = 0; column < 40; column++)
             {
-                if (column % change == 0) { state = (Apple2Switches)random.Next(); }
+                if (column % change == 0) { state = (Apple2Switches)random.Next() & ~Modes; }
                 switches[column] = state;
                 flash[column] = (random.Next() & 1) != 0;
             }

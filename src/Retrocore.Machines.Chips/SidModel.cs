@@ -10,12 +10,12 @@ namespace Retrocore.Machines.Chips;
 public enum SidModel
 {
     /// <summary>
-    ///  The 6581, whose mixer carries a DC offset, so writing the volume alone makes a sound.
+    ///  The 6581, whose voices carry a DC level, so writing the volume alone makes a sound, and whose filter distorts.
     /// </summary>
     Mos6581,
 
     /// <summary>
-    ///  The 8580, whose mixer carries almost none.
+    ///  The 8580, whose voices carry almost none, and whose filter is linear.
     /// </summary>
     Mos8580
 }

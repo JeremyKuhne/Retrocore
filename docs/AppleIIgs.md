@@ -6,7 +6,7 @@ speaker, the Apple Desktop Bus keyboard and mouse, a disk port with two 3.5-inch
 ports and the clock with its battery RAM. It runs Apple's own ROMs, from the SDK's source or from dumps you supply, and
 starts ProDOS 8 and Apple's system disks, up to System 6.0.1's Finder. This guide covers launching and debugging it.
 [Its hardware](AppleIIgsHardware.md) has the documents it was designed from, what they leave open, and what was compared
-with MAME. [The backlog](backlog/AppleIIgs.md) has what is left.
+with MAME.
 
 ## Launching
 
@@ -58,10 +58,27 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
 | `controllerType` | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches. |
 | `bootSeconds` | How long the firmware runs before a program loads, 2 seconds by default. |
-| `screen` | The monitor: `color` (the default), which is the RGB monitor and **Color RGB** in the **Screen** menu, or a monochrome `white`, `green` or `amber` one. |
+| `screen` | The monitor: `color` (the default), which is the RGB monitor and **Color RGB** in the **Screen** menu, `tv`, a color television on the composite output ([below](#the-composite-output)), or a monochrome `white`, `green` or `amber` one. |
 
 The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
 System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
+
+## The composite output
+
+The machine has an RGB output and a composite one. **Color RGB**, the default, is the RGB monitor: each pixel in its own
+color, with sharp edges. **Color TV** (`"screen": "tv"`) is a color television on the composite output: colors run into
+their neighbors, and fine detail in the brightness turns to false colors.
+
+- A screen of text is gray on it, with its background and the border, whatever colors the Control Panel has, and so has
+  no fringes. Mixed mode's four lines of text stay in color, and have them.
+- Bit 7 of `$C021`, which the Control Panel's Monochrome setting sets, makes the whole picture gray. The RGB monitor
+  takes no notice of it.
+- Double hi-res pictures, and Super Hi-Res ones with 640 pixels across, that mix two colors dot by dot show the color
+  between them.
+
+There is no **Color composite** as on [the IIe](Apple2.md), whose video is dots that a monitor makes color of. The IIgs
+turns hi-res dots into colors first and makes its composite signal from those, so its dots make no colors there that the
+RGB monitor doesn't show ([why](AppleIIgsHardware.md#the-composite-output)).
 
 ## Cards
 

@@ -23,8 +23,9 @@ namespace Retrocore.Cpu.M68030;
 ///  </para>
 ///  <para>
 ///   An instruction whose bus cycle fails takes the bus error exception, and <c>RTE</c> from it goes on with that
-///   cycle, as the 68030 does: the stack frame keeps what the instruction had read, and no cycle that
-///   worked is run again. Only <c>TAS</c>, <c>CAS</c> and <c>CAS2</c> start over, as the manual says.
+///   cycle, as the 68030 does: the stack frame keeps what the instruction had read, and no operand cycle that worked
+///   is run again. The instruction's own words are read again, where the 68030 has them in the frame. Only
+///   <c>TAS</c>, <c>CAS</c> and <c>CAS2</c> start over, as the manual says.
 ///  </para>
 ///  <para>
 ///   The memory management unit and coprocessors aren't here yet: their instructions take the F-line exception.
@@ -270,8 +271,6 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 _partialCount = _resumePartialCount;
                 _partial = _resumePartial;
                 Run();
-                _hasStageC = false;
-                _hasStageB = false;
             }
         }
         catch (M68030BusFault)

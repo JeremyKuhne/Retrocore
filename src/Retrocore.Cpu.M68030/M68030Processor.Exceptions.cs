@@ -425,7 +425,7 @@ public sealed partial class M68030Processor<TBus>
         M68030BusAccess access = M68030BusAccess.CreateUnchecked(CpuSpace, size: 2);
         M68030BusResponse response = _bus.Read(address, access, out uint value);
         _clocks += BusClocks + response.WaitClocks;
-        uint replacement = response.Port == M68030PortSize.Long && (address & 2) != 0 ? value & 0xFFFF : value >> 16;
+        uint replacement = value >> 16;
         if (response.Ending != BusEnding.BusError && response.Port == M68030PortSize.Byte)
         {
             // An 8-bit device takes two cycles.

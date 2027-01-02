@@ -122,8 +122,14 @@ public sealed partial class M68030Processor<TBus>
     private void Jump(uint target)
     {
         _flowChanged = true;
+        _stageMask = 0;
         if ((target & 1) != 0) { AddressError(target); }
 
+        FillPipe(target);
+    }
+
+    private void FillPipe(uint target)
+    {
         _pc = target;
         _pipeAddress = target & ~3u;
         _pipe0 = Prefetch(_pipeAddress, out _pipeReady0);
@@ -134,6 +140,8 @@ public sealed partial class M68030Processor<TBus>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private uint Prefetch(uint address, out long ready)
     {
+        if (_stageMask != 0 && address == _stageAddress) { return PrefetchStages(address, out ready); }
+
         if ((_cacheControl & EnableInstructionCache) != 0)
         {
             uint tag = M68030CacheLines.Tag(address, (int)(_system >> 13) & 1);

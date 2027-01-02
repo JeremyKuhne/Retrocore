@@ -86,10 +86,9 @@ public sealed partial class M68030Processor<TBus>
     private int _resumePartialCount;
     private uint _resumePartial;
 
-    // The words of the instruction stream that a handler has put in the frame: stage C's at the address, and stage B's
-    // after it.
-    private bool _hasStageC;
-    private bool _hasStageB;
+    // The words of the instruction stream that a handler has put in the frame: which halves of the longword at the
+    // address they are, and the longword with zeros in the other half. They count until the next jump.
+    private uint _stageMask;
     private uint _stageAddress;
     private uint _stages;
 
@@ -119,7 +118,9 @@ public sealed partial class M68030Processor<TBus>
     // The instruction needs a word whose cycle failed.
     private void InstructionFault()
     {
-        if (TryPatch(_pc)) { return; }
+        // The pipe has this word if the handler supplied it, though the longword's other word is still missing.
+        uint half = (_pc & 2) == 0 ? 0xFFFF_0000 : 0xFFFF;
+        if (_pipeAddress == _stageAddress && (_stageMask & half) != 0) { return; }
 
         _isAddressError = false;
         _isInstructionFault = true;
@@ -132,26 +133,20 @@ public sealed partial class M68030Processor<TBus>
         throw _busFault;
     }
 
-    // Puts the word that a handler supplied for an address in the pipe, which is at it. The longword's other word is
-    // still missing.
-    private bool TryPatch(uint address)
+    // A longword that the handler has filled, or half of it. The bus gives the other half, if it can.
+    private uint PrefetchStages(uint address, out long ready)
     {
-        uint word;
-        if (_hasStageC && address == _stageAddress)
+        uint supplied = _stageMask;
+        if (supplied == uint.MaxValue)
         {
-            word = _stages >> 16;
-        }
-        else if (_hasStageB && address == _stageAddress + 2)
-        {
-            word = _stages & 0xFFFF;
-        }
-        else
-        {
-            return false;
+            ready = long.MinValue;
+            return _stages;
         }
 
-        _pipe0 = (address & 2) == 0 ? (word << 16) | (_pipe0 & 0xFFFF) : (_pipe0 & 0xFFFF_0000) | word;
-        return true;
+        _stageMask = 0;
+        uint value = Prefetch(address, out ready);
+        _stageMask = supplied;
+        return (value & ~supplied) | _stages;
     }
 
     [DoesNotReturn]
@@ -172,14 +167,13 @@ public sealed partial class M68030Processor<TBus>
     {
         int partialCount = _partialCount;
         _partialCount = 0;
-        _hasStageC = false;
-        _hasStageB = false;
         uint pushed = _pushed;
         _pushed = 0;
         bool inTrace = _inTrace;
         _inTrace = false;
         if (_faultInProgress)
         {
+            _atBoundary = false;
             _halted = true;
             return;
         }
@@ -425,8 +419,14 @@ public sealed partial class M68030Processor<TBus>
         bool isData = (state & InstructionFaulted) == 0;
         if (isLocked && isDone)
         {
-            // The handler has done the whole instruction.
+            // The handler has done the whole instruction. Its trace is still due.
             Jump(next);
+            if ((status & TraceAll) != 0)
+            {
+                _instruction = pc;
+                TakeTrace();
+            }
+
             return;
         }
 
@@ -448,17 +448,19 @@ public sealed partial class M68030Processor<TBus>
             partialCount = 0;
         }
 
-        Jump(pc);
+        _stageMask = 0;
         if (!isData)
         {
-            // The stages that the handler has filled. Stage B failed too only if it is in the same longword. A word
-            // that can be read now comes from memory.
-            _hasStageC = (specialStatus & RerunStageC) == 0;
-            _hasStageB = (specialStatus & RerunStageB) == 0 && (stageB & 2) != 0;
-            _stageAddress = stageB - 2;
-            _stages = pipe;
+            // The stages that the handler has filled are good as they are (8.2.1). Stage B failed too only if it is in
+            // the same longword.
+            _stageAddress = (stageB - 2) & ~3u;
+            bool isUpper = (stageB & 2) != 0;
+            if ((specialStatus & RerunStageC) == 0) { _stageMask = isUpper ? 0xFFFF_0000 : 0xFFFF; }
+            if ((specialStatus & RerunStageB) == 0 && isUpper) { _stageMask |= 0xFFFF; }
+            _stages = (isUpper ? pipe : pipe >> 16) & _stageMask;
         }
 
+        FillPipe(pc);
         _resume = true;
         _resumeReplay = steps;
         _resumeProgress = (int)(state >> ProgressShift) & 0x1F;

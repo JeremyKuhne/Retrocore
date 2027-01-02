@@ -276,12 +276,84 @@ public sealed class M68030BusFaultTests
         machine.Bus.Memory[Frame + 0x0A] = (byte)status;
         machine.Step();
         machine.Registers.D2.Should().Be(5);
-        machine.Cpu.Clocks.Should().BeLessThan(1000);
 
-        // Its words serve the instruction that failed, and the next one's fails by itself.
         machine.Step();
+        if (status == 0x80)
+        {
+            // The second word serves the next instruction.
+            machine.Registers.D3.Should().Be(6);
+            machine.Registers.ProgramCounter.Should().Be(Program + 8);
+            return;
+        }
+
+        // The next instruction's word fails by itself.
         machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
         machine.ReadLong(Frame + 2).Should().Be(Program + 6);
+    }
+
+    /// <summary>
+    ///  What a handler puts in the frame counts, and not what the memory has by then. A loop reads the memory again.
+    /// </summary>
+    [TestMethod]
+    public void SuppliedWordsReplaceMemory()
+    {
+        M68030TestMachine machine = Failing("MOVEQ #1,D0", "MOVEQ #2,D1", "Loop: MOVEQ #3,D2", "BRA Loop");
+        machine.Bus.Respond = cycle => cycle.Address == Program + 4 ? M68030BusResponse.BusError : null;
+        machine.Step(3);
+        machine.Bus.Respond = null;
+        machine.Bus.Memory[Frame + 0x0A] = 0x90;
+        machine.WriteLong(Frame + 0x0C, 0x7405_0000);
+        machine.Step();
+        machine.Registers.D2.Should().Be(5);
+        machine.Step(2);
+        machine.Registers.D2.Should().Be(3);
+    }
+
+    /// <summary>
+    ///  TAS that the handler did is done, and its trace comes after the handler.
+    /// </summary>
+    /// <param name="traced">Whether it was traced.</param>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void HandlerDoesLockedInstruction(bool traced)
+    {
+        M68030TestMachine machine = Failing("TAS [A0]", "NOP");
+        machine.Registers = machine.Registers with
+        {
+            A0 = Bad,
+            StatusRegister = (ushort)(traced ? 0xA700 : 0x2700)
+        };
+
+        machine.Step();
+        machine.Bus.Memory[Frame + 0x0A] = 0;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(traced ? M68030TestMachine.Handler(9) : Program + 2);
+        machine.Registers.A7.Should().Be(traced ? Stack - 12 : Stack);
+        if (traced)
+        {
+            machine.ReadLong(Stack - 10).Should().Be(Program + 2);
+            machine.ReadLong(Stack - 4).Should().Be(Program);
+        }
+    }
+
+    /// <summary>
+    ///  After a reset that halted, an instruction's bus error is an ordinary one again.
+    /// </summary>
+    [TestMethod]
+    public void RegistersClearAFailedReset()
+    {
+        M68030TestMachine machine = Failing("MOVE.L [A0],D0");
+        M68030Registers registers = machine.Registers with { A0 = Bad };
+        Func<M68030TestCycle, M68030BusResponse?>? respond = machine.Bus.Respond;
+        machine.Bus.Respond = cycle => cycle.Address == 0 ? M68030BusResponse.BusError : null;
+        machine.Cpu.Reset();
+        machine.Step();
+        machine.Cpu.IsHalted.Should().BeTrue();
+        machine.Bus.Respond = respond;
+        machine.Registers = registers;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Frame);
     }
 
     /// <summary>

@@ -346,7 +346,7 @@ public class SidTests
 
     /// <summary>
     ///  The sound is a voice's waveform times its envelope times the volume; voice 3 is silent with its OFF bit set
-    ///  unless it is filtered; and the 6581's offset makes the volume audible alone, where the 8580's barely does.
+    ///  unless it is filtered; and the 6581's DC level makes the volume audible alone, where the 8580's barely does.
     /// </summary>
     [TestMethod]
     public void VoicesMixIntoTheSound()
@@ -382,7 +382,7 @@ public class SidTests
         three.Write(Voice3 + Control, 0x21);
         three.Write(0x18, 0x8F);
 
-        // The volume's write steps the 6581's offset, which the sink's high-pass takes 100 ms to settle.
+        // The volume's write steps the 6581's DC level, which the sink's high-pass takes 100 ms to settle.
         Advance(three, 100_000);
         three.FlushAudio();
         off.Clear();
@@ -404,14 +404,15 @@ public class SidTests
 
         // The step a volume write makes, before the sink's 20 Hz high-pass takes the DC away, is the sound heard.
         (float quiet, float loud) = Offsets(SidModel.Mos6581);
-        (loud - quiet).Should().BeGreaterThan(0.05f, "the 6581's volume alone moves the output");
+        float step = Math.Abs(loud - quiet);
+        step.Should().BeGreaterThan(0.05f, "the 6581's volume alone moves the output");
         (float quiet8580, float loud8580) = Offsets(SidModel.Mos8580);
-        (loud8580 - quiet8580).Should().BeLessThan((loud - quiet) / 10);
+        Math.Abs(loud8580 - quiet8580).Should().BeLessThan(step / 10);
     }
 
     /// <summary>
-    ///  The low-pass filter at its lowest cutoff, 30 Hz, takes most of a 256 Hz sawtooth away, where a voice not filtered
-    ///  keeps it; at its highest, 12 kHz, it passes most of it.
+    ///  The low-pass filter at its lowest cutoff takes most of a 2.9 kHz sawtooth away, where a voice not filtered keeps
+    ///  it; at its highest it passes most of it.
     /// </summary>
     [TestMethod]
     public void LowPassFilterAttenuates()
@@ -421,7 +422,7 @@ public class SidTests
             Sid sid = Chip();
             SampleRecorder samples = new();
             sid.AudioSink = samples;
-            SetFrequency(sid, 0, 0x10C0);
+            SetFrequency(sid, 0, 0xC000);
             sid.Write(SustainRelease, 0xF0);
             sid.Write(Control, 0x21);
             sid.Write(0x15, 0);
@@ -442,7 +443,7 @@ public class SidTests
         Sid open = Chip();
         SampleRecorder passed = new();
         open.AudioSink = passed;
-        SetFrequency(open, 0, 0x10C0);
+        SetFrequency(open, 0, 0xC000);
         open.Write(SustainRelease, 0xF0);
         open.Write(Control, 0x21);
         open.Write(0x15, 7);
@@ -454,6 +455,129 @@ public class SidTests
         Advance(open, 50_000);
         open.FlushAudio();
         passed.Spread.Should().BeGreaterThan(direct / 2);
+    }
+
+    /// <summary>
+    ///  Each model's cutoff lies on its curve: with the resonance at its highest, the low-pass output of a quiet
+    ///  triangle a fifth below the cutoff is louder than the high-pass output, and a fifth above it is quieter.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    /// <param name="cutoff">The cutoff register's 11 bits.</param>
+    /// <param name="hertz">The cutoff on the model's curve.</param>
+    [TestMethod]
+    [DataRow(SidModel.Mos8580, 64, 493)]
+    [DataRow(SidModel.Mos8580, 300, 1980)]
+    [DataRow(SidModel.Mos6581, 100, 241)]
+    [DataRow(SidModel.Mos6581, 800, 278)]
+    [DataRow(SidModel.Mos6581, 1216, 578)]
+    [DataRow(SidModel.Mos6581, 1500, 1613)]
+    public void TheCutoffFollowsTheModelsCurve(SidModel model, int cutoff, int hertz)
+    {
+        // At the quietest sustain the 6581's cutoff rises little with the signal.
+        float below = Filtered(model, cutoff, 0x10, hertz * 0.8, 0x10) / Filtered(model, cutoff, 0x40, hertz * 0.8, 0x10);
+        float above = Filtered(model, cutoff, 0x10, hertz * 1.2, 0x10) / Filtered(model, cutoff, 0x40, hertz * 1.2, 0x10);
+        below.Should().BeGreaterThan(1.1f);
+        above.Should().BeLessThan(0.9f);
+    }
+
+    /// <summary>
+    ///  A loud signal raises the 6581's cutoff, so more of it passes than of a quiet one; the 8580's filter is linear.
+    /// </summary>
+    [TestMethod]
+    public void OnlyThe6581sCutoffRisesWithTheSignal()
+    {
+        static float Gain(SidModel model, int cutoff)
+        {
+            // A sustain of 15 is 15 times a sustain of 1.
+            float loud = Filtered(model, cutoff, 0x10, 2500, 0xF0);
+            return loud / (15 * Filtered(model, cutoff, 0x10, 2500, 0x10));
+        }
+
+        Gain(SidModel.Mos8580, 100).Should().BeApproximately(1, 0.02f);
+        Gain(SidModel.Mos6581, 1216).Should().BeGreaterThan(1.5f);
+    }
+
+    /// <summary>
+    ///  The 6581's voices take their DC level with them: through the low-pass output it comes out inverted, and through
+    ///  the other outputs, or with no output chosen, not at all.
+    /// </summary>
+    [TestMethod]
+    public void TheFilterTakesTheVoicesDcLevel()
+    {
+        float direct = Step(0x00, 0x0F);
+        direct.Should().BeLessThan(-0.1f);
+        Step(0x07, 0x1F).Should().BeApproximately(-direct, 0.01f);
+        Step(0x07, 0x0F).Should().BeApproximately(0, 0.001f);
+        Step(0x07, 0x6F).Should().BeApproximately(0, 0.001f);
+        Step(0x01, 0x8F).Should().BeApproximately(direct / 3, 0.01f, "voice 2 alone is heard");
+
+        static float Step(byte routing, byte modeVolume)
+        {
+            // The filter settles at volume 0, and the volume then steps by the level.
+            Sid sid = Chip();
+            SampleRecorder samples = new();
+            sid.AudioSink = samples;
+            sid.Write(0x17, routing);
+            Advance(sid, 50_000);
+            samples.Clear();
+            sid.Write(0x18, modeVolume);
+            Advance(sid, 2_000);
+            sid.FlushAudio();
+            return samples.Mean;
+        }
+    }
+
+    /// <summary>
+    ///  After a sound the filter comes fully to rest, whatever its cutoff and resonance and the voices it takes, which
+    ///  lets a silent chip run many cycles at once.
+    /// </summary>
+    /// <param name="model">The model.</param>
+    [TestMethod]
+    [DataRow(SidModel.Mos6581)]
+    [DataRow(SidModel.Mos8580)]
+    public void TheFilterComesToRestAfterASound(SidModel model)
+    {
+        foreach (byte cutoff in (ReadOnlySpan<byte>)[0x00, 0x60, 0xFF])
+        {
+            foreach (byte routing in (ReadOnlySpan<byte>)[0x01, 0x07, 0xF1, 0xF7])
+            {
+                Sid sid = new(model, 1_000_000) { AudioSink = new SampleRecorder() };
+                SetFrequency(sid, 0, 0x1000);
+                sid.Write(SustainRelease, 0xF0);
+                sid.Write(Control, 0x21);
+                sid.Write(0x16, cutoff);
+                sid.Write(0x17, routing);
+                sid.Write(0x18, 0x1F);
+                Advance(sid, 20_000);
+                sid.FlushAudio();
+                sid.FilterAtRest.Should().BeFalse();
+                sid.Write(Control, 0x20);
+                Advance(sid, 600_000);
+                sid.FlushAudio();
+                sid.FilterAtRest.Should().BeTrue($"cutoff {cutoff:X2}, routing {routing:X2}");
+            }
+        }
+    }
+
+    // The swing of a filtered triangle at the sustain given, with the highest resonance, once it has settled.
+    private static float Filtered(SidModel model, int cutoff, byte mode, double hertz, byte sustain)
+    {
+        Sid sid = new(model, 1_000_000);
+        SampleRecorder samples = new();
+        sid.AudioSink = samples;
+        SetFrequency(sid, 0, (int)Math.Round(hertz * 16.777216));
+        sid.Write(SustainRelease, sustain);
+        sid.Write(Control, 0x11);
+        sid.Write(0x15, (byte)(cutoff & 7));
+        sid.Write(0x16, (byte)(cutoff >> 3));
+        sid.Write(0x17, 0xF1);
+        sid.Write(0x18, (byte)(mode | 0x8F));
+        Advance(sid, 200_000);
+        sid.FlushAudio();
+        samples.Clear();
+        Advance(sid, 50_000);
+        sid.FlushAudio();
+        return samples.Spread;
     }
 
     /// <summary>

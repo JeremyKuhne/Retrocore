@@ -1174,9 +1174,9 @@ multiples on the Model I, allowing for Windows display scaling. **Scale: fit** f
 the panel's width instead; sharp falls back to it when the panel is too small for 1x.
 The panel remembers the choice.
 
-**Screen** picks the machine's monitor: **Color** on the Apple II family, but for the
-IIgs, and the Apple III, **Color composite** (the Apple II family's default) and **Color TV** on machines with NTSC composite video
-(below), **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
+**Screen** picks the machine's monitor: **Color composite** (the default on the Apple II family but for the IIgs) and
+**Color TV** on machines with NTSC composite video (below), **Color** on those machines and the Apple III, but not on a IIgs,
+**Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,
 **Green** or **Amber**, on any machine but the Model 100 and the STacy with its own panel, which have no menu. The

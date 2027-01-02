@@ -48,7 +48,7 @@ public sealed partial class Apple2gsVideo
         // The lines that runs of a color have gone on for, down the picture. The last of enough is blended.
         for (int row = 1; row < SuperHiResRows; row++) { Count(_runs[row - 1], _runs[row]); }
 
-        // A run passes its blending on to those it touches, likewise.
+        // A run passes its blending on to those it touches, down the picture and then up.
         for (int row = 1; row < SuperHiResRows; row++) { Spread(_runs[row - 1], _runs[row]); }
         for (int row = SuperHiResRows - 2; row >= 0; row--) { Spread(_runs[row + 1], _runs[row]); }
 

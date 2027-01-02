@@ -212,7 +212,7 @@ public sealed class MediaReferencesTests
 
         File.Move(image, Path.Join(Software, "moved.dsk"));
         JsonObject launch = new() { ["machineFile"] = path, ["screen"] = "composite", ["hiresColors"] = "iie" };
-        MachineFileStart.From(launch, Folders).Problems.Should().NotContain(problem => problem.Contains("gives its own"));
+        MachineFileStart.From(launch, Folders).Overrides.Should().BeEmpty();
         ((string?)MachineFile.Read(path).State?["media"]?["disk1"]?["path"]).Should().Be("moved.dsk");
     }
 

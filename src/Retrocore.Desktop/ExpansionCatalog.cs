@@ -198,6 +198,7 @@ internal static partial class ExpansionCatalog
     {
         List<Expansion> found = [];
         HardwareRow[] places = [.. hardware.Where(row => IsPlace(row.Id))];
+        List<(Card Card, HardwareRow Row)> printers = [];
         foreach (Card card in Card.All)
         {
             HardwareRow[] fits = [.. places.Where(row => Card.For(row.Id, machine).Contains(card))];
@@ -206,6 +207,12 @@ internal static partial class ExpansionCatalog
             bool slots = free[0].Id.StartsWith("slot", StringComparison.Ordinal);
             string usual = machine == "apple3" ? "slot4" : s_usual.GetValueOrDefault(card.Action, "");
             HardwareRow suggested = free.FirstOrDefault(row => row.Id == usual) ?? (slots ? free[^1] : free[0]);
+            if (card.Printer is not null)
+            {
+                printers.Add((card, suggested));
+                continue;
+            }
+
             found.Add(new(
                 slots ? "Slots" : free[0].Id.StartsWith("ieee", StringComparison.Ordinal) ? "IEEE-488 bus" : "Serial bus",
                 card.Label,
@@ -230,6 +237,8 @@ internal static partial class ExpansionCatalog
 
         foreach ((ExpansionOption option, MachineChoice choice) in Options(machine, choices))
         {
+            // The printers of cards and those of the machine's own port are one list.
+            if (option.Option == "printer" && printers.Count != 0) { continue; }
             object current = MachineCatalog.Value(choice, configuration);
             ChoiceValue[] kinds = [.. choice.Values.Where(value => !IsNone(value.Value))];
             ChoiceValue? fitted = kinds.FirstOrDefault(value => Equals(value.Value, current));
@@ -257,6 +266,8 @@ internal static partial class ExpansionCatalog
             });
         }
 
+        if (printers.Count != 0) { found.Insert(0, Printer(machine, choices, configuration, printers)); }
+
         // Those that plug into one thing are together, in the order the first of each came.
         return [.. found.GroupBy(expansion => expansion.Group).SelectMany(group => group)];
 
@@ -264,6 +275,62 @@ internal static partial class ExpansionCatalog
         bool PrinterPortIsUsed(ExpansionOption option) => option.Connector == PrinterPort
             && Options(machine, choices).Any(other =>
                 other.Option.Connector == PrinterPort && !IsNone(MachineCatalog.Value(other.Choice, configuration)));
+    }
+
+    // The one entry for the printers that come on a card, each in the slot that its card usually goes in. Where the
+    // machine has a port for them too, each asks which.
+    private static Expansion Printer(
+        string machine,
+        IReadOnlyList<MachineChoice> choices,
+        JsonObject configuration,
+        List<(Card Card, HardwareRow Row)> cards)
+    {
+        (ExpansionOption? port, MachineChoice? choice) = Options(machine, choices).FirstOrDefault(entry => entry.Option.Option == "printer");
+        object? current = choice is null ? null : MachineCatalog.Value(choice, configuration);
+        ChoiceValue? fitted = choice?.Values.FirstOrDefault(value => !IsNone(value.Value) && Equals(value.Value, current));
+        List<ExpansionPlace> places = [];
+        foreach ((Card card, HardwareRow row) in cards)
+        {
+            string name = card.Printer ?? card.Label;
+            ExpansionPlace onCard = new(name, card.Detail) { Group = $"On a {card.Alone}", Card = card, Row = row.Id };
+            if (port is null || choice?.Values.FirstOrDefault(value => Equals(value.Value, card.PrinterId)) is not { } value)
+            {
+                places.Add(onCard);
+                continue;
+            }
+
+            string? onPort = null;
+            if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
+            places.Add(new(name, card.Detail)
+            {
+                Places =
+                [
+                    new(port.Connector, onPort)
+                    {
+                        Choice = choice,
+                        Value = value,
+                        Suggested = fitted is null,
+                        Taken = value == fitted,
+                    },
+                    onCard with
+                    {
+                        Label = card.Alone,
+                        Detail = $"In {row.Name.ToLowerInvariant()}",
+                        Group = null,
+                        Suggested = fitted is not null,
+                    },
+                ],
+            });
+        }
+
+        return new(
+            "Printers",
+            "Printer",
+            $"{places.Count} to choose from; {(port is null ? "its card comes with it" : "on the printer port or a card")}",
+            places)
+        {
+            OffOnly = true,
+        };
     }
 
     [GeneratedRegex(@"^(slot|ieee|serial)\d+$")]

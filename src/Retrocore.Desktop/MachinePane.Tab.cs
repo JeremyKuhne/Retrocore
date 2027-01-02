@@ -152,12 +152,14 @@ internal sealed partial class MachinePane
     {
         List<TreeNode> nodes = [];
         DeviceState[] printers = [.. devices.Where(device => device.Kind == DeviceKind.Printer)];
+        HashSet<string> onCards = [];
         TreeAction? removePrinter = null;
         string? printerTip = null;
         foreach ((HardwareRow row, List<DeviceState> on) in rows)
         {
             if (row.Id == "auxiliary" || (ExpansionCatalog.IsPlace(row.Id) && !IsEmpty(row)))
             {
+                onCards.UnionWith(on.Where(IsOutput).Select(device => device.Id));
                 nodes.Add(CardRow(row, on));
             }
         }
@@ -169,7 +171,7 @@ internal sealed partial class MachinePane
                 object value = MachineCatalog.Value(choice, _session.Configuration);
                 if (ExpansionCatalog.IsNone(value)) { continue; }
                 List<DeviceState> on = [.. rows.Where(entry => option.Rows.Contains(entry.Row.Id)).SelectMany(entry => entry.Devices)];
-                if (option.Option == "printer" && printers.Length == 1)
+                if (option.Option == "printer" && printers.Count(printer => !onCards.Contains(printer.Id)) == 1)
                 {
                     // The printer's own row, below, has what it does as well.
                     TreeNode setting = OptionRow(option, choice, value, hardware, on);
@@ -206,7 +208,7 @@ internal sealed partial class MachinePane
             });
         }
 
-        foreach (DeviceState device in devices.Where(IsOutput))
+        foreach (DeviceState device in devices.Where(device => IsOutput(device) && !onCards.Contains(device.Id)))
         {
             nodes.Add(device.Kind == DeviceKind.Printer ? OutputRow(device, removePrinter, printerTip) : OutputRow(device));
         }
@@ -216,7 +218,8 @@ internal sealed partial class MachinePane
 
     private static bool IsOutput(DeviceState device) => device.Kind is DeviceKind.Printer or DeviceKind.SerialPort;
 
-    // A card in a slot or a drive on a bus, with its switches under it.
+    // A card in a slot or a drive on a bus, with the printer or port it has and its switches under it. The printer has a
+    // row of its own, so the card's is named for the card alone.
     private TreeNode CardRow(HardwareRow row, List<DeviceState> devices)
     {
         List<TreeAction> inline = [];
@@ -228,16 +231,31 @@ internal sealed partial class MachinePane
             });
         }
 
+        Card? alone = Card.All.FirstOrDefault(card =>
+            card.Printer is null && row.Value.StartsWith($"{card.Label} and ", StringComparison.Ordinal));
+
+        List<TreeNode> children = [];
+        foreach (DeviceState device in devices.Where(IsOutput))
+        {
+            TreeAction? remove = alone is null ? null : new("trash", "Remove", () => _ = RemoveCard(row, devices, alone))
+            {
+                Blocked = OffTo($"remove its {device.Info.Name}"),
+            };
+
+            children.Add(OutputRow(device, remove));
+        }
+
+        children.AddRange((row.Settings ?? []).Select(setting => SwitchRow(row, setting)));
         return new TreeNode
         {
             Id = $"hardware/{row.Id}",
-            Label = row.Value,
+            Label = alone?.Label ?? row.Value,
             Description = ExpansionCatalog.PlaceOf(row),
             Tooltip = HardwareTooltip(row),
             Icon = "circuit-board",
-            State = (row.Settings?.Length ?? 0) > 0 ? TreeState.Expanded : TreeState.None,
+            State = children.Count > 0 ? TreeState.Expanded : TreeState.None,
             Inline = inline,
-            Children = [.. (row.Settings ?? []).Select(setting => SwitchRow(row, setting))],
+            Children = children,
         };
     }
 
@@ -624,11 +642,11 @@ internal sealed partial class MachinePane
                 return;
             }
 
-            if (expansion.Card is { } card && place.Row is { } row)
+            if ((place.Card ?? expansion.Card) is { } card && place.Row is { } row)
             {
                 _ = Send(args => _session.Hardware(row, args), card.Args());
             }
-            else if (expansion.Choice is { } choice && place.Value is { } value)
+            else if ((place.Choice ?? expansion.Choice) is { } choice && place.Value is { } value)
             {
                 Try(() => _session.SetSetting(choice, value.Value));
             }

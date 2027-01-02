@@ -1780,12 +1780,16 @@ internal sealed partial class MachinePane : ScrollViewer
     }
 
     // Taking out a card with disks in it ejects them, so it asks first.
-    private async Task RemoveCard(HardwareRow row, List<DeviceState> devices)
+    private async Task RemoveCard(HardwareRow row, List<DeviceState> devices, Card? instead = null)
     {
         MachineHost host = _session.Host;
         if (HoldAnything(host, devices))
         {
-            string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove"]);
+            string question = instead is null
+                ? $"Remove {row.Value} from {row.Name}? Mounted media will be ejected."
+                : $"Remove the printer from the {instead.Label} in {row.Name.ToLowerInvariant()}? Its file is closed.";
+
+            string? answer = await _window.Ask(question, ["Remove"]);
             if (answer != "Remove") { return; }
         }
 
@@ -1796,7 +1800,11 @@ internal sealed partial class MachinePane : ScrollViewer
             return;
         }
 
-        _ = Send(args => _session.Hardware(row.Id, args), new JsonObject { ["action"] = "removeCard" });
+        JsonObject remove = new() { ["action"] = "removeCard" };
+        bool removed = await Send(args => _session.Hardware(row.Id, args), remove);
+        if (!removed || instead is null) { return; }
+        if (!ReferenceEquals(host, _session.Host) || _session.Running) { return; }
+        _ = Send(args => _session.Hardware(row.Id, args), instead.Args());
     }
 
     // The files Insert offers: the drive's formats, and for a Datasette, a .prg too, which goes in as the tape SAVE

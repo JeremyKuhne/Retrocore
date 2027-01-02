@@ -33,4 +33,24 @@ internal sealed record ExpansionPlace(string Label, string? Detail)
     ///  Gets the setting's value, or null for a card.
     /// </summary>
     internal ChoiceValue? Value { get; init; }
+
+    /// <summary>
+    ///  Gets the heading it is under, such as the card that a printer comes on, or null for none.
+    /// </summary>
+    internal string? Group { get; init; }
+
+    /// <summary>
+    ///  Gets the card it adds, or null for the expansion's own.
+    /// </summary>
+    internal Card? Card { get; init; }
+
+    /// <summary>
+    ///  Gets the setting it changes, or null for the expansion's own.
+    /// </summary>
+    internal MachineChoice? Choice { get; init; }
+
+    /// <summary>
+    ///  Gets the places a printer can go, when there is more than one to choose from, or none.
+    /// </summary>
+    internal IReadOnlyList<ExpansionPlace> Places { get; init; } = [];
 }

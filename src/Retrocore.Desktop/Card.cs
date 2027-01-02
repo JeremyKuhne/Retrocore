@@ -26,6 +26,21 @@ internal sealed record Card(
     IReadOnlyList<string>? Machines = null)
 {
     /// <summary>
+    ///  Gets the name of the printer that comes on the card, or null for a card alone.
+    /// </summary>
+    internal string? Printer { get; init; }
+
+    /// <summary>
+    ///  Gets the printer's value of a launch's <c>printer</c> option, or null for a card alone.
+    /// </summary>
+    internal string? PrinterId { get; init; }
+
+    /// <summary>
+    ///  Gets the name of the card alone, without the printer on it.
+    /// </summary>
+    internal string Alone => Printer is null ? Label : Label[..^$" and {Printer}".Length];
+
+    /// <summary>
     ///  The cards, as the extension's Add Card offers them (<c>hardware.ts</c>).
     /// </summary>
     internal static IReadOnlyList<Card> All { get; } =
@@ -64,14 +79,22 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         new(
             "Super Serial Card and ImageWriter",
-            "Apple's dot matrix printer on its serial card; PR# prints, and its pages can be saved as a PDF, Word or text file",
+            "Apple's dot matrix printer; PR# prints, and its pages can be saved: PDF, Word or text",
             "addSuperSerialImageWriter",
-            Machines: ["apple2", "apple2gs"]),
+            Machines: ["apple2", "apple2gs"])
+        {
+            Printer = "ImageWriter",
+            PrinterId = "imagewriter",
+        },
         new(
             "Super Serial Card and ImageWriter II",
             "Also with near letter quality, MouseText and a four-color ribbon",
             "addSuperSerialImageWriter2",
-            Machines: ["apple2", "apple2gs"]),
+            Machines: ["apple2", "apple2gs"])
+        {
+            Printer = "ImageWriter II",
+            PrinterId = "imagewriter2",
+        },
         new(
             "Grappler+",
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
@@ -142,7 +165,11 @@ internal sealed record Card(
         {
             ["printer"] = id
         },
-        Machines: ["apple2", "apple2gs"]);
+        Machines: ["apple2", "apple2gs"])
+    {
+        Printer = printer,
+        PrinterId = id,
+    };
 
     /// <summary>
     ///  Gets the cards a machine's slot takes: on the Apple II, slot 0 the language or firmware card, slots 1 to 7 the

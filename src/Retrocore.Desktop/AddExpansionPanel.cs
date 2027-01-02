@@ -44,6 +44,7 @@ internal sealed class AddExpansionPanel : Popup
     private bool _running;
     private int _at = -1;
     private Expansion? _shown;
+    private ExpansionPlace? _asked;
 
     /// <summary>
     ///  Creates the list.
@@ -61,7 +62,7 @@ internal sealed class AddExpansionPanel : Popup
 
         FlatButton close = FlatButton.Icon("close", "Close");
         close.Click += (_, _) => IsOpen = false;
-        _back.Click += (_, _) => ShowDevices();
+        _back.Click += (_, _) => GoBack();
         _back.Margin = new Thickness(0, 0, 6, 0);
         DockPanel head = new() { Height = 34, Margin = new Thickness(12, 0, 8, 0) };
         DockPanel.SetDock(_back, Dock.Left);
@@ -158,6 +159,43 @@ internal sealed class AddExpansionPanel : Popup
         ShowPlaces(expansion);
     }
 
+    /// <summary>
+    ///  Picks a place in the list a device opened, as a click on it does: one that has places of its own, as a printer
+    ///  that fits a port and a card, asks which.
+    /// </summary>
+    /// <param name="label">The place's name.</param>
+    internal void PickPlace(string label)
+    {
+        if (_shown is not { } expansion) { return; }
+        IReadOnlyList<ExpansionPlace> places = _asked?.Places ?? expansion.Places;
+        if (places.FirstOrDefault(place => place.Label == label && !place.Taken) is { } place)
+        {
+            Pick(expansion, place);
+        }
+    }
+
+    private void Pick(Expansion expansion, ExpansionPlace place)
+    {
+        if (place.Places.Count == 0)
+        {
+            Add(expansion, place);
+            return;
+        }
+
+        ShowPlaces(expansion, place);
+    }
+
+    private void GoBack()
+    {
+        if (_asked is { } asked && _shown is { } expansion)
+        {
+            ShowPlaces(expansion, from: asked);
+            return;
+        }
+
+        ShowDevices();
+    }
+
     private void Add(Expansion expansion, ExpansionPlace place)
     {
         IsOpen = false;
@@ -179,6 +217,7 @@ internal sealed class AddExpansionPanel : Popup
     {
         Expansion? before = _shown;
         _shown = null;
+        _asked = null;
         Clear("Add an Expansion", back: false);
         _alert.IsVisible = _running && _expansions.Any(expansion => expansion.OffOnly);
         string? group = null;
@@ -188,12 +227,7 @@ internal sealed class AddExpansionPanel : Popup
             if (expansion.Group != group)
             {
                 group = expansion.Group;
-                _list.Children.Add(new TextBlock
-                {
-                    Text = group,
-                    FontSize = 12,
-                    Margin = new Thickness(12, _list.Children.Count == 0 ? 4 : 10, 12, 2),
-                }.Themed(TextBlock.ForegroundProperty, Palette.PickerGroup));
+                AddHeading(group);
             }
 
             bool off = expansion.Unavailable is not null || (_running && expansion.OffOnly);
@@ -209,25 +243,38 @@ internal sealed class AddExpansionPanel : Popup
         Select(start >= 0 ? start : _rows.FindIndex(row => row.Press is not null));
     }
 
-    private void ShowPlaces(Expansion expansion)
+    // Where a device goes or which kind it is, or, when one of those was asked about, where that goes.
+    private void ShowPlaces(Expansion expansion, ExpansionPlace? asked = null, ExpansionPlace? from = null)
     {
         _shown = expansion;
-        Clear(expansion.Label, back: true);
+        _asked = asked;
+        Clear(asked?.Label ?? expansion.Label, back: true);
         _alert.IsVisible = false;
+        string? group = null;
         int start = -1;
-        foreach (ExpansionPlace place in expansion.Places)
+        foreach (ExpansionPlace place in asked?.Places ?? expansion.Places)
         {
-            if (place.Suggested) { start = _rows.Count; }
+            if (place.Group is not null && place.Group != group) { AddHeading(place.Group); }
+            group = place.Group;
+            if (from is null ? place.Suggested : place == from) { start = _rows.Count; }
             AddRow(
                 place.Label,
                 place.Detail,
                 place.Suggested ? "suggested" : place.Taken && place.Value is not null ? "added" : null,
-                more: false,
-                place.Taken ? null : () => Add(expansion, place));
+                more: place.Places.Count != 0,
+                place.Taken ? null : () => Pick(expansion, place));
         }
 
         Select(start >= 0 ? start : _rows.FindIndex(row => row.Press is not null));
+        if (from is not null && _at >= 0) { _rows[_at].Row.BringIntoView(); }
     }
+
+    private void AddHeading(string text) => _list.Children.Add(new TextBlock
+    {
+        Text = text,
+        FontSize = 12,
+        Margin = new Thickness(12, _list.Children.Count == 0 ? 4 : 10, 12, 2),
+    }.Themed(TextBlock.ForegroundProperty, Palette.PickerGroup));
 
     private void AddRow(string label, string? detail, string? note, bool more, Action? press)
     {
@@ -337,12 +384,12 @@ internal sealed class AddExpansionPanel : Popup
                 _rows[next].Row.BringIntoView();
                 break;
             case Key.Enter:
-            case Key.Right when _shown is null:
+            case Key.Right when _shown is null || (_asked is null && _shown.Places.Any(place => place.Places.Count != 0)):
                 if (_at >= 0) { _rows[_at].Press?.Invoke(); }
                 break;
             case Key.Back when _shown is not null:
             case Key.Left when _shown is not null:
-                ShowDevices();
+                GoBack();
                 break;
             case Key.Escape:
                 IsOpen = false;

@@ -39,8 +39,8 @@ public enum Apple2Monitor
     /// <summary>
     ///  An RGB color monitor on a IIe's RGB card: no color fringing. In hi-res, neighbouring lit dots are white to
     ///  their edges, a lone dot is its color, and the gap between lone dots is filled with their color, without the
-    ///  half-dot delay; text is white on black. Lo-res and double hi-res are as on <see cref="Color"/>. By annunciator 3
-    ///  a program picks the card's other modes, which color text and hi-res and show double hi-res in other ways.
+    ///  half-dot delay; text is white on black. Lo-res and double hi-res are as on <see cref="Color"/>. That is while
+    ///  programs leave the card's own modes alone, which annunciator 3 picks.
     /// </summary>
     ColorRgb,
 

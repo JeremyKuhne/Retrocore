@@ -1765,8 +1765,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         SetSwitches(switches);
     }
 
-    // An RGB card's bits. A real card's start as both set and have no reset, but the firmware's reset turns annunciator 3
-    // on and so shifts them. Here a reset clears them, so that programs that don't know the card are in color.
+    // An RGB card's bits. Unlike a real card's, which start as both set and which the firmware's reset shifts, these start
+    // clear and a reset clears them, so that programs that don't know the card are in color.
     private const Apple2Switches RgbModes = Apple2Switches.RgbMode1 | Apple2Switches.RgbMode2;
 
     private void SetSwitches(Apple2Switches switches)

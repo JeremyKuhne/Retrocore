@@ -3,7 +3,7 @@
 # See LICENSE file in the project root for full license information
 #
 # The Motorola 68030's instruction-set description. Reference: MC68030 Enhanced 32-Bit Microprocessor User's Manual,
-# 3rd edition (Motorola, 1990), sections 2.5 (addresses) and 3 (instructions; 3.9 has their formats).
+# second edition (Motorola, 1989), sections 2.5 (addresses) and 3 (instructions; 3.9 has their formats).
 #
 # The 68030 runs the 68000's instructions, and M68000Isa.txt has their description. What that file says of patterns,
 # fields, classes and native syntax is so here too, with M68030ExtensionCodec in place of the 68000's codec. What

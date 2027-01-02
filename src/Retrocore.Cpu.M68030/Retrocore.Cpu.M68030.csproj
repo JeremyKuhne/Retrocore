@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Motorola 68030's instruction-set description. Its operands build on the 68000's. -->
+  <!-- The Motorola 68030: a processor and its instruction-set description, whose operands build on the 68000's. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

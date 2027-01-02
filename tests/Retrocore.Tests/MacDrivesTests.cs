@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Macintosh;
@@ -156,13 +157,19 @@ public class MacDrivesTests
 
     /// <summary>
     ///  The Finder initializes a blank disk in the external drive: it formats every track, reads it back, and writes a
-    ///  directory with the name typed.
+    ///  directory with the name typed. Its package has the formatting code.
     /// </summary>
+    /// <param name="skips">Whether the disk speed is Skip.</param>
     [TestMethod]
     [TestCategory("Conformance")]
-    public void FinderInitializesADisk()
+    [DataRow(data: false)]
+    [DataRow(data: true)]
+    public void FinderInitializesADisk(bool skips)
     {
         MacintoshMachine machine = MacRoms.LoadMachine(MacModel.Mac128K);
+        MacDebugTarget target = new(machine);
+        MediaSpeedPolicy policy = new(target);
+        policy.Apply((Tape: null, Disk: skips ? MediaSpeed.Skip : MediaSpeed.Fast));
         machine.Bus.Drives.HasExternal = true;
         machine.Bus.Drives.Internal.Insert(SystemDisk());
         RunUntil(machine, () => ScreenHash(machine) == FinderScreen, seconds: 60).Should().BeTrue();
@@ -177,17 +184,30 @@ public class MacDrivesTests
         machine.Bus.Mouse.ButtonPressed = true;
         machine.Run(MacintoshMachine.ClocksPerSecond / 5);
         machine.Bus.Mouse.ButtonPressed = false;
-        RunUntil(machine, () => drive.Drive.Track == 79, seconds: 60).Should().BeTrue("it formats the disk");
-        RunUntil(machine, () => !drive.Drive.IsMotorOn, seconds: 60).Should().BeTrue();
+        Run(() => drive.Drive.Track == 79, seconds: 60).Should().BeTrue("it formats the disk");
+        Run(() => !drive.Drive.IsMotorOn, seconds: 60).Should().BeTrue();
         machine.Run(MacintoshMachine.ClocksPerSecond);
         foreach (char character in "Test\r") { machine.Bus.Keyboard.Type(character).Should().BeTrue(); }
-        RunUntil(machine, () => disk.IsDirty, seconds: 30).Should().BeTrue();
-        RunUntil(machine, () => !drive.Drive.IsMotorOn, seconds: 30).Should().BeTrue();
+        Run(() => disk.IsDirty, seconds: 30).Should().BeTrue();
+        Run(() => !drive.Drive.IsMotorOn, seconds: 30).Should().BeTrue();
 
         // Block 2: the signature of the first file system, and the volume's name.
         ReadOnlySpan<byte> directory = disk.Data.Slice(2 * DiskCopyImage.SectorSize, DiskCopyImage.SectorSize);
         directory[..2].ToArray().Should().Equal(0xD2, 0xD7);
         directory.Slice(36, 5).ToArray().Should().Equal("\u0004Test"u8.ToArray());
+
+        // Looks four times a second, as RunUntil does.
+        bool Run(Func<bool> done, int seconds)
+        {
+            for (int i = 0; i < seconds * 4; i++)
+            {
+                ulong end = target.MachineTicks + (ulong)(target.MachineHertz / 4);
+                while (target.MachineTicks < end) { policy.RunWithinMachineTicks(end - target.MachineTicks, 1000); }
+                if (done()) { return true; }
+            }
+
+            return false;
+        }
     }
 
     private static DiskCopyImage Blank(MacFloppyDrive drive) => (DiskCopyImage)drive.CreateBlank("400K", size: null);

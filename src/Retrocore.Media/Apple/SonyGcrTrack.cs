@@ -262,6 +262,73 @@ public static class SonyGcrTrack
         }
     }
 
+    /// <summary>
+    ///  Finds the next address field on a track, whatever it says.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="position">The bit to look from.</param>
+    /// <returns>How many bits on its first mark starts, less than a revolution, or -1 if there is none.</returns>
+    internal static int FindAddress(ReadOnlySpan<byte> bits, int bitCount, int position) =>
+        FindMarks(bits, bitCount, position, 0xD5AA96, bitCount);
+
+    /// <summary>
+    ///  Reads the data field that comes next on a track, if it is whole, with its checksum and the marks at its end.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="position">The bit to look from.</param>
+    /// <param name="limit">How many bits may go by before the field's first mark.</param>
+    /// <param name="field">Receives the sector's number, its 12 tag bytes and its 512 data bytes.</param>
+    /// <returns>How many bits on the field ends, or -1 if none reads.</returns>
+    internal static int ReadData(ReadOnlySpan<byte> bits, int bitCount, int position, int limit, Span<byte> field)
+    {
+        int marks = FindMarks(bits, bitCount, position, 0xD5AAAD, limit);
+        if (marks < 0) { return -1; }
+        Span<byte> nibbles = stackalloc byte[1 + DataNibbles + 2];
+        int end = marks + 24;
+        foreach (ref byte nibble in nibbles)
+        {
+            // Each byte starts at a 1. The IWM passes over the 0s before it.
+            int value = 0;
+            for (int passed = 0; (value & 0x80) == 0; passed++)
+            {
+                if (passed == 16) { return -1; }
+                value = (value << 1) | Bit(bits, bitCount, position + end++);
+            }
+
+            nibble = (byte)value;
+        }
+
+        int number = Decode(nibbles[0]);
+        if (number < 0 || nibbles[^2] != 0xDE || nibbles[^1] != 0xAA || !TryReadData(nibbles[1..^2], field[1..]))
+        {
+            return -1;
+        }
+
+        field[0] = (byte)number;
+        return end;
+    }
+
+    // How many bits on three marks start, or -1 if they don't within a number of bits.
+    private static int FindMarks(ReadOnlySpan<byte> bits, int bitCount, int position, int marks, int limit)
+    {
+        int last = 0;
+        for (int i = 0; i < limit + 24; i++)
+        {
+            last = ((last << 1) | Bit(bits, bitCount, position + i)) & 0xFFFFFF;
+            if (last == marks) { return i - 23; }
+        }
+
+        return -1;
+    }
+
+    private static int Bit(ReadOnlySpan<byte> bits, int bitCount, int position)
+    {
+        int at = position % bitCount;
+        return (bits[at >> 3] >> (7 - (at & 7))) & 1;
+    }
+
     // The data field's first nibble after D5 AA AD and the sector, within 64 bytes of the address field's end.
     private static int FindDataField(ReadOnlySpan<byte> stream, int start, int sector)
     {

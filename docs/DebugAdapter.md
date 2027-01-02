@@ -150,7 +150,8 @@ and reports fallback when a device is seen active in status sampling, except a P
 reads its header, a C64's, VIC-20's or PET's drive while `LOAD` finds its file, and the drive's motor after a skipped
 load. The first two predict the transfer: one refused at its boundary is reported as the data arrives. An Apple II's
 5.25-inch drive is reported as Skip once, when the waits of a run of transfers start to be shortened. Every byte is
-still read there, and only turns of delay loops and of the search for the sector are omitted. Fallback is live
+still read there, and only turns of delay loops and of the search for the sector are omitted. A Macintosh's floppy drive
+is reported as Skip once for a run of transfers too, though there a sector's data comes in one step. Fallback is live
 telemetry, not a transfer log: short or adjacent operations may not produce separate events. Breakpoints at the transfer
 boundary stop before Skip, and the destination boundary is checked afterward; breakpoints inside the omitted interval do
 not fire. Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation run the real

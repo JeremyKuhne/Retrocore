@@ -52,6 +52,7 @@ the Classic's ROM has no [disk](#the-classics-own-disk) in it.
 | `upperDrive` | Puts in the SE's second internal drive, above the first; on by default when `disks` has a third entry, else off. The Classic has no place for it. |
 | `hardDisks` | The Plus's or SE's SCSI hard disks, up to seven raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), by their SCSI IDs from 0. A `null` leaves its ID's place empty. Without the option there is one empty place, ID 0. |
 | `hd20Disks` | Apple's Hard Disk 20s, on the external drive port of all but the 128K, up to four, or two on the SE: raw images of their 512-byte blocks (`.img` or `.hda`), or [CHDs](DiskImages.md#chd-images), in their order there. A `null` leaves its place empty. Without the option there is one empty place. See [Hard Disk 20](#hard-disk-20). |
+| `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed) for the floppy drives, with lower-case values. Fast is the default. |
 | `parameterMemory` | A file that keeps the clock chip's parameter RAM (20 bytes, or 256 on the 512K enhanced, the Plus and the SE), the Control Panel's settings, between sessions, as the battery does. It loads at the launch when it exists, and is saved as the session ends and, once the RAM has changed, at the recovery journal's checkpoints. |
 | `time` | The clock's date and time to start at, as an ISO 8601 date and time; the host's by default. |
 | `printer` | `none` (the default), `imagewriter` or `imagewriter2`: Apple's printer on the printer port; see [Printing](#printing). `printerSpeed`, `printerLayout`, `printerFonts` and `printerPaper` go with it ([Printers](Printers.md)). `imageWriter`, with `true`, is the older way to ask for the first one. |
@@ -98,6 +99,9 @@ the upper drive last: the Finder shows some 70 seconds after the power comes on 
 The SE FDHD starts from 1.4 MB disks too. Its Finder takes about two minutes to initialize one, and shows **Formatting
 disk...** and then **Creating Directory...** meanwhile. A 1.4 MB disk's sectors have no tags. The drives of the other
 models take no 720K or 1.4 MB disk.
+
+With **Disk speed** at [Skip](Devices.md#media-speed), the ROM's disk driver gets each sector it reads at once, and waits
+for neither the heads nor the disk.
 
 ### The Classic's own disk
 

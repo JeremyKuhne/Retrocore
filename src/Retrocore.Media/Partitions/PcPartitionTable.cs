@@ -209,6 +209,48 @@ internal sealed class PcPartitionTable : PartitionTable
         return heads == 0 || track == 0 ? PcDiskGeometry.For(blocks, PcDriveTable.At) : PcDiskGeometry.Of(blocks, heads, track);
     }
 
+    /// <summary>
+    ///  Gets the cylinders, heads and sectors that a master boot record's entries were made for, when each one's places by
+    ///  cylinder, head and sector agree with its sector numbers.
+    /// </summary>
+    /// <param name="master">The disk's first sector.</param>
+    /// <param name="blocks">The disk's sectors.</param>
+    /// <returns>The geometry, or null when the sector has no such table.</returns>
+    internal static PcDiskGeometry? ShapeOf(ReadOnlySpan<byte> master, long blocks)
+    {
+        const int MostHeads = 255;
+        const int UnknownCylinder = 1023;
+        if (!IsSigned(master)) { return null; }
+        List<PcPartitionSlot> slots = SlotsOf(master);
+        if (slots.Count == 0 || !slots.TrueForAll(IsSound)) { return null; }
+        int heads = slots.Max(slot => slot.Heads);
+        int track = slots.Max(slot => slot.SectorsPerTrack);
+        if (heads > MostHeads || track == 0) { return null; }
+        for (int index = 0; index < Slots; index++)
+        {
+            ReadOnlySpan<byte> entry = master.Slice(TableAt + (index * EntrySize), EntrySize);
+            if (entry[4] == 0) { continue; }
+            long start = BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+            long last = start + BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]) - 1;
+            if (!IsAt(entry[1..], start) || !IsAt(entry[5..], last)) { return null; }
+        }
+
+        // A drive of no table, whose partitions go past the last cylinder of one that is like it, has all its cylinders.
+        // INT 13H keeps the last one for tests, so there are at least two.
+        PcDiskGeometry geometry = PcDiskGeometry.Of(blocks, heads, track);
+        return slots.Exists(slot => slot.Start + slot.Length > geometry.Sectors) || geometry.Cylinders < 2
+            ? geometry with { Cylinders = (int)Math.Clamp(blocks / (heads * track), 2, UnknownCylinder + 1) }
+            : geometry;
+
+        // The head, the sector with the cylinder's high bits, and the cylinder. One that is past the last can't be said.
+        bool IsAt(ReadOnlySpan<byte> place, long sector)
+        {
+            int cylinder = ((place[1] & 0xC0) << 2) | place[2];
+            return cylinder == UnknownCylinder
+                || (((((long)cylinder * heads) + place[0]) * track) + (place[1] & 0x3F) - 1 == sector);
+        }
+    }
+
     // Follows the extended DOS partition's chain.
     private void Follow(ReadOnlySpan<byte> disk, long extended, long length, List<PcPartitionSlot> all)
     {

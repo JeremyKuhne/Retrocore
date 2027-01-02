@@ -191,7 +191,7 @@ PC's options but for the `cassette`, two `hardDisks`, and `biosYear`, `1982` or 
 With `model` `5170` it is the PC AT, on [the ROM library](Roms.md)'s ROMs, or with `roms` as text or a `romDirectory` on MAME's
 `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file
 ([the guide](IbmPcAt.md)). A project targets it as `ibmpcat`, with `8088` as its CPU too.
-With `model` `clone286` it is a [286 clone](IbmPcAt.md#the-286-clone), a PC AT at 12, 16 (the default), 20 or 25 MHz with its cards at 8. It takes the PC AT's options, always
+With `model` `clone286` it is a [286 clone](IbmPcAt.md#the-286-clone), a PC AT at 12, 16 (the default), 20 or 25 MHz with its cards at 8. It takes the PC AT's options, and with Retrocore's BIOS `hardDisks` of any size and 3.5-inch `floppyDrives` (`720` and `1440`). It always
 runs the SDK's build, with Retrocore's own BIOS, with `bios` `ibm` IBM's for any speed, or with the 64 KB file that `biosImage` names, and is the project target `clone286`.
 The IBM PCjr runs on MAME's `ibmpcjr` set from `romDirectory`, `RETROCORE_PCJR_ROMS` or the cache's `pcjr-roms/extract`,
 or without it on the SDK's build of the same ROMs. It takes a `cartridge` and a `cartridge2`, a disk in `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a

@@ -20,7 +20,7 @@ public partial class MediaImagesTests
     {
         string disk = Blank("blank.hda", 20);
         ((bool?)_images.Open(Of(disk))["partitions"]).Should().BeTrue();
-        Each(_images.Partitions(Of(disk))["machines"], "id").Should().Equal("Macintosh", "AppleII", "AtariST", "IbmPcAt", "IbmPcXt", "Tandy1000");
+        Each(_images.Partitions(Of(disk))["machines"], "id").Should().Equal("Macintosh", "AppleII", "AtariST", "IbmPcAt", "IbmPcXt", "Clone286", "Tandy1000");
         Names(Partition(disk, "create", ("machine", "AppleII"))["changed"]).Should().Equal("blank.hda");
         JsonObject shown = _images.Partitions(Of(disk));
         ((string?)shown["table"]).Should().Be("Apple partition map");

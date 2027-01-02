@@ -123,7 +123,7 @@ ResetEntry:
 
 ;; The BIOS's date.
 ReleaseDate:
-    .byte "01/01/27"
+    .byte "01/02/27"
     .byte 0
 
 ;; The model: a PC AT or a compatible.

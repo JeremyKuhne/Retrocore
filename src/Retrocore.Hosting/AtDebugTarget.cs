@@ -301,7 +301,7 @@ internal sealed partial class AtDebugTarget : PcFamilyDebugTarget<AtStepper>, IS
             Path.GetFileName(disk.Media?.Label) ?? "none",
             disk.Type == 0
                 ? "No drive is there without an image. The launch's hardDisks option, or an image inserted, connects one."
-                : $"Type {disk.Type}: {disk.Cylinders} cylinders, {disk.Heads} heads, 17 sectors a track. The BIOS uses "
+                : $"Type {disk.Type}: {disk.Cylinders} cylinders, {disk.Heads} heads, {disk.Sectors} sectors a track. The BIOS uses "
                     + "another drive's type from the next start.",
             [disk.Id]))
     ];

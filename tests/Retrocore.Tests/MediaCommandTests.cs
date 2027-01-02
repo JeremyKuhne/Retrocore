@@ -8,8 +8,9 @@ using Retrocore.Hosting;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
-using Retrocore.Media.Volumes;
+using Retrocore.Media.Partitions;
 using Retrocore.Media.Trs80;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
 
@@ -703,6 +704,11 @@ public class MediaCommandTests
         Run(1, "partition", "start", disk, "2").Should().Contain("logical drive");
         Run(0, "new", Path.Join(_folder, "dos.hda"), "msdos-hd", "--partitions", "20M,rest");
         Run(0, "partitions", Path.Join(_folder, "dos.hda")).Should().Contain("C:").And.Contain("D:").And.Contain("starts the machine");
+
+        // One larger than an AT's drives keeps the 286 clone's shape with the partitions chosen.
+        string large = Path.Join(_folder, "large.hda");
+        Run(0, "new", large, "msdos-hd", "--size", "200000", "--partitions", "20M,30M");
+        PcDiskGeometry.Find(File.ReadAllBytes(large).AsSpan(0, 512), 400_000).Should().Be(new PcDiskGeometry(396, 16, 63));
     }
 
     /// <summary>

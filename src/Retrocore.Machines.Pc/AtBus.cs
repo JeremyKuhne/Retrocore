@@ -124,7 +124,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
         _channel = cards;
         cards.SetWake(WakeAdapters);
         Diskettes = new([.. options.Drives]);
-        FixedDisks = new(WriteFixedDiskTypes);
+        FixedDisks = new(WriteFixedDiskTypes, options.HasFixedDisksOfAnySize);
         Keyboard = new(options.ClockHertz)
         {
             Jumpers = JumpersOf(options)
@@ -344,7 +344,7 @@ public sealed partial class AtBus : ISignaledBus<uint, ushort, I80286BusAccess>
     private static bool IsFixedDiskData(uint port) => (port & 0x3FF) == 0x1F0;
 
     private void WriteFixedDiskTypes() =>
-        AtConfiguration.WriteFixedDisks(Clock, FixedDisks.Drives[0].Type, FixedDisks.Drives[1].Type);
+        AtConfiguration.WriteFixedDisks(Clock, FixedDisks.Drives);
 
     // The ROM at the top is there whatever the gate does, as a reset starts in it. The manual doesn't say how.
     private uint Gate(uint address) =>

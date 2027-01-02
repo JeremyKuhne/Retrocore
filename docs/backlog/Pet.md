@@ -9,8 +9,8 @@ extension and the Desktop are done ([PET](../Pet.md)). What is left is below.
 - The CBM 8050 and 8250 drives (`.d80` and `.d82`).
 - IEEE-488 printers and modems.
 - The SuperPET, whose 6809 and Waterloo languages could build on [the 6809 core](../M6809.md).
-- The Skip speed for disk operations, and for tapes other than one plain program ([tape and disk
-  speed](MediaSpeed.md)).
+- The Skip speed for a 2040, for a project's boot from its disk, and for tapes other than one plain program ([tape and
+  disk speed](MediaSpeed.md)).
 - Named escapes for PETSCII in listings, such as `{CLR}` for `{$93}`. `BasicText` would need the dialect.
 
 ## Known gaps

@@ -164,7 +164,7 @@ finish `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a 
 reads the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as
 falling back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt
 state, which the ROM sets as the header ends. If it refuses there, the fallback is reported once the data starts to
-play. Other tapes, VERIFY, saves and all of the PET's disk operations fall back to Fast. Writes and saves still run all guest
+play. Other tapes, VERIFY and saves fall back to Fast. Writes and saves still run all guest
 cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape
@@ -203,6 +203,11 @@ program of 167 blocks loads in 4.8 seconds rather than 106. These run the drive,
 Finding the file isn't reported as falling back. What the load leaves in memory, on the screen and in the kernal's load
 status is the same as on a real load, but not the time it took, how far the jiffy clock or an interrupt's music has run,
 or where the drive's head and motor are.
+
+`LOAD` and BASIC 4's `DLOAD` from a 4040 Skip in the same way on a PET 2001 with BASIC 2 and on either PET 4032, with the
+machines' own kernals and either revision of the drive's DOS 2.0. A program of 71 blocks loads in 4.5 seconds of the PET's
+time rather than 12. What the list above says runs the drive does so here too, and so do a 2040 and a program that reaches
+past the end of the PET's RAM.
 
 On an Apple II, II Plus, IIe, IIc or IIc Plus, Skip takes the waits out of 5.25-inch disk transfers, and leaves the rest
 to the machine. DOS 3.3, ProDOS 8, their boot loaders and the drive's boot ROM wait for a sector to come around under the

@@ -180,6 +180,13 @@ public sealed partial class DiskIIController : IApple2SlotCard
     }
 
     /// <summary>
+    ///  Turns the selected drive's disk at once to just before a sector's address field, while the card reads.
+    /// </summary>
+    /// <param name="sector">The number in the address field.</param>
+    /// <returns>Whether the disk turned.</returns>
+    internal bool TurnTo(int sector) => _motor && !_q6 && !_q7 && _drives[_selected].TurnTo(sector);
+
+    /// <summary>
     ///  Reads a control switch, including dummy CPU reads.
     /// </summary>
     /// <param name="offset">The low four address bits.</param>

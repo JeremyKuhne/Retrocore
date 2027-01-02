@@ -443,6 +443,18 @@ public sealed class DiskPort : IIwmDrives
         }
     }
 
+    /// <summary>
+    ///  Turns the disk of the 5.25-inch drive that is on at once to just before a sector's address field, while the
+    ///  IWM reads.
+    /// </summary>
+    /// <param name="sector">The number in the address field.</param>
+    /// <returns>Whether the disk turned.</returns>
+    internal bool TurnTo525(int sector)
+    {
+        _iwm.Run(_now());
+        return !_iwm.IsWriting && Enabled is { } drive && drive.TurnTo(sector);
+    }
+
     private DiskIIDrive GetDrive(int drive)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(drive, 1);

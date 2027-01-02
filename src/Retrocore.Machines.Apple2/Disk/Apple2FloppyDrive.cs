@@ -202,6 +202,13 @@ public sealed class Apple2FloppyDrive : IDiskDrive, IMediumSlot
         return _controller.Eject(Drive);
     }
 
+    /// <summary>
+    ///  Turns the disk at once to just before a sector's address field, while the drive is on and reads.
+    /// </summary>
+    /// <param name="sector">The number in the address field.</param>
+    /// <returns>Whether the disk turned.</returns>
+    internal bool TurnTo(int sector) => _controller.SelectedDrive == Drive && _controller.TurnTo(sector);
+
     /// <inheritdoc/>
     public void Mount(IMedium medium, string label, string format) =>
         Insert(medium as WozDisk ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)), label, format);

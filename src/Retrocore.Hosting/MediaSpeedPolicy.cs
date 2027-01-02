@@ -22,6 +22,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     {
         C64DebugTarget c64 => new C64DiskSkip(c64),
         Vic20DebugTarget vic => new Vic20DiskSkip(vic),
+        Apple2DebugTarget apple => new Apple2DiskSkip(apple),
         _ => null
     };
 
@@ -327,8 +328,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// <summary>
     ///  Attempts a supported transfer at the machine's current instruction boundary.
     /// </summary>
-    /// <param name="device">The device whose transfer completed, when one ran.</param>
-    /// <returns>Whether a transfer was skipped.</returns>
+    /// <param name="device">The device whose transfer completed or got shorter, when there is one to report.</param>
+    /// <returns>Whether a transfer completed, so the machine goes on elsewhere in its program.</returns>
     internal bool TrySkip(out IDevice? device)
     {
         if (_disk == MediaSpeed.Skip && _diskSkip is { } disk) { return disk.TryComplete(out device); }

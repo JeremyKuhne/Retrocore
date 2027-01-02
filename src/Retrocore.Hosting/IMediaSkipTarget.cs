@@ -16,6 +16,6 @@ internal interface IMediaSkipTarget
     /// </summary>
     /// <param name="cycles">The cycles to run.</param>
     /// <param name="speed">The media speeds, which try each transfer.</param>
-    /// <returns>The device whose transfer was skipped last, or null.</returns>
+    /// <returns>The device whose skipped transfer there is to report, the last of them, or null.</returns>
     IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed);
 }

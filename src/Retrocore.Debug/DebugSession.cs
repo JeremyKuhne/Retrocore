@@ -3090,13 +3090,15 @@ internal sealed partial class DebugSession
 
             if (allowMediaSkip
                 && cpu.IsInstructionBoundary
-                && isMachineCpu
-                && MediaSpeedSettings.TrySkip(out IDevice? skipped)
-                && skipped is not null)
+                && isMachineCpu)
             {
-                LeaveFor(cpu, _instructionStart, _instructionStack, interrupt: false, met);
-                NotifyMediaSkip(skipped);
-                return true;
+                bool moved = MediaSpeedSettings.TrySkip(out IDevice? skipped);
+                if (skipped is not null) { NotifyMediaSkip(skipped); }
+                if (moved)
+                {
+                    LeaveFor(cpu, _instructionStart, _instructionStack, interrupt: false, met);
+                    return true;
+                }
             }
 
             // The Z80 finishes its instruction after giving the bus back, and the 6502 runs beside it: a step that

@@ -134,6 +134,13 @@ public sealed class DiskPort525Drive : IDiskDrive, IMediumSlot
         _format = format;
     }
 
+    /// <summary>
+    ///  Turns the disk at once to just before a sector's address field, while the drive is on and reads.
+    /// </summary>
+    /// <param name="sector">The number in the address field.</param>
+    /// <returns>Whether the disk turned.</returns>
+    internal bool TurnTo(int sector) => _port.IsEnabled525(Drive) && _port.TurnTo525(sector);
+
     /// <inheritdoc/>
     public void Mount(IMedium medium, string label, string format) => Insert(
         medium as WozDisk ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),

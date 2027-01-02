@@ -214,7 +214,7 @@ internal sealed partial class MachineHost : DisposableBase
             // The journal's kept disks take the drives of their gone images; any other start file that is gone, such as
             // a cartridge moved since the machine was started with it, is left out, so the machine is still built.
             launch = _journal is null ? launch : OffMachine.WithoutGoneImages(launch, _journal, problems);
-            _target = OffMachine.Build(MachineCatalog.WithoutGoneMedia(launch, problems));
+            _target = OffMachine.Build(LaunchMedia.WithBlockController(MachineCatalog.WithoutGoneMedia(launch, problems), saved));
 
             // A built disk's history is its drive's in this machine, whether or not it gets the journal.
             _recoveryId = recoveryId;

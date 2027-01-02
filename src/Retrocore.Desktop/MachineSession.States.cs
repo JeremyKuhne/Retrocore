@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Text.Json.Nodes;
 using Retrocore.Hosting;
 using Retrocore.Machines.States;
 using System.Globalization;
@@ -38,12 +39,12 @@ internal sealed partial class MachineSession
     /// <summary>
     ///  Saves the running machine's state as a new one.
     /// </summary>
-    /// <returns>The state.</returns>
+    /// <returns>The state's file, and the state.</returns>
     /// <exception cref="SaveStateException">The machine's state cannot be saved yet.</exception>
     /// <exception cref="InvalidOperationException">The machine is off.</exception>
     /// <exception cref="IOException">It cannot be written.</exception>
     /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
-    internal SavedState SaveState()
+    internal (string Path, SavedState State) SaveState()
     {
         if (!Host.Running) { throw new InvalidOperationException($"{Name} is off, so there is no state to save."); }
         SavedState state = Host.TakeState(Id, Picture());
@@ -55,7 +56,62 @@ internal sealed partial class MachineSession
         }
 
         state.Write(path);
-        return state;
+        return (path, state);
+    }
+
+    // What a deleted state's file is called until it is gone for good.
+    private const string Deleted = ".deleted";
+
+    // Those deleted here, whose notice still offers to bring them back.
+    private readonly HashSet<string> _deleted = [];
+
+    /// <summary>
+    ///  Deletes a state, which <see cref="RestoreState"/> brings back while this machine is shown.
+    /// </summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="IOException">It cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void DeleteState(string path)
+    {
+        File.Move(path, path + Deleted, overwrite: true);
+        _deleted.Add(path + Deleted);
+    }
+
+    /// <summary>
+    ///  Brings a deleted state back.
+    /// </summary>
+    /// <param name="path">The file it was.</param>
+    /// <exception cref="InvalidOperationException">It is gone for good.</exception>
+    /// <exception cref="IOException">It cannot be brought back.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal void RestoreState(string path)
+    {
+        if (!_deleted.Contains(path + Deleted) || !File.Exists(path + Deleted))
+        {
+            throw new InvalidOperationException("That state is gone for good.");
+        }
+
+        File.Move(path + Deleted, path);
+        _deleted.Remove(path + Deleted);
+    }
+
+    // Lets go of the deleted states for good: those of this session as the machine is closed or left, and any that an
+    // app that ended too soon left.
+    private void EmptyDeleted(string? folder, string? id)
+    {
+        _deleted.Clear();
+        if (!Directory.Exists(folder)) { return; }
+        foreach (string path in Directory.EnumerateFiles(folder, $"*{SavedState.Extension}{Deleted}"))
+        {
+            try
+            {
+                if (SavedState.Read(path, whole: false).Machine == id) { SavedState.Delete(path); }
+            }
+            catch (Exception exception) when (exception is SaveStateException or IOException or UnauthorizedAccessException)
+            {
+                // It is tried again the next time.
+            }
+        }
     }
 
     /// <summary>
@@ -93,12 +149,15 @@ internal sealed partial class MachineSession
         string kept = BeforeLoadFile + ".new";
         try
         {
+            // One that an app that ended too soon left.
+            if (File.Exists(kept)) { SavedState.Delete(kept); }
             before = shown.TakeState(Id, Picture(), beforeLoad: true);
             before.Write(kept);
             if (shown.Running) { shown.SaveRecordings(); }
         }
         catch
         {
+            if (File.Exists(kept)) { SavedState.Delete(kept); }
             shown.Resume();
             throw;
         }
@@ -106,11 +165,11 @@ internal sealed partial class MachineSession
         try
         {
             StartFrom(state);
-            File.Move(kept, BeforeLoadFile, overwrite: true);
+            SavedState.Replace(kept, BeforeLoadFile);
         }
         catch (Exception exception) when (IsRefusal(exception))
         {
-            File.Delete(kept);
+            if (File.Exists(kept)) { SavedState.Delete(kept); }
 
             // One that was not replaced is as it was; one that was is of no use now.
             if (ReferenceEquals(Host, shown)) { shown.Resume(); }
@@ -131,7 +190,20 @@ internal sealed partial class MachineSession
     // Builds the machine again with a state's cards and media, and starts it from there, unless it was off.
     private void StartFrom(SavedState state)
     {
-        Replace(MachineFile, Configuration, state.Saved);
+        // An image that is gone, or was never on this PC, isn't missed: the state puts its own disks in the drives.
+        JsonObject saved = (JsonObject)state.Saved.DeepClone();
+        if (saved["media"] is JsonObject media)
+        {
+            foreach ((string drive, JsonNode? medium) in media.ToList())
+            {
+                if (medium is JsonObject given && given.String("path") is { } path && !Path.Exists(path))
+                {
+                    media[drive] = null;
+                }
+            }
+        }
+
+        Replace(MachineFile, Configuration, saved);
         if (state.IsOff) { Host.LoadState(state); }
         else { Start(state); }
         Keep();

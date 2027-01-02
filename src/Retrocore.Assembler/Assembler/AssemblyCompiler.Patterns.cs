@@ -6,7 +6,7 @@ using Retrocore.Isa;
 
 namespace Retrocore.Assembler;
 
-// Instructions of a set whose opcodes are words of 8 to 24 bits given as bit patterns, as the 68000's are: operands go
+// Instructions of a set whose opcodes are words of 8 to 32 bits given as bit patterns, as the 68000's are: operands go
 // into the opcode word's bits and into extension words the set's codec parses and encodes.
 internal static partial class AssemblyCompiler
 {
@@ -307,8 +307,8 @@ internal static partial class AssemblyCompiler
         IsaEncoding opcode = codes.Encodings[encoding];
         OperandForm form = codes.Forms[opcode.Form];
         bool big = codes.Endianness == Endianness.Big;
-        // The encoding's opcode bytes, of which the set reads its one to three.
-        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1), opcode.OpcodeByte(2)];
+        // The encoding's opcode bytes, of which the set reads its one to four.
+        Span<byte> opcodeBytes = [opcode.OpcodeByte(0), opcode.OpcodeByte(1), opcode.OpcodeByte(2), opcode.OpcodeByte(3)];
         codes.TryReadOpcodeWord(opcodeBytes, out uint word);
 
         Span<ReadOnlyMemory<char>> holes = new ReadOnlyMemory<char>[OperandFormMatcher.MaximumHoles];

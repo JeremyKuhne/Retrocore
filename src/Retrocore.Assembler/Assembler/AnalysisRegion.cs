@@ -10,7 +10,7 @@ namespace Retrocore.Assembler;
 public sealed class AnalysisRegion
 {
     /// <summary>
-    ///  Creates a region in an address space of up to 24 bits; analysis checks it against the image.
+    ///  Creates a region in an address space, below $7FFFFFFF; analysis checks it against the image.
     /// </summary>
     /// <param name="address">The first address.</param>
     /// <param name="length">The number of bytes.</param>

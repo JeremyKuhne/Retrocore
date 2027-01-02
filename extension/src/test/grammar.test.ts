@@ -550,6 +550,13 @@ test("after .cpu I80186, the 80186's own mnemonics are highlighted, and the 8028
     assert.ok(!scopeAt(lines[6], result[6], "PUSHA").includes(scope.opcode));
 });
 
+test("the 68030's name is a processor's, as the 68000's is", () => {
+    const lines = [".cpu M68030", ".cpu M68000"];
+    const result = lineTokens(lines);
+    assert.ok(scopeAt(lines[0], result[0], "M68030").includes("constant.language.processor.retrocore"));
+    assert.ok(scopeAt(lines[1], result[1], "M68000").includes("constant.language.processor.retrocore"));
+});
+
 test("after .cpu V30, the V30's own mnemonics are highlighted, and after .cpu I80286 they are not", () => {
     const lines = [
         ".cpu V30",

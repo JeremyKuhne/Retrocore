@@ -5,13 +5,13 @@
 namespace Retrocore.Isa;
 
 /// <summary>
-///  An opcode word of 8, 16 or 24 bits given as a bit pattern, such as <c>0111_DDD_0_iiiiiiii</c>: the bits it fixes,
-///  and the operand fields its letters hold.
+///  An opcode word of 8, 16, 24 or 32 bits given as a bit pattern, such as <c>0111_DDD_0_iiiiiiii</c>: the bits it
+///  fixes, and the operand fields its letters hold.
 /// </summary>
 /// <param name="Value">The fixed bits' values; the other bits are clear.</param>
 /// <param name="Mask">The fixed bits.</param>
 /// <param name="Bindings">The operand fields held in its letters, by field index.</param>
-/// <param name="Size">The opcode's length in bytes, 1 to 3.</param>
+/// <param name="Size">The opcode's length in bytes, 1 to 4.</param>
 internal sealed record OpcodePattern(uint Value, uint Mask, OpcodeFieldBinding[] Bindings, int Size)
 {
     /// <summary>

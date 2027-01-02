@@ -36,7 +36,7 @@ internal static class SourceBuild
     {
         string path = Path.GetFullPath(source);
         CpuCatalog.InstructionSets.TryGetValue(cpu, out InstructionSet? set);
-        int top = (int)(set?.AddressMask + 1L ?? 0x10000);
+        int top = set is null ? 0x10000 : InstructionEncoding.AddressSpace(set);
         if (origin < 0 || origin >= top)
         {
             throw new InvalidDataException($"The load origin ${origin:X} is outside the starting CPU {cpu}'s addresses ($0-${top - 1:X}).");
@@ -68,7 +68,8 @@ internal static class SourceBuild
 
         AssemblyOptions Options(int end) => new(cpu, origin, Math.Max(end - origin, bankSize), allowPcWrap: bankSize != 0)
         {
-            TrimDefaultSection = bankSize != 0,
+            // A file that reaches the end of a 32-bit address space would hold gigabytes.
+            TrimDefaultSection = bankSize != 0 || set?.AddressBits > 24,
             Dialect = dialect ?? AssemblyDialect.Native,
             SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
             SdkPaths = [SdkModules.SdkDirectory],
@@ -83,7 +84,7 @@ internal static class SourceBuild
     private static int AddressSpace(AssemblyProject project) => project.Statements
         .Where(statement => statement.Kind == AssemblyStatementKind.Cpu && statement.Label is null)
         .Select(statement => CpuCatalog.InstructionSets.TryGetValue(statement.Operand.Text.Trim(), out InstructionSet? set)
-            ? (int)(set.AddressMask + 1L)
+            ? InstructionEncoding.AddressSpace(set)
             : 0)
         .DefaultIfEmpty()
         .Max();

@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
+    <InternalsVisibleTo Include="Retrocore.Cpu.M68030" />
     <AdditionalFiles Include="M68000Isa.txt" RetrocoreIsaClass="Retrocore.Cpu.M68000.M68000Isa" />
     <ProjectReference Include="..\Retrocore.Core\Retrocore.Core.csproj" />
     <ProjectReference Include="..\Retrocore.Generators\Retrocore.Generators.csproj"

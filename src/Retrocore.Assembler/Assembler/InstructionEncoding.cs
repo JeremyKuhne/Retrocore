@@ -20,7 +20,8 @@ internal static class InstructionEncoding
     internal const int AddressSpaceSize = ushort.MaxValue + 1;
 
     /// <summary>
-    ///  The number of bytes addressable by the widest CPU the assembler supports, the 68000's 24-bit bus.
+    ///  The end of the addresses that code and data can be placed at, which an <see langword="int"/> holds: the
+    ///  addresses of a 32-bit CPU, such as the 68030, below $7FFFFFFF. Operands reach all of a 32-bit address space.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -29,24 +30,14 @@ internal static class InstructionEncoding
     ///   its own CPU's (see <see cref="AddressSpace"/>).
     ///  </para>
     /// </remarks>
-    internal const int MaximumAddressBits = 24;
+    internal const int MaximumAddressSpaceSize = int.MaxValue;
 
     /// <summary>
-    ///  The number of bytes in a <see cref="MaximumAddressBits"/>-bit address space.
-    /// </summary>
-    internal const int MaximumAddressSpaceSize = 1 << MaximumAddressBits;
-
-    /// <summary>
-    ///  Gets the number of bytes a CPU's addresses reach.
+    ///  Gets the number of bytes a CPU's addresses reach, of those code and data can be placed at.
     /// </summary>
     /// <param name="set">The CPU's instruction set.</param>
     /// <returns>The address space size, at most <see cref="MaximumAddressSpaceSize"/>.</returns>
-    /// <exception cref="AssemblyError">The CPU's addresses are wider than the assembler supports.</exception>
-    internal static int AddressSpace(InstructionSet set) => set.AddressBits <= MaximumAddressBits
-        ? 1 << set.AddressBits
-        : throw new AssemblyError(
-            line: 0,
-            $"The {set.Name} has {set.AddressBits}-bit addresses; the assembler supports {MaximumAddressBits}.");
+    internal static int AddressSpace(InstructionSet set) => set.AddressBits < 31 ? 1 << set.AddressBits : MaximumAddressSpaceSize;
 
     /// <summary>
     ///  Gets the start of the page that an <see cref="OperandFieldKind.SpecialPage"/> field reaches: the last of the 8 KB

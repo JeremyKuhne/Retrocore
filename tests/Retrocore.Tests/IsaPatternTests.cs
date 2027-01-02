@@ -593,6 +593,79 @@ public class IsaPatternTests
         same.Should().Throw<FormatException>().WithMessage("*RTN Implied and TRAP Trap both decode $0F0100*");
     }
 
+    /// <summary>
+    ///  An opcode may have a second word, any of whose bits are fields. Of the patterns that match both words the one
+    ///  that fixes more bits wins, and a pattern of one word takes the second words that none of two does.
+    /// </summary>
+    [TestMethod]
+    public void OpcodesMayHaveASecondWord()
+    {
+        InstructionSet set = IsaParser.Parse($"""
+            {Header}
+            [Cpu]
+            0001_0000_0000_vvvv                        ONE   Trap $1=v
+            0001_0000_0000_00aa_0000_0000_bbbb_0000    TWO   Quick $1=b $2=a
+            0001_0000_0000_0010_0000_0000_0001_0000    BOTH  Implied
+            0010_0000_0000_0000_0000_0000_0000_cccc    LONG  Trap $1=c
+            """).InstructionSets["Cpu"];
+
+        set.OpcodeWordSize.Should().Be(4);
+        Text(0x10, 0x01, 0x00, 0x20).Should().Be("TWO #$02,D1 4");
+        Text(0x10, 0x01, 0x00, 0x21).Should().Be("ONE #1 2");
+        Text(0x10, 0x02, 0x00, 0x10).Should().Be("BOTH 4");
+        Text(0x10, 0x02, 0x00, 0x20).Should().Be("TWO #$02,D2 4");
+        Text(0x10, 0x04, 0x00, 0x10).Should().Be("ONE #4 2");
+        Text(0x20, 0x00, 0x00, 0x0F).Should().Be("LONG #15 4");
+        set.TryDecode([0x20, 0x00, 0x00, 0x10], out _, out _).Should().BeFalse();
+        set.TryDecode([0x20, 0x00], out _, out _).Should().BeFalse();
+
+        set.TryDecode([0x10, 0x01, 0x00, 0x20], out int two).Should().BeTrue();
+        set.GetEncoding(two).OpcodeLength.Should().Be(4);
+        set.TryPutOpcodeField(two, 1, 0x1000_0020, 3, out uint word).Should().BeTrue();
+        word.Should().Be(0x1003_0020);
+
+        string Text(params ReadOnlySpan<byte> bytes)
+        {
+            Disassembler.TryDecode(bytes, 0, set, out DisassembledInstruction instruction).Should().BeTrue();
+            return $"{instruction} {instruction.Size}";
+        }
+    }
+
+    /// <summary>
+    ///  Two patterns of two words that fix as many bits and match the same words are an error, and so is a pattern of
+    ///  another length than one or two words beside them.
+    /// </summary>
+    [TestMethod]
+    public void OpcodesWithASecondWordAreUnambiguous()
+    {
+        Action tie = () => IsaParser.Parse($"""
+            {Header}
+            [Cpu]
+            0001_0000_0000_0000_vvvv_0000_0000_0000  ONE  Trap $1=v
+            0001_0000_0000_0000_0000_0000_0000_vvvv  TWO  Trap $1=v
+            """);
+
+        tie.Should().Throw<FormatException>().WithMessage("*TWO Trap and ONE Trap both decode $10000000*");
+
+        Action twice = () => IsaParser.Parse($"""
+            {Header}
+            [Cpu]
+            0001_0000_0000_0000_0000_0000_0000_vvvv  ONE  Trap $1=v
+            0001_0000_0000_0000_0000_0000_0000_wwww  ONE  Trap $1=w
+            """);
+
+        twice.Should().Throw<FormatException>().WithMessage("*lists this pattern twice*");
+
+        Action three = () => IsaParser.Parse($"""
+            {Header}
+            [Cpu]
+            0001_0000_0000_0000_0000_0000_0000_vvvv  ONE  Trap $1=v
+            0000_0001                                RTN  Implied
+            """);
+
+        three.Should().Throw<FormatException>().WithMessage("*the others need two*");
+    }
+
     private static InstructionSet ParseWide() => IsaParser.Parse($"""
         {Header.Replace("endian big", "endian little", StringComparison.Ordinal)}
         [Wide]

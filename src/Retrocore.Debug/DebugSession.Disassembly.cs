@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
+using Retrocore.Cpu.M68030;
 using Retrocore.Cpu.Tms9900;
 using Retrocore.Hosting;
 using Retrocore.Isa;
@@ -21,19 +22,24 @@ internal sealed partial class DebugSession
     // The longest instruction of a wider CPU: the 68000's ten-byte MOVE.L #imm,abs.l.
     private const int LongestWideInstruction = 10;
 
+    // The 68030's longest instruction: a MOVE whose two addresses each have a full extension word and two long
+    // displacements.
+    private const int Longest68030Instruction = 22;
+
     // The longest instruction of a CPU: a wider one's, the TMS 9900's six-byte MOV @a,@b, and GPL's thirteen-byte MOVE
     // with three indexed form V operands.
-    private static int LongestOf(InstructionSet set) => set.AddressBits > 16
-        ? LongestWideInstruction
-        : set.Name switch
-        {
-            Tms9900Isa.Name => 6,
-            GplIsa.Name => 13,
-            _ => LongestInstruction
-        };
+    private static int LongestOf(InstructionSet set) => set.Name switch
+    {
+        M68030Isa.Name => Longest68030Instruction,
+        Tms9900Isa.Name => 6,
+        GplIsa.Name => 13,
+        _ => set.AddressBits > 16 ? LongestWideInstruction : LongestInstruction
+    };
 
-    // The bytes a CPU's instructions are aligned to: the 68000's and the TMS 9900's start on even addresses, as words.
-    private static int AlignmentOf(InstructionSet set) => set.Name is M68000Isa.Name or Tms9900Isa.Name ? 2 : 1;
+    // The bytes a CPU's instructions are aligned to: those of the 68000, the 68030 and the TMS 9900 start on even
+    // addresses, as words.
+    private static int AlignmentOf(InstructionSet set) =>
+        set.Name is M68000Isa.Name or M68030Isa.Name or Tms9900Isa.Name ? 2 : 1;
 
     private JsonObject Disassemble(JsonObject args)
     {

@@ -16,7 +16,7 @@ namespace Retrocore.Debug;
 ///  <para>
 ///   A call is the JSR (or the 68000's BSR) to a documented routine; it returns when the PC reaches the address after
 ///   the call with the stack back at its depth, as for call cycle counts. A stack reset abandons the calls it
-///   discards. Addresses are the CPU's, up to the 68000's 24 bits.
+///   discards. Addresses are the CPU's, of up to 32 bits.
 ///  </para>
 /// </remarks>
 internal sealed partial class DebugContracts

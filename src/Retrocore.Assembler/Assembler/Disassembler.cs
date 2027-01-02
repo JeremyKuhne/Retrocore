@@ -16,7 +16,7 @@ public static partial class Disassembler
     /// <summary>
     ///  Bounded scratch storage for the longest supported mnemonic and formatted operands.
     /// </summary>
-    internal const int InstructionTextBufferSize = 64;
+    internal const int InstructionTextBufferSize = 128;
 
     /// <summary>
     ///  Decodes one complete instruction without copying or allocating an input buffer.

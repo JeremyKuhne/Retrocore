@@ -47,9 +47,9 @@ cores.
 
 ### Speed
 
-At full speed on a Ryzen 7 9700X, the Desktop runs the Atari ST at 36 MHz
-([measurements](../CoreOptimization.md#where-the-branch-stands-against-main)) and the IBM PC at 32.5 MHz
-([later ones](../CoreOptimization.md#2026-12-26-machines-slowed-by-features-for-others-and-idle-pc-devices)), 4.5 and 6.8
+At full speed on a Ryzen 7 9700X, the Desktop runs the Atari ST at 138.6 MHz
+([measurements](../CoreOptimization.md#2026-12-28-the-atari-st-on-demand)) and the IBM PC at 32.5 MHz
+([later ones](../CoreOptimization.md#2026-12-26-machines-slowed-by-features-for-others-and-idle-pc-devices)), 17 and 6.8
 times real time. An Archimedes asks for more:
 
 - **The ARM2 can use memory on every clock.** A sequential access takes one 125 ns clock [1 6.2.3], where the ST's

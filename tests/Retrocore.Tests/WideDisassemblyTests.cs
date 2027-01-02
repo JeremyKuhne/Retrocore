@@ -1686,24 +1686,24 @@ public class WideDisassemblyTests
     }
 
     /// <summary>
-    ///  A fourteen-byte encoding, as long as a decoded instruction holds, keeps every byte.
+    ///  A 22-byte encoding, as long as a decoded instruction holds, keeps every byte.
     /// </summary>
     [TestMethod]
-    public void FourteenByteEncodingsKeepEveryByte()
+    public void TheLongestEncodingsKeepEveryByte()
     {
         InstructionSet set = IsaParser.Parse("""
             [isa]
             [forms]
-            Long "{} {} {} {} {} {} {}" fields=word,word,word,word,word,word,byte
+            Long "{} {} {} {} {} {} {}" fields=long,long,long,long,long,long,long
             [Cpu]
             01 LONG Long
             """).InstructionSets["Cpu"];
 
-        byte[] bytes = [0x01, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+        byte[] bytes = [.. Enumerable.Range(1, 22).Select(value => (byte)value)];
         Disassembler.TryDecode(bytes, 0, set, out DisassembledInstruction instruction).Should().BeTrue();
         instruction.Size.Should().Be(DisassembledInstruction.MaximumSize);
         for (int index = 0; index < bytes.Length; index++) { instruction.GetByte(index).Should().Be(bytes[index]); }
-        Action past = () => instruction.GetByte(14);
+        Action past = () => instruction.GetByte(22);
         past.Should().Throw<ArgumentOutOfRangeException>();
     }
 
@@ -1711,30 +1711,30 @@ public class WideDisassemblyTests
     ///  An encoding longer than a decoded instruction holds is refused rather than losing bytes.
     /// </summary>
     [TestMethod]
-    public void EncodingsLongerThanFourteenBytesAreRefused()
+    public void LongerEncodingsAreRefused()
     {
         InstructionSet set = IsaParser.Parse("""
             [isa]
             [forms]
-            Long "{} {} {} {} {} {} {}" fields=word,word,word,word,word,word,word
+            Long "{} {} {} {} {} {} {} {}" fields=long,long,long,long,long,long,long,byte
             [Cpu]
             01 LONG Long
             """).InstructionSets["Cpu"];
 
-        byte[] bytes = [0x01, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+        byte[] bytes = [.. Enumerable.Range(1, 23).Select(value => (byte)value)];
 
         Action single = () =>
         {
             Disassembler.TryDecode(bytes, 0, set, out _);
         };
 
-        single.Should().Throw<InvalidOperationException>().WithMessage("*15-byte*");
+        single.Should().Throw<InvalidOperationException>().WithMessage("*23-byte*");
 
         Action stream = () =>
         {
             Disassembler.Decode(bytes, 0, set, new DisassembledInstruction[1], out _, out _);
         };
 
-        stream.Should().Throw<InvalidOperationException>().WithMessage("*15-byte*");
+        stream.Should().Throw<InvalidOperationException>().WithMessage("*23-byte*");
     }
 }

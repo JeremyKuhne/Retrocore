@@ -35,26 +35,16 @@ public sealed class AnalysisProject
     /// </summary>
     /// <param name="image">The bytes to analyze, copied.</param>
     /// <param name="origin">The address of the first byte.</param>
-    /// <param name="set">
-    ///  The CPU's instruction set, such as one from <see cref="CpuCatalog"/>, with at most 24 address bits.
-    /// </param>
-    /// <exception cref="ArgumentException">The set's addresses are wider than 24 bits.</exception>
+    /// <param name="set">The CPU's instruction set, such as one from <see cref="CpuCatalog"/>.</param>
+    /// <exception cref="ArgumentException">The image is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     ///  The image does not fit in the address space or program bank.
     /// </exception>
     public AnalysisProject(ReadOnlySpan<byte> image, int origin, Retrocore.Isa.InstructionSet set)
     {
         ArgumentNullException.ThrowIfNull(set);
-        if (set.AddressBits > InstructionEncoding.MaximumAddressBits)
-        {
-            // Analysis models address spaces up to the 68000's 24 bits.
-            throw new ArgumentException(
-                $"Analysis supports address spaces of up to {InstructionEncoding.MaximumAddressBits} bits, not {set.Name}'s.",
-                nameof(set));
-        }
-
         if (image.IsEmpty) { throw new ArgumentException("An analysis image cannot be empty.", nameof(image)); }
-        int space = 1 << set.AddressBits;
+        int space = InstructionEncoding.AddressSpace(set);
         ArgumentOutOfRangeException.ThrowIfNegative(origin);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(origin, space);
         int bankSize = AssemblyAddressRange.BankSize(set);

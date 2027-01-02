@@ -21,11 +21,15 @@ public static partial class IsaParser
     // two fix as many is an error, found when the set is built. A set may have patterns of several lengths, as the
     // 8086's opcodes have a second byte only where it selects the instruction or its operands; its patterns give the
     // first byte first, whatever the set's byte order. So does a 24-bit pattern, for an opcode whose third byte does
-    // that, as the 80286's after 0F: it fixes the two bytes before.
-    private const int MaximumPatternBits = 24;
+    // that, as the 80286's after 0F: it fixes the two bytes before. A 32-bit pattern is an opcode word and a second
+    // one that selects the instruction or holds operands too, as the 68030's MULU.L has, and may leave bits of both
+    // free.
+    private const int ThreeBytePatternBits = 24;
+    private const int LongPatternBits = 32;
 
-    // A pattern token: 8, 16 or 24 characters that are 0, 1 or a letter, with underscores between groups.
-    private static bool IsPattern(string token) => PatternLength(token) is 8 or 16 or MaximumPatternBits;
+    // A pattern token: 8, 16, 24 or 32 characters that are 0, 1 or a letter, with underscores between groups.
+    private static bool IsPattern(string token) =>
+        PatternLength(token) is 8 or 16 or ThreeBytePatternBits or LongPatternBits;
 
     // The bits of a token of 0, 1, letter and underscore characters, or 0 for any other token.
     private static int PatternLength(string token)
@@ -129,7 +133,7 @@ public static partial class IsaParser
             }
         }
 
-        if (width == MaximumPatternBits && mask >> 8 != 0xFFFF)
+        if (width == ThreeBytePatternBits && mask >> 8 != 0xFFFF)
         {
             throw Error(number, "A pattern of three bytes must fix the first two.");
         }
@@ -138,11 +142,14 @@ public static partial class IsaParser
         ulong length = width switch
         {
             8 => 1UL << 62,
-            MaximumPatternBits => 1UL << 61,
+            ThreeBytePatternBits => 1UL << 61,
             _ => 0
         };
 
-        ulong key = (1UL << 63) | length | ((ulong)mask << MaximumPatternBits) | value;
+        ulong key = width == LongPatternBits
+            ? LongPatternKey(entries, value, mask, tokens[1], entryKey => listed.Contains((section, entryKey)))
+            : (1UL << 63) | length | ((ulong)mask << ThreeBytePatternBits) | value;
+
         if (!listed.Add((section, key))) { throw Error(number, "The section lists this pattern twice."); }
         bindings.Sort((left, right) => left.Field.CompareTo(right.Field));
         // The set puts the word into bytes once the description's byte order is known.
@@ -153,6 +160,28 @@ public static partial class IsaParser
             CyclesTaken = taken,
             Pattern = new(value, mask, [.. bindings], size)
         };
+    }
+
+    // A 32-bit pattern as a key: its bits as digits of base three, since each is 0, 1 or free, which take 51 bits. The
+    // next ten number the instructions of one section that have the same pattern, where their fields' classes tell them
+    // apart, as they do the 68030's DIVU.L and DIVUL.L. A derived section's pattern has the key of the one it replaces.
+    private static ulong LongPatternKey(
+        SortedDictionary<ulong, IsaEntry> entries,
+        uint value,
+        uint mask,
+        string instruction,
+        Func<ulong, bool> isListed)
+    {
+        const int PatternBits = 51;
+        ulong key = 0;
+        for (int bit = LongPatternBits - 1; bit >= 0; bit--)
+        {
+            key = key * 3 + (((mask >> bit) & 1) == 0 ? 2u : (value >> bit) & 1);
+        }
+
+        key |= (1UL << 63) | (3UL << 61);
+        while (isListed(key) && entries[key].Instruction != instruction) { key += 1UL << PatternBits; }
+        return key;
     }
 
     // $n=letters, or $n=letters:class for an ext field.

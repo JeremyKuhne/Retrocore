@@ -24,6 +24,7 @@ checks them.
 - [6809 operands](#6809-operands)
 - [8080 and 8085 operands](#8080-and-8085-operands)
 - [68000 operands](#68000-operands)
+- [68030 operands](#68030-operands)
 - [TMS 9900 operands](#tms-9900-operands)
 - [GPL operands](#gpl-operands)
 - [Macros](#macros)
@@ -475,6 +476,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
 | `V30` | The NEC V30 and V20: the 8086's instructions, the 80186's and [its own](#v30-operands), with 20-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses, and the 68008, which has fewer address lines. |
+| `M68030` | The Motorola 68030: the 68000's instructions and [those it adds](#68030-operands), with its memory management unit's and 32-bit addresses. Code and data can be placed below `$7FFFFFFF`; operands reach every address. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
@@ -880,6 +882,49 @@ Loop:   addq.l #1,d0
         bra.w Start
 Low = $0400
 Table:  .dbyt $1234, $5678
+```
+
+## 68030 operands
+
+The 68030's operands are [the 68000's](#68000-operands), and a branch may also say `.L`. Every index register may be
+scaled by 2, 4 or 8, and memory operands may have larger displacements, leave parts out, and go through a pointer in
+memory, in inner brackets:
+
+| Operand | Addressing |
+| --- | --- |
+| `[d,An,Xn.W*2]` | A signed 8-bit displacement and a scaled index, the 68000's form. |
+| `[bd.W,An,Xn]` `[bd.L,An,Xn]` | A 16- or 32-bit base displacement. Without a size it is the 8-bit one if the number fits, and the shortest that holds it if not. |
+| `[bd.L,An]` `[Xn.L*4]` `[bd.W]` | The same with the index or the base register left out. |
+| `[[bd,An,Xn],od]` | The pointer at the address in the inner brackets, plus an outer displacement. |
+| `[[bd,An],Xn,od]` | The pointer at the inner address, plus an index and an outer displacement. |
+| `[target,PC,Xn]` `[[target,PC],Xn,od]` | Any of these from the program counter, written by the target. |
+
+`.W` or `.L` after a displacement fixes its size. An outer displacement is a number or a constant defined earlier. The
+disassembler writes `ZA0`, `ZD0.W` or `ZPC` for a register the encoding names but leaves out, where its place would
+be lost otherwise.
+
+The instructions the 68000 does not have are written as Motorola writes them, with these operands:
+
+| Operand | Used by |
+| --- | --- |
+| `D0:D1` | The register pairs of `MULU.L`, `DIVU.L` and `DIVUL.L` (high half or remainder first) and `CAS2`, as in `CAS2.L D0:D1,D2:D3,[A0]:[A1]`. |
+| `{offset:width}` | The bit field of `BFEXTU` and the like, after the operand that holds it: `BFEXTU [A0]{4:D1},D0`. Each is a number, a constant defined earlier or a data register. |
+| `VBR` `CACR` `CAAR` `SFC` `DFC` `USP` `MSP` `ISP` | The control registers of `MOVEC`. |
+| `TC` `SRP` `CRP` `TT0` `TT1` `MMUSR` | The memory management registers of `PMOVE` and `PMOVEFD`. |
+| `#fc` `Dn` `SFC` `DFC` | The function code of `PFLUSH`, `PLOADR`, `PLOADW`, `PTESTR` and `PTESTW`. |
+
+The floating-point coprocessor's instructions are not there yet.
+
+```asm
+.cpu M68030
+Start:  move.l [[Table,PC],d0.w*4,8],d1
+        bfextu d1{4:8},d2
+        divul.l #10,d3:d2
+        movec d2,VBR
+        pflush #5,#7,[a0]
+        bne.l Start
+        rtd #4
+Table:  .dbyt $4080, $0000
 ```
 
 ## TMS 9900 operands

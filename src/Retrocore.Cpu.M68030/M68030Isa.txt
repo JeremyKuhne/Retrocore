@@ -1,0 +1,534 @@
+# Copyright (c) 2025 Jeremy W Kuhne
+# SPDX-License-Identifier: MIT
+# See LICENSE file in the project root for full license information
+#
+# The Motorola 68030's instruction-set description. Reference: MC68030 Enhanced 32-Bit Microprocessor User's Manual,
+# 3rd edition (Motorola, 1990), sections 2.5 (addresses) and 3 (instructions; 3.9 has their formats).
+#
+# The 68030 runs the 68000's instructions, and M68000Isa.txt has their description. What that file says of patterns,
+# fields, classes and native syntax is so here too, with M68030ExtensionCodec in place of the 68000's codec. What
+# differs:
+#
+# - Addresses have 32 bits, and an address with an index can be one of the longer ones with a full extension word.
+# - A branch whose 8-bit displacement is $FF takes a long one, the .L branch.
+# - TST and CMPI take addresses relative to the PC, and TST.W and TST.L any address at all.
+# - A 32-bit pattern is an opcode word and a second word, for the instructions whose second word selects them or holds
+#   operands. The extension words of their addresses follow both.
+#
+# The instructions of the memory management unit are coprocessor 0's. Those of a floating-point coprocessor, such as
+# the 68882, aren't here, and neither are the 68020's CALLM and RTM, which the 68030 doesn't have.
+
+[isa]
+endian big
+address-bits 32
+registers D0:32 D1:32 D2:32 D3:32 D4:32 D5:32 D6:32 D7:32 A0:32 A1:32 A2:32 A3:32 A4:32 A5:32 A6:32 A7:32 USP:32 ISP:32 MSP:32 PC:32 SR:16 CCR:8
+registers VBR:32 SFC:3 DFC:3 CACR:32 CAAR:32 TC:32 TT0:32 TT1:32 MMUSR:16
+alias DBRA=DBF BHS=BCC BLO=BCS BHS.W=BCC.W BLO.W=BCS.W BHS.L=BCC.L BLO.L=BCS.L
+flags CCR X=4 N=3 Z=2 V=1 C=0
+# The exception vectors that hold code addresses, by their offsets from the vector base register, which reset clears:
+# the 68000's, then those for a coprocessor protocol violation, a format error, a floating-point coprocessor's seven
+# errors, and a configuration error of the memory management unit (table 8-1).
+vectors 00000004 00000008 0000000C 00000010 00000014 00000018 0000001C 00000020 00000024 00000028 0000002C 0000003C 00000060
+vectors 00000064 00000068 0000006C 00000070 00000074 00000078 0000007C
+vectors 00000080 00000084 00000088 0000008C 00000090 00000094 00000098 0000009C 000000A0 000000A4 000000A8 000000AC 000000B0 000000B4 000000B8 000000BC
+vectors 00000034 00000038 000000C0 000000C4 000000C8 000000CC 000000D0 000000D4 000000D8 000000E0
+flag X extend "Set like C by arithmetic and shifts, and added in by the multiple-precision ADDX, SUBX, NEGX, ABCD, SBCD and NBCD and the ROXL and ROXR rotates."
+flag N negative "Set when a result's most significant bit is 1, a negative number in two's complement."
+flag Z zero "Set when a result is zero; the multiple-precision instructions only clear it, so it stays set across a whole number that is zero."
+flag V overflow "Set when signed arithmetic overflows two's-complement range."
+flag C carry "Set when an add carries out of the top bit, a subtract or compare borrows, or a shift moves a 1 out."
+
+# Control flow, for disassembly and analysis. DBT's condition always holds, so it never branches and goes on as
+# other instructions do; TRAPV, CHK, CHK2 and TRAPcc trap only on a condition, so they go on too.
+flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE BHI.W BLS.W BCC.W BCS.W BNE.W BEQ.W BVC.W BVS.W BPL.W BMI.W BGE.W BLT.W BGT.W BLE.W DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
+flow branch BHI.L BLS.L BCC.L BCS.L BNE.L BEQ.L BVC.L BVS.L BPL.L BMI.L BGE.L BLT.L BGT.L BLE.L
+flow jump BRA BRA.W BRA.L JMP
+flow call BSR BSR.W BSR.L JSR
+flow return RTS RTD RTE RTR
+flow break TRAP ILLEGAL BKPT
+flow wait STOP
+
+[forms]
+Implied              ""
+Address              "{}"              fields=ext
+AddressToAddress     "{},{}"           fields=ext,ext
+Immediate            "#{},{}"          fields=ext,ext
+ImmediateWord        "#{}"             fields=word
+ImmediateToCcr       "#{},CCR"         fields=ext
+ImmediateToSr        "#{},SR"          fields=word
+DataToAddress        "D{},{}"          fields=bits,ext
+AddressToData        "{},D{}"          fields=ext,bits
+AddressToAddressReg  "{},A{}"          fields=ext,bits
+Quick                "#{},{}"          fields=quick,ext
+MoveQuick            "#{},D{}"         fields=sbits,bits
+Trap                 "#{}"             fields=bits
+Data                 "D{}"             fields=bits
+AddressRegister      "A{}"             fields=bits
+DataToData           "D{},D{}"         fields=bits,bits
+AddressRegToAddressReg "A{},A{}"       fields=bits,bits
+DataToAddressReg     "D{},A{}"         fields=bits,bits
+Predecrement         "-[A{}],-[A{}]"   fields=bits,bits
+Postincrement        "[A{}]+,[A{}]+"   fields=bits,bits
+QuickToData          "#{},D{}"         fields=quick,bits
+Link                 "A{},#{}"         fields=bits,ext
+PeripheralToData     "[{},A{}],D{}"    fields=ext,bits,bits
+DataToPeripheral     "D{},[{},A{}]"    fields=bits,ext,bits
+AddressRegToUsp      "A{},USP"         fields=bits
+UspToAddressReg      "USP,A{}"         fields=bits
+AddressToCcr         "{},CCR"          fields=ext
+AddressToSr          "{},SR"           fields=ext
+SrToAddress          "SR,{}"           fields=ext
+ListToAddress        "{},{}"           fields=ext,ext
+AddressToList        "{},{}"           fields=ext,ext extension-order=2,1
+ListToPredecrement   "{},-[A{}]"       fields=ext,bits
+ImmediateWide        "#{}"             fields=ext
+CcrToAddress         "CCR,{}"          fields=ext
+DataPair             "D{},D{},#{}"     fields=bits,bits,ext
+PredecrementAdjusted "-[A{}],-[A{}],#{}" fields=bits,bits,ext
+BitFieldToData       "{},D{}"          fields=ext,bits
+DataToBitField       "D{},{}"          fields=bits,ext
+CompareAndSwap       "D{},D{},{}"      fields=bits,bits,ext
+SecondAddress        "{},{}"           fields=ext,ext
+# A form with a longer list goes before one that takes the start of its text, whose last field would take the rest.
+FlushAddress         "{},#{},{}"       fields=ext,bits,ext
+Flush                "{},#{}"          fields=ext,bits
+TestAddressTo        "{},{},#{},A{}"   fields=ext,ext,ext,bits
+TestAddress          "{},{},#{}"       fields=ext,ext,bits
+
+
+[M68030]
+# Immediate arithmetic and logic: the immediate follows the opcode word, then the address's words.
+0000_0000_00_MMMRRR  ORI.B   Immediate       $1=:immediate.b $2=MR:data-alterable
+0000_0000_01_MMMRRR  ORI.W   Immediate       $1=:immediate.w $2=MR:data-alterable
+0000_0000_10_MMMRRR  ORI.L   Immediate       $1=:immediate.l $2=MR:data-alterable
+0000_0000_0011_1100  ORI     ImmediateToCcr  $1=:immediate.b
+0000_0000_0111_1100  ORI     ImmediateToSr
+0000_0010_00_MMMRRR  ANDI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
+0000_0010_01_MMMRRR  ANDI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
+0000_0010_10_MMMRRR  ANDI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
+0000_0010_0011_1100  ANDI    ImmediateToCcr  $1=:immediate.b
+0000_0010_0111_1100  ANDI    ImmediateToSr
+0000_0100_00_MMMRRR  SUBI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
+0000_0100_01_MMMRRR  SUBI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
+0000_0100_10_MMMRRR  SUBI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
+0000_0110_00_MMMRRR  ADDI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
+0000_0110_01_MMMRRR  ADDI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
+0000_0110_10_MMMRRR  ADDI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
+0000_1010_00_MMMRRR  EORI.B  Immediate       $1=:immediate.b $2=MR:data-alterable
+0000_1010_01_MMMRRR  EORI.W  Immediate       $1=:immediate.w $2=MR:data-alterable
+0000_1010_10_MMMRRR  EORI.L  Immediate       $1=:immediate.l $2=MR:data-alterable
+0000_1010_0011_1100  EORI    ImmediateToCcr  $1=:immediate.b
+0000_1010_0111_1100  EORI    ImmediateToSr
+0000_1100_00_MMMRRR  CMPI.B  Immediate       $1=:immediate.b $2=MR:data-except-immediate
+0000_1100_01_MMMRRR  CMPI.W  Immediate       $1=:immediate.w $2=MR:data-except-immediate
+0000_1100_10_MMMRRR  CMPI.L  Immediate       $1=:immediate.l $2=MR:data-except-immediate
+
+# Bit operations, by an immediate bit number or one in a data register, and MOVEP, which takes their address
+# registers.
+0000_1000_00_MMMRRR   BTST     Immediate         $1=:immediate.b $2=MR:data-except-immediate
+0000_1000_01_MMMRRR   BCHG     Immediate         $1=:immediate.b $2=MR:data-alterable
+0000_1000_10_MMMRRR   BCLR     Immediate         $1=:immediate.b $2=MR:data-alterable
+0000_1000_11_MMMRRR   BSET     Immediate         $1=:immediate.b $2=MR:data-alterable
+0000_DDD_100_MMMRRR   BTST     DataToAddress     $1=D $2=MR:data.b
+0000_DDD_101_MMMRRR   BCHG     DataToAddress     $1=D $2=MR:data-alterable
+0000_DDD_110_MMMRRR   BCLR     DataToAddress     $1=D $2=MR:data-alterable
+0000_DDD_111_MMMRRR   BSET     DataToAddress     $1=D $2=MR:data-alterable
+0000_DDD_100_001_AAA  MOVEP.W  PeripheralToData  $1=:displacement $2=A $3=D
+0000_DDD_101_001_AAA  MOVEP.L  PeripheralToData  $1=:displacement $2=A $3=D
+0000_DDD_110_001_AAA  MOVEP.W  DataToPeripheral  $1=D $2=:displacement $3=A
+0000_DDD_111_001_AAA  MOVEP.L  DataToPeripheral  $1=D $2=:displacement $3=A
+
+# MOVE and MOVEA; the destination's register comes before its mode.
+0001_RRR_MMM_mmm_rrr  MOVE.B   AddressToAddress     $1=mr:data.b $2=MR:data-alterable
+0010_RRR_MMM_mmm_rrr  MOVE.L   AddressToAddress     $1=mr:all.l $2=MR:data-alterable
+0011_RRR_MMM_mmm_rrr  MOVE.W   AddressToAddress     $1=mr:all.w $2=MR:data-alterable
+0010_AAA_001_mmm_rrr  MOVEA.L  AddressToAddressReg  $1=mr:all.l $2=A
+0011_AAA_001_mmm_rrr  MOVEA.W  AddressToAddressReg  $1=mr:all.w $2=A
+
+# Single-operand and control instructions. MOVEM's register list word comes first; to a predecrement address it
+# lists the registers in reverse.
+0100_0000_00_MMMRRR   NEGX.B   Address              $1=MR:data-alterable
+0100_0000_01_MMMRRR   NEGX.W   Address              $1=MR:data-alterable
+0100_0000_10_MMMRRR   NEGX.L   Address              $1=MR:data-alterable
+0100_0010_00_MMMRRR   CLR.B    Address              $1=MR:data-alterable
+0100_0010_01_MMMRRR   CLR.W    Address              $1=MR:data-alterable
+0100_0010_10_MMMRRR   CLR.L    Address              $1=MR:data-alterable
+0100_0100_00_MMMRRR   NEG.B    Address              $1=MR:data-alterable
+0100_0100_01_MMMRRR   NEG.W    Address              $1=MR:data-alterable
+0100_0100_10_MMMRRR   NEG.L    Address              $1=MR:data-alterable
+0100_0110_00_MMMRRR   NOT.B    Address              $1=MR:data-alterable
+0100_0110_01_MMMRRR   NOT.W    Address              $1=MR:data-alterable
+0100_0110_10_MMMRRR   NOT.L    Address              $1=MR:data-alterable
+0100_1010_00_MMMRRR   TST.B    Address              $1=MR:data-except-immediate
+0100_1010_01_MMMRRR   TST.W    Address              $1=MR:all.w
+0100_1010_10_MMMRRR   TST.L    Address              $1=MR:all.l
+0100_0000_11_MMMRRR   MOVE     SrToAddress          $1=MR:data-alterable
+0100_0100_11_MMMRRR   MOVE     AddressToCcr         $1=MR:data.w
+0100_0110_11_MMMRRR   MOVE     AddressToSr          $1=MR:data.w
+0100_DDD_110_MMMRRR   CHK      AddressToData        $1=MR:data.w $2=D
+0100_AAA_111_MMMRRR   LEA      AddressToAddressReg  $1=MR:control $2=A
+0100_1000_00_MMMRRR   NBCD     Address              $1=MR:data-alterable
+0100_1000_0100_0DDD   SWAP     Data                 $1=D
+0100_1000_01_MMMRRR   PEA      Address              $1=MR:control
+0100_1000_1000_0DDD   EXT.W    Data                 $1=D
+0100_1000_1100_0DDD   EXT.L    Data                 $1=D
+0100_1000_10_MMMRRR   MOVEM.W  ListToAddress        $1=:list $2=MR:control-alterable
+0100_1000_11_MMMRRR   MOVEM.L  ListToAddress        $1=:list $2=MR:control-alterable
+0100_1000_10_100_AAA  MOVEM.W  ListToPredecrement   $1=:list-reversed $2=A
+0100_1000_11_100_AAA  MOVEM.L  ListToPredecrement   $1=:list-reversed $2=A
+0100_1100_10_MMMRRR   MOVEM.W  AddressToList        $1=MR:movem-load $2=:list
+0100_1100_11_MMMRRR   MOVEM.L  AddressToList        $1=MR:movem-load $2=:list
+0100_1010_11_MMMRRR   TAS      Address              $1=MR:data-alterable
+0100_1010_1111_1100   ILLEGAL  Implied
+0100_1110_0100_vvvv   TRAP     Trap                 $1=v
+0100_1110_0101_0AAA   LINK     Link                 $1=A $2=:displacement
+0100_1110_0101_1AAA   UNLK     AddressRegister      $1=A
+0100_1110_0110_0AAA   MOVE     AddressRegToUsp      $1=A
+0100_1110_0110_1AAA   MOVE     UspToAddressReg      $1=A
+0100_1110_0111_0000   RESET    Implied
+0100_1110_0111_0001   NOP      Implied
+0100_1110_0111_0010   STOP     ImmediateWord
+0100_1110_0111_0011   RTE      Implied
+0100_1110_0111_0101   RTS      Implied
+0100_1110_0111_0110   TRAPV    Implied
+0100_1110_0111_0111   RTR      Implied
+0100_1110_10_MMMRRR   JSR      Address              $1=MR:control
+0100_1110_11_MMMRRR   JMP      Address              $1=MR:control
+
+# ADDQ, SUBQ, Scc and DBcc; DBcc's displacement word counts from itself.
+0101_qqq_0_00_MMMRRR  ADDQ.B  Quick          $1=q $2=MR:data-alterable
+0101_qqq_1_00_MMMRRR  SUBQ.B  Quick          $1=q $2=MR:data-alterable
+0101_qqq_0_01_MMMRRR  ADDQ.W  Quick          $1=q $2=MR:alterable
+0101_qqq_1_01_MMMRRR  SUBQ.W  Quick          $1=q $2=MR:alterable
+0101_qqq_0_10_MMMRRR  ADDQ.L  Quick          $1=q $2=MR:alterable
+0101_qqq_1_10_MMMRRR  SUBQ.L  Quick          $1=q $2=MR:alterable
+0101_0000_11_MMMRRR   ST      Address        $1=MR:data-alterable
+0101_0000_11001_DDD   DBT     DataToAddress  $1=D $2=:branch-word
+0101_0001_11_MMMRRR   SF      Address        $1=MR:data-alterable
+0101_0001_11001_DDD   DBF     DataToAddress  $1=D $2=:branch-word
+0101_0010_11_MMMRRR   SHI     Address        $1=MR:data-alterable
+0101_0010_11001_DDD   DBHI    DataToAddress  $1=D $2=:branch-word
+0101_0011_11_MMMRRR   SLS     Address        $1=MR:data-alterable
+0101_0011_11001_DDD   DBLS    DataToAddress  $1=D $2=:branch-word
+0101_0100_11_MMMRRR   SCC     Address        $1=MR:data-alterable
+0101_0100_11001_DDD   DBCC    DataToAddress  $1=D $2=:branch-word
+0101_0101_11_MMMRRR   SCS     Address        $1=MR:data-alterable
+0101_0101_11001_DDD   DBCS    DataToAddress  $1=D $2=:branch-word
+0101_0110_11_MMMRRR   SNE     Address        $1=MR:data-alterable
+0101_0110_11001_DDD   DBNE    DataToAddress  $1=D $2=:branch-word
+0101_0111_11_MMMRRR   SEQ     Address        $1=MR:data-alterable
+0101_0111_11001_DDD   DBEQ    DataToAddress  $1=D $2=:branch-word
+0101_1000_11_MMMRRR   SVC     Address        $1=MR:data-alterable
+0101_1000_11001_DDD   DBVC    DataToAddress  $1=D $2=:branch-word
+0101_1001_11_MMMRRR   SVS     Address        $1=MR:data-alterable
+0101_1001_11001_DDD   DBVS    DataToAddress  $1=D $2=:branch-word
+0101_1010_11_MMMRRR   SPL     Address        $1=MR:data-alterable
+0101_1010_11001_DDD   DBPL    DataToAddress  $1=D $2=:branch-word
+0101_1011_11_MMMRRR   SMI     Address        $1=MR:data-alterable
+0101_1011_11001_DDD   DBMI    DataToAddress  $1=D $2=:branch-word
+0101_1100_11_MMMRRR   SGE     Address        $1=MR:data-alterable
+0101_1100_11001_DDD   DBGE    DataToAddress  $1=D $2=:branch-word
+0101_1101_11_MMMRRR   SLT     Address        $1=MR:data-alterable
+0101_1101_11001_DDD   DBLT    DataToAddress  $1=D $2=:branch-word
+0101_1110_11_MMMRRR   SGT     Address        $1=MR:data-alterable
+0101_1110_11001_DDD   DBGT    DataToAddress  $1=D $2=:branch-word
+0101_1111_11_MMMRRR   SLE     Address        $1=MR:data-alterable
+0101_1111_11001_DDD   DBLE    DataToAddress  $1=D $2=:branch-word
+
+# Branches: a short one's 8-bit displacement is in the opcode word, and a zero one there takes a word instead,
+# the .W branch, and one of $FF a long word, the .L branch; all count from the word after the opcode.
+0110_0000_dddddddd   BRA    Address    $1=d:branch
+0110_0001_dddddddd   BSR    Address    $1=d:branch
+0110_0010_dddddddd   BHI    Address    $1=d:branch
+0110_0011_dddddddd   BLS    Address    $1=d:branch
+0110_0100_dddddddd   BCC    Address    $1=d:branch
+0110_0101_dddddddd   BCS    Address    $1=d:branch
+0110_0110_dddddddd   BNE    Address    $1=d:branch
+0110_0111_dddddddd   BEQ    Address    $1=d:branch
+0110_1000_dddddddd   BVC    Address    $1=d:branch
+0110_1001_dddddddd   BVS    Address    $1=d:branch
+0110_1010_dddddddd   BPL    Address    $1=d:branch
+0110_1011_dddddddd   BMI    Address    $1=d:branch
+0110_1100_dddddddd   BGE    Address    $1=d:branch
+0110_1101_dddddddd   BLT    Address    $1=d:branch
+0110_1110_dddddddd   BGT    Address    $1=d:branch
+0110_1111_dddddddd   BLE    Address    $1=d:branch
+0110_0000_00000000   BRA.W  Address    $1=:branch-word
+0110_0001_00000000   BSR.W  Address    $1=:branch-word
+0110_0010_00000000   BHI.W  Address    $1=:branch-word
+0110_0011_00000000   BLS.W  Address    $1=:branch-word
+0110_0100_00000000   BCC.W  Address    $1=:branch-word
+0110_0101_00000000   BCS.W  Address    $1=:branch-word
+0110_0110_00000000   BNE.W  Address    $1=:branch-word
+0110_0111_00000000   BEQ.W  Address    $1=:branch-word
+0110_1000_00000000   BVC.W  Address    $1=:branch-word
+0110_1001_00000000   BVS.W  Address    $1=:branch-word
+0110_1010_00000000   BPL.W  Address    $1=:branch-word
+0110_1011_00000000   BMI.W  Address    $1=:branch-word
+0110_1100_00000000   BGE.W  Address    $1=:branch-word
+0110_1101_00000000   BLT.W  Address    $1=:branch-word
+0110_1110_00000000   BGT.W  Address    $1=:branch-word
+0110_1111_00000000   BLE.W  Address    $1=:branch-word
+0110_0000_11111111   BRA.L  Address    $1=:branch-long
+0110_0001_11111111   BSR.L  Address    $1=:branch-long
+0110_0010_11111111   BHI.L  Address    $1=:branch-long
+0110_0011_11111111   BLS.L  Address    $1=:branch-long
+0110_0100_11111111   BCC.L  Address    $1=:branch-long
+0110_0101_11111111   BCS.L  Address    $1=:branch-long
+0110_0110_11111111   BNE.L  Address    $1=:branch-long
+0110_0111_11111111   BEQ.L  Address    $1=:branch-long
+0110_1000_11111111   BVC.L  Address    $1=:branch-long
+0110_1001_11111111   BVS.L  Address    $1=:branch-long
+0110_1010_11111111   BPL.L  Address    $1=:branch-long
+0110_1011_11111111   BMI.L  Address    $1=:branch-long
+0110_1100_11111111   BGE.L  Address    $1=:branch-long
+0110_1101_11111111   BLT.L  Address    $1=:branch-long
+0110_1110_11111111   BGT.L  Address    $1=:branch-long
+0110_1111_11111111   BLE.L  Address    $1=:branch-long
+0111_DDD_0_iiiiiiii  MOVEQ  MoveQuick  $1=i $2=D
+
+# Arithmetic and logic between an address and a data or address register, and the multiple-precision forms that
+# take their register-to-register words.
+1000_DDD_000_MMMRRR   OR.B    AddressToData           $1=MR:data.b $2=D
+1000_DDD_100_MMMRRR   OR.B    DataToAddress           $1=D $2=MR:memory-alterable
+1000_DDD_001_MMMRRR   OR.W    AddressToData           $1=MR:data.w $2=D
+1000_DDD_101_MMMRRR   OR.W    DataToAddress           $1=D $2=MR:memory-alterable
+1000_DDD_010_MMMRRR   OR.L    AddressToData           $1=MR:data.l $2=D
+1000_DDD_110_MMMRRR   OR.L    DataToAddress           $1=D $2=MR:memory-alterable
+1000_DDD_011_MMMRRR   DIVU    AddressToData           $1=MR:data.w $2=D
+1000_DDD_111_MMMRRR   DIVS    AddressToData           $1=MR:data.w $2=D
+1000_XXX_10000_0_YYY  SBCD    DataToData              $1=Y $2=X
+1000_XXX_10000_1_YYY  SBCD    Predecrement            $1=Y $2=X
+1001_DDD_000_MMMRRR   SUB.B   AddressToData           $1=MR:data.b $2=D
+1001_DDD_100_MMMRRR   SUB.B   DataToAddress           $1=D $2=MR:memory-alterable
+1001_DDD_001_MMMRRR   SUB.W   AddressToData           $1=MR:all.w $2=D
+1001_DDD_101_MMMRRR   SUB.W   DataToAddress           $1=D $2=MR:memory-alterable
+1001_DDD_010_MMMRRR   SUB.L   AddressToData           $1=MR:all.l $2=D
+1001_DDD_110_MMMRRR   SUB.L   DataToAddress           $1=D $2=MR:memory-alterable
+1001_AAA_011_MMMRRR   SUBA.W  AddressToAddressReg     $1=MR:all.w $2=A
+1001_AAA_111_MMMRRR   SUBA.L  AddressToAddressReg     $1=MR:all.l $2=A
+1001_XXX_100_000_YYY  SUBX.B  DataToData              $1=Y $2=X
+1001_XXX_100_001_YYY  SUBX.B  Predecrement            $1=Y $2=X
+1001_XXX_101_000_YYY  SUBX.W  DataToData              $1=Y $2=X
+1001_XXX_101_001_YYY  SUBX.W  Predecrement            $1=Y $2=X
+1001_XXX_110_000_YYY  SUBX.L  DataToData              $1=Y $2=X
+1001_XXX_110_001_YYY  SUBX.L  Predecrement            $1=Y $2=X
+1011_DDD_000_MMMRRR   CMP.B   AddressToData           $1=MR:data.b $2=D
+1011_DDD_001_MMMRRR   CMP.W   AddressToData           $1=MR:all.w $2=D
+1011_DDD_010_MMMRRR   CMP.L   AddressToData           $1=MR:all.l $2=D
+1011_AAA_011_MMMRRR   CMPA.W  AddressToAddressReg     $1=MR:all.w $2=A
+1011_AAA_111_MMMRRR   CMPA.L  AddressToAddressReg     $1=MR:all.l $2=A
+1011_DDD_100_MMMRRR   EOR.B   DataToAddress           $1=D $2=MR:data-alterable
+1011_XXX_100_001_YYY  CMPM.B  Postincrement           $1=Y $2=X
+1011_DDD_101_MMMRRR   EOR.W   DataToAddress           $1=D $2=MR:data-alterable
+1011_XXX_101_001_YYY  CMPM.W  Postincrement           $1=Y $2=X
+1011_DDD_110_MMMRRR   EOR.L   DataToAddress           $1=D $2=MR:data-alterable
+1011_XXX_110_001_YYY  CMPM.L  Postincrement           $1=Y $2=X
+1100_DDD_000_MMMRRR   AND.B   AddressToData           $1=MR:data.b $2=D
+1100_DDD_100_MMMRRR   AND.B   DataToAddress           $1=D $2=MR:memory-alterable
+1100_DDD_001_MMMRRR   AND.W   AddressToData           $1=MR:data.w $2=D
+1100_DDD_101_MMMRRR   AND.W   DataToAddress           $1=D $2=MR:memory-alterable
+1100_DDD_010_MMMRRR   AND.L   AddressToData           $1=MR:data.l $2=D
+1100_DDD_110_MMMRRR   AND.L   DataToAddress           $1=D $2=MR:memory-alterable
+1100_DDD_011_MMMRRR   MULU    AddressToData           $1=MR:data.w $2=D
+1100_DDD_111_MMMRRR   MULS    AddressToData           $1=MR:data.w $2=D
+1100_XXX_10000_0_YYY  ABCD    DataToData              $1=Y $2=X
+1100_XXX_10000_1_YYY  ABCD    Predecrement            $1=Y $2=X
+1100_XXX_1_01000_YYY  EXG     DataToData              $1=X $2=Y
+1100_XXX_1_01001_YYY  EXG     AddressRegToAddressReg  $1=X $2=Y
+1100_XXX_1_10001_YYY  EXG     DataToAddressReg        $1=X $2=Y
+1101_DDD_000_MMMRRR   ADD.B   AddressToData           $1=MR:data.b $2=D
+1101_DDD_100_MMMRRR   ADD.B   DataToAddress           $1=D $2=MR:memory-alterable
+1101_DDD_001_MMMRRR   ADD.W   AddressToData           $1=MR:all.w $2=D
+1101_DDD_101_MMMRRR   ADD.W   DataToAddress           $1=D $2=MR:memory-alterable
+1101_DDD_010_MMMRRR   ADD.L   AddressToData           $1=MR:all.l $2=D
+1101_DDD_110_MMMRRR   ADD.L   DataToAddress           $1=D $2=MR:memory-alterable
+1101_AAA_011_MMMRRR   ADDA.W  AddressToAddressReg     $1=MR:all.w $2=A
+1101_AAA_111_MMMRRR   ADDA.L  AddressToAddressReg     $1=MR:all.l $2=A
+1101_XXX_100_000_YYY  ADDX.B  DataToData              $1=Y $2=X
+1101_XXX_100_001_YYY  ADDX.B  Predecrement            $1=Y $2=X
+1101_XXX_101_000_YYY  ADDX.W  DataToData              $1=Y $2=X
+1101_XXX_101_001_YYY  ADDX.W  Predecrement            $1=Y $2=X
+1101_XXX_110_000_YYY  ADDX.L  DataToData              $1=Y $2=X
+1101_XXX_110_001_YYY  ADDX.L  Predecrement            $1=Y $2=X
+
+# Shifts and rotates: of a memory word by one, or of a data register by 1-8 or by a count in a data register.
+1110_000_0_11_MMMRRR   ASR     Address      $1=MR:memory-alterable
+1110_000_1_11_MMMRRR   ASL     Address      $1=MR:memory-alterable
+1110_001_0_11_MMMRRR   LSR     Address      $1=MR:memory-alterable
+1110_001_1_11_MMMRRR   LSL     Address      $1=MR:memory-alterable
+1110_010_0_11_MMMRRR   ROXR    Address      $1=MR:memory-alterable
+1110_010_1_11_MMMRRR   ROXL    Address      $1=MR:memory-alterable
+1110_011_0_11_MMMRRR   ROR     Address      $1=MR:memory-alterable
+1110_011_1_11_MMMRRR   ROL     Address      $1=MR:memory-alterable
+1110_ccc_0_00_000_DDD  ASR.B   QuickToData  $1=c $2=D
+1110_ccc_0_00_100_DDD  ASR.B   DataToData   $1=c $2=D
+1110_ccc_0_01_000_DDD  ASR.W   QuickToData  $1=c $2=D
+1110_ccc_0_01_100_DDD  ASR.W   DataToData   $1=c $2=D
+1110_ccc_0_10_000_DDD  ASR.L   QuickToData  $1=c $2=D
+1110_ccc_0_10_100_DDD  ASR.L   DataToData   $1=c $2=D
+1110_ccc_1_00_000_DDD  ASL.B   QuickToData  $1=c $2=D
+1110_ccc_1_00_100_DDD  ASL.B   DataToData   $1=c $2=D
+1110_ccc_1_01_000_DDD  ASL.W   QuickToData  $1=c $2=D
+1110_ccc_1_01_100_DDD  ASL.W   DataToData   $1=c $2=D
+1110_ccc_1_10_000_DDD  ASL.L   QuickToData  $1=c $2=D
+1110_ccc_1_10_100_DDD  ASL.L   DataToData   $1=c $2=D
+1110_ccc_0_00_001_DDD  LSR.B   QuickToData  $1=c $2=D
+1110_ccc_0_00_101_DDD  LSR.B   DataToData   $1=c $2=D
+1110_ccc_0_01_001_DDD  LSR.W   QuickToData  $1=c $2=D
+1110_ccc_0_01_101_DDD  LSR.W   DataToData   $1=c $2=D
+1110_ccc_0_10_001_DDD  LSR.L   QuickToData  $1=c $2=D
+1110_ccc_0_10_101_DDD  LSR.L   DataToData   $1=c $2=D
+1110_ccc_1_00_001_DDD  LSL.B   QuickToData  $1=c $2=D
+1110_ccc_1_00_101_DDD  LSL.B   DataToData   $1=c $2=D
+1110_ccc_1_01_001_DDD  LSL.W   QuickToData  $1=c $2=D
+1110_ccc_1_01_101_DDD  LSL.W   DataToData   $1=c $2=D
+1110_ccc_1_10_001_DDD  LSL.L   QuickToData  $1=c $2=D
+1110_ccc_1_10_101_DDD  LSL.L   DataToData   $1=c $2=D
+1110_ccc_0_00_010_DDD  ROXR.B  QuickToData  $1=c $2=D
+1110_ccc_0_00_110_DDD  ROXR.B  DataToData   $1=c $2=D
+1110_ccc_0_01_010_DDD  ROXR.W  QuickToData  $1=c $2=D
+1110_ccc_0_01_110_DDD  ROXR.W  DataToData   $1=c $2=D
+1110_ccc_0_10_010_DDD  ROXR.L  QuickToData  $1=c $2=D
+1110_ccc_0_10_110_DDD  ROXR.L  DataToData   $1=c $2=D
+1110_ccc_1_00_010_DDD  ROXL.B  QuickToData  $1=c $2=D
+1110_ccc_1_00_110_DDD  ROXL.B  DataToData   $1=c $2=D
+1110_ccc_1_01_010_DDD  ROXL.W  QuickToData  $1=c $2=D
+1110_ccc_1_01_110_DDD  ROXL.W  DataToData   $1=c $2=D
+1110_ccc_1_10_010_DDD  ROXL.L  QuickToData  $1=c $2=D
+1110_ccc_1_10_110_DDD  ROXL.L  DataToData   $1=c $2=D
+1110_ccc_0_00_011_DDD  ROR.B   QuickToData  $1=c $2=D
+1110_ccc_0_00_111_DDD  ROR.B   DataToData   $1=c $2=D
+1110_ccc_0_01_011_DDD  ROR.W   QuickToData  $1=c $2=D
+1110_ccc_0_01_111_DDD  ROR.W   DataToData   $1=c $2=D
+1110_ccc_0_10_011_DDD  ROR.L   QuickToData  $1=c $2=D
+1110_ccc_0_10_111_DDD  ROR.L   DataToData   $1=c $2=D
+1110_ccc_1_00_011_DDD  ROL.B   QuickToData  $1=c $2=D
+1110_ccc_1_00_111_DDD  ROL.B   DataToData   $1=c $2=D
+1110_ccc_1_01_011_DDD  ROL.W   QuickToData  $1=c $2=D
+1110_ccc_1_01_111_DDD  ROL.W   DataToData   $1=c $2=D
+1110_ccc_1_10_011_DDD  ROL.L   QuickToData  $1=c $2=D
+1110_ccc_1_10_111_DDD  ROL.L   DataToData   $1=c $2=D
+
+# The instructions of one word that the 68010, 68020 and 68030 add.
+0100_0010_11_MMMRRR   MOVE     CcrToAddress         $1=MR:data-alterable
+0100_DDD_100_MMMRRR   CHK.L    AddressToData        $1=MR:data.l $2=D
+0100_1000_0000_1AAA   LINK.L   Link                 $1=A $2=:displacement-long
+0100_1000_0100_1vvv   BKPT     Trap                 $1=v
+0100_1001_1100_0DDD   EXTB.L   Data                 $1=D
+0100_1110_0111_0100   RTD      ImmediateWide        $1=:displacement
+0101_0000_11111_100  TRAPT    Implied
+0101_0000_11111_010  TRAPT.W  ImmediateWide   $1=:immediate.w
+0101_0000_11111_011  TRAPT.L  ImmediateWide   $1=:immediate.l
+0101_0001_11111_100  TRAPF    Implied
+0101_0001_11111_010  TRAPF.W  ImmediateWide   $1=:immediate.w
+0101_0001_11111_011  TRAPF.L  ImmediateWide   $1=:immediate.l
+0101_0010_11111_100  TRAPHI   Implied
+0101_0010_11111_010  TRAPHI.W ImmediateWide   $1=:immediate.w
+0101_0010_11111_011  TRAPHI.L ImmediateWide   $1=:immediate.l
+0101_0011_11111_100  TRAPLS   Implied
+0101_0011_11111_010  TRAPLS.W ImmediateWide   $1=:immediate.w
+0101_0011_11111_011  TRAPLS.L ImmediateWide   $1=:immediate.l
+0101_0100_11111_100  TRAPCC   Implied
+0101_0100_11111_010  TRAPCC.W ImmediateWide   $1=:immediate.w
+0101_0100_11111_011  TRAPCC.L ImmediateWide   $1=:immediate.l
+0101_0101_11111_100  TRAPCS   Implied
+0101_0101_11111_010  TRAPCS.W ImmediateWide   $1=:immediate.w
+0101_0101_11111_011  TRAPCS.L ImmediateWide   $1=:immediate.l
+0101_0110_11111_100  TRAPNE   Implied
+0101_0110_11111_010  TRAPNE.W ImmediateWide   $1=:immediate.w
+0101_0110_11111_011  TRAPNE.L ImmediateWide   $1=:immediate.l
+0101_0111_11111_100  TRAPEQ   Implied
+0101_0111_11111_010  TRAPEQ.W ImmediateWide   $1=:immediate.w
+0101_0111_11111_011  TRAPEQ.L ImmediateWide   $1=:immediate.l
+0101_1000_11111_100  TRAPVC   Implied
+0101_1000_11111_010  TRAPVC.W ImmediateWide   $1=:immediate.w
+0101_1000_11111_011  TRAPVC.L ImmediateWide   $1=:immediate.l
+0101_1001_11111_100  TRAPVS   Implied
+0101_1001_11111_010  TRAPVS.W ImmediateWide   $1=:immediate.w
+0101_1001_11111_011  TRAPVS.L ImmediateWide   $1=:immediate.l
+0101_1010_11111_100  TRAPPL   Implied
+0101_1010_11111_010  TRAPPL.W ImmediateWide   $1=:immediate.w
+0101_1010_11111_011  TRAPPL.L ImmediateWide   $1=:immediate.l
+0101_1011_11111_100  TRAPMI   Implied
+0101_1011_11111_010  TRAPMI.W ImmediateWide   $1=:immediate.w
+0101_1011_11111_011  TRAPMI.L ImmediateWide   $1=:immediate.l
+0101_1100_11111_100  TRAPGE   Implied
+0101_1100_11111_010  TRAPGE.W ImmediateWide   $1=:immediate.w
+0101_1100_11111_011  TRAPGE.L ImmediateWide   $1=:immediate.l
+0101_1101_11111_100  TRAPLT   Implied
+0101_1101_11111_010  TRAPLT.W ImmediateWide   $1=:immediate.w
+0101_1101_11111_011  TRAPLT.L ImmediateWide   $1=:immediate.l
+0101_1110_11111_100  TRAPGT   Implied
+0101_1110_11111_010  TRAPGT.W ImmediateWide   $1=:immediate.w
+0101_1110_11111_011  TRAPGT.L ImmediateWide   $1=:immediate.l
+0101_1111_11111_100  TRAPLE   Implied
+0101_1111_11111_010  TRAPLE.W ImmediateWide   $1=:immediate.w
+0101_1111_11111_011  TRAPLE.L ImmediateWide   $1=:immediate.l
+1000_YYY_10100_0_XXX  PACK     DataPair               $1=X $2=Y $3=:immediate.w
+1000_YYY_10100_1_XXX  PACK     PredecrementAdjusted   $1=X $2=Y $3=:immediate.w
+1000_YYY_11000_0_XXX  UNPK     DataPair               $1=X $2=Y $3=:immediate.w
+1000_YYY_11000_1_XXX  UNPK     PredecrementAdjusted   $1=X $2=Y $3=:immediate.w
+
+# The bit fields. An address's offset and width come after it in braces, and are in the second word: each a number, or
+# with its high bit set a data register.
+1110_1000_11_MMMRRR_0000_oooooo_wwwwww  BFTST   Address         $1=MRow:bit-field
+1110_1001_11_MMMRRR_0DDD_oooooo_wwwwww  BFEXTU  BitFieldToData  $1=MRow:bit-field $2=D
+1110_1010_11_MMMRRR_0000_oooooo_wwwwww  BFCHG   Address         $1=MRow:bit-field-alterable
+1110_1011_11_MMMRRR_0DDD_oooooo_wwwwww  BFEXTS  BitFieldToData  $1=MRow:bit-field $2=D
+1110_1100_11_MMMRRR_0000_oooooo_wwwwww  BFCLR   Address         $1=MRow:bit-field-alterable
+1110_1101_11_MMMRRR_0DDD_oooooo_wwwwww  BFFFO   BitFieldToData  $1=MRow:bit-field $2=D
+1110_1110_11_MMMRRR_0000_oooooo_wwwwww  BFSET   Address         $1=MRow:bit-field-alterable
+1110_1111_11_MMMRRR_0DDD_oooooo_wwwwww  BFINS   DataToBitField  $1=D $2=MRow:bit-field-alterable
+
+# Long multiplication and division. The registers of a 64-bit product, and of a division's remainder and quotient, are
+# a pair, as D0:D1. MULU.L and MULS.L of one register don't use the other's bits. DIVU.L and DIVS.L of one register are
+# DIVUL.L and DIVSL.L with the same one twice.
+0100_1100_00_MMMRRR_0LLL_0_0_0000000_HHH  MULU.L   AddressToAddress  $1=MR:data.l $2=HL:low-register
+0100_1100_00_MMMRRR_0LLL_0_1_0000000_HHH  MULU.L   SecondAddress     $1=MR:data.l $2=HL:register-pair
+0100_1100_00_MMMRRR_0LLL_1_0_0000000_HHH  MULS.L   AddressToAddress  $1=MR:data.l $2=HL:low-register
+0100_1100_00_MMMRRR_0LLL_1_1_0000000_HHH  MULS.L   SecondAddress     $1=MR:data.l $2=HL:register-pair
+0100_1100_01_MMMmmm_0QQQ_0_0_0000000_RRR  DIVU.L   AddressToAddress  $1=Mm:data.l $2=RQ:one-register
+0100_1100_01_MMMmmm_0QQQ_0_0_0000000_RRR  DIVUL.L  SecondAddress     $1=Mm:data.l $2=RQ:two-registers
+0100_1100_01_MMMmmm_0QQQ_0_1_0000000_RRR  DIVU.L   SecondAddress     $1=Mm:data.l $2=RQ:register-pair
+0100_1100_01_MMMmmm_0QQQ_1_0_0000000_RRR  DIVS.L   AddressToAddress  $1=Mm:data.l $2=RQ:one-register
+0100_1100_01_MMMmmm_0QQQ_1_0_0000000_RRR  DIVSL.L  SecondAddress     $1=Mm:data.l $2=RQ:two-registers
+0100_1100_01_MMMmmm_0QQQ_1_1_0000000_RRR  DIVS.L   SecondAddress     $1=Mm:data.l $2=RQ:register-pair
+
+# Bounds, and compare and swap. CAS2's third word holds its second address register and data registers.
+0000_0000_11_MMMRRR_rrrr_000000000000  CMP2.B  SecondAddress        $1=MR:control $2=r:register
+0000_0000_11_MMMRRR_rrrr_100000000000  CHK2.B  SecondAddress        $1=MR:control $2=r:register
+0000_0010_11_MMMRRR_rrrr_000000000000  CMP2.W  SecondAddress        $1=MR:control $2=r:register
+0000_0010_11_MMMRRR_rrrr_100000000000  CHK2.W  SecondAddress        $1=MR:control $2=r:register
+0000_0100_11_MMMRRR_rrrr_000000000000  CMP2.L  SecondAddress        $1=MR:control $2=r:register
+0000_0100_11_MMMRRR_rrrr_100000000000  CHK2.L  SecondAddress        $1=MR:control $2=r:register
+0000_1010_11_MMMRRR_0000000_uuu_000_ccc  CAS.B   CompareAndSwap  $1=c $2=u $3=MR:memory-alterable
+0000_1100_11_MMMRRR_0000000_uuu_000_ccc  CAS.W   CompareAndSwap  $1=c $2=u $3=MR:memory-alterable
+0000_1110_11_MMMRRR_0000000_uuu_000_ccc  CAS.L   CompareAndSwap  $1=c $2=u $3=MR:memory-alterable
+0000_1100_11_111100_rrrr_000_uuu_000_ccc  CAS2.W  Address         $1=ruc:compare-and-swap-pair
+0000_1110_11_111100_rrrr_000_uuu_000_ccc  CAS2.L  Address         $1=ruc:compare-and-swap-pair
+
+# The other address spaces and the control registers.
+0000_1110_00_MMMRRR_rrrr_0_00000000000  MOVES.B  SecondAddress        $1=MR:memory-alterable $2=r:register
+0000_1110_00_MMMRRR_rrrr_1_00000000000  MOVES.B  AddressToAddress     $1=r:register $2=MR:memory-alterable
+0000_1110_01_MMMRRR_rrrr_0_00000000000  MOVES.W  SecondAddress        $1=MR:memory-alterable $2=r:register
+0000_1110_01_MMMRRR_rrrr_1_00000000000  MOVES.W  AddressToAddress     $1=r:register $2=MR:memory-alterable
+0000_1110_10_MMMRRR_rrrr_0_00000000000  MOVES.L  SecondAddress        $1=MR:memory-alterable $2=r:register
+0000_1110_10_MMMRRR_rrrr_1_00000000000  MOVES.L  AddressToAddress     $1=r:register $2=MR:memory-alterable
+0100_1110_0111_1010_rrrr_cccccccccccc  MOVEC  SecondAddress        $1=c:control-register $2=r:register
+0100_1110_0111_1011_rrrr_cccccccccccc  MOVEC  AddressToAddress     $1=r:register $2=c:control-register
+
+# The memory management unit. A function code is a number, as #5, a data register, SFC or DFC. A PTEST of level 0 looks
+# in the address translation cache only, so it has no descriptor whose address it could give.
+1111_0000_00_MMMRRR_pppppp_1_0_00000000   PMOVE    AddressToAddress     $1=p:mmu-register $2=MR:control-alterable
+1111_0000_00_MMMRRR_pppppp_0_0_00000000   PMOVE    SecondAddress        $1=MR:control-alterable $2=p:mmu-register
+1111_0000_00_MMMRRR_pppppp_0_1_00000000   PMOVEFD  SecondAddress        $1=MR:control-alterable $2=p:mmu-translation-register
+1111_0000_00_000000_001_001_00_000_00000  PFLUSHA  Implied
+1111_0000_00_000000_001_100_00_mmm_fffff  PFLUSH   Flush                $1=f:function-code $2=m
+1111_0000_00_MMMRRR_001_110_00_mmm_fffff  PFLUSH   FlushAddress         $1=f:function-code $2=m $3=MR:control-alterable
+1111_0000_00_MMMRRR_001_000_0_0000_fffff  PLOADW   AddressToAddress     $1=f:function-code $2=MR:control-alterable
+1111_0000_00_MMMRRR_001_000_1_0000_fffff  PLOADR   AddressToAddress     $1=f:function-code $2=MR:control-alterable
+1111_0000_00_MMMRRR_100_lll_0_0_000_fffff  PTESTW  TestAddress          $1=f:function-code $2=MR:control-alterable $3=l
+1111_0000_00_MMMRRR_100_lll_1_0_000_fffff  PTESTR  TestAddress          $1=f:function-code $2=MR:control-alterable $3=l
+1111_0000_00_MMMRRR_100_lll_0_1_AAA_fffff  PTESTW  TestAddressTo        $1=f:function-code $2=MR:control-alterable $3=l:table-level $4=A
+1111_0000_00_MMMRRR_100_lll_1_1_AAA_fffff  PTESTR  TestAddressTo        $1=f:function-code $2=MR:control-alterable $3=l:table-level $4=A

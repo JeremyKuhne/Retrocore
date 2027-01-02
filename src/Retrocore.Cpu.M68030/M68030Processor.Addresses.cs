@@ -135,8 +135,7 @@ public sealed partial class M68030Processor<TBus>
         bool postindexed = (indirection & 4) != 0;
         uint pointer = register + displacement + (postindexed ? 0 : index);
 
-        // The pointer and the operand both come from program space when the base is the PC. The manual doesn't say;
-        // it gives the address a program space reference as a whole.
+        // The pointer and the operand both come from program space when the base is the PC (2.4.14 and 2.4.15).
         //
         // The address's clocks are counted when it is all known, and the head of them is over before this read.
         int head = M68030AddressTiming.Clocks[Fetch + _mode] & 0xFF;

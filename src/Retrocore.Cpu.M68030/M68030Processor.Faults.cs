@@ -37,6 +37,9 @@ public sealed partial class M68030Processor<TBus>
     private const uint InstructionFaulted = 1 << 6;
     private const int ProgressShift = 8;
 
+    // And whether the trace bits that it started with, in their own place, are others than the stacked ones.
+    private const uint TraceKept = 1 << 13;
+
     // The short frame's: whether the trace exception was starting. The address of its instruction is below.
     private const uint TraceFaulted = 1;
 
@@ -72,6 +75,9 @@ public sealed partial class M68030Processor<TBus>
     private bool _atBoundary;
     private bool _inTrace;
 
+    // The status register that says whether the instruction is traced: the one it started with, before a bus fault too.
+    private uint _tracedBy;
+
     // The bytes under the stack pointer that an exception has written its frame to while it starts.
     private uint _pushed;
 
@@ -85,6 +91,7 @@ public sealed partial class M68030Processor<TBus>
     private int _resumeProgress;
     private int _resumePartialCount;
     private uint _resumePartial;
+    private uint _resumeTracedBy;
 
     // The words of the instruction stream that a handler has put in the frame: which halves of the longword at the
     // address they are, and the longword with zeros in the other half. They count until the next jump.
@@ -169,7 +176,13 @@ public sealed partial class M68030Processor<TBus>
         _partialCount = 0;
         uint pushed = _pushed;
         _pushed = 0;
-        bool inTrace = _inTrace;
+
+        // RTE starts a trace exception again that couldn't start, or the one that an instruction still has coming after
+        // it jumped to an odd address.
+        bool tracesLater = _isAddressError
+            ? !_atBoundary && _isTraced && (_tracedBy & (TraceAll | TraceFlow)) != 0
+            : _inTrace;
+
         _inTrace = false;
         if (_faultInProgress)
         {
@@ -207,19 +220,20 @@ public sealed partial class M68030Processor<TBus>
             }
             else
             {
-                TakeShortFault(inTrace);
+                TakeShortFault(tracesLater);
             }
 
             _faultInProgress = false;
         }
         catch (M68030BusFault)
         {
+            _partialCount = 0;
             _halted = true;
         }
     }
 
     // The frame for a fault between instructions. An address error is one: what jumped is done.
-    private void TakeShortFault(bool inTrace)
+    private void TakeShortFault(bool tracesLater)
     {
         uint status = StatusRegister;
         uint system = (_system | Supervisor) & ~(uint)(TraceAll | TraceFlow);
@@ -227,7 +241,7 @@ public sealed partial class M68030Processor<TBus>
         uint vector = _isAddressError ? AddressErrorVector : BusErrorVector;
         Charge(0, 0, 36 - (11 * BusClocks));
         WriteFrame(stack, status, _pc, vector, format: 10);
-        WriteFrameLong(stack + SpecialStatusOffset, (inTrace ? TraceFaulted << 16 : 0) | _specialStatus);
+        WriteFrameLong(stack + SpecialStatusOffset, (tracesLater ? TraceFaulted << 16 : 0) | _specialStatus);
         WriteFrameLong(stack + PipeOffset, 0);
         WriteFrameLong(stack + FaultAddressOffset, _faultAddress);
         WriteFrameLong(stack + NextInstructionOffset, _instruction);
@@ -249,12 +263,19 @@ public sealed partial class M68030Processor<TBus>
             && (partialCount != 0 || progress != 0)
             && top - (_faultAddress - (uint)partialCount) is > 0 and <= MostPushed;
 
-        uint gap = isPush ? top - (_faultAddress - (uint)partialCount) : pushed;
+        uint gap = isPush ? Math.Max(top - (_faultAddress - (uint)partialCount), pushed) : pushed;
         uint stack = top - gap - (FaultFrameWords * 2);
         Charge(0, 0, 62 - (26 * BusClocks));
         WriteFrame(stack, status, _instruction, BusErrorVector, format: 11);
         uint state = (uint)steps | ((uint)partialCount << PartialCountShift) | ((uint)progress << ProgressShift);
         if (_isInstructionFault) { state |= InstructionFaulted; }
+
+        // Only RTE has changed them by now, with the first of two frames.
+        if (((_tracedBy ^ _startSystem) & (TraceAll | TraceFlow)) != 0)
+        {
+            state |= TraceKept | (_tracedBy & (TraceAll | TraceFlow));
+        }
+
         for (uint offset = 8; offset < FaultFrameWords * 2; offset += 4)
         {
             uint value = offset switch
@@ -451,8 +472,8 @@ public sealed partial class M68030Processor<TBus>
         _stageMask = 0;
         if (!isData)
         {
-            // The stages that the handler has filled are good as they are (8.2.1). Stage B failed too only if it is in
-            // the same longword.
+            // The stages that the handler has filled are good as they are (8.2.1). If stage C has a longword's second
+            // word, stage B's comes from memory: its cycle hasn't failed, and the frame had no image of it.
             _stageAddress = (stageB - 2) & ~3u;
             bool isUpper = (stageB & 2) != 0;
             if ((specialStatus & RerunStageC) == 0) { _stageMask = isUpper ? 0xFFFF_0000 : 0xFFFF; }
@@ -460,11 +481,14 @@ public sealed partial class M68030Processor<TBus>
             _stages = (isUpper ? pipe : pipe >> 16) & _stageMask;
         }
 
+        if ((pc & 1) != 0) { AddressError(pc); }
+
         FillPipe(pc);
         _resume = true;
         _resumeReplay = steps;
         _resumeProgress = (int)(state >> ProgressShift) & 0x1F;
         _resumePartialCount = partialCount;
         _resumePartial = partial;
+        _resumeTracedBy = (state & TraceKept) != 0 ? state & (TraceAll | TraceFlow) : status;
     }
 }

@@ -332,6 +332,35 @@ public sealed class M68030ExceptionTests
     }
 
     /// <summary>
+    ///  A traced jump to an odd address is traced once, after the handler has put the address right.
+    /// </summary>
+    [TestMethod]
+    public void OddAddressTraced()
+    {
+        var machine = new M68030TestMachine("JMP [A0]");
+        machine.Load(M68030TestMachine.Handler(3), "RTE");
+        machine.Registers = machine.Registers with { A0 = 0x2001, StatusRegister = 0xA700 };
+        machine.Step();
+        machine.WriteLong(Stack - 32 + 2, 0x2000);
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(9));
+        machine.Registers.A7.Should().Be(Stack - 12);
+        machine.ReadLong(Stack - 10).Should().Be(0x2000);
+        machine.ReadLong(Stack - 4).Should().Be(Program);
+
+        // The trace handler's own odd address isn't the instruction's.
+        machine = new M68030TestMachine("MOVEQ #1,D0", "NOP");
+        machine.Load(M68030TestMachine.Handler(3), "RTE");
+        machine.WriteLong(9 * 4, M68030TestMachine.Handler(9) + 1);
+        machine.Registers = machine.Registers with { StatusRegister = 0xA700 };
+        machine.Step();
+        machine.WriteLong(Stack - 44 + 2, M68030TestMachine.Handler(9));
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(9));
+        machine.Registers.A7.Should().Be(Stack - 12);
+    }
+
+    /// <summary>
     ///  MOVEC reaches the three stack pointers, and A7 is the one that the status register names.
     /// </summary>
     [TestMethod]

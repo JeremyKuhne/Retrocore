@@ -46,7 +46,7 @@ internal static class M68030Decoder
         return mode < 7 ? mode : 7 + (opcode & 7);
     }
 
-    // The classes of addresses (table 2-4).
+    // The classes of addresses (table 2-3).
     private static bool IsAny(int mode) => mode <= 11;
 
     private static bool IsData(int mode) => mode != 1 && mode <= 11;

@@ -518,6 +518,8 @@ public sealed partial class M68030Processor<TBus>
             address += (uint)size;
         }
 
+        // The address register keeps the address, even if the list has it. Section 3 says that it gets what was loaded
+        // and the operand's length, which Motorola's later Programmer's Reference Manual doesn't.
         if (mode == PostincrementMode) { _registers[8 + ((int)opcode & 7)] = address; }
     }
 
@@ -824,7 +826,6 @@ public sealed partial class M68030Processor<TBus>
         int operation = (int)(opcode >> 6) & 3;
         if (IsRegister(opcode))
         {
-            // The number of the bit may have been an extension word, for which the table has no line of its own.
             int clocks = operation == 0 ? 4 : 6;
             Charge(clocks, 0, clocks);
             ref uint data = ref _registers[(int)opcode & 7];

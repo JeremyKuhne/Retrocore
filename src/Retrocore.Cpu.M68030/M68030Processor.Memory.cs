@@ -40,6 +40,12 @@ public sealed partial class M68030Processor<TBus>
     private long _busFree;
     private long _writeStart;
 
+    // The line that the last burst of each cache filled, and when it was done.
+    private uint _instructionBurstLine;
+    private long _instructionBurstEnd;
+    private uint _dataBurstLine;
+    private long _dataBurstEnd;
+
     // Whether the last operand read used the bus, and the clocks it waited there.
     private bool _usedBus;
     private int _waited;
@@ -147,7 +153,7 @@ public sealed partial class M68030Processor<TBus>
             uint tag = M68030CacheLines.Tag(address, (int)(_system >> 13) & 1);
             if (_instructionCache.TryRead(address, tag, out uint value))
             {
-                ready = long.MinValue;
+                ready = (address & ~15u) == _instructionBurstLine ? _instructionBurstEnd : long.MinValue;
                 return value;
             }
         }
@@ -171,7 +177,12 @@ public sealed partial class M68030Processor<TBus>
         if (good && cacheable && (control & ~InstructionBurst) == EnableInstructionCache)
         {
             _instructionCache.Fill(address, tag, value);
-            if (bursts) { BurstLine(ref _instructionCache, address, tag, ProgramSpace); }
+            if (bursts)
+            {
+                BurstLine(ref _instructionCache, address, tag, ProgramSpace);
+                _instructionBurstLine = address & ~15u;
+                _instructionBurstEnd = _clocks;
+            }
         }
 
         _busFree = _clocks;
@@ -231,7 +242,13 @@ public sealed partial class M68030Processor<TBus>
 
     private uint Read(uint address, int size, int space, bool locked)
     {
-        if (_step < _replay) { return _log[_step++]; }
+        if (_step < _replay)
+        {
+            // Read before a bus fault, so nothing to wait for.
+            _usedBus = true;
+            _waited = 0;
+            return _log[_step++];
+        }
 
         _usedBus = false;
         _waited = 0;
@@ -283,11 +300,22 @@ public sealed partial class M68030Processor<TBus>
             uint tag = M68030CacheLines.Tag(address, space);
             if (_dataCache.TryRead(address, tag, out uint line))
             {
+                if (_dataBurstEnd > _clocks) { WaitForBurst(address); }
+
                 return Extract(line, address, size);
             }
         }
 
         return ReadFromBus(address, size, further, space, locked, isSecond, spansLines);
+    }
+
+    // What a burst brings after its first longword is there only when all of it is (6.1.3.2).
+    private void WaitForBurst(uint address)
+    {
+        if ((address & ~15u) != _dataBurstLine) { return; }
+
+        _waited += (int)(_dataBurstEnd - _clocks);
+        _clocks = _dataBurstEnd;
     }
 
     // The bytes of a longword from an address on, at the bottom.
@@ -369,6 +397,8 @@ public sealed partial class M68030Processor<TBus>
                         long now = _clocks;
                         BurstLine(ref _dataCache, address, tag, space);
                         _busFree = _clocks;
+                        _dataBurstLine = address & ~15u;
+                        _dataBurstEnd = _clocks;
                         _clocks = now;
                         _waited += (int)(now - before);
                         return Extract(longword, address, size);

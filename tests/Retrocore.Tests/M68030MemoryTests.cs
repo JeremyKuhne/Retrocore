@@ -134,6 +134,25 @@ public sealed class M68030MemoryTests
     }
 
     /// <summary>
+    ///  The second part of an operand waits for the whole burst that brings it (6.1.3.2).
+    /// </summary>
+    [TestMethod]
+    public void BurstDataWaitsForItsEnd()
+    {
+        int Time(uint address)
+        {
+            var machine = new M68030TestMachine("MOVE.L [A0],D0", "MOVEQ #1,D1");
+            machine.Bus.Bursts = true;
+            machine.Registers = machine.Registers with { CacheControl = 0x1100, A0 = address };
+            machine.Step();
+            return machine.Step() + (int)machine.Cpu.Clocks;
+        }
+
+        // Three more cycles of a clock each.
+        (Time(Data + 2) - Time(Data)).Should().BeInRange(3, 6);
+    }
+
+    /// <summary>
     ///  A cycle that only fills the cache from a narrow port can fail without an exception.
     /// </summary>
     [TestMethod]

@@ -178,6 +178,16 @@ public sealed class M68030BusFaultTests
         machine.Step();
         machine.Registers.ProgramCounter.Should().Be(Program + 2);
 
+        // TRAP's own frame fails in the middle of its program counter.
+        machine = Failing("TRAP #0", "NOP");
+        machine.Bus.Respond = cycle => cycle.Address == Stack - 4 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Frame - 8);
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.ReadWord(Stack - 8).Should().Be(0x2700);
+        machine.ReadLong(Stack - 6).Should().Be(Program + 2);
+
         // The third of four registers fails.
         machine = Failing("MOVEM.L D0-D3,-[A7]");
         machine.Registers = machine.Registers with { D0 = 10, D1 = 11, D2 = 12, D3 = 13 };
@@ -354,6 +364,66 @@ public sealed class M68030BusFaultTests
         machine.Registers = registers;
         machine.Step();
         machine.Registers.A7.Should().Be(Frame);
+    }
+
+    /// <summary>
+    ///  Half an operand that a double bus fault left doesn't count for the next one.
+    /// </summary>
+    [TestMethod]
+    public void HalfAnOperandBeforeAHalt()
+    {
+        M68030TestMachine machine = Failing("MOVE.L [A0],D0");
+        machine.WriteLong(0, 0x8000);
+        machine.WriteLong(4, Program);
+        machine.Registers = machine.Registers with { A0 = Bad };
+        machine.Bus.Respond = cycle => cycle.Address == Bad || cycle.Address == Frame + 4
+            ? M68030BusResponse.BusError
+            : null;
+
+        machine.Step();
+        machine.Cpu.IsHalted.Should().BeTrue();
+        machine.Cpu.Reset();
+        machine.Step();
+        machine.Registers.A7.Should().Be(0x8000);
+        machine.Registers.ProgramCounter.Should().Be(Program);
+    }
+
+    /// <summary>
+    ///  RTE that starts untraced stays so when a fault stops it with the traced program's status register loaded.
+    /// </summary>
+    [TestMethod]
+    public void UntracedReturnThroughTwoFrames()
+    {
+        const uint MasterStack = 0x9000;
+        M68030TestMachine machine = Failing("NOP", "NOP");
+        machine.Load(M68030TestMachine.Handler(26), "RTE");
+        machine.Registers = machine.Registers with { StatusRegister = 0xB000 };
+        machine.Bus.Respond = cycle => cycle.Access.IsCpuSpace ? M68030BusResponse.Autovector : null;
+        machine.Cpu.InterruptLevel = 2;
+        machine.Step();
+        machine.Cpu.InterruptLevel = 0;
+        machine.Bus.Respond = cycle => cycle.Address == MasterStack - 2 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(Program);
+        machine.Registers.StatusRegister.Should().Be(0xB000);
+        machine.Registers.MasterStackPointer.Should().Be(MasterStack);
+    }
+
+    /// <summary>
+    ///  A handler that leaves an odd program counter in the long frame gets an address error.
+    /// </summary>
+    [TestMethod]
+    public void OddAddressInTheFrame()
+    {
+        M68030TestMachine machine = Failing("MOVE.L [A0],D0");
+        machine.Registers = machine.Registers with { A0 = Bad };
+        machine.Step();
+        machine.WriteLong(Frame + 2, Program + 1);
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(3));
     }
 
     /// <summary>

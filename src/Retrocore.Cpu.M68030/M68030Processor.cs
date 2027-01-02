@@ -261,7 +261,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 return;
             }
 
-            Run();
+            Run(_system);
             while (_resume)
             {
                 // RTE goes straight on with the instruction that a bus fault left.
@@ -270,7 +270,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 _progress = _resumeProgress;
                 _partialCount = _resumePartialCount;
                 _partial = _resumePartial;
-                Run();
+                Run(_resumeTracedBy);
             }
         }
         catch (M68030BusFault)
@@ -293,11 +293,11 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     }
 
     // One instruction, and the trace exception after it.
-    private void Run()
+    private void Run(uint tracedBy)
     {
-        uint system = _system;
         _instruction = _pc;
-        _startSystem = system;
+        _startSystem = _system;
+        _tracedBy = tracedBy;
         _step = 0;
         _undoCount = 0;
         _flowChanged = false;
@@ -306,7 +306,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
         Execute(opcode);
         _replay = 0;
         _progress = 0;
-        if ((system & (TraceAll | TraceFlow)) != 0) { Trace(system); }
+        if ((tracedBy & (TraceAll | TraceFlow)) != 0) { Trace(tracedBy); }
     }
 
     // Changes the status register's upper byte, and A7 with it. The caller refills the pipe where the 68030 does.

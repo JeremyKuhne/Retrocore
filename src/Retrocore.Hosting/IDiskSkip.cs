@@ -8,8 +8,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  A machine's skip of its disk transfers: it completes each at one ROM boundary, as the machine runs, or leaves it to
-///  the machine.
+///  A machine's skip of its disk transfers: as the machine runs, it completes each at one ROM boundary, takes the waits
+///  out of it, or leaves it to the machine.
 /// </summary>
 internal interface IDiskSkip
 {
@@ -19,10 +19,13 @@ internal interface IDiskSkip
     bool MaySkip { get; }
 
     /// <summary>
-    ///  Completes the transfer if the machine is at the boundary in a state it can complete it from.
+    ///  Completes the transfer, or shortens a wait in it, if the machine is at a boundary in a state that allows it.
     /// </summary>
-    /// <param name="device">The drive whose transfer completed.</param>
-    /// <returns>Whether the transfer ran; when it did not, the machine is unchanged.</returns>
+    /// <param name="device">
+    ///  The drive whose transfer completed, or that began one whose waits are shortened; null when there is nothing new
+    ///  to report.
+    /// </param>
+    /// <returns>Whether a transfer completed, so the machine goes on elsewhere in its program.</returns>
     bool TryComplete([NotNullWhen(returnValue: true)] out IDevice? device);
 
     /// <summary>

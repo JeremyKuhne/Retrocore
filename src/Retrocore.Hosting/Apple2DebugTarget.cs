@@ -18,7 +18,7 @@ namespace Retrocore.Hosting;
 ///  The Apple IIe as the debugger sees it: a 6502 or 65C02, the IIe's memory areas, and its text, video, beam
 ///  and Disk II views.
 /// </summary>
-internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
+internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost, IMediaSkipTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -1023,6 +1023,24 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _calls.Reset();
         _appleSoft.Forget();
         IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+    }
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        if (_startsSlow) { HoldEscape(); }
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            speed.TrySkip(out IDevice? device);
+            skipped = device ?? skipped;
+            _machine.StepCycle();
+        }
+
+        _calls.Reset();
+        _appleSoft.Forget();
+        IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+        return skipped;
     }
 
     /// <summary>

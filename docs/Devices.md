@@ -204,6 +204,21 @@ Finding the file isn't reported as falling back. What the load leaves in memory,
 status is the same as on a real load, but not the time it took, how far the jiffy clock or an interrupt's music has run,
 or where the drive's head and motor are.
 
+On an Apple II, II Plus, IIe, IIc or IIc Plus, Skip takes the waits out of 5.25-inch disk transfers, and leaves the rest
+to the machine. DOS 3.3, ProDOS 8, their boot loaders and the drive's boot ROM wait for a sector to come around under the
+head, for the head to step, and for the motor to come up to speed. In Skip the disk turns at once to the sector they
+look for, and their delays run one turn instead of all of them. They still read every byte, and write, check and retry,
+themselves, so memory, errors and what is saved are as on a real drive. Only the time, the disk's angle and DOS's count
+of the sectors that passed by differ. A `BLOAD` of 50 sectors under DOS 3.3 takes 7.8 seconds of the Apple's time rather
+than 18.1, and a ProDOS boot keeps the drive busy for 3.6 seconds rather than 9.9. These run at Fast:
+
+- DOS 3.2's wait for a sector, on its 13-sector disks; its other delays are shortened;
+- a game or an operating system that reads the disk with code of its own, unless that code is a copy of DOS's;
+- a project's boot from the disk it builds;
+- 3.5-inch disks, hard disks, and every drive of an Apple IIgs or Apple III.
+
+Since each byte is still read, a debugger stops at every breakpoint and a run of transfers is reported once.
+
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.
 An explicit new setting wins. Project boot remains unpaced unless Normal is selected. The

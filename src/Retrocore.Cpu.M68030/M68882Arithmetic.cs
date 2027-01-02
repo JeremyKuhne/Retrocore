@@ -101,6 +101,42 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
         return new((ushort)(biased | (value.IsNegative ? M68882Extended.SignBit : 0)), (ulong)(mantissa >> (64 - shift)));
     }
 
+    /// <summary>
+    ///  Gets the last rounded result as an exception's handler gets it: with its mantissa rounded, and its exponent
+    ///  wrapped around where it has no room (6.1.4 and 6.1.5).
+    /// </summary>
+    /// <param name="bits">The mantissa's bits.</param>
+    /// <param name="wrap">What is added to the exponent, besides the bias.</param>
+    /// <returns>The number, with an exponent of 0 if it has no room even so.</returns>
+    internal readonly M68882Extended GetExceptional(int bits, int wrap)
+    {
+        // The manual's limits for what is called a catastrophic overflow and underflow.
+        const int Largest = 0xA000;
+        const int Smallest = 0x9FFF;
+        UInt128 unit = UInt128.One << (MantissaBits - bits);
+        UInt128 rest = Intermediate.Mantissa & (unit - UInt128.One);
+        UInt128 mantissa = Intermediate.Mantissa - rest;
+        int exponent = Intermediate.Exponent;
+        if (rest != UInt128.Zero
+            && RoundsUp(Intermediate.IsNegative, rest.CompareTo(unit >> 1), (mantissa & unit) != UInt128.Zero))
+        {
+            mantissa += unit;
+            if (mantissa == UInt128.Zero)
+            {
+                mantissa = UInt128.One << (MantissaBits - 1);
+                exponent++;
+            }
+        }
+
+        int biased = exponent is > Largest or <= -Smallest
+            ? 0
+            : (exponent + M68882Extended.Bias + wrap) & M68882Extended.SpecialExponent;
+
+        return new(
+            (ushort)(biased | (Intermediate.IsNegative ? M68882Extended.SignBit : 0)),
+            (ulong)(mantissa >> 64));
+    }
+
     // Whether a number between two others becomes the one farther from zero; half is how the part that is dropped
     // compares with a half.
     private readonly bool RoundsUp(bool isNegative, int half, bool isOdd) => rounding switch

@@ -28,8 +28,8 @@ namespace Retrocore.Cpu.M68030;
 ///   <c>TAS</c>, <c>CAS</c> and <c>CAS2</c> start over, as the manual says.
 ///  </para>
 ///  <para>
-///   The memory management unit is the manual's section 9. Coprocessors aren't here yet: their instructions take the
-///   F-line exception.
+///   The memory management unit is the manual's section 9. An <see cref="M68882"/> can be beside the processor; the
+///   instructions of other coprocessors take the F-line exception.
 ///  </para>
 /// </remarks>
 public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
@@ -71,10 +71,15 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     ///  Creates a 68030 on a bus. Call <see cref="Reset"/>, or set <see cref="Registers"/>, before the first step.
     /// </summary>
     /// <param name="bus">The machine's bus.</param>
-    public M68030Processor(TBus bus)
+    /// <param name="coprocessor">
+    ///  The floating-point coprocessor, or null for a machine without one, where its instructions take the F-line
+    ///  exception.
+    /// </param>
+    public M68030Processor(TBus bus, M68882? coprocessor = null)
     {
         ArgumentNullException.ThrowIfNull(bus);
         _bus = bus;
+        _coprocessor = coprocessor;
     }
 
     /// <summary>
@@ -89,7 +94,8 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     public ulong Clocks => (ulong)_clocks;
 
     /// <summary>
-    ///  Gets or sets what the <c>RESET</c> instruction resets: everything but the processor.
+    ///  Gets or sets what the <c>RESET</c> instruction resets: the devices. Neither the processor nor its coprocessor is one
+    ///  unless the machine wires the coprocessor so.
     /// </summary>
     public Action? DevicesReset { get; set; }
 
@@ -214,7 +220,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     }
 
     /// <summary>
-    ///  Asserts RESET: the next step reads the first stack pointer and program counter.
+    ///  Asserts RESET, for the coprocessor too: the next step reads the first stack pointer and program counter.
     /// </summary>
     public void Reset()
     {
@@ -228,10 +234,12 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
         _resumePushed = 0;
         _refill = false;
         _nonMaskablePending = false;
+        _coprocessor?.Reset();
     }
 
     /// <summary>
-    ///  Runs one instruction, or starts one exception. A stopped or halted processor lets four clocks pass.
+    ///  Runs one instruction, or starts one exception. A stopped or halted processor lets four clocks pass, and one that
+    ///  waits for the coprocessor up to forty before it tries the instruction again.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     ///  Neither a reset nor <see cref="Registers"/> has set the registers.

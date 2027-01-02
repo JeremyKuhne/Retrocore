@@ -360,6 +360,9 @@ public sealed partial class M68030Processor<TBus>
                     _step = 0;
                     _replay = 0;
                     continue;
+                case MidInstructionFormat:
+                    ReturnToCoprocessor(stack, status, pc);
+                    return;
                 case 10:
                     ReturnFromShortFault(stack, status, pc);
                     return;

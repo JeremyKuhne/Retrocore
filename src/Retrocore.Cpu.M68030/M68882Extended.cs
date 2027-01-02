@@ -9,7 +9,7 @@ namespace Retrocore.Cpu.M68030;
 /// </summary>
 /// <param name="High">The sign in the high bit, and the exponent with a bias of 16383.</param>
 /// <param name="Mantissa">The mantissa with its integer bit, which is the high one.</param>
-internal readonly record struct M68882Extended(ushort High, ulong Mantissa)
+public readonly record struct M68882Extended(ushort High, ulong Mantissa)
 {
     /// <summary>
     ///  What is added to an exponent.
@@ -85,6 +85,11 @@ internal readonly record struct M68882Extended(ushort High, ulong Mantissa)
     ///  Gets whether this is a zero, with any exponent but that of infinities.
     /// </summary>
     internal bool IsZero => Mantissa == 0 && Exponent != SpecialExponent;
+
+    /// <summary>
+    ///  Gets whether this is a zero, an infinity, or a number whose integer bit is set.
+    /// </summary>
+    internal bool IsOrdinary => !IsNaN && (IsZero || IsInfinity || (Mantissa & IntegerBit) != 0);
 
     /// <summary>
     ///  Gets the number with the other sign.

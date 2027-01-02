@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Basic;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Ti99;
@@ -110,7 +111,8 @@ internal sealed partial class Ti99DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
+    ///   The ROMs, and the cards', come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>. What
+    ///   follows is that older rule. The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_TI99_ROMS</c> or the cache's
     ///   <c>ti99-roms/extract</c> folder, alone or in its <c>ti99_4a</c> folder: the ROM's halves
     ///   <c>994a_rom_hb.u610</c> and <c>994a_rom_lb.u611</c>, and <c>994a_grom0.u500</c>-<c>994a_grom2.u502</c>.
     ///   Without them, or with <c>roms</c> as <c>sdk</c>, they are the SDK's build (<see cref="LaunchRoms"/>), from
@@ -212,7 +214,8 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException("video pal is the 99/4A's or the 99/4QI's: the 99/4 has a TMS9918, for NTSC.");
         }
 
-        (Ti99Roms roms, string? romDirectory) = ChooseRoms(args, model);
+        LibraryRoms? library = LibraryRoms.For(args);
+        (Ti99Roms roms, string? romDirectory) = library is null ? ChooseRoms(args, model) : (FromLibrary(args, library, model), null);
         Tms9918Model video = original ? Tms9918Model.Tms9918 : Tms9918Model.Tms9918A;
         if (pal) { video = Tms9918Model.Tms9929A; }
         Ti99Machine machine = new(roms, video);
@@ -231,7 +234,7 @@ internal sealed partial class Ti99DebugTarget
 
         // The cards' and the synthesizer's dumps sit beside the console's, whichever ROMs the console runs.
         List<string> deviceRoms = LaunchRoms.Folders(args, RomVariable, RomFolder, romDirectory);
-        bool buildCards = args.String("roms") != "dumps";
+        bool buildCards = LaunchRoms.Mode(args) != "dumps";
         string? sources = args.FullPath("sdkRoms");
         bool pcodeCard = args.Bool("pcodeCard") == true;
         bool memoryExpansion = MemoryExpansion(args, out string? memoryName) ?? pcodeCard;
@@ -281,12 +284,12 @@ internal sealed partial class Ti99DebugTarget
             Ti99DiskCard card = controllerName switch
             {
                 CorCompController => new Ti99CorCompController(
-                    Controller("CorComp's", s_corCompDsr, Ti99CorCompController.RomSize, Ti99SdkModules.BuildCorComp)),
+                    Controller(CorCompHardware, "CorComp's", s_corCompDsr, Ti99CorCompController.RomSize, Ti99SdkModules.BuildCorComp)),
                 MyarcController => new Ti99MyarcController(
-                    Controller("Myarc's", s_myarcDsr, Ti99MyarcController.RomSize, Ti99SdkModules.BuildMyarc)),
+                    Controller(MyarcHardware, "Myarc's", s_myarcDsr, Ti99MyarcController.RomSize, Ti99SdkModules.BuildMyarc)),
                 HfdcController => new Ti99HfdcController(
-                    Controller("Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize, Ti99SdkModules.BuildHfdc)),
-                _ => new Ti99DiskController(FromFirst(
+                    Controller(HfdcHardware, "Myarc's hard", s_hfdcDsr, Ti99HfdcController.RomSize, Ti99SdkModules.BuildHfdc)),
+                _ => new Ti99DiskController(Library(DiskHardware) ?? FromFirst(
                     args,
                     deviceRoms,
                     buildCards,
@@ -308,7 +311,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("rs232Card") ?? LaunchPrinter.IsWanted(args))
         {
-            byte[] dsr = FromFirst(
+            byte[] dsr = Library(Rs232Hardware) ?? FromFirst(
                 args,
                 deviceRoms,
                 buildCards,
@@ -330,11 +333,13 @@ internal sealed partial class Ti99DebugTarget
 
         if (pcodeCard)
         {
-            cards.Add(FromFirst(
-                args,
-                deviceRoms,
-                buildCards,
-                (folder, build) => LoadPcodeCard(folder, build, sources)));
+            cards.Add(library is not null
+                ? PcodeCard(library.Choose(args, PcodeHardware))
+                : FromFirst(
+                    args,
+                    deviceRoms,
+                    buildCards,
+                    (folder, build) => LoadPcodeCard(folder, build, sources)));
         }
 
         if (cards.Count > 0)
@@ -344,7 +349,7 @@ internal sealed partial class Ti99DebugTarget
 
         if (args.Bool("speech") == true)
         {
-            byte[] speech = FromFirst(
+            byte[] speech = Library(SpeechHardware) ?? FromFirst(
                 args,
                 deviceRoms,
                 buildCards,
@@ -371,7 +376,7 @@ internal sealed partial class Ti99DebugTarget
 
         Play(machine.Cs1Drive, args.FullPath("cassette1"));
         Play(machine.Cs2Drive, args.FullPath("cassette2"));
-        Ti99DebugTarget target = new(machine, model);
+        Ti99DebugTarget target = new(machine, model) { Library = library };
         if (MediaLibraries.MemoryFile(args, "cartridgeRam") is { } ram)
         {
             target.KeepCartridgeRam(ram);
@@ -389,12 +394,63 @@ internal sealed partial class Ti99DebugTarget
         return target;
 
         // Another maker's controller's ROM.
-        byte[] Controller(string maker, (string Set, string[] Chips)[] sets, int size, Func<string?, byte[]> sdk) => FromFirst(
-            args,
-            deviceRoms,
-            buildCards,
-            (folder, build) => LoadControllerDsr(folder, maker, sets, size, build ? () => sdk(sources) : null));
+        byte[] Controller(
+            string hardware,
+            string maker,
+            (string Set, string[] Chips)[] sets,
+            int size,
+            Func<string?, byte[]> sdk) => Library(hardware) ?? FromFirst(
+                args,
+                deviceRoms,
+                buildCards,
+                (folder, build) => LoadControllerDsr(folder, maker, sets, size, build ? () => sdk(sources) : null));
+
+        // All the chips of a card, one after the other, or null when the launch doesn't use the library.
+        byte[]? Library(string hardware) => library?.Choose(args, hardware) is { } card
+            ? [.. card.Chips.SelectMany(chip => card.Read(chip.Socket.Id))]
+            : null;
     }
+
+    private static Ti99Roms FromLibrary(JsonObject args, LibraryRoms library, Ti99Model model)
+    {
+        RomSelection board = library.Choose(args, model switch
+        {
+            Ti99Model.Ti994QI => "ti99-4qi",
+            Ti99Model.Ti994 => "ti99-4",
+            _ => "ti99-4a"
+        });
+
+        return new(
+            Words(board.Read("rom-even"), board.Read("rom-odd")),
+            [.. board.Read("grom0"), .. board.Read("grom1"), .. board.Read("grom2")]);
+    }
+
+    // The console's ROM from its two chips.
+    private static byte[] Words(byte[] even, byte[] odd)
+    {
+        byte[] rom = new byte[even.Length + odd.Length];
+        for (int index = 0; index < even.Length; index++)
+        {
+            rom[index * 2] = even[index];
+            rom[(index * 2) + 1] = odd[index];
+        }
+
+        return rom;
+    }
+
+    private static Ti99PcodeCard PcodeCard(RomSelection card) => new(
+        card.Read("rom0"),
+        card.Read("rom1"),
+        [.. Enumerable.Range(0, Ti99PcodeCard.GromCount).Select(grom => card.Read($"grom{grom}"))]);
+
+    // The cards and the synthesizer in the ROM library.
+    private const string DiskHardware = "ti99-disk";
+    private const string CorCompHardware = "ti99-corcomp";
+    private const string MyarcHardware = "ti99-myarc";
+    private const string HfdcHardware = "ti99-myarc-hfdc";
+    private const string Rs232Hardware = "ti99-rs232";
+    private const string PcodeHardware = "ti99-pcode";
+    private const string SpeechHardware = "ti99-speech";
 
     /// <summary>
     ///  Reads the <c>memoryExpansion</c> option: a boolean, for TI's card, or the name of another kind.
@@ -789,7 +845,7 @@ internal sealed partial class Ti99DebugTarget
     // Whether a launch without another cartridge has TI Extended BASIC's: as it says, else for a program that names it.
     private static bool WantsExtendedBasic(JsonObject args)
     {
-        bool dumps = args.String("roms") == "dumps";
+        bool dumps = LaunchRoms.Mode(args) == "dumps";
         if (args.Bool("tiExtendedBasic") is { } wanted)
         {
             return wanted && dumps
@@ -885,13 +941,6 @@ internal sealed partial class Ti99DebugTarget
             throw new ArgumentException($"{roms[0]} and {roms[1]} are 4 KB each.", nameof(directory));
         }
 
-        byte[] rom = new byte[Ti99Bus.RomSize];
-        for (int index = 0; index < high.Length; index++)
-        {
-            rom[index * 2] = high[index];
-            rom[(index * 2) + 1] = low[index];
-        }
-
         string first = Path.Join(folder, groms[0]);
         if (model == Ti99Model.Ti994QI)
         {
@@ -912,6 +961,6 @@ internal sealed partial class Ti99DebugTarget
             .. groms.Skip(1).SelectMany(name => File.ReadAllBytes(Path.Join(folder, name)))
         ];
 
-        return new Ti99Roms(rom, contents);
+        return new Ti99Roms(Words(high, low), contents);
     }
 }

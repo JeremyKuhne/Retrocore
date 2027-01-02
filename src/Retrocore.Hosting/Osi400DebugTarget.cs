@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -169,6 +170,7 @@ internal abstract class Osi400DebugTarget<TStepper>
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, PartsOf);
         string folder = Osi400SdkModules.SdkDirectory(directory);
         foreach ((Func<string, AssemblyResult> assemble, string source, Osi400MemoryArea area, int origin)
             in Proms())
@@ -190,6 +192,14 @@ internal abstract class Osi400DebugTarget<TStepper>
             }
         }
     }
+
+    // The 68A2 is the 6800's only PROM, at the address where the 6502's second one is.
+    private static IEnumerable<RomChipPart> PartsOf(string hardware, string socket) => hardware switch
+    {
+        Osi400Launch.BootHardware => [new(Osi400MemoryArea.SecondProm, Osi400SdkModules.SecondPromOrigin, Osi400Roms.PromSize)],
+        Osi400Launch.SecondHardware => [new(Osi400MemoryArea.Prom, Osi400SdkModules.SecondPromOrigin, Osi400Roms.PromSize)],
+        _ => [new(Osi400MemoryArea.Prom, Osi400SdkModules.PromOrigin, Osi400Roms.PromSize)]
+    };
 
     /// <summary>
     ///  Gets the sources that build the PROMs the machine has, with the areas they answer in and where they start.
@@ -291,7 +301,7 @@ internal abstract class Osi400DebugTarget<TStepper>
                 "PIA",
                 configuration.Pia ? "MC6821 at $FD00" : "none",
                 "The launch's pia option: the optional PIA at IC-A, with nothing connected to its ports."),
-            new(
+            RomRow(
                 "proms",
                 "PROMs",
                 PromsValue,

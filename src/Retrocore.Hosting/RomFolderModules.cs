@@ -58,6 +58,22 @@ internal static class RomFolderModules
             added.Add((built, part));
             SourceMapModule whole = new(built, area: null, collapseSingleStatementMacros: true);
             debug.Add(new RangeModule(whole, built, part.Area, part.Start, part.Start + part.Size));
+
+            // Code that the chip has only to be copied runs wherever the source says, while memory has its bytes there.
+            int[] copies =
+            [
+                .. built.SourceMap
+                    .Where(entry => entry.Size > 0 && IsWithin(part, built.Sections[entry.Section].Origin + entry.Offset))
+                    .Select(entry => (int)entry.RunRanges.First.Address)
+                    .Where(address => !parts.Any(other => IsWithin(other.Part, address)))
+            ];
+
+            if (copies.Length == 0) { return; }
+            debug.Add(new SourceMapModule(
+                built,
+                area: null,
+                collapseSingleStatementMacros: true,
+                range: (copies.Min(), copies.Max())));
         }
 
         // Whether a chip has any of what a source assembles to, and for a chip that it wasn't built for, all of it. An AT's
@@ -74,6 +90,8 @@ internal static class RomFolderModules
                 && other.Offset != part.Offset
                 && RomParts.Agreement(built, roms.Read(chip.Socket.Id).AsSpan(other.Offset, other.Size), other.Start).Same > same);
         }
+
+        static bool IsWithin(RomChipPart part, int address) => address >= part.Start && address < part.Start + part.Size;
 
         static bool IsSame(AssemblyResult one, AssemblyResult other) => one.Sections.Count == other.Sections.Count
             && one.Sections.Zip(other.Sections).All(pair => pair.First.Origin == pair.Second.Origin

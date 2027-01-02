@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.Tms9900;
+using Retrocore.Hosting.Roms;
 using Retrocore.Isa;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
@@ -324,7 +325,10 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
-        AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom, _model);
+        AddFolderModules(debug, PartsOf);
+        AssemblyResult? console = Ti99SdkModules.AddConsole(debug, directory, _machine.Console.Bus.Rom, _model)
+            ?? FolderSource(s_consoleRomNames);
+
         if (_machine.DiskController is { } disk)
         {
             Ti99SdkModules.AddDisk(debug, directory, disk);
@@ -340,12 +344,62 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             Ti99SdkModules.AddPcodeCard(debug, directory, pcodeCard);
         }
 
+        // The P-Code card's source has the interpreter's part that runs in the memory expansion, which the card copies there
+        // from a GROM, so no chip of its own has it.
+        foreach (RomChip chip in RomSelections.Where(roms => roms.Hardware.Id == PcodeHardware).SelectMany(roms => roms.Chips))
+        {
+            if (!chip.Socket.Id.StartsWith("rom", StringComparison.Ordinal)) { continue; }
+            foreach (AssemblyResult built in chip.Found?.Sources ?? [])
+            {
+                debug.Add(new SourceMapModule(
+                    built,
+                    Ti99MemoryArea.LowExpansion,
+                    range: (Ti99SdkModules.LowExpansionStart, Ti99PeripheralCard.DsrStart - 1)));
+            }
+        }
+
         AssemblyResult? extended = _machine.Cartridge is { } cartridge
             ? Ti99SdkModules.AddExtendedBasicRom(debug, directory, cartridge)
             : null;
 
         if (console is not null) { AddGroms(debug, directory, console, extended); }
     }
+
+    // Where a card's ROMs come from, for its row.
+    private string CardRoms(string sets) => Library is null
+        ? $"Its ROM is MAME's {sets} set, in romDirectory or its folder there, or else the SDK's build."
+        : "Its ROM is the ROM library's; the launch's roms option chooses it.";
+
+    private static IEnumerable<RomChipPart> PartsOf(string hardware, string socket) => (hardware, socket) switch
+    {
+        (PcodeHardware, "rom0") => [new(Ti99MemoryArea.PcodeDsr, Ti99PeripheralCard.DsrStart, Ti99PcodeCard.RomSize)],
+        (PcodeHardware, "rom1") =>
+            BanksOf(Ti99MemoryArea.PcodeDsr, Ti99PcodeCard.PagedRomSize, Ti99PcodeCard.RomSize, Ti99PeripheralCard.DsrStart + Ti99PcodeCard.RomSize),
+        (PcodeHardware or SpeechHardware, _) => [],
+        (Rs232Hardware, _) => [new(Ti99MemoryArea.Rs232Dsr, Ti99PeripheralCard.DsrStart, Ti99Rs232Card.DsrRomSize)],
+        (DiskHardware, "low") => [new(Ti99MemoryArea.DiskDsr, Ti99PeripheralCard.DsrStart, Ti99PeripheralCard.DsrSpace / 2)],
+        (DiskHardware, _) =>
+        [
+            new(
+                Ti99MemoryArea.DiskDsr,
+                Ti99PeripheralCard.DsrStart + (Ti99PeripheralCard.DsrSpace / 2),
+                Ti99PeripheralCard.DsrSpace / 2)
+        ],
+        (CorCompHardware, _) => [new(Ti99MemoryArea.DiskDsr, Ti99PeripheralCard.DsrStart, Ti99PeripheralCard.DsrSpace)],
+        (MyarcHardware, _) =>
+            BanksOf(Ti99MemoryArea.DiskDsr, Ti99MyarcController.RomSize, Ti99SdkModules.MyarcBank, Ti99PeripheralCard.DsrStart),
+        (HfdcHardware, _) =>
+            BanksOf(Ti99MemoryArea.DiskDsr, Ti99HfdcController.RomSize, Ti99SdkModules.HfdcBank, Ti99PeripheralCard.DsrStart),
+        (_, "rom-even" or "rom-odd") => [new(Ti99MemoryArea.Rom, 0, Ti99Bus.RomSize)],
+        (_, "grom0") => [new(Ti99GromArea.Grom, 0, Tmc0430.Size)],
+        (_, "grom1") => [new(Ti99GromArea.Grom, Tmc0430.Space, Tmc0430.Size)],
+        (_, "grom2") => [new(Ti99GromArea.Grom, 2 * Tmc0430.Space, Tmc0430.Size)],
+        _ => []
+    };
+
+    // The banks of a card's ROM are all at the same addresses.
+    private static IEnumerable<RomChipPart> BanksOf(Enum area, int size, int bank, int start) =>
+        Enumerable.Range(0, size / bank).Select(index => new RomChipPart(area, start, bank, index * bank));
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];
@@ -470,9 +524,7 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
                     "Texas Instruments' TI-99/4 (1979): a TMS 9900 at 3 MHz, 40 keys and no bitmap mode.",
                 _ => "Texas Instruments' TI-99/4A (1981): a TMS 9900 at 3 MHz."
             }),
-        new(
-            "rom",
-            "ROM",
+        RomRow(
             "Console ROM (8K), GROMs 0-2 (18K)",
             $"MAME's {DumpSets} from romDirectory, RETROCORE_TI99_ROMS or the cache's ti99-roms/extract folder, "
                 + "else the SDK's build of them."),
@@ -512,11 +564,10 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "Disks",
             DisksText(),
             "The disk controller card in the expansion box, from the launch's diskController option or its disks "
-                + "(DSK1-DSK3, .dsk sector dumps, DMK, HFE, or flux captures), with MAME's ti99_fdc DSR ROM in romDirectory "
-                + "or its ti99_fdc or ti99_4a folder, or else the SDK's build of it; or, for four drives in double "
-                + "density, CorComp's with MAME's ti99_ccdcc or ti99_ccfdc set or Myarc's with its ti99_ddcc1; or "
-                + "Myarc's Hard and Floppy Disk Controller with its ti99_hfdc, for hard disks WDS1-WDS3 too, from the "
-                + "launch's hardDisks (.img or .chd). Without those sets they have the SDK's build of their ROMs too.",
+                + "(DSK1-DSK3, .dsk sector dumps, DMK, HFE, or flux captures); or, for four drives in double density, CorComp's "
+                + "or Myarc's; or Myarc's Hard and Floppy Disk Controller, for hard disks WDS1-WDS3 too, from the launch's "
+                + "hardDisks (.img or .chd). "
+                + CardRoms("ti99_fdc, ti99_ccdcc, ti99_ccfdc, ti99_ddcc1 or ti99_hfdc"),
             [
                 .. _machine.DiskController?.Drives.Select(drive => drive.Id) ?? [],
                 .. _machine.DiskController?.HardDrives.Select(drive => drive.Id) ?? []
@@ -525,10 +576,10 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "rs232",
             "RS232",
             Rs232Text(),
-            "The RS232 card in the expansion box, from the launch's rs232Card option, with MAME's ti99_rs232 DSR ROM "
-                + "in romDirectory or its ti99_rs232 or ti99_4a folder, or else the SDK's build of it: two TMS 9902 "
+            "The RS232 card in the expansion box, from the launch's rs232Card option: two TMS 9902 "
                 + "serial ports whose characters go to the file Record names, or the first's to the launch's printer, "
-                + "and a parallel port.",
+                + "and a parallel port. "
+                + CardRoms("ti99_rs232"),
             [.. _machine.Rs232Cards.SelectMany(card => card.Ports).Select(port => port.Device.Id)]),
         LaunchPrinter.SerialRow(
             _machine.Rs232Cards is [{ } card, ..] ? card.Ports[0].Printer : null,
@@ -537,17 +588,17 @@ internal sealed partial class Ti99DebugTarget : MachineDebugTarget<Ti99DebugTarg
             "speech",
             "Speech",
             _machine.Speech is null ? "none" : "Speech Synthesizer",
-            "The Speech Synthesizer on the console's I/O port, from the launch's speech option, with MAME's "
-                + "ti99_speech speech ROMs in romDirectory or its ti99_speech or ti99_4a folder, or else the SDK's "
-                + "build of them: a TMS 5220 and two TMS 6100s, with the expansion box, if any, behind it.",
+            "The Speech Synthesizer on the console's I/O port, from the launch's speech option: a TMS 5220 "
+                + "and two TMS 6100s, with the expansion box, if any, behind it. "
+                + CardRoms("ti99_speech"),
             []),
         new(
             "pcode",
             "P-Code",
             _machine.ExpansionBox?.Cards.OfType<Ti99PcodeCard>().Any() == true ? "P-Code card" : "none",
             "The P-Code card in the expansion box, from the launch's pcodeCard option, which brings the 32K card "
-                + "unless memoryExpansion names another, with MAME's ti99_pcode set in romDirectory or its ti99_pcode "
-                + "or ti99_4a folder, or else the SDK's build of it: the UCSD p-System's ROMs and GROMs, which start it at power-up.",
+                + "unless memoryExpansion names another: the UCSD p-System's ROMs and GROMs, which start it at power-up. "
+                + CardRoms("ti99_pcode"),
             []),
         new(
             "joysticks",

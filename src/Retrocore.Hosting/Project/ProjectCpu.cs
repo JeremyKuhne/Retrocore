@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.I80286;
 using Retrocore.Cpu.I8086;
+using Retrocore.Cpu.Tms9900;
 using Retrocore.Isa;
 
 namespace Retrocore.Hosting.Project;
@@ -111,6 +112,12 @@ internal sealed class ProjectCpu
     ///  Gets the Intel 80286. Only a target that builds a ROM can name it, so it is not among <see cref="All"/>.
     /// </summary>
     internal static ProjectCpu I80286 { get; } = new("80286", I80286Isa.Name, "8088");
+
+    /// <summary>
+    ///  Gets GPL, which the TI-99's console interprets from its GROMs. As with the 80286, only a target that builds a ROM can
+    ///  name it.
+    /// </summary>
+    internal static ProjectCpu Gpl { get; } = new("gpl", GplIsa.Name);
 
     /// <summary>
     ///  Gets every CPU a project can name.

@@ -314,10 +314,10 @@ internal sealed partial class Ti99DebugTarget
     private void AddBasic(DebugInfo debug, string? directory, AssemblyResult rom)
     {
         IReadOnlyList<Tmc0430> groms = _machine.Console.Bus.Groms;
-        if (Ti99SdkModules.AddBasic(debug, directory, groms[1].Contents, groms[2].Contents, _model) is not { } basic)
-        {
-            return;
-        }
+        AssemblyResult? basic = Ti99SdkModules.AddBasic(debug, directory, groms[1].Contents, groms[2].Contents, _model)
+            ?? FolderSource(s_basicGromNames);
+
+        if (basic is null) { return; }
 
         ushort Rom(string name) => (ushort)rom.Symbols[name];
         ushort Grom(string name) => (ushort)basic.Symbols[name];

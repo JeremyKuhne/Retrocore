@@ -147,8 +147,8 @@
           "description": "The sockets it is for, such as \"apple2-iie/ef\". The first gives the ROM's size and address unless the target does."
         },
         "cpu": {
-          "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286"] }],
-          "description": "The CPU the sources start in, which can be the 80286 too. The project's by default."
+          "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286", "gpl"] }],
+          "description": "The CPU the sources start in, which can be the 80286 or a TI-99's GPL too. The project's by default."
         },
         "address": { "$ref": "#/definitions/romAddress", "description": "The address of the chip's first byte. The socket's by default." },
         "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "The chip's size in bytes. The socket's by default." },
@@ -194,8 +194,8 @@
                   "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "How many bytes it has, for a source that is followed by another's, as Cassette BASIC is in an AT's ROM." },
                   "defines": { "$ref": "#/definitions/defines", "description": "Symbols for this source alone, which come before the target's." },
                   "cpu": {
-                    "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286"] }],
-                    "description": "The CPU this source starts in, when it isn't the target's, as in the kernal's ROM of a Commodore 128, which has a program for its Z80 too."
+                    "anyOf": [{ "$ref": "#/definitions/cpu" }, { "enum": ["80286", "gpl"] }],
+                    "description": "The CPU this source starts in, when it isn't the target's, as in the kernal's ROM of a Commodore 128, which has a program for its Z80 too. It can be the 80286 or a TI-99's GPL."
                   },
                   "place": { "$ref": "#/definitions/romAddress", "description": "The address the ROM has the source's first byte at, when it isn't the address the source is assembled for." },
                   "dialect": {

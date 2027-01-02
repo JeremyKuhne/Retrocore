@@ -37,8 +37,11 @@ internal sealed partial class MsxDebugTarget
                     + "(.dsk, IMD, DMK, HFE or flux captures). The machine starts the MSX-DOS disk in drive A, or else Disk "
                     + "BASIC."
                 : $"The disk interface at $4000 of slot {(_machine.Bus.Model == MsxModel.Cx5m ? 2 : 3)}, from the launch's diskController option or its disks (.dsk, IMD, "
-                    + "DMK, HFE or flux captures), with MAME's fscf351 ROM in romDirectory or its fscf351 folder, or the "
-                    + "SDK's build of it. The machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
+                    + "DMK, HFE or flux captures). "
+                    + (Library is null
+                        ? "Its ROM is MAME's fscf351 set, in romDirectory or its fscf351 folder, or the SDK's build of it. "
+                        : "Its ROM is the ROM library's; the launch's roms option chooses it. ")
+                    + "The machine starts the MSX-DOS disk in drive A, or else Disk BASIC.",
             [.. _machine.Bus.DiskInterface?.Drives.Select(drive => drive.Id) ?? []]),
         .. CassetteRows(),
         LaunchPrinter.Row(_machine.Bus.PrinterPort, "the printer port"),
@@ -120,7 +123,8 @@ internal sealed partial class MsxDebugTarget
 
     private bool HasDisks => _machine.Bus.DiskInterface is not null;
 
-    private HardwareRow RomRow() => _machine.Bus.Model switch
+    // The library's set and chips say what they are.
+    private HardwareRow RomRow() => Library is not null ? RomRow(text: "", origin: "") : _machine.Bus.Model switch
     {
         MsxModel.Cx5m => new(
             "rom",
@@ -138,13 +142,13 @@ internal sealed partial class MsxDebugTarget
         MsxModel.FsA1wx => new(
             "rom",
             "ROM",
-            "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and " + (SdkRoms ? "no programs" : "2 MB of programs"),
+            "BIOS and MSX BASIC 3.0 (48K), Kanji, FM music and " + (HasPrograms ? "2 MB of programs" : "no programs"),
             $"{RomsText(WxSetName)}BASIC is in slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1 and "
                 + $"{ProgramsText}."),
         MsxModel.FsA1st => new(
             "rom",
             "ROM",
-            $"BIOS and MSX BASIC 4.0 (48K), {(HasDisks ? "MSX-DOS2, " : "")}Kanji, FM music and {(SdkRoms ? "no " : "")}programs",
+            $"BIOS and MSX BASIC 4.0 (48K), {(HasDisks ? "MSX-DOS2, " : "")}Kanji, FM music and {(HasPrograms ? "" : "no ")}programs",
             $"{RomsText(StSetName)}BASIC is in slot 0-0, FM music's in 0-2, the extension and Kanji driver in 3-1, "
                 + $"{(HasDisks ? "MSX-DOS2's in 3-2 " : "")}and {ProgramsText}."),
         _ => new(
@@ -156,7 +160,7 @@ internal sealed partial class MsxDebugTarget
                 : "MAME's dump from romDirectory, RETROCORE_MSX_ROMS or the cache's msx-roms/extract folder. Slot 0.")
     };
 
-    private string ProgramsText => SdkRoms ? "nothing in 3-3, where Panasonic's programs are" : "the programs in 3-3";
+    private string ProgramsText => HasPrograms ? "the programs in 3-3" : "nothing in 3-3, where Panasonic's programs are";
 
     private string RomsText(string set) => SdkRoms
         ? "Built from the SDK's sources. "
@@ -171,9 +175,16 @@ internal sealed partial class MsxDebugTarget
                 "FM unit",
                 _machine.Bus.FmUnit is null ? "none" : "YM2151, music keyboard and MIDI" + (SdkFmUnit ? ", on the SDK's build" : ""),
                 "The FM synthesizer in slot 3, which the launch's fmUnit option false leaves out. CALL MUSIC in BASIC starts "
-                    + $"its program, {(SdkFmUnit ? "built from the SDK's FmUnit.asm" : "MAME's dump of the SFG-05's")}. MIDI OUT goes to a file, and what the host sends goes to MIDI IN.",
+                    + $"its program, {FmUnitOrigin}. MIDI OUT goes to a file, and what the host sends goes to MIDI IN.",
                 [.. _machine.Bus.FmUnit is { } unit ? [unit.Midi.Id] : Array.Empty<string>()])
         ];
+
+    private string FmUnitOrigin => (Library, SdkFmUnit) switch
+    {
+        (not null, _) => "the SFG-05's from the ROM library",
+        (_, true) => "built from the SDK's FmUnit.asm",
+        _ => "MAME's dump of the SFG-05's"
+    };
 
     private IEnumerable<HardwareRow> BatteryRows() => _machine.Bus.Clock is null
         ? []
@@ -198,7 +209,7 @@ internal sealed partial class MsxDebugTarget
                 isOn ? "on" : "off",
                 "The launch's programSwitch option: the switch on the front. The machine starts Panasonic's built-in "
                     + "programs with it on, and MSX BASIC or a disk with it off."
-                    + (SdkRoms ? " The SDK's build of the ROMs has no programs, so it stays off." : ""))
+                    + (HasPrograms ? "" : " This machine's ROMs have no programs, so it stays off."))
         ];
 
     private bool? ProgramSwitch => _machine.Bus.PanasonicPorts?.ProgramSwitch ?? _machine.Bus.SystemIc?.ProgramSwitch;

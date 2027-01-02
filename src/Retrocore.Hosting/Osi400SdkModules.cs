@@ -14,8 +14,8 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   A launch takes each PROM from its image in <c>romDirectory</c> (or <c>RETROCORE_OSI_ROMS</c>) where it is there,
-///   and builds it from its source otherwise. The 68A 8K has no image; it is built only from its source.
+///   A launch that doesn't take its PROMs from the ROM library has each from its image in <c>romDirectory</c> (or
+///   <c>RETROCORE_OSI_ROMS</c>) where it is there, and builds it from its source otherwise. The 68A 8K has no image.
 ///  </para>
 /// </remarks>
 internal static class Osi400SdkModules

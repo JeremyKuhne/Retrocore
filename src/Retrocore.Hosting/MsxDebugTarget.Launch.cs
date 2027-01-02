@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -32,6 +33,9 @@ internal sealed partial class MsxDebugTarget
     private const string Cx5muBiosName = "ym2301-23907.tmm23256p-2011";
     private const string FmUnitSetName = "msx_cart_sfg05";
     private const string FmUnitRomName = "sfg05a.rom";
+
+    // The FM unit in the ROM library.
+    private const string FmUnitHardware = "msx-sfg05";
 
     // The NMS 8250's set, and its BIOS and BASIC, extension and disk interface's ROMs.
     private const string NmsSetName = "nms8250";
@@ -72,6 +76,7 @@ internal sealed partial class MsxDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>. What follows is that older rule.
     ///   The ROM is MAME's dump, <c>728bios.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_MSX_ROMS</c> or the cache's
     ///   <c>msx-roms/extract</c> folder, or in the <c>svi728</c> folder of it. When no folder is named and the
     ///   cache's has none (and <c>roms</c> is not <c>dumps</c>), or with <c>roms: sdk</c>, it is the SDK's build of
@@ -118,10 +123,11 @@ internal sealed partial class MsxDebugTarget
             throw new ArgumentException("The FS-A1ST has no cassette port.");
         }
 
-        (MsxRoms roms, string? directory) = Roms(args, model, pal);
+        LibraryRoms? library = LibraryRoms.For(args);
+        (MsxRoms roms, string? directory) = Roms(args, library, model, pal);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
-        IMsxDiskInterface? diskInterface = DiskInterface(args, model, disks);
-        (MsxFmUnit? unit, string? unitDirectory) = model == MsxModel.Cx5m ? FmUnit(args) : (null, null);
+        IMsxDiskInterface? diskInterface = DiskInterface(args, library, model, disks);
+        (MsxFmUnit? unit, string? unitDirectory) = model == MsxModel.Cx5m ? FmUnit(args, library) : (null, null);
         Tms9918Model video = pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9918A;
         MsxMachine machine = model switch
         {
@@ -135,8 +141,10 @@ internal sealed partial class MsxDebugTarget
         MsxDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkRoms = directory is null,
-            SdkFmUnit = unit is not null && unitDirectory is null
+            Library = library,
+            SdkRoms = library is null && directory is null,
+            SdkFmUnit = library is null && unit is not null && unitDirectory is null,
+            HasPrograms = roms.HasPrograms
         };
 
         if (machine.Bus.Clock is { } clock)
@@ -170,9 +178,10 @@ internal sealed partial class MsxDebugTarget
         try
         {
             MsxModel model = ModelOf(args);
-            Roms(args, model, IsPalLaunch(args, model));
-            if (model == MsxModel.Cx5m) { FmUnit(args); }
-            DiskInterface(args, model, args.ImagePaths("disks", "disk.dsk"));
+            LibraryRoms? library = LibraryRoms.For(args);
+            Roms(args, library, model, IsPalLaunch(args, model));
+            if (model == MsxModel.Cx5m) { FmUnit(args, library); }
+            DiskInterface(args, library, model, args.ImagePaths("disks", "disk.dsk"));
             return null;
         }
         catch (MissingRomsException exception)
@@ -229,8 +238,9 @@ internal sealed partial class MsxDebugTarget
     private byte[] BatteryMemory(Rp5c01 clock) =>
         _machine.Bus.Firmware is { } firmware ? [.. clock.Memory, .. firmware.Ram] : [.. clock.Memory];
 
-    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, MsxModel model, bool pal)
+    private static (MsxRoms Roms, string? Directory) Roms(JsonObject args, LibraryRoms? library, MsxModel model, bool pal)
     {
+        if (library is not null) { return (FromLibrary(args, library, model, pal), null); }
         Func<string, MsxRoms> load = model switch
         {
             MsxModel.Cx5m => pal ? LoadCx5mRoms : LoadCx5muRoms,
@@ -256,6 +266,39 @@ internal sealed partial class MsxDebugTarget
 
             return MsxSdkModules.Build(args.FullPath("sdkRoms"), model, pal);
         }
+    }
+
+    private static MsxRoms FromLibrary(JsonObject args, LibraryRoms library, MsxModel model, bool pal)
+    {
+        RomSelection board = library.Choose(args, model switch
+        {
+            MsxModel.Cx5m => pal ? Cx5mModel : Cx5muSetName,
+            MsxModel.Nms8250 => NmsSetName,
+            MsxModel.FsA1wx => WxSetName,
+            MsxModel.FsA1st => StSetName,
+            _ => SetName
+        });
+
+        MsxRoms roms = model switch
+        {
+            MsxModel.Nms8250 => new(board.Read("bios"), board.Read("extension")),
+            MsxModel.FsA1wx => new(
+                board.Read("bios"),
+                board.Read("extension"),
+                board.Read("kanji-driver"),
+                board.Read("music"),
+                board.Read("firmware"),
+                board.Read("characters")),
+            MsxModel.FsA1st => MsxRoms.CreateFsA1st(board.Read("firmware"), board.Read("characters")),
+            _ => new(board.Read("bios"))
+        };
+
+        return args.Bool("programSwitch") == true && !roms.HasPrograms && !LaunchRoms.MayMiss(args)
+            ? throw new MissingRomsException(
+                "programSwitch starts Panasonic's built-in programs, and this machine's firmware ROM has none: choose your own "
+                    + $"dump of it, such as {(model == MsxModel.FsA1wx ? s_wxRomNames[4] : StFirmwareName)}, for the "
+                    + "firmware socket, or leave programSwitch out for MSX BASIC.")
+            : roms;
     }
 
     /// <summary>
@@ -363,14 +406,18 @@ internal sealed partial class MsxDebugTarget
 
     // The CX5M's FM unit and the folder of its ROM's dump, or null for the SDK's build. There is no unit when the launch
     // leaves it out.
-    private static (MsxFmUnit? Unit, string? Directory) FmUnit(JsonObject args) => args.Bool("fmUnit") == false
-        ? (null, null)
-        : LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            LoadFmUnit,
-            () => MsxSdkModules.BuildFmUnit(args.FullPath("sdkRoms")));
+    private static (MsxFmUnit? Unit, string? Directory) FmUnit(JsonObject args, LibraryRoms? library)
+    {
+        if (args.Bool("fmUnit") == false) { return (null, null); }
+        return library is not null
+            ? (new(library.Choose(args, FmUnitHardware).Read("rom")), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable,
+                RomFolder,
+                LoadFmUnit,
+                () => MsxSdkModules.BuildFmUnit(args.FullPath("sdkRoms")));
+    }
 
     private static MsxFmUnit LoadFmUnit(string directory) => LaunchRoms.Load(
         () => new MsxFmUnit(File.ReadAllBytes(Chip(directory, FmUnitSetName, FmUnitRomName))),

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Trs80;
 using Retrocore.Media.Trs80;
@@ -19,7 +20,8 @@ internal sealed partial class Trs80DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>.
+    ///   Then they are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
     ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
     ///   each holding the dumps under MAME's names, the 1.3 parts named with <c>_alt</c>. A cache folder without the
     ///   ROM the launch asks for, Level I or Level II's revision, or with a part or character generator of the wrong
@@ -80,14 +82,17 @@ internal sealed partial class Trs80DebugTarget
 
         // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
         string sdk = Trs80SdkModules.SourceDirectory(args.FullPath("sdkRoms"));
-        ((byte[] system, byte[]? dumpedCharacters), string? dumps) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            folder => LaunchRoms.Load(
-                () => (DumpSystem(folder, level1, revision), kit ? null : DumpCharacters(folder)),
-                "the Model I ROM dumps"),
-            () => (SdkSystem(sdk, level1, revision), (byte[]?)null));
+        LibraryRoms? library = LibraryRoms.For(args);
+        ((byte[] system, byte[]? dumpedCharacters), string? dumps) = library is not null
+            ? (FromLibrary(args, library, level1, kit), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable,
+                RomFolder,
+                folder => LaunchRoms.Load(
+                    () => (DumpSystem(folder, level1, revision), kit ? null : DumpCharacters(folder)),
+                    "the Model I ROM dumps"),
+                () => (SdkSystem(sdk, level1, revision), (byte[]?)null));
 
         byte[] characters = dumpedCharacters ?? Image(Trs80SdkModules.AssembleCharacterGenerator(
             Path.Join(sdk, kit ? "CharacterGeneratorKit.asm" : "CharacterGenerator.asm")));
@@ -103,9 +108,10 @@ internal sealed partial class Trs80DebugTarget
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80DebugTarget target = new(machine, level1 ? null : Trs80SdkModules.RevisionOf(system))
         {
+            Library = library,
             FastCassette = args.Bool("fastCassette") ?? true,
             SystemRomImage = system,
-            SdkRoms = dumps is null
+            SdkRoms = library is null && dumps is null
         };
 
         if (args.String("cassette") is { } cassette) { target.Insert(cassette); }
@@ -144,6 +150,23 @@ internal sealed partial class Trs80DebugTarget
     ///  The TRS-80s' folder in the cache, where their tests find the dumps too.
     /// </summary>
     internal const string RomFolder = "trs80-roms/extract";
+
+    // The character generator is a piece of hardware of its own, as the lowercase kit changes it and no ROM.
+    private static (byte[] System, byte[]? Characters) FromLibrary(JsonObject args, LibraryRoms library, bool level1, bool kit)
+    {
+        string? usual = args.String("revision") switch
+        {
+            _ when level1 => null,
+            "1.2" => "trs80-level2-12",
+            "1.3" => "trs80-level2-13",
+            _ => null
+        };
+
+        RomSelection system = library.Choose(args, level1 ? "trs80-model1-level1" : "trs80-model1", usual: usual);
+        string? font = kit ? "trs80-characters-kit" : args.String("characterGenerator") is null ? null : "trs80-characters-stock";
+        byte[] characters = library.Choose(args, "trs80-characters", usual: font).Read("characters");
+        return (level1 ? system.Read("rom") : [.. system.Read("rom-a"), .. system.Read("rom-b"), .. system.Read("rom-c")], characters);
+    }
 
     // MAME's dumps of the ROM the launch asks for. A part that is missing, or parts too short to fill the ROM, fail as
     // LaunchRoms.Load says, so auto falls back from a folder that holds another revision or Level only.

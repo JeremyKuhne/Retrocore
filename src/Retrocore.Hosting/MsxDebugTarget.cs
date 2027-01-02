@@ -90,6 +90,11 @@ internal sealed partial class MsxDebugTarget
     /// </summary>
     internal bool SdkFmUnit { get; init; }
 
+    /// <summary>
+    ///  Gets whether a Panasonic's ROMs have its built-in programs.
+    /// </summary>
+    internal bool HasPrograms { get; init; }
+
     /// <inheritdoc/>
     public void ReadControllers() => _joysticks.ReadControllers();
 
@@ -245,6 +250,17 @@ internal sealed partial class MsxDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (hardware, socket) => (hardware, socket) switch
+        {
+            (DiskHardware, _) or (_, "disk") => [new(MsxMemoryArea.DiskInterface, 0x4000, MsxDiskInterface.RomSize)],
+            (FmUnitHardware, _) => [new(MsxMemoryArea.FmRom, 0, MsxFmUnit.LargeRomSize)],
+            (_, "bios") => [new(MsxMemoryArea.Rom, 0, MsxRoms.BiosSize)],
+            (_, "extension") => [new(MsxMemoryArea.SubRom, 0, MsxRoms.SubRomSize)],
+            (_, "kanji-driver") => [new(MsxMemoryArea.KanjiDriver, 0x4000, MsxRoms.KanjiDriverSize)],
+            (_, "music") => [new(MsxMemoryArea.Music, 0x4000, MsxRoms.MusicSize)],
+            _ => []
+        });
+
         MsxSdkModules.Add(debug, directory, _machine.Bus);
         if (_machine.Bus.FmUnit is { } unit) { MsxSdkModules.AddFmUnit(debug, directory, unit); }
         ReadOnlySpan<byte> disk = _machine.Bus.DiskInterface switch

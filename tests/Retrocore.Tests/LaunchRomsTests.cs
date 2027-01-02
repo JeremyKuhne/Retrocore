@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
-using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -159,25 +157,6 @@ public sealed class LaunchRomsTests
             folder => File.Exists(Path.Join(folder, "chip")) ? "dumps" : throw new ArgumentException("chip is missing"),
             () => "sdk",
             root);
-    }
-
-    /// <summary>
-    ///  A user's folder has a machine's ROMs only when a launch would use them: the Model III's set alone is not the Model
-    ///  4's.
-    /// </summary>
-    [TestMethod]
-    public void AFolderHoldsWhatALaunchWouldUse()
-    {
-        string folder = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
-        try
-        {
-            File.WriteAllBytes(Path.Join(folder, "trs80m3.rom"), new byte[Trs80Model3Roms.SystemSize]);
-            MachineRoms.In(folder).Select(machine => machine.Id).Should().Contain("trs80-model3").And.NotContain("trs80-model4");
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
     }
 
     /// <summary>
@@ -873,7 +852,7 @@ public sealed class LaunchRomsTests
 
         static JsonObject Args(params (string Name, string Value)[] options)
         {
-            JsonObject args = new() { ["diskController"] = false };
+            JsonObject args = new() { ["diskController"] = false, ["roms"] = "auto" };
             foreach ((string name, string value) in options) { args[name] = value; }
             return args;
         }

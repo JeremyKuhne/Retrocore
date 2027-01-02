@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
@@ -24,7 +25,8 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text, there is a <c>romDirectory</c> or <c>bootRom</c> names a dump.
+    ///   Then they are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
     ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
     ///   each holding the dumps under MAME's names in the folder or its <c>trs80m2</c> or <c>trs80m16</c> folder:
     ///   the boot ROM, the newest of <c>u54.u11</c>, <c>cpu_fc86.u11</c>, <c>cpu_2119.u11</c>, <c>cpu_11be.u11</c>,
@@ -57,16 +59,20 @@ internal sealed partial class Trs80Model2DebugTarget
         string sdk = Trs80SdkModules.SourceDirectory(args.FullPath("sdkRoms"));
         // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
         string? named = args.String("bootRom");
-        ((byte[] bootRom, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(
-            args,
-            Trs80DebugTarget.RomVariable,
-            Trs80DebugTarget.RomFolder,
-            folder => LaunchRoms.Load(
-                () => (DumpBoot(folder, named), DumpCharacters(folder)),
-                Trs80Model3DebugTarget.RomsNeeded),
-            () => (named is null
-                ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
-                : throw NoBootDump(args, named), (byte[]?)null));
+        if (named is not null) { args = LaunchRoms.WithoutSets(args); }
+        LibraryRoms? library = named is null ? LibraryRoms.For(args) : null;
+        ((byte[] bootRom, byte[]? dumpedCharacters), string? directory) = library is not null
+            ? (FromLibrary(library.Choose(args, "trs80-model2")), null)
+            : LaunchRoms.Choose(
+                args,
+                Trs80DebugTarget.RomVariable,
+                Trs80DebugTarget.RomFolder,
+                folder => LaunchRoms.Load(
+                    () => (DumpBoot(folder, named), DumpCharacters(folder)),
+                    Trs80Model3DebugTarget.RomsNeeded),
+                () => (named is null
+                    ? Trs80SdkModules.AssembleModel2Boot(Path.Join(sdk, "Model2Boot.asm"), 5).Sections[0].Bytes.ToArray()
+                    : throw NoBootDump(args, named), (byte[]?)null));
 
         byte[] characters = dumpedCharacters ?? Trs80SdkModules.AssembleModel2CharacterGenerator(
             Path.Join(sdk, "Model2CharacterGenerator.asm")).Sections[0].Bytes.ToArray();
@@ -77,8 +83,9 @@ internal sealed partial class Trs80Model2DebugTarget
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80Model2DebugTarget target = new(machine)
         {
+            Library = library,
             BootRomImage = bootRom,
-            SdkRoms = directory is null,
+            SdkRoms = library is null && directory is null,
             FastDisk = args.Bool("fastDisk") ?? true
         };
 
@@ -95,6 +102,8 @@ internal sealed partial class Trs80Model2DebugTarget
 
         return target;
     }
+
+    private static (byte[] Boot, byte[]? Characters) FromLibrary(RomSelection chosen) => (chosen.Read("boot"), chosen.Read("characters"));
 
     // The dumps' character generator, or null when the folder does not hold it.
     private static byte[]? DumpCharacters(string directory) =>

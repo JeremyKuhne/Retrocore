@@ -13,8 +13,11 @@ remaining hardware and the Model 100's relatives.
 
 The ROM is Microsoft's and Tandy's, so its dumps are not part of Retrocore, but the SDK's source
 ([`Model100.asm`](../src/Retrocore.Machines.Trs80Model100/Roms/Model100.asm)) builds either model's, byte-identical to
-the US dumps. The launch's `roms` chooses, as for the other machines: `sdk` builds it from the source (in `sdkRoms`, or
-beside the host); `dumps` takes the user's dump; `auto`, the default, takes the dump `rom` or a named folder
+the US dumps. [The ROM library](Roms.md) finds it: in your own places, or as the SDK's build.
+
+With a launch's `roms` as text, a `romDirectory` or a `rom`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds it instead: `sdk` builds it from the source (in `sdkRoms`, or
+beside the host); `dumps` takes the user's dump; `auto` takes the dump `rom` or a named folder
 gives; with neither, the cache's when it loads, else the SDK's build. A launch finds the dump as:
 
 - `rom`: the ROM's file, as a path or a name in the ROM's folder (with `roms` `auto` or `dumps`, not `sdk`);

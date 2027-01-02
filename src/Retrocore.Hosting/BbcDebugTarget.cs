@@ -242,6 +242,14 @@ internal sealed partial class BbcDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, socket) => socket switch
+        {
+            "os" => [new(BbcMemoryArea.Mos, BbcSdkModules.MosOrigin, BbcRoms.RomSize)],
+            "basic" => [new(BbcMemoryArea.PagedRom0 + BasicSocket, BbcSdkModules.PagedOrigin, BbcRoms.RomSize)],
+            "dnfs" => [new(BbcMemoryArea.PagedRom0 + DiskSocket, BbcSdkModules.PagedOrigin, BbcRoms.RomSize)],
+            _ => []
+        });
+
         string sdk = BbcSdkModules.SdkDirectory(directory);
         byte[] mos = [.. _machine.Bus.MosRom];
         if ((BbcSdkModules.IsMos(mos) || IsUsers(BbcSdkModules.MosSource, mos, BbcSdkModules.MosOrigin))
@@ -250,6 +258,7 @@ internal sealed partial class BbcDebugTarget
             _mosInput = new(this, input);
         }
 
+        bool hasBasic = false;
         for (int socket = 0; socket < BbcRoms.Sockets; socket++)
         {
             byte[] rom = [.. _machine.Bus.SocketRom(socket)];
@@ -259,6 +268,7 @@ internal sealed partial class BbcDebugTarget
                 if (Add(BbcSdkModules.BasicSource, rom, BbcSdkModules.PagedOrigin, area) is { } basic)
                 {
                     SetBasic(basic, socket);
+                    hasBasic = true;
                 }
             }
             else if (BbcSdkModules.IsDnfs(rom) || IsUsers(BbcSdkModules.DnfsSource, rom, BbcSdkModules.PagedOrigin))
@@ -266,6 +276,14 @@ internal sealed partial class BbcDebugTarget
                 Add(BbcSdkModules.DnfsSource, rom, BbcSdkModules.PagedOrigin, area);
             }
         }
+
+        // ROMs that an SDK folder built have its names.
+        if (_mosInput is null && FolderSource(BbcSdkModules.InputNames) is { } ownMos)
+        {
+            _mosInput = new(this, ownMos);
+        }
+
+        if (!hasBasic && FolderSource(BbcSdkModules.BasicNames) is { } ownBasic) { SetBasic(ownBasic, BasicSocket); }
 
         // Whether a ROM is what a source of the user's own builds.
         bool IsUsers(string source, byte[] rom, int origin) => SdkFamily.UsersVersion(
@@ -399,9 +417,9 @@ internal sealed partial class BbcDebugTarget
         [
             new("model", "BBC Micro", ModelName, "The launch's model: bbcb or bbca."),
             new("cpu", "Processor", "6502 at 2 MHz", "Slowed to 1 MHz for the 1 MHz bus and most of SHEILA."),
-            new(
+            RomRow(
                 "rom",
-                "ROMs",
+                "ROM",
                 RomText(),
                 "MAME's dumps, from romDirectory, RETROCORE_BBC_ROMS or the cache's bbc-roms folder, or the SDK's "
                     + "build of the same chips; the launch's roms option chooses."),

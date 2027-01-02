@@ -1,0 +1,130 @@
+{
+  "hardware": {
+    "svi728": {
+      "name": "Spectravideo SVI-728",
+      "defaultSet": "svi728",
+      "sockets": {
+        "bios": { "name": "BIOS and BASIC", "size": 32768, "description": "$0000-$7FFF: the BIOS and MSX BASIC 1.0." }
+      }
+    },
+    "cx5m": {
+      "name": "Yamaha CX5M",
+      "model": "PAL",
+      "defaultSet": "cx5m",
+      "sockets": {
+        "bios": { "name": "BIOS and BASIC", "size": 32768, "description": "$0000-$7FFF: the BIOS and MSX BASIC 1.0." }
+      }
+    },
+    "cx5mu": {
+      "name": "Yamaha CX5M",
+      "model": "NTSC",
+      "board": "cx5m",
+      "defaultSet": "cx5mu"
+    },
+    "nms8250": {
+      "name": "Philips NMS 8250",
+      "defaultSet": "nms8250",
+      "sockets": {
+        "bios": { "name": "BIOS and BASIC, IC119", "size": 32768, "description": "Slot 0, $0000-$7FFF: the BIOS and MSX BASIC 2.1." },
+        "extension": { "name": "Extension, IC118", "size": 16384, "description": "Slot 3-0, $0000-$3FFF: what an MSX2 adds to the BIOS and to BASIC." },
+        "disk": { "name": "Disk interface, IC117", "size": 16384, "address": "$4000", "description": "Slot 3-3, $4000-$7FFF: MSX-DOS and Disk BASIC." }
+      }
+    },
+    "fsa1wx": {
+      "name": "Panasonic FS-A1WX",
+      "defaultSet": "fsa1wx",
+      "sockets": {
+        "bios": { "name": "BIOS and BASIC", "size": 32768, "description": "Slot 0-0, $0000-$7FFF: the BIOS and MSX BASIC 3.0." },
+        "extension": { "name": "Extension", "size": 16384, "description": "Slot 3-1, $0000-$3FFF: what an MSX2+ adds to the BIOS and to BASIC." },
+        "kanji-driver": { "name": "Kanji driver", "size": 32768, "address": "$4000", "description": "Slot 3-1, $4000-$BFFF: shows and types Japanese." },
+        "music": { "name": "FM music", "size": 16384, "address": "$4000", "description": "Slot 0-2, $4000-$7FFF: BASIC's commands for the FM sound chip, and its tones." },
+        "disk": { "name": "Disk interface", "size": 16384, "address": "$4000", "description": "Slot 3-2, $4000-$7FFF: MSX-DOS and Disk BASIC." },
+        "characters": { "name": "Kanji characters", "size": 262144, "description": "The shapes of Kanji and other characters." },
+        "firmware": { "name": "Built-in programs", "size": 2097152, "optional": true, "description": "Slot 3-3: Panasonic's programs, such as its word processor. The machine starts MSX BASIC without it." }
+      }
+    },
+    "fsa1st": {
+      "name": "Panasonic FS-A1ST",
+      "defaultSet": "fsa1st",
+      "sockets": {
+        "firmware": { "name": "ROM", "size": 4194304, "description": "The BIOS, MSX BASIC 4.0, MSX-DOS2, the Kanji driver, FM music and Panasonic's programs." },
+        "characters": { "name": "Kanji characters", "size": 262144, "description": "The shapes of Kanji and other characters." }
+      }
+    },
+    "msx-fscf351": {
+      "name": "National FS-CF351 disk interface",
+      "defaultSet": "msx-fscf351",
+      "sockets": {
+        "rom": { "name": "ROM", "size": 16384, "address": "$4000", "description": "$4000-$7FFF: MSX-DOS and Disk BASIC." }
+      }
+    },
+    "msx-sfg05": {
+      "name": "Yamaha SFG-05 FM unit",
+      "defaultSet": "msx-sfg05",
+      "sockets": {
+        "rom": { "name": "ROM", "size": 32768, "description": "$0000-$7FFF: the program that CALL MUSIC starts." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "svi728-bios", "title": "SVI-728 BIOS and MSX BASIC", "size": 32768, "sha256": "5F3A500F92C2A13FF7CE17F893B110065BD0CABF11AC283C9ACB63E06E2BD008", "fits": ["svi728/bios"], "names": ["728bios.rom"], "sdk": "msx/svi728-bios" },
+    { "id": "yis503f-bios", "title": "CX5M BIOS and MSX BASIC, PAL", "description": "The YIS503F's too.", "size": 32768, "sha256": "EFB1547EB341B36526243F506D57E651F06C91F45778CC0C0C189A31EAA8BA85", "fits": ["cx5m/bios"], "names": ["yis503f.rom"], "sdk": "msx/cx5m-bios" },
+    { "id": "cx5mu-bios", "title": "CX5M BIOS and MSX BASIC, NTSC", "size": 32768, "sha256": "1C2F4719ADD50AEC8D9173AE638D1D3854671D91FD06514C4B9F7E04FE1043D8", "fits": ["cx5m/bios"], "names": ["ym2301-23907.tmm23256p-2011"], "sdk": "msx/cx5mu-bios" },
+    { "id": "nms8250-bios", "title": "NMS 8250 BIOS and MSX BASIC", "size": 32768, "sha256": "4BC4AE85CA5F28246CD3E7B7E017D298DDD375603657F84EF2C7954BC2D9B919", "fits": ["nms8250/bios"], "names": ["d23c256eac.ic119"], "sdk": "msx/nms8250-bios" },
+    { "id": "nms8250-extension", "title": "NMS 8250 extension ROM", "size": 16384, "sha256": "6C6F421A10C428D960B7ECC990F99AF1C638147F747BDDCA7B0BF0E2AB738300", "fits": ["nms8250/extension"], "names": ["d23128ec.ic118"], "sdk": "msx/nms8250-extension" },
+    { "id": "nms8250-disk", "title": "NMS 8250 disk ROM", "size": 16384, "sha256": "B47B7744552641E39F0292F5A0880FF86ED5B82ECAB7D0AD5AD86ADF3B679C51", "fits": ["nms8250/disk"], "names": ["v1.08.ic117"], "sdk": "msx/nms8250-disk" },
+    { "id": "fsa1wx-bios", "title": "FS-A1WX BIOS and MSX BASIC", "size": 32768, "sha256": "CA45B50D49A8199A2B8F74300556367A776DF1BB28BF8AF24D33E65F0FE37A99", "fits": ["fsa1wx/bios"], "names": ["a1wxbios.rom"], "sdk": "msx/fsa1wx-bios" },
+    { "id": "fsa1wx-extension", "title": "FS-A1WX extension ROM", "size": 16384, "sha256": "36000685128F95FF515A128973F8D439116C1A1A8E38C1777293A428894434A2", "fits": ["fsa1wx/extension"], "names": ["a1wxext.rom"], "sdk": "msx/fsa1wx-extension" },
+    { "id": "fsa1wx-kanji-driver", "title": "FS-A1WX Kanji driver", "size": 32768, "sha256": "01F43988D825D48A46915199B6CD42AE1505BDF83D642511204C50ECDF95C741", "fits": ["fsa1wx/kanji-driver"], "names": ["a1wxkdr.rom"], "sdk": "msx/fsa1wx-kanji-driver" },
+    { "id": "fsa1wx-music", "title": "FS-A1WX FM music ROM", "size": 16384, "sha256": "29325437196EC7FC7B39B25A87F6981805BD8CB302ACF4708F504FB1FB89108B", "fits": ["fsa1wx/music"], "names": ["a1wxmusp.rom"], "sdk": "msx/fsa1wx-music" },
+    { "id": "fsa1wx-disk", "title": "FS-A1WX disk ROM", "size": 16384, "sha256": "445E39B2D8644885D9B8CE79566AD3678B60C35E00FB1D6A1C65495AA15A8F73", "fits": ["fsa1wx/disk"], "names": ["a1wxdisk.rom"], "sdk": "msx/fsa1wx-disk" },
+    { "id": "panasonic-kanji", "title": "Panasonic Kanji characters", "description": "The FS-A1WX and the FS-A1ST both have this one.", "size": 262144, "sha256": "D87CE758A7171870A2A3E7893E09CBBA2BD68EE70B4D0F0E49DD2ECD60AAFDD1", "fits": ["fsa1wx/characters", "fsa1st/characters"], "names": ["a1wxkfn.rom", "a1stkfn.rom"], "sdk": "msx/kanji-characters" },
+    { "id": "fsa1st-without-programs", "title": "FS-A1ST ROM without the built-in programs", "description": "What the SDK's sources build: all of Panasonic's ROM but its programs. Choose your own dump, such as a1stfirm.rom, for those.", "size": 4194304, "sha256": "348047399EBE49C09A43EA88CC1DA5CE710F3E01286C8E237A0A82F8CAA0B34D", "fits": ["fsa1st/firmware"], "names": [], "sdk": "msx/fsa1st-without-programs" },
+    { "id": "fs-cf351", "title": "FS-CF351 disk ROM", "size": 16384, "sha256": "E4F954179B7A9C018459A6B7C43696630D0FCE700A4D07AADD1C0484DDCB4F41", "fits": ["msx-fscf351/rom"], "names": ["fs_cf351.rom"], "sdk": "msx/fscf351" },
+    { "id": "sfg05", "title": "SFG-05 ROM", "size": 32768, "sha256": "105CA92803E6AF70483D5A205B3880FC663449C802C0401885423D01999207CB", "fits": ["msx-sfg05/rom"], "names": ["sfg05a.rom"], "sdk": "msx/sfg05" }
+  ],
+  "sets": {
+    "svi728": {
+      "name": "SVI-728",
+      "hardware": ["svi728"],
+      "roms": { "bios": "svi728-bios" }
+    },
+    "cx5m": {
+      "name": "CX5M, PAL",
+      "hardware": ["cx5m"],
+      "roms": { "bios": "yis503f-bios" }
+    },
+    "cx5mu": {
+      "name": "CX5M, NTSC",
+      "hardware": ["cx5mu"],
+      "roms": { "bios": "cx5mu-bios" }
+    },
+    "nms8250": {
+      "name": "NMS 8250",
+      "hardware": ["nms8250"],
+      "roms": { "bios": "nms8250-bios", "extension": "nms8250-extension", "disk": "nms8250-disk" }
+    },
+    "fsa1wx": {
+      "name": "FS-A1WX",
+      "description": "Without Panasonic's programs: choose your own dump, such as a1wxfirm.rom, for its socket.",
+      "hardware": ["fsa1wx"],
+      "roms": { "bios": "fsa1wx-bios", "extension": "fsa1wx-extension", "kanji-driver": "fsa1wx-kanji-driver", "music": "fsa1wx-music", "disk": "fsa1wx-disk", "characters": "panasonic-kanji" }
+    },
+    "fsa1st": {
+      "name": "FS-A1ST",
+      "description": "Without Panasonic's programs.",
+      "hardware": ["fsa1st"],
+      "roms": { "firmware": "fsa1st-without-programs", "characters": "panasonic-kanji" }
+    },
+    "msx-fscf351": {
+      "name": "FS-CF351",
+      "hardware": ["msx-fscf351"],
+      "roms": { "rom": "fs-cf351" }
+    },
+    "msx-sfg05": {
+      "name": "SFG-05",
+      "hardware": ["msx-sfg05"],
+      "roms": { "rom": "sfg05" }
+    }
+  }
+}

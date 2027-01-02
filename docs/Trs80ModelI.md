@@ -84,15 +84,16 @@ precompensation (`$C0`, `$E0`) values change nothing that the emulated disk sees
 
 ## ROMs
 
-The ROMs are MAME's dumps or the debugger's build of the same chips from the SDK's sources, which are byte-identical to
-them, by [the machines' common rule](Development.md#roms-dumps-or-the-sdks-build). The launch's `roms` is `auto` (the
-default), `sdk` or `dumps`: `sdk` builds them whatever dumps there are; otherwise `romDirectory`, else
-`RETROCORE_TRS80_ROMS`, names a folder that must hold the dumps, and without either they are looked for in the cache's
-`trs80-roms\extract` (`%USERPROFILE%\Retrocore`, or `RETROCORE_CACHE`). `auto` uses the SDK's build when the cache's
-folder lacks the ROM the launch asks for, Level I or Level II's revision, as a folder holding the Model III's or Model
-II's sets and not the Model I's does, or holds a part or character generator of the wrong size, and `dumps` refuses the
-launch. The Machine view's ROM row ends with "from the SDK's sources" on the SDK's build. The dumps are named as MAME
-names them:
+The ROMs come from [the ROM library](Roms.md): from your own places, or the SDK's build, which is byte-identical.
+`revision` and `characterGenerator` choose sets there when `roms` chooses none.
+
+With a launch's `roms` as `auto`, `sdk` or `dumps`, or a `romDirectory`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds them instead. `sdk` builds them whatever dumps there are;
+otherwise `romDirectory`, else `RETROCORE_TRS80_ROMS`, names a folder that must hold the dumps, and without either
+they are looked for in the cache's `trs80-roms\extract` (`%USERPROFILE%\Retrocore`, or `RETROCORE_CACHE`). `auto` uses
+the SDK's build when the cache's folder lacks the ROM the launch asks for, Level I or Level II's revision, as a folder
+holding the Model III's or Model II's sets and not the Model I's does, or holds a part or character generator of the
+wrong size, and `dumps` refuses the launch. The dumps are named as MAME names them:
 
 | File | ROM |
 | --- | --- |
@@ -223,8 +224,8 @@ and device control blocks its ROM calls use are in place. Stepping into `CALL DI
 The other options are:
 
 - `rom`: `level2` or `level1`;
-- `revision`: `1.2` or `1.3`;
-- `roms` and `romDirectory`: the SDK's build or the dumps, as in [ROMs](#roms);
+- `revision`: `1.2` or `1.3`, or without it [the library's default set](Roms.md#sets), which is 1.3 until you change it;
+- `roms` and `romDirectory`: where the ROMs come from, as in [ROMs](#roms);
 - `ramKilobytes`, `expansionInterface`, `diskController`, `lowercase` and `doubler` (`none`, `percom`, `tandy`
   or `both`);
 - `characterGenerator`: `stock` or `kit` (the default with `lowercase`);

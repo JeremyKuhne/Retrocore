@@ -49,6 +49,7 @@ public sealed class RomLibraryTests
                 foreach (RomSocket socket in hardware.Sockets)
                 {
                     string id = catalog.RomOf(set, socket.Id)?.Id ?? "";
+                    if (id.Length == 0 && socket.IsOptional) { continue; }
                     catalog.RomsFor(hardware, socket).Should().Contain(rom => rom.Id == id, $"{set.Id} has it in {socket.Id}");
                 }
             }

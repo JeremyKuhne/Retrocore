@@ -200,33 +200,53 @@ internal static class MsxSdkModules
             ? Task.Run(() => AssembleKanjiCharacters(Path.Join(folder, KanjiCharactersSource)))
             : null;
 
+        if (kanji is not null && model == MsxModel.FsA1st)
+        {
+            return MsxRoms.CreateFsA1st(BuildStFirmware(directory), Bytes(kanji.GetAwaiter().GetResult()));
+        }
+
         ReadOnlySpan<byte> bios = Bytes(Assemble(Path.Join(folder, Source), model, pal));
         if (model is MsxModel.Svi728 or MsxModel.Cx5m) { return new(bios); }
 
         ReadOnlySpan<byte> extension = Bytes(AssembleExtensionRom(Path.Join(folder, ExtensionSource), model));
         if (kanji is null) { return new(bios, extension); }
 
-        ReadOnlySpan<byte> kanjiDriver = Bytes(AssembleKanjiDriver(Path.Join(folder, KanjiDriverSource), model));
-        ReadOnlySpan<byte> music = Bytes(AssembleMusic(Path.Join(folder, MusicSource), model));
-        if (model == MsxModel.FsA1wx)
-        {
-            return MsxRoms.CreateFsA1wxWithoutPrograms(
-                bios,
-                extension,
-                kanjiDriver,
-                music,
-                Bytes(kanji.GetAwaiter().GetResult()));
-        }
+        return MsxRoms.CreateFsA1wxWithoutPrograms(
+            bios,
+            extension,
+            Bytes(AssembleKanjiDriver(Path.Join(folder, KanjiDriverSource), model)),
+            Bytes(AssembleMusic(Path.Join(folder, MusicSource), model)),
+            Bytes(kanji.GetAwaiter().GetResult()));
+
+        static ReadOnlySpan<byte> Bytes(AssemblyResult result) => result.Sections[0].Bytes.Span;
+    }
+
+    /// <summary>
+    ///  Builds the FS-A1ST's 4 MB ROM without the built-in programs, which have no source and are all <c>$FF</c>.
+    /// </summary>
+    /// <param name="directory">The SDK ROM directory, or null for the one beside the host.</param>
+    /// <returns>The ROM.</returns>
+    /// <exception cref="InvalidDataException">A source has errors.</exception>
+    internal static byte[] BuildStFirmware(string? directory)
+    {
+        const MsxModel Model = MsxModel.FsA1st;
+        string folder = SourceDirectory(directory);
 
         // MSX-DOS2's three banks, then MSX-DOS 1's.
         ReadOnlySpan<byte> diskRom =
         [
             .. Bytes(AssembleDos2(Path.Join(folder, Dos2Source))),
-            .. Bytes(AssembleDiskRom(Path.Join(folder, DiskSource), model))
+            .. Bytes(AssembleDiskRom(Path.Join(folder, DiskSource), Model))
         ];
 
-        ReadOnlySpan<byte> characters = Bytes(kanji.GetAwaiter().GetResult());
-        return MsxRoms.CreateFsA1stWithoutPrograms(bios, extension, kanjiDriver, music, diskRom, characters);
+        // The Kanji characters are another chip's.
+        return MsxRoms.CreateFsA1stWithoutPrograms(
+            Bytes(Assemble(Path.Join(folder, Source), Model)),
+            Bytes(AssembleExtensionRom(Path.Join(folder, ExtensionSource), Model)),
+            Bytes(AssembleKanjiDriver(Path.Join(folder, KanjiDriverSource), Model)),
+            Bytes(AssembleMusic(Path.Join(folder, MusicSource), Model)),
+            diskRom,
+            new byte[MsxKanjiRom.Size]).Firmware.ToArray();
 
         static ReadOnlySpan<byte> Bytes(AssemblyResult result) => result.Sections[0].Bytes.Span;
     }

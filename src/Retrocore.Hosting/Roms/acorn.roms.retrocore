@@ -1,0 +1,45 @@
+{
+  "hardware": {
+    "bbc-b": {
+      "name": "BBC Micro",
+      "model": "Model B",
+      "defaultSet": "bbc-mos-120",
+      "sockets": {
+        "os": { "name": "Operating system", "size": 16384, "address": "$C000", "description": "$C000-$FFFF: the MOS, which works the keyboard, the screen, the tape and the sound." },
+        "basic": { "name": "BASIC", "size": 16384, "address": "$8000", "description": "$8000-$BFFF, when the machine switches to it: BBC BASIC." },
+        "characters": { "name": "Teletext characters", "size": 960, "description": "The shapes of MODE 7's characters, which are inside the SAA5050." }
+      }
+    },
+    "bbc-a": {
+      "name": "BBC Micro",
+      "model": "Model A",
+      "board": "bbc-b",
+      "defaultSet": "bbc-mos-120"
+    },
+    "bbc-disk-interface": {
+      "name": "Disk interface",
+      "defaultSet": "bbc-dnfs-120",
+      "sockets": {
+        "dnfs": { "name": "Filing system", "size": 16384, "address": "$8000", "description": "$8000-$BFFF, when the machine switches to it: the disks' and the network's filing systems." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "bbc-mos-120-rom", "title": "BBC Micro MOS 1.20", "size": 16384, "sha256": "2D9FEA69017864F6962704481829F95FEE08446C8C3A13826D5D4E44000AC9DE", "fits": ["bbc-b/os"], "names": ["os12.rom"], "sdk": "acorn/mos" },
+    { "id": "bbc-basic-2", "title": "BBC BASIC II", "size": 16384, "sha256": "45BD55DC0F6F0F8F1FE9E2481DE7DEF206565EEC8F600BA3068B849CA4132079", "fits": ["bbc-b/basic"], "names": ["basic2.rom"], "sdk": "acorn/basic" },
+    { "id": "bbc-saa5050", "title": "SAA5050 characters", "size": 960, "sha256": "9706945B02DD0E30823186FF0D73A49C0D98ED573499A057BAB471ADD7EE28FB", "fits": ["bbc-b/characters"], "names": ["saa5050"], "sdk": "acorn/characters" },
+    { "id": "bbc-dnfs-120-rom", "title": "Acorn DNFS 1.20", "size": 16384, "sha256": "E745E34895225A6650B712C1DD0656CB0B0B15F072A8AE6D9EA8D1AC257EB3D6", "fits": ["bbc-disk-interface/dnfs"], "names": ["dnfs120.rom"], "sdk": "acorn/dnfs" }
+  ],
+  "sets": {
+    "bbc-mos-120": {
+      "name": "MOS 1.20 and BASIC II",
+      "hardware": ["bbc-b", "bbc-a"],
+      "roms": { "os": "bbc-mos-120-rom", "basic": "bbc-basic-2", "characters": "bbc-saa5050" }
+    },
+    "bbc-dnfs-120": {
+      "name": "DNFS 1.20",
+      "hardware": ["bbc-disk-interface"],
+      "roms": { "dnfs": "bbc-dnfs-120-rom" }
+    }
+  }
+}

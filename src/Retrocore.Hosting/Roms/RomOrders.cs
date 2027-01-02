@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
 using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Hosting.Roms;
@@ -31,12 +32,20 @@ internal static class RomOrders
     /// </summary>
     internal const string Reversed = "reversed";
 
+    // The part of a file with several chips' bytes one after another that is the chip's, such as $2000-$2FFF.
+    private static Range? Part(string order) => order.Split('-') is [['$', .. string first], ['$', .. string last]]
+        && int.TryParse(first, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int start)
+        && int.TryParse(last, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int end)
+        && start <= end
+            ? start..(end + 1)
+            : null;
+
     /// <summary>
     ///  Gets whether an order is known.
     /// </summary>
     /// <param name="order">The order.</param>
     /// <returns>Whether it is.</returns>
-    internal static bool Knows(string order) => order is DiskIIBootSocket or Even or Odd or Reversed;
+    internal static bool Knows(string order) => order is DiskIIBootSocket or Even or Odd or Reversed || Part(order) is not null;
 
     /// <summary>
     ///  Gets a chip's bytes from a dump.
@@ -51,6 +60,7 @@ internal static class RomOrders
         Even => [.. Enumerable.Range(0, dump.Length / 2).Select(index => dump[index * 2])],
         Odd => [.. Enumerable.Range(0, dump.Length / 2).Select(index => dump[(index * 2) + 1])],
         Reversed => [.. dump.AsEnumerable().Reverse()],
+        _ when Part(order) is { } part && part.End.Value <= dump.Length => dump[part],
         _ => throw new ArgumentException($"{order} is not a known order of a ROM's bytes.", nameof(order)),
     };
 }

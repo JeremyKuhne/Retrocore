@@ -214,6 +214,7 @@ internal sealed partial class Trs80Model2DebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, socket) => socket == "boot" ? [new(Trs80Model2MemoryArea.Rom, 0, Trs80Model2Roms.BootSize)] : []);
         AssemblyResult? result = SdkRomPart.Find(
             debug,
             Trs80SdkModules.Symbols,
@@ -298,9 +299,7 @@ internal sealed partial class Trs80Model2DebugTarget
                 $"TRS-80 {ModelName}",
                 configuration.Variant == Trs80Model2Variant.Model16 ? "Z80 at 4 MHz (the 68000 board is not emulated)" : "Z80 at 4 MHz",
                 "The launch's model: 2 (the default), 12 or 16."),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 "Boot ROM (2K)" + (SdkRoms ? ", from the SDK's sources" : ""),
                 "MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses, and its bootRom option names a dump."),
             new(

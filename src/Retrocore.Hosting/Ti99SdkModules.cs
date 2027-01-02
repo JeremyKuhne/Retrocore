@@ -62,6 +62,11 @@ internal static class Ti99SdkModules
     internal const int BasicStart = 0x2000;
 
     /// <summary>
+    ///  Where the memory expansion's low part starts for the console's processor.
+    /// </summary>
+    internal const int LowExpansionStart = 0x2000;
+
+    /// <summary>
     ///  Gets the first address of TI BASIC's second GROM.
     /// </summary>
     internal const int BasicSecondStart = 0x4000;
@@ -619,7 +624,7 @@ internal static class Ti99SdkModules
                 debug.Add(new SourceMapModule(
                     result,
                     Ti99MemoryArea.LowExpansion,
-                    range: (0x2000, Ti99PeripheralCard.DsrStart - 1)));
+                    range: (LowExpansionStart, Ti99PeripheralCard.DsrStart - 1)));
             }
         };
 

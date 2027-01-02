@@ -11,6 +11,16 @@ namespace Retrocore.Hosting;
 internal sealed partial class Ti99DebugTarget
 {
 
+    // Those of them in the console's ROM and in TI BASIC's GROMs.
+    private static readonly string[] s_consoleRomNames =
+        ["Interpreter::Fetch", "Interpreter::GoTo", "PowerUp", "ExecuteProgram::Statement", "StatementStop"];
+
+    private static readonly string[] s_basicGromNames =
+    [
+        "ReadCommands::ReadLine", "ShowError", "CommandRun", "CommandContinue", "CommandNew", "DoService::End",
+        "DoService::ShowBreak", "DoService::ToCommands", "ScanProgram::LoopIsOpen", "MessageForNextError", "MessageIoError"
+    ];
+
     /// <summary>
     ///  Gets the names that the debugger looks up in the console's ROM and GROMs and in the Extended BASIC cartridge's.
     /// </summary>

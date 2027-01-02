@@ -18,7 +18,20 @@ namespace Retrocore.Hosting.Roms;
 internal static partial class SdkRoms
 {
     private static readonly Lazy<Dictionary<string, SdkPiece[]>> s_lazy =
-        new(() => Sinclair().Concat(JupiterAce()).Concat(Amstrad()).Concat(Coleco()).ToDictionary());
+        new(() => ((KeyValuePair<string, SdkPiece[]>[])
+        [
+            .. Sinclair(),
+            .. JupiterAce(),
+            .. Amstrad(),
+            .. Coleco(),
+            .. Trs80(),
+            .. Kaypro(),
+            .. Acorn(),
+            .. Msx(),
+            .. S100(),
+            .. Osi(),
+            .. Ti99()
+        ]).ToDictionary());
 
     private static Dictionary<string, SdkPiece[]> Roms => s_lazy.Value;
 

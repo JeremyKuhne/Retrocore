@@ -194,6 +194,21 @@ public sealed class MsxRoms
     public ReadOnlyMemory<byte> Firmware { get; }
 
     /// <summary>
+    ///  Gets whether <see cref="Firmware"/> has the Panasonics' built-in programs.
+    /// </summary>
+    public bool HasPrograms
+    {
+        get
+        {
+            // The FS-A1ST's has the other ROMs among the programs.
+            ReadOnlySpan<byte> firmware = Firmware.Span;
+            return firmware.Length == MsxFirmware.StRomSize
+                ? firmware[..StBios].ContainsAnyExcept((byte)0xFF) || firmware[(StMusic + MusicSize)..].ContainsAnyExcept((byte)0xFF)
+                : firmware.ContainsAnyExcept((byte)0xFF);
+        }
+    }
+
+    /// <summary>
     ///  Gets the FS-A1ST's disk interface's ROM, 64K, empty for another model, whose is a file of its own.
     /// </summary>
     public ReadOnlyMemory<byte> DiskRom { get; }

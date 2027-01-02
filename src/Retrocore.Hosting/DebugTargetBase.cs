@@ -42,6 +42,18 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget, IRom
         : new("rom", "ROM", text, origin);
 
     /// <summary>
+    ///  Gets the Machine view's row for ROMs of more than one piece of hardware, such as a board's and its cards'.
+    /// </summary>
+    /// <param name="id">The row's id.</param>
+    /// <param name="label">Its label.</param>
+    /// <param name="text">What they are, when they don't come from the library.</param>
+    /// <param name="origin">Where they come from, when they don't come from the library.</param>
+    /// <returns>The row.</returns>
+    private protected HardwareRow RomRow(string id, string label, string text, string origin) => RomSelections.Count == 0
+        ? new(id, label, text, origin)
+        : new(id, label, string.Join("; ", RomSelections.Select(LibraryRoms.Describe)), LibraryRoms.Origin);
+
+    /// <summary>
     ///  Adds the sources of the ROMs that SDK folders built to a session's debug information, which are to be ahead of the
     ///  SDK's own.
     /// </summary>
@@ -53,6 +65,24 @@ internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget, IRom
         {
             RomFolderModules.Add(debug, roms, chip => partsOf(roms.Hardware.Id, chip.Socket.Id));
         }
+    }
+
+    /// <summary>
+    ///  Finds the source of a ROM that an SDK folder built, for what the debugger takes from a ROM by name, such as BASIC's
+    ///  thread.
+    /// </summary>
+    /// <param name="names">The names it is to have.</param>
+    /// <returns>The first with all of them, or null.</returns>
+    private protected AssemblyResult? FolderSource(params ReadOnlySpan<string> names)
+    {
+        foreach (AssemblyResult source in RomSelections.SelectMany(RomFolderModules.SourcesOf))
+        {
+            bool hasAll = true;
+            foreach (string name in names) { hasAll &= source.Symbols.ContainsKey(name); }
+            if (hasAll) { return source; }
+        }
+
+        return null;
     }
 
     /// <inheritdoc/>

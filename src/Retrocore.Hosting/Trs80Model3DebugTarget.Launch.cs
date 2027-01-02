@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Trs80;
@@ -21,7 +22,8 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>.
+    ///   Then they are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
     ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_TRS80_ROMS</c> or the cache's <c>trs80-roms/extract</c>,
     ///   each holding the dumps under MAME's names in the folder or its <c>trs80m3</c>, <c>trs80m4</c> or
     ///   <c>trs80m4p</c> folder: the Model III's <c>8041364.u104</c>, <c>8040332.u105</c> and <c>8040316c.u106</c>
@@ -69,14 +71,17 @@ internal sealed partial class Trs80Model3DebugTarget
 
         // The dumps' character generator is part of their set, so one that cannot be read fails it as a ROM does.
         string sdk = Trs80SdkModules.SourceDirectory(args.FullPath("sdkRoms"));
-        ((byte[] system, byte[]? dumpedCharacters), string? directory) = LaunchRoms.Choose(
-            args,
-            Trs80DebugTarget.RomVariable,
-            Trs80DebugTarget.RomFolder,
-            folder => LaunchRoms.Load(
-                () => (SystemRom(folder, variant, level1, LaunchRoms.IsNamed(args, Trs80DebugTarget.RomVariable, folder)), DumpCharacters(folder, variant)),
-                RomsNeeded),
-            () => (SdkSystemRom(sdk, variant, level1), (byte[]?)null));
+        LibraryRoms? library = LibraryRoms.For(args);
+        ((byte[] system, byte[]? dumpedCharacters), string? directory) = library is not null
+            ? (FromLibrary(args, library, variant, level1), null)
+            : LaunchRoms.Choose(
+                args,
+                Trs80DebugTarget.RomVariable,
+                Trs80DebugTarget.RomFolder,
+                folder => LaunchRoms.Load(
+                    () => (SystemRom(folder, variant, level1, LaunchRoms.IsNamed(args, Trs80DebugTarget.RomVariable, folder)), DumpCharacters(folder, variant)),
+                    RomsNeeded),
+                () => (SdkSystemRom(sdk, variant, level1), (byte[]?)null));
 
         byte[] characters = dumpedCharacters ?? Trs80SdkModules.AssembleModel3CharacterGenerator(
             Path.Join(sdk, "Model3CharacterGenerator.asm"),
@@ -88,8 +93,9 @@ internal sealed partial class Trs80Model3DebugTarget
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
         Trs80Model3DebugTarget target = new(machine)
         {
+            Library = library,
             SystemRomImage = system,
-            SdkRoms = directory is null,
+            SdkRoms = library is null && directory is null,
             FastCassette = args.Bool("fastCassette") ?? true
         };
 
@@ -124,6 +130,26 @@ internal sealed partial class Trs80Model3DebugTarget
 
     // trs80-model4 names the Model 4 without a model.
     private static string DefaultModel(JsonObject args) => args.String("machine") == DebugMachines.Trs80Model4 ? "4" : "3";
+
+    private static (byte[] System, byte[]? Characters) FromLibrary(
+        JsonObject args,
+        LibraryRoms library,
+        Trs80Model3Variant variant,
+        bool level1)
+    {
+        RomSelection chosen = library.Choose(args, variant switch
+        {
+            Trs80Model3Variant.Model4P => "trs80-model4p",
+            Trs80Model3Variant.Model4 => "trs80-model4",
+            _ => level1 ? "trs80-model3-level1" : "trs80-model3"
+        });
+
+        byte[] system = level1 || variant == Trs80Model3Variant.Model4P
+            ? chosen.Read("rom")
+            : [.. chosen.Read("rom-a"), .. chosen.Read("rom-b"), .. chosen.Read("rom-c")];
+
+        return (system, chosen.Read("characters"));
+    }
 
     // The system ROM's dumps. A Model 4 takes the Model III's parts only from a folder the launch names: the cache's
     // folder, which may hold the Model III's set alone, needs the Model 4's own ROM, else auto builds it.

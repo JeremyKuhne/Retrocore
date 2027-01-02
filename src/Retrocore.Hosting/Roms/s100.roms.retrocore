@@ -1,0 +1,117 @@
+{
+  "hardware": {
+    "altair-dbl": {
+      "name": "Altair DBL PROM",
+      "defaultSet": "altair-dbl",
+      "sockets": {
+        "prom": { "name": "DBL", "size": 256, "address": "$FF00", "description": "$FF00-$FFFF: MITS's disk boot loader, which starts the 88-DCDD's drive 0." }
+      }
+    },
+    "altair-mdbl": {
+      "name": "Altair MDBL PROM",
+      "defaultSet": "altair-mdbl",
+      "sockets": {
+        "prom": { "name": "MDBL", "size": 256, "address": "$FF00", "description": "$FF00-$FFFF: MITS's Minidisk boot loader, which starts the 88-MDS's drive 0." }
+      }
+    },
+    "altair-dbl33": {
+      "name": "Altair DBL 3.3 PROM",
+      "defaultSet": "altair-dbl33",
+      "sockets": {
+        "prom": { "name": "DBL 3.3", "size": 256, "address": "$FF00", "description": "$FF00-$FFFF: an early version of DBL." }
+      }
+    },
+    "altair-mbl": {
+      "name": "Altair MBL PROM",
+      "defaultSet": "altair-mbl",
+      "sockets": {
+        "prom": { "name": "MBL", "size": 256, "address": "$FE00", "description": "$FE00-$FEFF: MITS's multi-boot loader, which loads a tape." }
+      }
+    },
+    "altair-hdbl": {
+      "name": "Altair HDBL PROM",
+      "defaultSet": "altair-hdbl",
+      "sockets": {
+        "prom": { "name": "HDBL", "size": 512, "address": "$FC00", "description": "$FC00-$FDFF: the Turnkey Module's hard disk boot loader and its monitor." }
+      }
+    },
+    "north-star-mds-a": {
+      "name": "North Star MDS-A",
+      "defaultSet": "north-star-mds-a",
+      "sockets": {
+        "boot": { "name": "Boot PROM", "size": 256, "address": "$E900", "description": "$E900-$E9FF: starts drive 1." }
+      }
+    },
+    "north-star-mds-a-d": {
+      "name": "North Star MDS-A-D",
+      "defaultSet": "north-star-mds-a-d",
+      "sockets": {
+        "boot": { "name": "Boot PROM", "size": 256, "address": "$E800", "description": "$E800-$E8FF: starts drive 1." }
+      }
+    },
+    "sol20": {
+      "name": "Sol-20",
+      "defaultSet": "sol-solos",
+      "sockets": {
+        "personality": { "name": "Personality module", "size": 2048, "address": "$C000", "description": "$C000-$C7FF: the program that works the keyboard, the screen and the tapes." }
+      }
+    },
+    "sol10": {
+      "name": "Sol-10",
+      "board": "sol20",
+      "defaultSet": "sol-solos"
+    }
+  },
+  "roms": [
+    { "id": "altair-dbl-prom", "title": "DBL PROM", "description": "MITS's disk boot loader, which starts the 88-DCDD's drive 0.", "size": 256, "sha256": "9BC8CF7E8C3A26818C8C2DD56B0AC4A0B47DA54862AD518804F030BF4B6D7BD1", "fits": ["altair-dbl/prom"], "names": ["dbl.bin"], "sdk": "altair/dbl" },
+    { "id": "altair-mdbl-prom", "title": "MDBL PROM", "description": "MITS's Minidisk boot loader, which starts the 88-MDS's drive 0.", "size": 256, "sha256": "544CB8F35CE94B31FBFA114DEDB7095710B8F81B2EB97BA7DC88E3D2DF5A1C21", "fits": ["altair-mdbl/prom"], "names": ["mdbl.bin"], "sdk": "altair/mdbl" },
+    { "id": "altair-dbl33-prom", "title": "DBL 3.3 PROM", "description": "An early version of DBL.", "size": 256, "sha256": "A0A125996F1B00D3D8D88134C103F3848ED1E41D6919B4F77B50E24643632717", "fits": ["altair-dbl33/prom"], "names": ["dbl33.bin"], "sdk": "altair/dbl33" },
+    { "id": "altair-mbl-prom", "title": "MBL PROM", "description": "MITS's multi-boot loader, which loads a tape.", "size": 256, "sha256": "041E7316EBD945F4F31534E2D332BC5338FA6CD20E44484EDC7FB506FB218B3B", "fits": ["altair-mbl/prom"], "names": ["mbl.bin"], "sdk": "altair/mbl" },
+    { "id": "altair-hdbl-prom", "title": "HDBL PROM", "description": "The Turnkey Module's hard disk boot loader and its monitor.", "size": 512, "sha256": "98D92233B8DA26670CA5A8BC51D5F88C4BA564EB3A6312F024EFFBE8AA95672C", "fits": ["altair-hdbl/prom"], "names": ["hdbl.bin"], "sdk": "altair/hdbl" },
+    { "id": "mds-a-boot", "title": "North Star MDS-A boot PROM", "description": "The two halves of 4 bits that the card has, put together.", "size": 256, "sha256": "A856745148EFFB0D1E539DCE267940333254DF301897434D4C94A7F473BA0A3D", "fits": ["north-star-mds-a/boot"], "names": ["mds-a-boot.bin"], "sdk": "north-star/mds-a" },
+    { "id": "mds-a-d-boot", "title": "North Star MDS-A-D boot PROM", "size": 256, "sha256": "4862AF1E011A02A970945CF2AD35AD4DF2056A0C7F3030D97559EEE66EF3EBAC", "fits": ["north-star-mds-a-d/boot"], "names": ["mds-a-d-boot.bin", "dpgm-e8-1.bin"], "sdk": "north-star/mds-a-d" },
+    { "id": "solos-13", "title": "SOLOS 1.3", "size": 2048, "sha256": "8C7583B56FDD1A7DDFF8D88582968C02C6CB4AC3386D98525F2FD493DD4927D6", "fits": ["sol20/personality"], "names": ["solos.bin", "4.1_s3.bin"], "sdk": "sol/solos" }
+  ],
+  "sets": {
+    "altair-dbl": {
+      "name": "DBL",
+      "hardware": ["altair-dbl"],
+      "roms": { "prom": "altair-dbl-prom" }
+    },
+    "altair-mdbl": {
+      "name": "MDBL",
+      "hardware": ["altair-mdbl"],
+      "roms": { "prom": "altair-mdbl-prom" }
+    },
+    "altair-dbl33": {
+      "name": "DBL 3.3",
+      "hardware": ["altair-dbl33"],
+      "roms": { "prom": "altair-dbl33-prom" }
+    },
+    "altair-mbl": {
+      "name": "MBL",
+      "hardware": ["altair-mbl"],
+      "roms": { "prom": "altair-mbl-prom" }
+    },
+    "altair-hdbl": {
+      "name": "HDBL",
+      "hardware": ["altair-hdbl"],
+      "roms": { "prom": "altair-hdbl-prom" }
+    },
+    "north-star-mds-a": {
+      "name": "MDS-A",
+      "hardware": ["north-star-mds-a"],
+      "roms": { "boot": "mds-a-boot" }
+    },
+    "north-star-mds-a-d": {
+      "name": "MDS-A-D",
+      "hardware": ["north-star-mds-a-d"],
+      "roms": { "boot": "mds-a-d-boot" }
+    },
+    "sol-solos": {
+      "name": "SOLOS",
+      "hardware": ["sol20", "sol10"],
+      "roms": { "personality": "solos-13" }
+    }
+  }
+}

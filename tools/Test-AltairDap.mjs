@@ -469,8 +469,8 @@ try {
             await screen(screen => screen.trimEnd().endsWith("A>"), "CP/M's prompt");
             const rows = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
             assert.deepEqual(rows.disk.devices, ["disk0", "disk1", "disk2", "disk3"]);
-            // The PROM is MITS's dump or the SDK's build, as the host chooses: both are DBL at $FF00.
-            assert.match(rows.proms.value, /^DBL at \$FF00(, from the SDK's sources)?$/);
+            // The PROM is MITS's dump or the SDK's build, from the ROM library: both are the same bytes.
+            assert.match(rows.proms.value, /^DBL: altair-dbl/);
             await type("dir\r");
             await screen(screen => screen.includes("MBASIC   COM") && screen.trimEnd().endsWith("A>"), "CP/M's directory");
             await type("save 1 retro.com\r");

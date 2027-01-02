@@ -31,7 +31,8 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>rom</c> names a ROM's file (a path, or a name in the ROM folder). Without it, <c>roms</c> chooses
+    ///   The ROM comes from the ROM library, unless <c>roms</c> is text, there is a <c>romDirectory</c> or <c>rom</c> names one.
+    ///   <c>rom</c> names a ROM's file (a path, or a name in the ROM folder). Without it, <c>roms</c> as text chooses
     ///   (<see cref="LaunchRoms.Choose"/>): <c>dumps</c> finds the user's in <c>romDirectory</c>,
     ///   <c>RETROCORE_TRS80M100_ROMS</c> or the cache's <c>trs80m100-roms</c>, or that folder's <c>trs80m100</c>,
     ///   <c>tandy102</c> or <c>trs80m100-roms</c> folder, by MAME's name (<c>m100rom.m12</c>, <c>m102rom.m12</c>) or the
@@ -77,7 +78,12 @@ internal sealed partial class Trs80Model100DebugTarget
             _ => throw new ArgumentException("model must be 100 or 102.")
         };
 
-        (byte[] rom, bool sdk) = Rom(args, model ?? Trs80Model100Variant.Model100);
+        if (args["rom"] is not null) { args = LaunchRoms.WithoutSets(args); }
+        LibraryRoms? library = args["rom"] is null ? LibraryRoms.For(args) : null;
+        (byte[] rom, bool sdk) = library is not null
+            ? (library.Choose(args, model == Trs80Model100Variant.Tandy102 ? "tandy102" : "trs80-model100").Read("rom"), false)
+            : Rom(args, model ?? Trs80Model100Variant.Model100);
+
         byte[]? option = args.String("optionRom") is { } optionPath ? ReadRom(optionPath, "option ROM") : null;
 
         Trs80Model100Configuration configuration = new()
@@ -95,7 +101,7 @@ internal sealed partial class Trs80Model100DebugTarget
 
         // Its software ends lines with a carriage return alone.
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort, feedsAfterReturn: true);
-        Trs80Model100DebugTarget target = new(machine) { SdkRoms = sdk };
+        Trs80Model100DebugTarget target = new(machine) { Library = library, SdkRoms = sdk };
         if (args.String("ramImage") is { } image)
         {
             string path = Path.GetFullPath(image);

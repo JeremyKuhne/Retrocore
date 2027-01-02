@@ -660,7 +660,7 @@ public sealed class DesktopOpenFileTests
         Environment.SetEnvironmentVariable("RETROCORE_CACHE", Path.Join(root, "cache"));
         Environment.SetEnvironmentVariable("RETROCORE_MAC_ROMS", value: null);
         string empty = Directory.CreateDirectory(Path.Join(root, "empty")).FullName;
-        string ti = Directory.CreateDirectory(Path.Join(root, "ti")).FullName;
+        string lisa = LisaDebugTargetTests.RomFolder();
         string mac = MacDebugTargetTests.RomFolder();
         try
         {
@@ -669,17 +669,16 @@ public sealed class DesktopOpenFileTests
             session.AddRomFolder(empty).Should().BeEmpty();
             session.RomFolders.Should().BeEmpty();
 
-            Ti99DebugTargetTests.WriteOriginalRoms(ti);
-            session.AddRomFolder(ti).Should().ContainSingle().Which.Id.Should().Be("ti99-4");
-            session.AddRomFolder(mac).Should().Contain(Machine("mac128k")).And.NotContain(Machine("ti99-4"));
-            session.RomFolders.Should().Equal(ti, mac);
+            session.AddRomFolder(lisa).Should().ContainSingle().Which.Id.Should().Be("lisa");
+            session.AddRomFolder(mac).Should().Contain(Machine("mac128k")).And.NotContain(Machine("lisa"));
+            session.RomFolders.Should().Equal(lisa, mac);
 
             // The machine on show was built before, so it takes them as it starts.
             session.Host.RomFolders.Should().BeEmpty();
             session.Host.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("The SDK's build");
             session.Host.SoundOn = false;
             session.Start();
-            session.Host.RomFolders.Should().Equal(ti, mac);
+            session.Host.RomFolders.Should().Equal(lisa, mac);
             session.Host.Hardware().Single(row => row.Id == "rom").Description.Should().StartWith("MAME's", "it runs the dumps");
             session.Stop();
 
@@ -687,7 +686,7 @@ public sealed class DesktopOpenFileTests
             MachineChoice roms = new("roms", "ROMs", [new("Dumps", Value: "dumps"), new("Any", Value: "auto")], Default: "auto");
             session.SetSetting(roms, "dumps");
             session.SetSetting(roms, "auto");
-            session.RemoveRomFolder(ti);
+            session.RemoveRomFolder(lisa);
             session.RomFolders.Should().Equal(mac);
         }
         finally
@@ -695,6 +694,7 @@ public sealed class DesktopOpenFileTests
             for (int i = 0; i < variables.Length; i++) { Environment.SetEnvironmentVariable(variables[i], before[i]); }
             Directory.Delete(root, recursive: true);
             Directory.Delete(mac, recursive: true);
+            Directory.Delete(lisa, recursive: true);
         }
     }
 

@@ -2350,9 +2350,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [model1Rom, model1Ram(4), model1Expansion(false), lowercase]
     },
-    // The Model III family and the Model II run MAME's dumps or the SDK's builds of their ROMs, as the launch's roms
-    // chooses (romDirectory, RETROCORE_TRS80_ROMS, then the cache's trs80-roms/extract). The Model III's and Model 4's
-    // BASIC is Level II's.
+    // The Model III family and the Model II run the ROM library's ROMs. The Model III's and Model 4's BASIC is Level II's.
     {
         id: "trs80-model3",
         label: "TRS-80 Model III",
@@ -2430,8 +2428,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [model2Ram, ...printing]
     },
-    // The Model 100 and Tandy 102 run your ROM, from romDirectory (or RETROCORE_TRS80M100_ROMS, or the cache's
-    // trs80m100-roms), or the SDK's build of it when there is none. A launch's ramImage keeps the RAM between sessions, as the battery does.
+    // The Model 100 and Tandy 102 run the ROM library's ROM. A launch's ramImage keeps the RAM between sessions, as the battery does.
     {
         id: "trs80-model100",
         label: "TRS-80 Model 100",
@@ -2807,8 +2804,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [c128Video, c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, ...userPort, mousePort("A joystick in each port"), c128Sound]
     },
-    // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
-    // SAA5050's characters.
+    // The BBC Micro's MOS 1.20, BASIC II, DNFS 1.20 and SAA5050 characters come from the ROM library.
     {
         id: "bbcb",
         label: "BBC Micro Model B",
@@ -3165,7 +3161,7 @@ export const machines: readonly Machine[] = [
             ...lifPrinting
         ]
     },
-    // The Processor Technology Sol-20 and Sol-10: SOLOS builds from Solos.asm without dumps; other personality modules load from romDirectory or RETROCORE_SOL_ROMS.
+    // The Processor Technology Sol-20 and Sol-10: SOLOS comes from the ROM library; other personality modules load from romDirectory or RETROCORE_SOL_ROMS.
     {
         id: "sol20",
         label: "Processor Technology Sol-20",
@@ -3190,8 +3186,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [solPersonality, ...solCommonChoices]
     },
-    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM a dump from
-    // romDirectory (or RETROCORE_OSI_ROMS) or the SDK's build, and a launched source or program runs from its 1 KB.
+    // The Model 400 is a bare board with a serial terminal: reset starts OSI's monitor, its PROM the ROM
+    // library's, and a launched source or program runs from its 1 KB.
     {
         id: "osi400-6502",
         label: "OSI Model 400 (6502)",
@@ -3246,8 +3242,7 @@ export const machines: readonly Machine[] = [
             }
         ]
     },
-    // The Kaypro II boots CP/M 2.2 from drive A, with its monitor ROM a dump or the SDK's build, as the launch's
-    // roms option chooses.
+    // The Kaypro II boots CP/M 2.2 from drive A, on the ROM library's monitor ROM.
     {
         id: "kaypro2",
         label: "Kaypro II",
@@ -3453,8 +3448,7 @@ export const machines: readonly Machine[] = [
         programs: false,
         choices: [altoDrives, altoTridents, altoEthernet, altoBoot, altoPrinter, altoMusic]
     },
-    // The TI-99/4A runs MAME's dumps of its console ROM and GROMs, from romDirectory (or RETROCORE_TI99_ROMS, or the
-    // cache's ti99-roms/extract), else the SDK's build of them. A cartridge, a .rpk or a ROM image from >6000 (8 KB a
+    // The TI-99/4A runs the ROM library's console ROM and GROMs. A cartridge, a .rpk or a ROM image from >6000 (8 KB a
     // bank), goes in the cartridge port, a .wav tape in CS1, a sector dump or DMK disk in DSK1 of
     // the disk controller card, and the expansion box's memory card or the console's own 32K if chosen. A program loads
     // in the scratchpad at >8300, or with either at >A000.
@@ -3499,7 +3493,7 @@ export const machines: readonly Machine[] = [
         programs: false,
         choices: [ti99Expansion, ti99DiskController, ti99Rs232, ...cardPrinting, ti99Pcode, ti99Speech, ti99ExtendedBasic, ti99Sound]
     },
-    // The MSX: MAME's svi728 set, or without it the SDK's build. Its tapes load at BASIC's prompt.
+    // The MSX, on the ROM library's ROMs, as are the models after it. Its tapes load at BASIC's prompt.
     {
         id: "msx",
         label: "Spectravideo SVI-728 (MSX)",
@@ -3512,7 +3506,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [ti99Video, msxDisk, ...printing, msxSound]
     },
-    // Yamaha's music computer: MAME's yis503f and msx_cart_sfg05 sets or the SDK's builds of them.
+    // Yamaha's music computer.
     {
         id: "cx5m",
         label: "Yamaha CX5M (MSX)",
@@ -3525,7 +3519,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [cx5mVideo, cx5mFmUnit, msxDisk, ...printing, cx5mSound]
     },
-    // The first MSX2: MAME's nms8250 set, or without it the SDK's build.
+    // The first MSX2.
     {
         id: "nms8250",
         label: "Philips NMS 8250 (MSX2)",
@@ -3538,7 +3532,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, msxSound]
     },
-    // The first MSX2+: MAME's fsa1wx set, or without it the SDK's build, which has no built-in programs.
+    // The first MSX2+. The SDK's build of its ROMs has no built-in programs.
     {
         id: "fsa1wx",
         label: "Panasonic FS-A1WX (MSX2+)",
@@ -3551,7 +3545,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxPlusSound]
     },
-    // The first MSX turbo R: MAME's fsa1st set, or without it the SDK's build, as the FS-A1WX. It has no cassette port.
+    // The first MSX turbo R, whose built-in programs the SDK's build lacks too. It has no cassette port.
     {
         id: "fsa1st",
         label: "Panasonic FS-A1ST (MSX turbo R)",

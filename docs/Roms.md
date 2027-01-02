@@ -56,7 +56,14 @@ A set has a ROM for each socket of a piece of hardware. Retrocore has:
   display adapter;
 - the **first**, **second** and **third version** of the ZX81's ROM, the **first** and **second version** of the ZX
   Interface 1's, and the one set of the ZX80, the Timex Sinclair 1000 and 1500, each ZX Spectrum, the Jupiter Ace, each
-  Amstrad CPC and its disk interface, the ColecoVision, NTSC or PAL, and the Coleco Adam.
+  Amstrad CPC and its disk interface, the ColecoVision, NTSC or PAL, and the Coleco Adam;
+- **Level II, revision 1.2** and **1.3** for the TRS-80 Model I, whose character generator has **Stock characters** or the
+  **Lowercase kit**'s, **Revision B** and **C** for the Model III, **Version 1**, **2**, two of **3**, and **5** for the
+  Model II, 12 and 16, and the one set of a machine with **Level I BASIC**, the Model 4, the 4P, the Model 100 and the
+  Tandy 102;
+- CorComp's disk controller's ROMs of **1986** and **1989** for a TI-99, and the one set of each TI-99 and its other cards,
+  each Kaypro, the BBC Micro and its disk interface, each MSX, its disk interface and FM unit, each boot PROM of an
+  Altair, those of North Star's **MDS-A** and **MDS-A-D** disk controllers, **SOLOS** for a Sol-20 or Sol-10, and each PROM of an OSI Model 400.
 
 The last revision or version is the default of each, and the last BIOS of a PC, an XT and an AT. A VIC-20's kernal is for its
 television standard, and an AT's BIOS for its speed. Hardware with no
@@ -125,13 +132,39 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | Amstrad CPC 464, 664 and 6128 | `cpc464`, `cpc664`, `cpc6128` | `system` (the firmware and BASIC) |
 | The CPC's disk interface | `cpc-disk-interface` | `amsdos` |
 | ColecoVision, NTSC and PAL | `colecovision`, `colecovision-pal` | `os7` |
+| TRS-80 Model I, and with Level I BASIC | `trs80-model1`, `trs80-model1-level1` | `rom-a` (Z1), `rom-b` (Z2), `rom-c` (Z3); `rom` |
+| The Model I's character generator | `trs80-characters` | `characters` (Z29) |
+| TRS-80 Model III, and Model 4 | `trs80-model3`, `trs80-model4` | `rom-a` (U104), `rom-b` (U105), `rom-c` (U106), `characters` |
+| TRS-80 Model III with Level I BASIC, and Model 4P | `trs80-model3-level1`, `trs80-model4p` | `rom`, `characters` |
+| TRS-80 Model II, 12 and 16 | `trs80-model2` | `boot` (U11), `characters` (U9) |
+| TRS-80 Model 100, and Tandy 102 | `trs80-model100`, `tandy102` | `rom` |
+| Kaypro II and 4 | `kaypro2`, `kaypro4` | `monitor` (U47), `characters` (U43) |
+| BBC Micro Model B and A | `bbc-b`, `bbc-a` | `os`, `basic`, `characters` |
+| The BBC Micro's disk interface | `bbc-disk-interface` | `dnfs` |
+| Spectravideo SVI-728 | `svi728` | `bios` (BASIC too, as on each MSX) |
+| Yamaha CX5M, PAL and NTSC | `cx5m`, `cx5mu` | `bios` |
+| Philips NMS 8250 | `nms8250` | `bios` (IC119), `extension` (IC118), `disk` (IC117) |
+| Panasonic FS-A1WX | `fsa1wx` | `bios`, `extension`, `kanji-driver`, `music`, `disk`, `characters`, and `firmware`, which can be empty |
+| Panasonic FS-A1ST | `fsa1st` | `firmware` (all of its programs), `characters` |
+| The MSX's disk interface and FM unit | `msx-fscf351`, `msx-sfg05` | `rom` |
+| TI-99/4A, 99/4QI and 99/4 | `ti99-4a`, `ti99-4qi`, `ti99-4` | `rom-even` (U610), `rom-odd` (U611), `grom0`, `grom1`, `grom2` |
+| TI's disk controller | `ti99-disk` | `low` (U26), `high` (U27) |
+| CorComp's, and Myarc's two | `ti99-corcomp`, `ti99-myarc`, `ti99-myarc-hfdc` | `first` and `second`; `rom` |
+| TI's RS232 card and Speech Synthesizer | `ti99-rs232`, `ti99-speech` | `rom`; `first` and `second` |
+| TI's P-Code card | `ti99-pcode` | `rom0`, `rom1`, `grom0` to `grom7` |
+| The Altair's boot PROMs | `altair-dbl`, `altair-mdbl`, `altair-dbl33`, `altair-mbl`, `altair-hdbl` | `prom` |
+| North Star's controllers, in an Altair or a Sol-20 | `north-star-mds-a`, `north-star-mds-a-d` | `boot` |
+| Sol-20 and Sol-10 | `sol20`, `sol10` | `personality` |
+| OSI Model 400, 6502 and 6800 | `osi400-6502`, `osi400-6800`, or with its PROM at `$FF00` `osi400-6800-ff00` | `monitor` |
+| The Model 400's boot PROM | `osi400-boot` | `boot` |
 | Coleco Adam | `adam` | `smartwriter-1` (U8), `smartwriter-2` (U20), `smartwriter-3` (U21), `eos` (U22, SmartWriter's end too), `os7`, and the 6801s' `master`, `keyboard`, `printer`, `data-pack` and `disk` |
 
 A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
 size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
 
 A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library. On a VIC-20, a Commodore 64 or a 128, the
-drives alone take their ROMs from a `driveRomDirectory`.
+drives alone take their ROMs from a `driveRomDirectory`. Nor does one that names a dump by an option: a Kaypro's, a Model
+100's, a Sol-20's or a Sol-10's `rom`, a Model II's `bootRom`, or a Sol's `personality` but SOLOS.
 [Apple2.md](Apple2.md#roms), [Vic20.md](Vic20.md#roms), [C64.md](C64.md#roms) and [C128.md](C128.md#roms) have those options, as has each other machine's guide.
 
 ## Building a ROM
@@ -208,6 +241,23 @@ Most Z80 machines' ROMs are one source with no address, such as `<Roms/Zx81/Zx81
 | `spectrum-plus3/rom-23` | `<Roms/Spectrum/Plus3Dos.asm>`, and `<Roms/Spectrum/Spectrum.asm>` with `"place": "$4000"` | `"MODEL": 3` |
 | `cpc6128/system` | `<Roms/Cpc/Firmware/Firmware.asm>`, and `<Roms/Cpc/Basic/Basic.asm>` at `$C000` | `"MODEL": 6128`, `664` or `464` |
 | `adam/eos` | `<Roms/Coleco/SmartWriter.asm>` with `"place": "$A000"`, and then `<Roms/Coleco/Eos.asm>` at `$E000` | |
+
+So are most others, each with its processor as `cpu`. These are some whose `cpu`, `address` or `defines` aren't plain:
+
+| Chip | Source | `cpu` | `defines` |
+| --- | --- | --- | --- |
+| `trs80-model1/rom-a`, `rom-b` and `rom-c` | `<Roms/Trs80/Level2.asm>` | `z80` | `"REVISION": 13`, or `12` |
+| `trs80-model3/rom-a`, `rom-b` and `rom-c` | `<Roms/Trs80/Model3.asm>` | `z80` | `"MODEL": 3, "ROMC": 67` for revision C, or `66` for B |
+| `trs80-model100/rom`, `tandy102/rom` | `<Roms/Trs80Model100/Model100.asm>` | `8085` | `"MODEL": 100`, or `102` |
+| `bbc-b/os` | `<Roms/Acorn/Mos.asm>` at `$C000` | `6502` | |
+| `bbc-b/basic` | `<Roms/Acorn/BbcBasic.asm>` at `$8000` | `6502` | |
+| `svi728/bios` | `<Roms/Msx/Msx.asm>` | `z80` | `"MODEL": 0`; each computer's is listed in the source |
+| `ti99-4a/rom-even` and `rom-odd` | `<Roms/Ti99/Ti99Console.asm>` | `tms9900` | |
+| `ti99-4a/grom0` | `<Roms/Ti99/Ti99Monitor.asm>` | `gpl` | |
+| `ti99-4a/grom1` and `grom2` | `<Roms/Ti99/Ti99Basic.asm>` at `$2000` | `gpl` | |
+
+A change that moves code from one chip to the next needs a target for each. An FS-A1ST's ROM has many sources in
+banks, which a target can't describe.
 
 An IBM PC AT's BIOS and its Cassette BASIC are in two chips, one with the even addresses and one with the odd. Each is a
 target, with the same sources:

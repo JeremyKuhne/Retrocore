@@ -13,6 +13,9 @@ internal sealed partial class MsxDebugTarget
     private const string DiskRomName = "fs_cf351.rom";
     private const string DiskSetName = "fscf351";
 
+    // The disk interface for an MSX without one, in the ROM library.
+    private const string DiskHardware = "msx-fscf351";
+
     /// <summary>
     ///  Gets the emulated seconds the ROMs take to be ready for a program: to BASIC's prompt, or with the disk interface
     ///  to its question for the date. An MSX2's clock has the date, so BASIC doesn't ask.
@@ -26,10 +29,17 @@ internal sealed partial class MsxDebugTarget
     };
 
     // The disk interface that the launch's diskController or disks ask for, or null, as on the FS-A1ST, whose other ROMs
-    // have its own. It runs the dump of its ROM where there is one, or else, or with roms sdk, the SDK's build.
-    private static IMsxDiskInterface? DiskInterface(JsonObject args, MsxModel model, string?[] disks)
+    // have its own. Without the library it runs the dump of its ROM where there is one, or else the SDK's build.
+    private static IMsxDiskInterface? DiskInterface(JsonObject args, LibraryRoms? library, MsxModel model, string?[] disks)
     {
         if (!HasDiskInterface(args, model, disks) || model == MsxModel.FsA1st) { return null; }
+        if (library is not null)
+        {
+            return Fit(
+                HasOwnDrives(model) ? library.Selections[0].Read("disk") : library.Choose(args, DiskHardware).Read("rom"),
+                model);
+        }
+
         string? roms = args.String("roms");
         if (roms != "sdk")
         {

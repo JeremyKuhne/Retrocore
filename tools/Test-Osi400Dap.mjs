@@ -27,7 +27,7 @@ const models = [
     {
         model: "6502",
         monitor: join(sdkRoms, "Monitor65A.asm"),
-        proms: "65A at $FE00 and $FF00",
+        proms: "65A: osi-65a-prom",
         trap: "BRK",
         source: [
             ".cpu Mos6502",
@@ -49,7 +49,7 @@ const models = [
     {
         model: "6800",
         monitor: join(sdkRoms, "Monitor68A2.asm"),
-        proms: "68A 8K at $FE00 and $FF00",
+        proms: "68A 8K: osi-68a-prom",
         trap: "SWI",
         source: [
             ".cpu M6800",

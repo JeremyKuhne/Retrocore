@@ -81,7 +81,6 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private readonly Apple2ScsiCard?[] _scsiCards = new Apple2ScsiCard?[8];
 
     // The cards with a port to something outside the machine, which can interrupt, and the Videoterm: all run every cycle.
-    // The cards with a port to something outside the machine, which can interrupt, and the Videoterm: all run every cycle.
     [NotState("The cards of its other fields")]
     private IApple2SlotCard[] _portCards = [];
 

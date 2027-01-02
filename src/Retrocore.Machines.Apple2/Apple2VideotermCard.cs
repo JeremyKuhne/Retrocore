@@ -4,6 +4,7 @@
 
 using System.Runtime.InteropServices;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -31,7 +32,8 @@ namespace Retrocore.Machines.Apple2;
 ///   is drawn as one that isn't, and the moments that the card blanks while the 6502 uses its memory are not drawn.
 ///  </para>
 /// </remarks>
-public sealed class Apple2VideotermCard : IApple2SlotCard, IVideoSource
+[Stateful]
+public sealed partial class Apple2VideotermCard : IApple2SlotCard, IVideoSource
 {
     /// <summary>
     ///  The size of the card's firmware.
@@ -73,8 +75,12 @@ public sealed class Apple2VideotermCard : IApple2SlotCard, IVideoSource
     private static readonly uint s_on = Rgba(0xF0, 0xF0, 0xF0);
     private static readonly uint s_off = Rgba(0, 0, 0);
 
+    [NotState("ROM")]
     private readonly byte[] _rom;
+
+    [NotState("ROM")]
     private readonly byte[] _characters;
+
     private readonly byte[] _memory = new byte[MemorySize];
     private readonly Crtc6845 _crtc = new();
 

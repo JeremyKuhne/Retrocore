@@ -55,6 +55,7 @@ public sealed class SavedStateTests
     [DataRow("""{"grapplerCards":[{"slot":1}],"superSerialCards":[{"slot":2}]}""")]
     [DataRow("""{"softCard":4}""")]
     [DataRow("""{"mouse":4}""")]
+    [DataRow("""{"model":"iiplus","videoterm":true}""")]
     public void ALoadedMachineRunsOnAsTheSavedOne(string cards)
     {
         string image = Disk();
@@ -189,6 +190,46 @@ public sealed class SavedStateTests
         state.Load(loaded);
         (loaded.Devices.Installed.First(device => device.Media is not null).Media?.Changed).Should().BeFalse();
         Entry(Save(loaded), "disks/0")[2000].Should().Be(disk[2000]);
+    }
+
+    /// <summary>
+    ///  A Videoterm's picture is there again, with the keys typed but not yet read.
+    /// </summary>
+    [TestMethod]
+    public void AVideotermsPictureComesBack()
+    {
+        JsonObject configuration = Configuration(Disk(), """{"model":"iiplus","videoterm":true}""");
+        IDebugTarget saved = OffMachine.Build(configuration);
+        Apple2Bus bus = Bus(saved);
+
+        // Past the Monitor's reset, which switches to the Apple's own picture.
+        saved.RunCycles(1_000_000);
+
+        // What the card's firmware does: a 6845 set up for 80 by 24, a few characters, and the switch to the card.
+        byte[] registers = [123, 80, 94, 0x2F, 27, 8, 24, 25, 0, 8, 0xE0, 8, 0, 0, 0, 3];
+        for (int register = 0; register < registers.Length; register++)
+        {
+            bus.Write(0xC0B0, (byte)register);
+            bus.Write(0xC0B1, registers[register]);
+        }
+
+        bus.Read(0xC300);
+        foreach ((int place, char character) in "Hi!".Index()) { bus.Write((ushort)(0xCC00 + place), (byte)character); }
+        bus.Read(0xC051);
+        bus.Read(0xC059);
+        saved.RunCycles(50_000);
+        bus.QueueKey((byte)'A');
+        bus.QueueKey((byte)'b');
+
+        IDebugTarget loaded = OffMachine.Build(configuration);
+        SavedState.Read(Save(saved)).Load(loaded);
+        Apple2DebugTarget target = (Apple2DebugTarget)loaded;
+        target.VideoSize.Should().Be((720, 216));
+        byte[] picture = target.RenderVideo().ToArray();
+        picture.Should().Equal(((Apple2DebugTarget)saved).RenderVideo().ToArray());
+        picture.Distinct().Should().HaveCountGreaterThan(2);
+        Bus(loaded).KeysWaiting.Should().Be(bus.KeysWaiting);
+        (Bus(loaded).Read(0xC063) & 128).Should().Be(bus.Read(0xC063) & 128, "the shift wire is as the last key left it");
     }
 
     /// <summary>

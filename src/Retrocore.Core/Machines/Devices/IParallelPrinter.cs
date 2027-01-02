@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
 ///  A printer that goes at the end of a computer's Centronics cable (<see cref="ParallelPort.Connect"/>).
 /// </summary>
-public interface IParallelPrinter
+public interface IParallelPrinter : IStateful
 {
     /// <summary>
     ///  Gets the printer as a device, whose file takes what it prints.

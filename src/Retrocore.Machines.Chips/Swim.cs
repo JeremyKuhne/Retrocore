@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -41,7 +43,8 @@ namespace Retrocore.Machines.Chips;
 ///   revision 1.5 (Apple, January 1988); [3] <em>SWIM</em>, 343S0061-A (Apple, 1988).
 ///  </para>
 /// </remarks>
-public sealed class Swim
+[Stateful]
+public sealed partial class Swim
 {
     private const int L6 = 0x40;
     private const int L7 = 0x80;
@@ -117,6 +120,7 @@ public sealed class Swim
     /// <summary>
     ///  Gets or sets the drives, or null for none.
     /// </summary>
+    [NotState("Set as the machine is built")]
     public IIwmDrives? Drives { get; set; }
 
     /// <summary>

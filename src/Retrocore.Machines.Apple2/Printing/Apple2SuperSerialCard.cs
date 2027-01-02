@@ -129,13 +129,11 @@ public sealed partial class Apple2SuperSerialCard : IApple2SlotCard
     /// <summary>
     ///  Gets the ImageWriter on the card's cable, or null when what the card sends goes straight to the host's file.
     /// </summary>
-    [NotStateYet]
     public ImageWriter? ImageWriter { get; }
 
     /// <summary>
     ///  Gets what the card sends to: the ImageWriter, or a serial port, which also takes characters from the host.
     /// </summary>
-    [NotState("What was sent stays sent")]
     public OutputDevice Device { get; }
 
     /// <summary>

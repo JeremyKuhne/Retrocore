@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -23,7 +25,8 @@ namespace Retrocore.Machines.Chips;
 ///   Reference: [1] <em>SWIM Chip User's Reference</em>, revision 1.5 (Apple, January 1988).
 ///  </para>
 /// </remarks>
-internal sealed class IsmReader
+[Stateful]
+internal sealed partial class IsmReader
 {
     /// <summary>
     ///  Marks a byte read as a mark.

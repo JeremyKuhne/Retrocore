@@ -22,7 +22,6 @@ public sealed partial class Apple2Machine
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();
     private bool _deviceIrq;
 
-    [NotStateYet]
     private readonly Apple2cAccelerator? _accelerator;
 
     // The IIc Plus always takes the special path; on other models only an unfinished SoftCard cycle does.

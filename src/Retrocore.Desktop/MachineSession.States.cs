@@ -15,6 +15,9 @@ internal sealed partial class MachineSession
     // Where the machine just started carried on from, until the window says so.
     private SavedState? _carriedOn;
 
+    // Whether a state has what the printers and serial ports of the machine about to be replaced hold for no file.
+    private bool _isOutputKept;
+
     /// <summary>
     ///  Gets or sets what gives the picture on the machine's screen, as a PNG.
     /// </summary>
@@ -203,7 +206,9 @@ internal sealed partial class MachineSession
             }
         }
 
-        Replace(MachineFile, Configuration, saved);
+        _isOutputKept = true;
+        try { Replace(MachineFile, Configuration, saved); }
+        finally { _isOutputKept = false; }
         if (state.IsOff) { Host.LoadState(state); }
         else { Start(state); }
         Keep();
@@ -235,16 +240,18 @@ internal sealed partial class MachineSession
 
     // Keeps the running machine's place, as it is closed or another is shown. One that cannot be kept starts afresh the
     // next time, as it always did.
-    private void KeepPlace()
+    private bool KeepPlace()
     {
-        if (!KeepsPlace) { return; }
+        if (!KeepsPlace) { return false; }
         try
         {
             Host.TakeState(Id, Picture(), place: true).Write(PlaceFile);
+            return true;
         }
         catch (Exception exception) when (exception is SaveStateException or IOException or UnauthorizedAccessException)
         {
             _outputNotes.Add($"{Name}'s place could not be kept, so it starts fresh next time: {exception.Message}");
+            return false;
         }
     }
 

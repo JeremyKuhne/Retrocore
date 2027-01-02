@@ -211,7 +211,7 @@ public sealed class ZxPrinter : IPagePrinter
         {
             if (value == _paper.StartsAtPerforation) { return; }
             _paper.StartsAtPerforation = value;
-            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+            _job?.AddMove(value ? PaperMove.StartAtPerforation : PaperMove.StartBelowPerforation);
         }
     }
 
@@ -303,13 +303,13 @@ public sealed class ZxPrinter : IPagePrinter
     {
         FinishRow();
         _paper.FeedToNextSheet();
-        _job?.AddMove(static printer => printer.StartNextPage());
+        _job?.AddMove(PaperMove.StartNextPage);
     }
 
     /// <inheritdoc/>
     public void TearOff()
     {
-        _job?.AddMove(static printer => printer.TearOff());
+        _job?.AddMove(PaperMove.TearOff);
         _paper.TearOff();
     }
 

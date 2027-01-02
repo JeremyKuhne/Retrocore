@@ -4,6 +4,7 @@
 
 using System.Text;
 using Retrocore.Cpu.I8086;
+using Retrocore.Hosting.Roms;
 using Retrocore.Isa;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
@@ -173,6 +174,11 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        foreach (RomSelection roms in RomSelections)
+        {
+            PcRomLibrary.AddFolderModules(debug, roms, IsBoard(roms) ? PcMemoryArea.Rom : PcMemoryArea.AdapterRom);
+        }
+
         if (Is1986Bios)
         {
             PcSdkModules.AddXt1986(debug, directory, PeekRom(XtRomAddress, PcRoms.XtBiosSize));
@@ -206,8 +212,11 @@ internal sealed partial class PcDebugTarget : PcFamilyDebugTarget<I8086Stepper<P
             "rom",
             "ROM",
             $"BIOS{(char.IsAsciiDigit(BiosDate[0]) ? $" {BiosDate}" : "")}" + (_hasBasic ? " and Cassette BASIC" : ""),
-            "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
-                + "build of the same."),
+            RomSelections.FirstOrDefault(IsBoard) is { } board
+                ? $"{board.Set.Name} from the ROM library: {string.Join(", ", board.Chips.Select(chip => chip.Name ?? "nothing"))}. "
+                    + "The launch's roms option chooses the set and each chip."
+                : "MAME's dumps from romDirectory, RETROCORE_IBMPC_ROMS or the cache's ibmpc-roms/extract folder, or the SDK's "
+                    + "build of the same."),
         new(
             "memory",
             "Memory",

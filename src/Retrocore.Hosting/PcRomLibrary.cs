@@ -52,23 +52,46 @@ internal static class PcRomLibrary
     /// <summary>
     ///  Adds the sources of the ROMs that SDK folders built to a session's debug information.
     /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   One built for a chip serves the chips beside it too, where they have what it assembles to: Cassette BASIC's
+    ///   source is for four of a PC's chips, and the SDK's own is only for a machine with all four unchanged.
+    ///  </para>
+    /// </remarks>
     /// <param name="debug">The session's debug information.</param>
     /// <param name="roms">The ROMs of the machine's hardware.</param>
     /// <param name="area">The memory area they are in.</param>
     internal static void AddFolderModules(DebugInfo debug, RomSelection? roms, PcMemoryArea area)
     {
         // The two chips of a BIOS are usually built from the same sources, which serve both.
+        if (roms is null) { return; }
         List<(AssemblyResult Built, int Start)> added = [];
-        foreach (RomChip chip in (roms?.Chips ?? []).Where(chip => chip.Socket.Address != 0))
+        RomChip[] chips = [.. roms.Chips.Where(chip => chip.Socket.Address != 0)];
+        foreach (RomChip chip in chips)
         {
             (int start, int length) = RomTarget.Image(chip.Socket.Address, chip.Socket.Size, chip.Socket.Every);
             foreach (AssemblyResult built in chip.Found?.Sources ?? [])
             {
-                if (added.Any(other => other.Start == start && IsSame(other.Built, built))) { continue; }
-                added.Add((built, start));
-                SourceMapModule whole = new(built, area: null, collapseSingleStatementMacros: true);
-                debug.Add(new RangeModule(whole, built, area, start, start + length));
+                Add(built, start, length);
+                foreach (RomChip other in chips.Where(other => other != chip && other.Socket.Every == 1 && IsIn(built, other)))
+                {
+                    Add(built, other.Socket.Address, other.Socket.Size);
+                }
             }
+        }
+
+        void Add(AssemblyResult built, int start, int length)
+        {
+            if (added.Any(other => other.Start == start && IsSame(other.Built, built))) { return; }
+            added.Add((built, start));
+            SourceMapModule whole = new(built, area: null, collapseSingleStatementMacros: true);
+            debug.Add(new RangeModule(whole, built, area, start, start + length));
+        }
+
+        bool IsIn(AssemblyResult built, RomChip chip)
+        {
+            (int same, int different) = RomParts.Agreement(built, roms.Read(chip.Socket.Id), chip.Socket.Address);
+            return same != 0 && different == 0;
         }
 
         static bool IsSame(AssemblyResult one, AssemblyResult other) => one.Sections.Count == other.Sections.Count

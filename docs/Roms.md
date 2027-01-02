@@ -5,7 +5,8 @@ ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folder
 Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
 
 The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the Commodore 64 and its 1541
-and 1581 drives, and the IBM PC AT and its display adapter. The other machines still follow
+and 1581 drives, and the IBM PC, PC XT and PC AT with their display adapters and the XT's fixed disk adapter. The other
+machines still follow
 [the older rule](Development.md#roms-dumps-or-the-sdks-build).
 
 ## Where ROMs come from
@@ -48,10 +49,13 @@ A set has a ROM for each socket of a piece of hardware. Retrocore has:
 - **Kernal revision 1**, **2** and **3** for the Commodore 64;
 - **DOS 2.6** for the 1541, in 901229's revisions 01, 02, 03, 05 and 06, and **DOS 10** for the 1581, in 318045's
   revisions 01 and 02;
+- **BIOS 10/27/82**, **BIOS 10/19/81** and **BIOS 04/24/81** for an IBM PC, each with its Cassette BASIC;
+- **BIOS 11/08/82** and **BIOS 08/16/82** for a PC XT, **BIOS 05/09/86** and **BIOS 01/10/86** for the XT of 1986, and the
+  ROM of each one's fixed disk adapter;
 - **BIOS 06/10/85** and **BIOS 01/10/84** for a PC AT at 6 MHz and **BIOS 11/15/85** for one at 8, and the ROM of each
   display adapter.
 
-The last revision is the default of the 64 and its drives, and the last BIOS for its speed is the AT's. Hardware with no
+The last revision is the default of the 64 and its drives, and the last BIOS is the PC's, each XT's and, for its speed, the AT's. Hardware with no
 set of its own has its default one, which **Make Default** in the library window changes. A Disk II card for disks of the
 other kind than the default **16-sector** or **13-sector** set, or than the one yours is based on, has the set for its own.
 
@@ -98,6 +102,9 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | Commodore 64 | `c64` | `basic`, `kernal` (BASIC's last part too), `characters` |
 | 1541, any on a 64, or one by its device as `c1541@8` | `c1541` | `c000`, `e000` |
 | 1581, likewise | `c1581` | `dos` |
+| IBM PC | `ibm-pc` | `basic-f6` (U29), `basic-f8` (U30), `basic-fa` (U31), `basic-fc` (U32), `bios` (U33) |
+| IBM PC XT, and with the BIOS of 1986 | `ibm-xt`, `ibm-xt-86` | `low` (U19), `high` (U18) |
+| The XT's fixed disk adapter, and in the XT of 1986 | `ibm-fixed-disk`, `ibm-fixed-disk-85` | `bios` |
 | IBM PC AT at 6 MHz, and at 8 | `ibm-at`, `ibm-at-8` | `even` (U27), `odd` (U47) |
 | CGA and MDA | `ibm-cga`, `ibm-mda` | `characters` |
 | EGA and VGA | `ibm-ega`, `ibm-vga` | `bios` |
@@ -174,6 +181,37 @@ The other target is the same with `"fits": ["ibm-at/odd"]`. The BIOS's `VERSION`
 the same address, the later one's are used, so BASIC has a `size`, which keeps it from the BIOS after it.
 
 The BIOS halts when its bytes don't add up to 0. `checksum` is the address of a byte that is set so that they do.
+
+An IBM PC has Cassette BASIC in four chips of 8K, and its BIOS checks each by itself. BASIC's title is in the third:
+
+```json
+"basic": {
+  "kind": "rom",
+  "title": "My Cassette BASIC, third chip",
+  "fits": ["ibm-pc/basic-fa"],
+  "cpu": "8088",
+  "sources": [
+    { "path": "<Roms/Pc/Basic/CassetteBasic.asm>", "address": "$F6000", "size": 32768, "defines": { "VERSION": 2 } }
+  ],
+  "checksum": "$FABE4"
+}
+```
+
+The bytes that BASIC C1.10 has for its chips' sums are `$F600B`, `$F9EF9`, `$FABE4` and `$FDFE8`.
+
+Where a BIOS checks parts of a chip, or more than the chip, `checksum` is a list, and each `address` is set after the ones
+before it. A PC XT of 1982 has BASIC's first 8K in `ibm-xt/low`, and the rest of BASIC and the BIOS, whose own byte is the
+last, in `ibm-xt/high`:
+
+```json
+"checksum": [
+  { "address": "$FABE4", "from": "$FA000", "size": 8192 },
+  { "address": "$FFFFF", "from": "$FE000", "size": 8192 }
+]
+```
+
+The BIOS of 1986 checks both chips as one: `{ "address": "$FFFFF", "from": "$F0000", "size": 65536 }`. That byte is in the high
+chip, so a change to the low one needs a target for both.
 
 A machine that has the ROM by name builds it again each time it starts: it is **live**. With a `sha256`, the target
 also supplies the ROM of that size and hash to any set that has it, for as long as its sources build exactly that.

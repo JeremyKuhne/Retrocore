@@ -1175,8 +1175,8 @@ the panel's width instead; sharp falls back to it when the panel is too small fo
 The panel remembers the choice.
 
 **Screen** picks the machine's monitor: **Color composite** (the default on the Apple II family other than the
-IIgs, and on the Apple III and NTSC Ataris) and
-**Color TV** on machines with NTSC composite video (below), **Color** on those machines other than the IIgs,
+IIgs, and on the Apple III, NTSC Ataris and PAL 64s) and
+**Color TV** on machines with composite video (below), **Color** on those machines other than the IIgs,
 **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,
@@ -1191,9 +1191,10 @@ machine's own colors or a IIe's (`hiresColors` in a launch), and is kept likewis
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
 sharp: on the Apple II family, the Apple III (in Apple II emulation), the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
 the IBM PC's CGA, the PCjr and the Tandy 1000. On the Apple IIgs it is **Color RGB** with Super Hi-Res's fine stripes
-blended into solid colors, which no output of the machine gives.
-**Color TV** shows those machines, the Apple IIgs, and the NTSC VIC-20, 64, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,
-as a television of the time did: text is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
+blended into solid colors, which no output of the machine gives. On a PAL 64 it is a PAL monitor, which blends two colors
+on alternate lines into one.
+**Color TV** shows those machines, the Apple IIgs, the 64, and the NTSC VIC-20, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,
+as a television of the time did: text is softer, and color runs into its neighbors or fringes them. A machine without them, such as any other PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.
 
 With a mouse card in, a strip under the screen says so. Click the screen to capture
@@ -1864,7 +1865,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   512 KB) in the expansion port in place of a cartridge; the banks `reu0:` and up show its RAM, 64 KB each;
 - `userPort`: `rs232` for an RS-232 interface on the user port, device 2, with a terminal at the other end, which runs at
   `serialBaud` (1200 by default);
-- `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`.
+- `screen`: `composite` (the default on PAL, which NTSC lacks), `color` (the default on NTSC), `tv` (a color television),
+  `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
 and the [Memory](#memory) view names `$A000`, `$D000` and `$E000` by it. Memory

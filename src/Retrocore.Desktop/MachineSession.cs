@@ -2425,7 +2425,13 @@ internal sealed partial class MachineSession : DisposableBase
         after.Speed = before.Speed;
         after.Volume = before.Volume;
         if (!after.HasSoundOption) { after.SoundOn = _soundOn; }
-        if (!another && changed is not ("monitor" or "vgaMonitor" or "displayAdapter") && after.Screens.Contains(before.Screen))
+
+        // The other video standard may have another default, which the old one's default gives way to, picked or not.
+        bool gives = changed == "video" && before.Screens is [string first, ..] && before.Screen == first;
+        if (!another
+            && !gives
+            && changed is not ("monitor" or "vgaMonitor" or "displayAdapter")
+            && after.Screens.Contains(before.Screen))
         {
             after.Screen = before.Screen;
         }

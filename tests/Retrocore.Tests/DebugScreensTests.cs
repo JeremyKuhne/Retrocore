@@ -74,7 +74,7 @@ public sealed class DebugScreensTests
         foreach (string machine in (string[])["apple2", "apple2gs", "apple3", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
         {
             foreach (IReadOnlyList<string> screens in (IReadOnlyList<string>[])
-                [DebugScreens.Apple2Rgb, DebugScreens.WithComposite, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
+                [DebugScreens.Apple2Rgb, DebugScreens.CompositeFirst, DebugScreens.WithComposite, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
             {
                 foreach (string screen in screens)
                 {

@@ -46,28 +46,66 @@ internal static class AtConfiguration
     ///  Writes the fixed disk drives' types.
     /// </summary>
     /// <param name="clock">The clock.</param>
-    /// <param name="first">The first drive's type, or 0 for none.</param>
-    /// <param name="second">The second drive's.</param>
-    internal static void WriteFixedDisks(Mc146818 clock, int first, int second)
+    /// <param name="drives">The two drives.</param>
+    /// <remarks>
+    ///  <para>
+    ///   A drive with its image's own shape is of type 15, which says that the byte <c>19h</c>, or <c>1Ah</c> for the
+    ///   second drive, has a greater one, and there of <see cref="AtFixedDisk.OwnType"/>. Its shape is from <c>1Bh</c>, or
+    ///   from <c>24h</c> for the second: the cylinders, the heads, the cylinder that writes are compensated from, the
+    ///   control byte, where the heads are parked, and the sectors. The places are a choice, for Retrocore's BIOS alone.
+    ///  </para>
+    /// </remarks>
+    internal static void WriteFixedDisks(Mc146818 clock, IReadOnlyList<AtFixedDisk> drives)
     {
-        clock.Write(0x12, (byte)((first << 4) | second));
-        WriteChecksum(clock);
+        const int Extended = 15;
+        const int ShapeBytes = 9;
+        int types = 0;
+        for (int index = 0; index < 2; index++)
+        {
+            AtFixedDisk drive = drives[index];
+            types = (types << 4) | Math.Min(drive.Type, Extended);
+            if (!drive.HasOwnShape) { continue; }
+            clock.Write(0x19 + index, (byte)drive.Type);
+            ReadOnlySpan<byte> shape =
+            [
+                (byte)drive.Cylinders, (byte)(drive.Cylinders >> 8),
+                (byte)drive.Heads,
+                0xFF, 0xFF,
+                (byte)(drive.Heads > 8 ? 0x08 : 0),
+                (byte)drive.Cylinders, (byte)(drive.Cylinders >> 8),
+                (byte)drive.Sectors
+            ];
+
+            for (int place = 0; place < ShapeBytes; place++)
+            {
+                clock.Write(0x1B + (index * ShapeBytes) + place, drive.IsConnected ? shape[place] : (byte)0);
+            }
+        }
+
+        clock.Write(0x12, (byte)types);
+        WriteChecksum(clock, last: drives[0].HasOwnShape ? 0x2D : 0x20);
     }
 
-    // The sum of 10h to 20h, the high byte first.
-    private static void WriteChecksum(Mc146818 clock)
+    // The sum from 10h on, the high byte first: to 20h as IBM's BIOS has it, or with the drives' own shapes.
+    private static void WriteChecksum(Mc146818 clock, int last = 0x20)
     {
         int sum = 0;
-        for (int address = 0x10; address <= 0x20; address++) { sum += clock.Peek(address); }
+        for (int address = 0x10; address <= last; address++) { sum += clock.Peek(address); }
         clock.Write(0x2E, (byte)(sum >> 8));
         clock.Write(0x2F, (byte)sum);
     }
 
-    // 0 for none, 1 for 360 KB and 2 for 1.2 MB.
+    // 0 for none, 1 for 360 KB, 2 for 1.2 MB, 3 for 720 KB and 4 for 1.44 MB.
     private static int DriveType(IReadOnlyList<AtDriveKind> drives, int drive)
     {
         if (drive >= drives.Count) { return 0; }
-        return drives[drive] == AtDriveKind.HighCapacity ? 2 : 1;
+        return drives[drive] switch
+        {
+            AtDriveKind.DoubleSided => 1,
+            AtDriveKind.HighCapacity => 2,
+            AtDriveKind.Inch35 => 3,
+            _ => 4
+        };
     }
 
     // Bit 0 for diskettes, 4 and 5 the display, 0 for one with a BIOS of its own, and 6 for a second drive.

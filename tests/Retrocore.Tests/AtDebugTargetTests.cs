@@ -160,12 +160,60 @@ public sealed class AtDebugTargetTests
         Refused("processorMegahertz", 8, "A 286 clone's processorMegahertz is 12, 16, 20 or 25, not 8.");
         Refused("roms", "dumps", "A 286 clone has no dumps*");
         Refused("roms", "mine", "roms must be auto, sdk or dumps.");
+        Refused("floppyDrives", "2880", "A floppy drive is 1440, 1200, 720 or 360, not \"2880\".");
+        Action ibm = () => Launch(new() { ["model"] = "clone286", ["bios"] = "ibm", ["floppyDrives"] = "1440" });
+        ibm.Should().Throw<ArgumentException>().WithMessage("IBM's BIOS of 1985 knows no 3.5-inch drive.*");
         Refused("hardDisks", new JsonArray(null, null, "e.img"), "The 286 clone's adapter takes 2 hard disks, not 3.");
 
         void Refused(string option, JsonNode value, string message)
         {
             Action launch = () => Launch(new() { ["model"] = "clone286", [option] = value });
             launch.Should().Throw<ArgumentException>().WithMessage(message);
+        }
+    }
+
+    /// <summary>
+    ///  A clone with Retrocore's BIOS gets a 1.44 MB drive for a 3½-inch diskette, and its hard disks have their images' own
+    ///  shapes. With IBM's it has the AT's drives and the types of its table.
+    /// </summary>
+    [TestMethod]
+    public void ACloneTakesSmallDiskettesAndAnyHardDisk()
+    {
+        JsonArray Disks(params int[] kilobytes) =>
+            [.. kilobytes.Select(size =>
+            {
+                string path = Path.Join(_folder, $"{size}.img");
+                File.WriteAllBytes(path, new byte[size * 1024]);
+                return (JsonNode)path;
+            })];
+
+        Drives(new() { ["disks"] = Disks(1440, 720) }).Should().Equal("1.44 MB", "1.44 MB");
+        Drives(new() { ["disks"] = Disks(1200, 1440) }).Should().Equal("1.2 MB", "1.44 MB");
+        Drives(new() { ["disks"] = Disks(360) }).Should().Equal("1.2 MB", "40 tracks");
+        Drives(new() { ["floppyDrives"] = "720,1440" }).Should().Equal("720 KB", "1.44 MB");
+        Drives(new() { ["disks"] = Disks(720), ["bios"] = "ibm" }).Should().Equal("1.2 MB", "40 tracks");
+
+        (string, string)[] shapes =
+        [
+            ("retrocore", "Type 47: 81 cylinders, 16 heads, 63 sectors a track."),
+            ("ibm", "Type 11: 855 cylinders, 5 heads, 17 sectors a track.")
+        ];
+
+        foreach ((string bios, string text) in shapes)
+        {
+            JsonObject options = new() { ["model"] = "clone286", ["bios"] = bios, ["hardDisks"] = Disks(41_000) };
+            using AtDebugTarget target = Launch(options);
+            target.Hardware().Single(row => row.Id == "hardDisk0").Description.Should().StartWith(text);
+        }
+
+        string[] Drives(JsonObject options)
+        {
+            options["model"] = "clone286";
+            using AtDebugTarget target = Launch(options);
+            return
+            [
+                .. target.Machine.Bus.Diskettes.Slots.Select(slot => slot.Info.Description.Split(", ") is [_, var size, _] ? size : "40 tracks")
+            ];
         }
     }
 

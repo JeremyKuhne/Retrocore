@@ -23,5 +23,11 @@ public enum PcDriveTable
     /// <summary>
     ///  That of IBM's Fixed Disk Adapter of 1982, the PC XT's.
     /// </summary>
-    Xt
+    Xt,
+
+    /// <summary>
+    ///  None: a BIOS that takes a disk of any size, such as Retrocore's own, by the disk's own cylinders, heads and
+    ///  sectors.
+    /// </summary>
+    Any
 }

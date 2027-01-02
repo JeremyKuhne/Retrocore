@@ -43,10 +43,12 @@ public static partial class NewImage
     private const int HardDiskKilobytes = 20 * 1024;
 
     // The PC AT BIOS's drives of types 2 (615 cylinders of 4 heads), 1 (306 of 4), the smallest, and 9 (900 of 15), the
-    // largest, each with 17 sectors a track.
+    // largest, each with 17 sectors a track, and what the 286 clone's BIOS reaches with 1,024 cylinders of 16 heads and 63
+    // sectors.
     private const int PcHardKilobytes = 615 * 4 * 17 / 2;
     private const int PcHardLeastKilobytes = 306 * 4 * 17 / 2;
-    private const int PcHardMostKilobytes = 900 * 15 * 17 / 2;
+    private const int PcAtMostKilobytes = 900 * 15 * 17 / 2;
+    private const int PcHardMostKilobytes = 1024 * 16 * 63 / 2;
 
     // What a cylinder of a TI-99/4A's hard disk holds, and a drive of 20 MB with 615 of them, as Myarc's manual lists it.
     private const int Ti99CylinderKilobytes = Ti99HardDisk.Heads * Ti99HardDisk.SectorsPerTrack * Ti99HardDisk.SectorSize / 1024;
@@ -160,6 +162,15 @@ public static partial class NewImage
         new("msdos-1440", "MS-DOS (1.44 MB)", s_pc, Boots: false),
         new("msdos-hd", "MS-DOS (hard)", [".hda", ".img"], Kilobytes: (PcHardLeastKilobytes, PcHardMostKilobytes, PcHardKilobytes), Boots: false)
     ];
+
+    /// <summary>
+    ///  Gets the drives whose cylinders and heads a new IBM PC's fixed disk has: an AT's, or for one larger than all of
+    ///  those its own, which the 286 clone with Retrocore's BIOS takes.
+    /// </summary>
+    /// <param name="kilobytes">What the disk holds, in K.</param>
+    /// <returns>The drives.</returns>
+    public static PcDriveTable PcDrivesFor(int kilobytes) =>
+        kilobytes > PcAtMostKilobytes ? PcDriveTable.Any : PcDriveTable.At;
 
     /// <summary>
     ///  Gets the kinds of disk that it makes with nothing written on them, for their machines to format.
@@ -424,10 +435,15 @@ public static partial class NewImage
 
     // An IBM PC AT's fixed disk as FDISK and FORMAT leave it: a primary DOS partition of up to 32 MB that the machine
     // starts from, and logical drives of up to 32 MB each in the extended partition for the rest. Its volumes have no
-    // system until DOS's SYS puts one there.
+    // system until DOS's SYS puts one there. One larger than all of the AT's drives is for the 286 clone with Retrocore's
+    // BIOS, which takes any size.
     private static byte[] PcHardDisk(int kilobytes)
     {
-        byte[] disk = PartitionedDisk.Create(new byte[kilobytes * 1024], PartitionScheme.Pc);
+        byte[] disk = PartitionedDisk.Create(
+            new byte[kilobytes * 1024],
+            PartitionScheme.Pc,
+            PcDrivesFor(kilobytes));
+
         while (PartitionedDisk.ReadPc(disk, container: null) is { Free: [_, ..] } partitioned)
         {
             try

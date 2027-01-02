@@ -16,13 +16,14 @@ namespace Retrocore.Machines.Pc;
 /// <remarks>
 ///  <para>
 ///   A BIOS knows drives by a table of cylinders and heads; every one has 17 sectors a track. An image is of the entry
-///   whose size it has, or the largest one that it has the sectors for, or the first if it is smaller than all.
+///   whose size it has, or the largest one that it has the sectors for, or the first if it is smaller than all. A
+///   <see cref="AtFixedDisk"/> can have its image's own shape.
 ///  </para>
 /// </remarks>
 public abstract class PcFixedDisk : HardDiskSlot
 {
     /// <summary>
-    ///  The sectors on a track.
+    ///  The sectors on a track of every drive in the BIOSes' tables.
     /// </summary>
     public const int SectorsPerTrack = 17;
 
@@ -32,6 +33,7 @@ public abstract class PcFixedDisk : HardDiskSlot
     private readonly (int Cylinders, int Heads)[] _table;
     private readonly (int Megabytes, int Entry)[] _blanks;
     private IBlockDevice? _blocks;
+    private (int Cylinders, int Heads, int Sectors) _shape;
 
     /// <summary>
     ///  Creates the place, with no drive.
@@ -43,6 +45,7 @@ public abstract class PcFixedDisk : HardDiskSlot
     /// <param name="entryName">What the BIOS or its adapter calls an entry's number.</param>
     /// <param name="clocksPerSecond">The rate of the clock.</param>
     /// <param name="now">Gets the clock.</param>
+    /// <param name="others">The other blanks that the place makes.</param>
     private protected PcFixedDisk(
         int number,
         string controller,
@@ -50,13 +53,14 @@ public abstract class PcFixedDisk : HardDiskSlot
         (int Megabytes, int Entry)[] blanks,
         Func<int, string> entryName,
         ulong clocksPerSecond,
-        Func<ulong> now)
+        Func<ulong> now,
+        params ReadOnlySpan<BlankMedium> others)
         : base(
             $"hd{number}",
             $"Fixed disk {number}",
             "Fixed disk drive",
             controller,
-            Blanks(table, blanks, entryName),
+            [.. Blanks(table, blanks, entryName), .. others],
             clocksPerSecond,
             now)
     {
@@ -72,12 +76,17 @@ public abstract class PcFixedDisk : HardDiskSlot
     /// <summary>
     ///  Gets the drive's cylinders, or 0.
     /// </summary>
-    public int Cylinders => IsConnected ? _table[Entry].Cylinders : 0;
+    public int Cylinders => _shape.Cylinders;
 
     /// <summary>
     ///  Gets the drive's heads, or 0.
     /// </summary>
-    public int Heads => IsConnected ? _table[Entry].Heads : 0;
+    public int Heads => _shape.Heads;
+
+    /// <summary>
+    ///  Gets the sectors on each of the drive's tracks, or 0.
+    /// </summary>
+    public int Sectors => _shape.Sectors;
 
     /// <summary>
     ///  Gets the cylinder that the heads are on.
@@ -97,10 +106,19 @@ public abstract class PcFixedDisk : HardDiskSlot
         {
             _blocks = value;
             Entry = value is null ? -1 : EntryOf(value.BlockCount);
+            _shape = value is null ? default : ShapeOf(value);
             Cylinder = 0;
             OnConnected();
         }
     }
+
+    /// <summary>
+    ///  Gets the cylinders, heads and sectors of an image: those of its entry in the BIOS's table.
+    /// </summary>
+    /// <param name="blocks">The image.</param>
+    /// <returns>The shape.</returns>
+    private protected virtual (int Cylinders, int Heads, int Sectors) ShapeOf(IBlockDevice blocks) =>
+        (_table[Entry].Cylinders, _table[Entry].Heads, SectorsPerTrack);
 
     /// <summary>
     ///  Called when the drive's image is another.
@@ -140,8 +158,8 @@ public abstract class PcFixedDisk : HardDiskSlot
     /// <returns>Its place in the image, or null when the drive has no such sector.</returns>
     internal uint? Find(int cylinder, int head, int sector)
     {
-        if (cylinder >= Cylinders || head >= Heads || sector is < 1 or > SectorsPerTrack) { return null; }
-        uint block = (uint)((((cylinder * Heads) + head) * SectorsPerTrack) + sector - 1);
+        if (cylinder >= Cylinders || head >= Heads || sector < 1 || sector > Sectors) { return null; }
+        uint block = (uint)((((cylinder * Heads) + head) * Sectors) + sector - 1);
         return block < BlockCount ? block : null;
     }
 

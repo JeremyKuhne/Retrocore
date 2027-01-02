@@ -685,6 +685,21 @@ internal static class MachineCatalog
         new("Two 360K", "360,360"),
     ], "auto");
 
+    private static readonly MachineChoice s_cloneDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("1.2 MB and 360K", "auto", "A High Capacity Diskette Drive, and a PC's; or a 3.5-inch 1.44 MB one for a disk that needs it"),
+        new("1.2 MB and 1.44 MB", "1200,1440", "A is 5.25-inch and B 3.5-inch, which needs Retrocore's BIOS"),
+        new("1.44 MB and 1.2 MB", "1440,1200", "A is 3.5-inch and B 5.25-inch"),
+        new("One 1.44 MB", "1440", "3.5-inch, for 720K disks too"),
+        new("Two 1.44 MB", "1440,1440"),
+        new("One 720K", "720", "3.5-inch"),
+        new("Two 720K", "720,720"),
+        new("One 1.2 MB", "1200"),
+        new("Two 1.2 MB", "1200,1200"),
+        new("One 360K", "360"),
+        new("Two 360K", "360,360"),
+    ], "auto");
+
     // The PCjr's memory, diskette drive and sound.
     private static readonly MachineChoice s_pcjrRam = new("ramKilobytes", "Memory",
     [
@@ -1637,9 +1652,9 @@ internal static class MachineCatalog
             Options(("machine", "ibmpc"), ("model", "5170")),
             [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("clone286", "286 clone",
-            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz, 3.5-inch diskettes and hard disks of any size",
             Options(("machine", "ibmpc"), ("model", "clone286")),
-            [s_cloneClock, s_cloneBios, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+            [s_cloneClock, s_cloneBios, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_cloneDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),

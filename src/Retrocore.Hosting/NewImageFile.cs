@@ -63,7 +63,13 @@ internal static class NewImageFile
             _ => throw new ArgumentException($"A new {kind.Title} has no partitions to choose. Those of mac-hd, atarist-hd and msdos-hd can be.", nameof(partitions))
         };
 
-        image = PartitionedDisk.CreateOn(image, extension, scheme, replace: true);
+        image = PartitionedDisk.CreateOn(
+            image,
+            extension,
+            scheme,
+            replace: true,
+            drives: NewImage.PcDrivesFor(image.Length / 1024));
+
         if (scheme == PartitionScheme.Apple) { image = Open().SetDriver(MacScsiDriver.Assemble()); }
         for (int index = 0; index < partitions.Count; index++)
         {

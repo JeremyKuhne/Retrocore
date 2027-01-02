@@ -35,6 +35,11 @@ internal enum PartitionMachine
     IbmPcXt,
 
     /// <summary>
+    ///  A 286 clone with Retrocore's BIOS, which takes a disk of any size.
+    /// </summary>
+    Clone286,
+
+    /// <summary>
     ///  A Tandy 1000, whose fixed disk adapter has another table.
     /// </summary>
     Tandy1000

@@ -55,11 +55,11 @@ internal sealed partial class C64DebugTarget
     private readonly C64Machine _machine;
     private readonly byte[] _pixels;
     private readonly C64CharacterSet _characters;
-    private string _screen = DebugScreens.Color;
+    private string _screen;
 
-    // The picture on a television, made when it is first shown on one.
+    // The picture on an NTSC television and on a PAL composite monitor or television, each made when it is first shown on one.
     private CompositeTelevision? _television;
-
+    private PalMonitor? _palMonitor;
 
     // A key that types no character, held down until the cycle count reaches the release.
     private int _held;
@@ -73,6 +73,7 @@ internal sealed partial class C64DebugTarget
         : base(machine)
     {
         _machine = machine;
+        _screen = Screens[0];
         Stepper = new(new Core(this, machine), machine.Bus.Peek);
         _pixels = new byte[machine.Vic.Width * machine.Vic.Height * 4];
         _characters = new(machine);
@@ -475,11 +476,11 @@ internal sealed partial class C64DebugTarget
     /// <inheritdoc cref="IDisplay.Monitors"/>
     /// <remarks>
     ///  <para>
-    ///   Only NTSC composite video is decoded.
+    ///   A PAL monitor blends colors on alternate lines, which an NTSC one doesn't, so only PAL has a composite one.
     ///  </para>
     /// </remarks>
     public override IReadOnlyList<string> Screens =>
-        _machine.Vic.Model == VicIIModel.Mos6569 ? DebugScreens.WithColor : DebugScreens.WithTelevision;
+        _machine.Vic.Model == VicIIModel.Mos6569 ? DebugScreens.CompositeFirst : DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -498,6 +499,14 @@ internal sealed partial class C64DebugTarget
     private void Draw(bool scanned)
     {
         _machine.Vic.Render(_pixels, scanned);
+        if (_machine.Vic.Model == VicIIModel.Mos6569 && _screen is (DebugScreens.Composite or DebugScreens.Television))
+        {
+            bool television = _screen == DebugScreens.Television;
+            if (_palMonitor?.IsTelevision != television) { _palMonitor = new(8 * VicII.PalCpuHertz, television); }
+            _palMonitor.Show(_pixels, _machine.Vic.Width);
+            return;
+        }
+
         DebugScreens.Show(_pixels, _machine.Vic.Width, _screen, ref _television, 8 * VicII.NtscCpuHertz, 8 * _machine.Vic.CyclesPerLine);
     }
 

@@ -335,6 +335,27 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  A 64 changed to PAL goes to PAL's own default monitor, but keeps another one picked for it.
+    /// </summary>
+    [TestMethod]
+    public void AnotherVideoStandardHasItsOwnScreen()
+    {
+        DesktopUser user = DesktopUser.In(Path.Join(s_root, Guid.NewGuid().ToString("N")));
+        using MachineSession session = new(user.Settings, user.Machines, named: new() { ["machine"] = "c64" });
+        session.Host.SoundOn = false;
+        session.Host.Screen.Should().Be("color");
+        MachineChoice video = (session.CatalogMachine?.Choices ?? []).Single(choice => choice.Option == "video");
+        session.SetSetting(video, "pal");
+        session.Host.Screen.Should().Be("composite");
+        session.SetSetting(video, "ntsc");
+        session.Host.Screen.Should().Be("color");
+
+        session.Host.Screen = "green";
+        session.SetSetting(video, "pal");
+        session.Host.Screen.Should().Be("green");
+    }
+
+    /// <summary>
     ///  A VGA whose monochrome monitor is changed for a color one is in color, and not on the white screen it had.
     /// </summary>
     [TestMethod]

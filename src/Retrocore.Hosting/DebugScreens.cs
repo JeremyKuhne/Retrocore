@@ -20,8 +20,8 @@ internal static class DebugScreens
 
     /// <summary>
     ///  A composite monitor that shows patterns of fine dots as the machine's artifact colors and leaves other detail
-    ///  sharp, where <see cref="Color"/> shows each dot in its own color. On the Apple IIgs, its RGB monitor with Super
-    ///  Hi-Res's fine stripes blended.
+    ///  sharp, where <see cref="Color"/> shows each dot in its own color. On a PAL 64, one that blends each line's color with
+    ///  the line above's. On the Apple IIgs, its RGB monitor with Super Hi-Res's fine stripes blended.
     /// </summary>
     internal const string Composite = "composite";
 
@@ -68,8 +68,8 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithComposite { get; } = [Color, Composite, Television, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of an Apple II or II Plus, an Apple III and an NTSC Atari 8-bit: the composite one first, as its
-    ///  default, as plain color shows a filled area of their high-resolution graphics as stripes.
+    ///  Gets the monitors of an Apple II or II Plus, an Apple III, an NTSC Atari 8-bit and a PAL 64: the composite one
+    ///  first, as its default, as plain color shows as stripes what is meant to be a solid color.
     /// </summary>
     internal static IReadOnlyList<string> CompositeFirst { get; } = [Composite, Color, Television, White, Green, Amber];
 
@@ -143,6 +143,7 @@ internal static class DebugScreens
             Color => "Each pixel in its own color, with sharp edges.",
             Composite when machine == "apple2gs" => "Color RGB, with the fine stripes of Super Hi-Res blended into solid colors. Text stays sharp.",
             Composite when machine == "apple3" => "Filled hi-res areas in Apple II emulation are solid colors, and text stays sharp.",
+            Composite when machine == "c64" => "Two colors on alternate lines blend into one, as on any PAL set, and text stays sharp.",
             Composite when apple2 => "Filled areas are solid colors, and text stays sharp.",
             Composite => "Fine patterns become solid colors, as many games expect, and text stays sharp.",
             Television when screens.Contains(Composite) && machine != "apple2gs" => "A television of the time: softer, with colored fringes.",

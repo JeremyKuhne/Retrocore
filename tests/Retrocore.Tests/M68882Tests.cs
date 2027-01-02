@@ -110,7 +110,7 @@ public sealed class M68882Tests
     }
 
     /// <summary>
-    ///  FMOVEM keeps FP0 at the lowest address, whichever way the address goes, with a fixed list and one in a data register.
+    ///  FMOVEM keeps FP0 at the lowest address, with a fixed list and one in a data register.
     /// </summary>
     /// <param name="store">The store.</param>
     /// <param name="load">The load.</param>

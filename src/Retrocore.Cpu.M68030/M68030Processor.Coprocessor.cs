@@ -410,7 +410,7 @@ public sealed partial class M68030Processor<TBus>
     // FMOVE and FMOVEM of FPCR, FPSR and FPIAR, which are in this order in memory.
     private bool MoveControlRegisters(M68882 chip, uint opcode, uint command)
     {
-        // The manual reserves a list without a register (table 4-17). Here it is the last one.
+        // A list without a register is the last one (table 4-17, note 2).
         uint list = (command >> 10) & 7;
         if (list == 0) { list = 1; }
         int count = BitOperations.PopCount(list);

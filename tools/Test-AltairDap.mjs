@@ -299,6 +299,7 @@ try {
     events.length = 0;
     await request("launch", { machine: "altair", source, terminal: "teletype", stopOnEntry: false, speed: "max" });
     await request("setExceptionBreakpoints", { filters: [] });
+    await request("setBreakpoints", { source: { path: source }, breakpoints: [] });
     await request("configurationDone");
     const printer = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.equal(printer.terminal.value, "Teletype Model 33");

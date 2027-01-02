@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Devices.Documents;
@@ -20,7 +21,7 @@ namespace Retrocore.Machines.Devices.Documents;
 ///   as they were sent, which a file with any other extension gets too.
 ///  </para>
 /// </remarks>
-public sealed class PrinterJob : IPrintJob
+public sealed class PrinterJob : IPrintJob, IStateful
 {
     private readonly OutputDevice _device;
     private readonly IReadOnlyList<PrinterFont> _fonts;
@@ -29,13 +30,14 @@ public sealed class PrinterJob : IPrintJob
     private readonly List<byte> _characters = [];
 
     // What the owner did with the paper, and after how many characters; the first are those up to the last job's end.
-    private readonly List<(int At, Action<IPagePrinter> Move)> _moves = [];
+    private readonly List<(int At, PaperMove Move)> _moves = [];
     private int _earlierMoves;
     private readonly List<PaperWatch> _watches = [];
 
     private int _start;
     private int _saved;
     private int _sheets;
+    private bool _isReplaying;
     private int _completed = -1;
     private bool _hasLast;
     private IPageForm? _next;
@@ -154,10 +156,10 @@ public sealed class PrinterJob : IPrintJob
     /// <summary>
     ///  Adds what the printer's owner did with its paper, after the characters so far.
     /// </summary>
-    /// <param name="move">Does the same to another printer.</param>
-    public void AddMove(Action<IPagePrinter> move)
+    /// <param name="move">What it was.</param>
+    public void AddMove(PaperMove move)
     {
-        ArgumentNullException.ThrowIfNull(move);
+        if (_isReplaying) { return; }
         _moves.Add((_characters.Count, move));
         _completed = -1;
     }
@@ -249,7 +251,7 @@ public sealed class PrinterJob : IPrintJob
         _printer.TakePaper();
         _completed = -1;
         _start = _saved = _characters.Count;
-        _moves.Add((_start, static printer => printer.TakePaper()));
+        _moves.Add((_start, PaperMove.TakePaper));
         _earlierMoves = _moves.Count;
         _sheets = 0;
         foreach (PaperWatch watch in _watches) { watch.Clear(); }
@@ -265,9 +267,9 @@ public sealed class PrinterJob : IPrintJob
         int from = 0;
         for (int index = 0; index < _moves.Count; index++)
         {
-            (int at, Action<IPagePrinter> move) = _moves[index];
+            (int at, PaperMove move) = _moves[index];
             printer.Print(characters[from..at]);
-            move(printer);
+            Do(move, printer);
             from = at;
             if (index + 1 == _earlierMoves) { sheets.Clear(); }
         }
@@ -275,6 +277,88 @@ public sealed class PrinterJob : IPrintJob
         printer.Print(characters[from..]);
         printer.TakePaper();
         return sheets;
+    }
+
+    /// <summary>
+    ///  Prints all that a save state kept again on the job's own printer, which is then as it was when the state was
+    ///  saved: its modes, what it has gathered of a line, and its paper.
+    /// </summary>
+    /// <param name="takeLast">
+    ///  What takes the last character, unless the paper was moved after it, or null for the printer's
+    ///  <see cref="IPagePrinter.Print"/>.
+    /// </param>
+    public void Replay(Action<byte>? takeLast = null)
+    {
+        _isReplaying = true;
+        _printer.StartsAtPerforation = false;
+        _sheets = 0;
+        ReadOnlySpan<byte> characters = CollectionsMarshal.AsSpan(_characters);
+        int from = 0;
+        for (int index = 0; index < _moves.Count; index++)
+        {
+            (int at, PaperMove move) = _moves[index];
+            _printer.Print(characters[from..at]);
+            Do(move, _printer);
+            from = at;
+            if (index + 1 == _earlierMoves)
+            {
+                _sheets = 0;
+                foreach (PaperWatch watch in _watches) { watch.Clear(); }
+            }
+        }
+
+        if (takeLast is not null && from < characters.Length)
+        {
+            _printer.Print(characters[from..^1]);
+            takeLast(characters[^1]);
+        }
+        else
+        {
+            _printer.Print(characters[from..]);
+        }
+
+        _isReplaying = false;
+    }
+
+    // Changes when what WriteState writes does.
+    ulong IStateful.StateLayout => 1;
+
+    // Replay gives back the rest, but for what is of the device's file: a loaded machine's printer has none.
+    void IStateful.WriteState(StateWriter writer)
+    {
+        writer.Text(_device.Info.Name);
+        writer.Values(_characters);
+        writer.Values(_moves);
+        writer.Value(_earlierMoves);
+        writer.Value(_start);
+        writer.Value(_device.IsFileWhole ? _characters.Count : _saved);
+    }
+
+    void IStateful.ReadState(StateReader reader)
+    {
+        string? name = reader.Text();
+        if (name != _device.Info.Name)
+        {
+            throw new SaveStateException($"The state has the printer {name}, and the machine has the {_device.Info.Name}.");
+        }
+
+        reader.Into(_characters);
+        reader.Into(_moves);
+        _earlierMoves = reader.Value<int>();
+        _start = reader.Value<int>();
+        _saved = reader.Value<int>();
+    }
+
+    private static void Do(PaperMove move, IPagePrinter printer)
+    {
+        switch (move)
+        {
+            case PaperMove.TakePaper: printer.TakePaper(); break;
+            case PaperMove.StartNextPage: printer.StartNextPage(); break;
+            case PaperMove.TearOff: printer.TearOff(); break;
+            case PaperMove.StartAtPerforation: printer.StartsAtPerforation = true; break;
+            case PaperMove.StartBelowPerforation: printer.StartsAtPerforation = false; break;
+        }
     }
 
     private static IPageForm? Form(

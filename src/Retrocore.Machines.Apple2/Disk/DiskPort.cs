@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -51,7 +52,8 @@ namespace Retrocore.Machines.Apple2;
 ///   drives after them [2 ch. 7].
 ///  </para>
 /// </remarks>
-public sealed class DiskPort : IIwmDrives
+[Stateful]
+public sealed partial class DiskPort : IIwmDrives
 {
     /// <summary>
     ///  The 5.25-inch drives.
@@ -86,6 +88,7 @@ public sealed class DiskPort : IIwmDrives
 
     private readonly DiskIIDrive[] _drives = [new(), new()];
     private SonyDrive[] _drives35;
+    [NotState("Set as the machine is built")]
     private readonly Iwm _iwm;
     private readonly Func<ulong> _now;
     private readonly DiskPortKind _kind;
@@ -96,8 +99,8 @@ public sealed class DiskPort : IIwmDrives
     private int _phases;
     private int _enabled;
 
-    // The 3.5-inch drive that is on, though it may be deselected, and how long for in that case.
-    private SonyDrive? _on;
+    // The number of the 3.5-inch drive that is on, or 0, though it may be deselected, and how long for in that case.
+    private int _onDrive;
     private ulong _hold;
 
     /// <summary>
@@ -149,11 +152,13 @@ public sealed class DiskPort : IIwmDrives
     ///  Gets the drives as the host sees them: any 3.5-inch ones, a <see cref="DiskPort35Drive"/> each, then
     ///  the two 5.25-inch ones, a <see cref="DiskPort525Drive"/> each, and then the <see cref="UniDisks"/>.
     /// </summary>
+    [NotState("What shows the drives")]
     public IReadOnlyList<IDevice> Devices { get; private set; }
 
     /// <summary>
     ///  Gets the UniDisk 3.5 drives, the nearest to the computer first.
     /// </summary>
+    [NotState("The bus saves them")]
     public IReadOnlyList<UniDisk35Drive> UniDisks { get; private set; } = [];
 
     /// <summary>
@@ -326,8 +331,8 @@ public sealed class DiskPort : IIwmDrives
     /// </summary>
     internal void EndInternalHold()
     {
-        if (_kind != DiskPortKind.AppleIIcPlus || _on != _drives35[0] || IsInternalEnabled) { return; }
-        _on = null;
+        if (_kind != DiskPortKind.AppleIIcPlus || On != _drives35[0] || IsInternalEnabled) { return; }
+        On = null;
         _hold = 0;
         SetLines();
     }
@@ -375,14 +380,14 @@ public sealed class DiskPort : IIwmDrives
     public void Wait(ulong clocks)
     {
         _bus?.Wait(clocks);
-        if (_on is not null)
+        if (On is not null)
         {
             ulong held = Math.Min(clocks, _hold);
             WaitOthers(enabled: null, held);
             clocks -= held;
             _hold -= held;
             if (_hold > 0) { return; }
-            _on = null;
+            On = null;
             SetLines();
         }
 
@@ -395,6 +400,12 @@ public sealed class DiskPort : IIwmDrives
         {
             if (drive != enabled) { drive.Wait(clocks); }
         }
+    }
+
+    private SonyDrive? On
+    {
+        get => _onDrive == 0 ? null : _drives35[_onDrive - 1];
+        set => _onDrive = value is null ? 0 : Array.IndexOf(_drives35, value) + 1;
     }
 
     private bool IsPhase1On => (_phases & 2) != 0;
@@ -432,14 +443,14 @@ public sealed class DiskPort : IIwmDrives
         SonyDrive? enabled = Enabled35;
         if (_enabled != 0)
         {
-            _on = enabled;
+            On = enabled;
             _hold = IsInternalEnabled ? InternalHoldClocks : HoldClocks;
         }
 
         foreach (SonyDrive drive in _drives35)
         {
             int phases = IsInternalEnabled && drive == enabled ? _phases : ConnectorPhases;
-            drive.SetLines(drive == enabled ? phases : phases & ~Strobe, _select, enabled: drive == _on);
+            drive.SetLines(drive == enabled ? phases : phases & ~Strobe, _select, enabled: drive == On);
         }
     }
 
@@ -453,6 +464,16 @@ public sealed class DiskPort : IIwmDrives
     {
         _iwm.Run(_now());
         return !_iwm.IsWriting && Enabled is { } drive && drive.TurnTo(sector);
+    }
+
+    /// <summary>
+    ///  Brings the disks to the present, and gets the 3.5-inch drive that is on.
+    /// </summary>
+    /// <returns>The drive, or null for none, or while the IWM writes.</returns>
+    internal SonyDrive? Running35()
+    {
+        _iwm.Run(_now());
+        return _iwm.IsWriting ? null : Enabled35;
     }
 
     private DiskIIDrive GetDrive(int drive)

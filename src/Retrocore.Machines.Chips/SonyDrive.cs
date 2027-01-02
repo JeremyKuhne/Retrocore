@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Chips;
@@ -79,6 +80,7 @@ namespace Retrocore.Machines.Chips;
 ///   Reference 1.0</em>, John K. Morris (<see href="https://applesaucefdc.com/"/>).
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class SonyDrive
 {
     private const int GcrCellsPerSecond = 500_000;
@@ -106,7 +108,8 @@ public sealed partial class SonyDrive
     private readonly ClockRate _clock;
     private long _cellsPerSecond;
     private int _writeCell;
-    private readonly Dictionary<int, SonyTrack> _tracks = [];
+    private readonly SonyTracks _tracks = [];
+    [NotState("The disk, which the state keeps itself")]
     private DiskCopyImage? _image;
     private int _sides;
     private byte[]? _bits;
@@ -182,6 +185,7 @@ public sealed partial class SonyDrive
     ///  <see cref="RecordedDisk35"/>. Before reading it, turn the drive to the present with <see cref="Iwm.Run"/> and
     ///  call <see cref="Store"/>.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     public IMedium? Medium { get; private set; }
 
     /// <summary>
@@ -231,6 +235,7 @@ public sealed partial class SonyDrive
     /// <summary>
     ///  Gets the disk that the controller last ejected, until the next is inserted or <see cref="Eject"/> is called.
     /// </summary>
+    [NotState("The host's once it is out")]
     public IMedium? Ejected { get; private set; }
 
     /// <summary>
@@ -447,6 +452,19 @@ public sealed partial class SonyDrive
     }
 
     private void SetReadyIn(int milliseconds) => _ready = Math.Max(_ready, _now + Clocks(milliseconds));
+
+    // The track under the head is the one among the tracks again, so what is written goes in both, and the cells' times
+    // are worked out again.
+    private void StateRead()
+    {
+        SetCells();
+        if (_bits is not null
+            && _tracks.TryGetValue((_bitTrack << 1) | _bitSide, out SonyTrack track)
+            && track.IsMfm == _areBitsMfm)
+        {
+            _bits = track.Bits;
+        }
+    }
 
     private long Clocks(int milliseconds) => (long)(_clock.Hertz * milliseconds / 1000);
 

@@ -361,11 +361,12 @@ internal sealed partial class MachineSession : DisposableBase
         if (shown is not null && DesktopMachines.PathComparer.Equals(shown, file)) { return; }
 
         // The machine left is kept in its file as it is now, held still, as Stop keeps it.
+        bool isPlaceKept = false;
         if (Host.Running)
         {
             Host.Pause();
             Host.SaveRecordings();
-            KeepPlace();
+            isPlaceKept = KeepPlace();
         }
 
         Keep();
@@ -373,11 +374,13 @@ internal sealed partial class MachineSession : DisposableBase
         string? id = Id;
         try
         {
+            _isOutputKept = isPlaceKept;
             Replace(file, configuration: null, saved: null, another: true);
         }
         catch
         {
             // The machine shown runs on, past its place.
+            _isOutputKept = false;
             DropPlace();
             throw;
         }
@@ -1195,16 +1198,27 @@ internal sealed partial class MachineSession : DisposableBase
     internal List<string> CloseJournalForExit(bool preflightAcknowledged = false)
     {
         List<string> notes = Host.PrepareClose();
+
+        // The machine's place is to keep what its printers hold.
+        List<string> held = KeepsPlace ? notes.FindAll(IsOutputHeld) : [];
+        notes.RemoveAll(held.Contains);
         if (notes.Count != 0 && !preflightAcknowledged) { return FinalCloseNotes(notes, historyFailure: null); }
         if (preflightAcknowledged) { notes.Clear(); }
 
         // Held still, so that its place and its journal have the same disks.
+        bool isGoing = Host.Running && !Host.Paused;
         if (Host.Running) { Host.Pause(); }
-        KeepPlace();
+        bool isPlaceKept = KeepPlace();
+        if (!isPlaceKept && held.Count != 0 && !preflightAcknowledged)
+        {
+            if (isGoing) { Host.Resume(); }
+            return FinalCloseNotes(held, historyFailure: null);
+        }
+
         EmptyDeleted(MachineFile is null ? null : StatesFolder, Id);
         string? closeFailure = Host.CloseJournal();
         if (closeFailure is not null) { notes.Add(closeFailure); }
-        notes.AddRange(Host.CommitCloseOutput());
+        notes.AddRange(Host.CommitCloseOutput().Where(note => !isPlaceKept || !IsOutputHeld(note)));
         notes.AddRange(TakeOutputNotes());
         return FinalCloseNotes(notes, Host.FinalHistoryFailure);
     }
@@ -2454,13 +2468,19 @@ internal sealed partial class MachineSession : DisposableBase
         before.Dispose();
 
         // Bytes another machine left unsent are said with its name, as they are not the shown one's.
-        _outputNotes.AddRange(ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure)
-            .Select(note => another && note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? $"{before.Name}: {note}" : note));
+        List<string> notes = ReplacementNotes(before.OutputNotes, before.FinalHistoryFailure);
+        if (_isOutputKept) { notes.RemoveAll(IsOutputHeld); }
+        _isOutputKept = false;
+        _outputNotes.AddRange(notes.Select(note => another && IsOutputHeld(note) ? $"{before.Name}: {note}" : note));
 
         Keep();
         if (another) { Switched?.Invoke(this, EventArgs.Empty); }
         OnChanged();
     }
+
+    // Whether a note is of bytes that went to no file.
+    private static bool IsOutputHeld(string note) => note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal)
+        || note.EndsWith(MediaActions.HeldWithNoFile, StringComparison.Ordinal);
 
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
 

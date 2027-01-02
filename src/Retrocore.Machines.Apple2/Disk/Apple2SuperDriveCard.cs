@@ -5,6 +5,7 @@
 using Retrocore.Cpu.M6502;
 using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -34,7 +35,8 @@ namespace Retrocore.Machines.Apple2;
 ///   card's own 15.6672 MHz crystal.
 ///  </para>
 /// </remarks>
-public sealed class Apple2SuperDriveCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2SuperDriveCard : IApple2SlotCard
 {
     /// <summary>
     ///  The size of the card's EPROM, which its processor sees at $8000-$FFFF.
@@ -52,6 +54,7 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
     private const ulong ClockTicks = 15_667_200 / 8;
     private const ulong ClockCycles = Apple2Machine.ReferenceHertz * CyclesPerHostCycle / 8;
 
+    [NotState("ROM")]
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[RamSize];
     private readonly Apple2SuperDrivePort _port;
@@ -195,6 +198,7 @@ public sealed class Apple2SuperDriveCard : IApple2SlotCard
     /// <summary>
     ///  Gets or sets what a debugger does after each cycle of the card's processor.
     /// </summary>
+    [NotState("The debugger's")]
     public Action? Stepped { get; set; }
 
     /// <summary>

@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Chips;
 
@@ -17,7 +18,8 @@ namespace Retrocore.Machines.Chips;
 ///   The printer is busy for as long as that takes (<see cref="Work"/>).
 ///  </para>
 /// </remarks>
-public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
+[Stateful]
+public abstract partial class ParallelPagePrinter : IParallelPrinter, IPagePrinter
 {
     private readonly long _ticksPerSecond;
     private readonly PrinterJob? _job;
@@ -33,6 +35,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     /// <summary>
     ///  The paper.
     /// </summary>
+    [NotState("Printed again from the job")]
     private protected readonly PrinterPaper _paper;
 
     /// <summary>
@@ -85,9 +88,11 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
+    [NotState("Made with the printer")]
     public OutputDevice Device { get; }
 
     /// <inheritdoc/>
+    [NotState("A setting")]
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
@@ -115,7 +120,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
         {
             if (value == _paper.StartsAtPerforation) { return; }
             _paper.StartsAtPerforation = value;
-            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+            _job?.AddMove(value ? PaperMove.StartAtPerforation : PaperMove.StartBelowPerforation);
         }
     }
 
@@ -143,6 +148,7 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public Action? LinesChanged { get; set; }
 
     /// <summary>
@@ -225,15 +231,25 @@ public abstract class ParallelPagePrinter : IParallelPrinter, IPagePrinter
         _paper.FeedToNextSheet();
         StartPage();
         if ((_lines & ~PrinterLines.Selected) == 0) { Lines = Selection; }
-        _job?.AddMove(static printer => printer.StartNextPage());
+        _job?.AddMove(PaperMove.StartNextPage);
     }
 
     /// <inheritdoc/>
     public void TearOff()
     {
         // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
-        _job?.AddMove(static printer => printer.TearOff());
+        _job?.AddMove(PaperMove.TearOff);
         _paper.TearOff();
+    }
+
+    // The job's characters and the paper's moves give back all but the lines and the time, which printing them again
+    // changes, and of which the computer hears nothing.
+    private void StateRead()
+    {
+        (PrinterLines lines, long busyUntil, long worksUntil, Action? changed) = (_lines, _busyUntil, _worksUntil, LinesChanged);
+        LinesChanged = null;
+        _job?.Replay();
+        (_lines, _busyUntil, _worksUntil, LinesChanged) = (lines, busyUntil, worksUntil, changed);
     }
 
     /// <summary>

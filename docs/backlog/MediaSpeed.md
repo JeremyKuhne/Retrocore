@@ -1,11 +1,11 @@
 # Backlog: tape and disk speed
 
-Status: **built, with Skip for a few tapes, the 1541, the PET's 4040, the Apple II's 5.25-inch disks and the
-Macintosh's floppy disks.** The three choices, Normal, Fast and Skip, and what Skip supports are in
+Status: **built, with Skip for a few tapes, the 1541, the PET's 4040, the Apple II's 5.25-inch disks, the
+Apple IIgs's 3.5-inch and 5.25-inch disks and the Macintosh's floppy disks.** The three choices, Normal, Fast and Skip, and what Skip supports are in
 [Devices](../Devices.md#media-speed) and the [debug adapter guide](../DebugAdapter.md#media-speed): canonical
 single-program tapes on a PET 4032 with BASIC 4 and a PET 2001 with BASIC 2, and a TRS-80 `level2` project's SYSTEM tape,
-`LOAD` from a 1541 on the C64 and VIC-20 and from a 4040 on the PET, DOS 3.3's and ProDOS's waits on an Apple II, and the
-reads of a Macintosh's ROM. In Skip, everything else runs at Fast speed. What is left is Skip for more of the drives, and
+`LOAD` from a 1541 on the C64 and VIC-20 and from a 4040 on the PET, DOS 3.3's and ProDOS's waits on an Apple II and
+IIgs, the waits of the IIgs's own firmware, and the reads of a Macintosh's ROM. In Skip, everything else runs at Fast speed. What is left is Skip for more of the drives, and
 the tests that still run at Fast or Normal speed.
 
 ## Skip for more drives
@@ -16,7 +16,7 @@ to a shortcut.
 | Priority | Drive or workload | Candidate and gate |
 | --- | --- | --- |
 | Next | **PET other tapes / BASIC 1** | Expand the cassette path one ROM or format at a time. Prove matching cleanup and recovery with a ROM SAVE fixture and real recordings before enabling it. Supported T64 archives play as a synthesized tape; one whose single program synthesizes the canonical tape qualifies as that tape does, but recognizing the archive alone does not accelerate LOAD. |
-| Later | **More of the Apple II's 5.25-inch disks** | DOS 3.3, ProDOS 8 and the boot ROMs Skip their waits on a II, II Plus, IIe, IIc and IIc Plus. An Apple IIgs runs the same code from the same drives, and needs the same checks on its own processor. DOS 3.2's RWTS looks for 13-sector address fields. What is left of a DOS 3.3 load is mostly its own copying a byte at a time. |
+| Later | **More of the Apple II's 5.25-inch disks** | DOS 3.3, ProDOS 8 and the boot ROMs Skip their waits on a II, II Plus, IIe, IIc, IIc Plus and IIgs. DOS 3.2's RWTS looks for 13-sector address fields. What is left of a DOS 3.3 load is mostly its own copying a byte at a time. |
 | Later | **BBC DFS / Intel 8271** | Little to gain: a `*LOAD` of 9.5 KB takes 4 seconds in all. Try command-level seek/rotation shortening before considering a complete read shortcut. The controller is already byte-level. Keep command/result semantics and data request/NMI pacing, overrun and error behavior; don't bypass DFS with a host file copy. |
 | Later | **Apple III built-in floppy / SOS** | The Pascal self-rebuilds opt in to a standard-sector read shortcut on their private `.D2` tools disks. General debugger Skip still needs media eligibility, fallback, and activity reporting; SOS is not Apple II RWTS even though the controllers share code. |
 | Later | **PET 2040, and project boots** | `LOAD` from a 4040 Skips with BASIC 2 and BASIC 4. The 2040's DOS 1.2 has other variables and its disks another layout. A project's boot from its disk on a 4040, the adventure's among them, doesn't Skip yet, and hasn't been measured. |
@@ -45,6 +45,10 @@ differences mean much. The 1541 was the slowest for what it loads, and so came f
 | The same in Skip | 9.0 | 3.2 |
 | IBM PC, DOS 3.3 boot | 67.6 | 17 |
 | Apple IIgs, boot | 40 | 9.6 |
+| Apple IIgs, boot of System 6.0.1, while the drive is on | 72.3 | 18.1 |
+| The same in Skip | 37.4 | 7.3 |
+| Apple IIgs, boot of System 3.2, while the drive is on | 76.1 | 23.7 |
+| The same in Skip | 23.2 | 4.7 |
 | Atari 800, 810 boot | 11.1 | 2.4 |
 | PET, 4040, `LOAD"*",8` | 5.9 | 1.3 |
 | PET, 4040, a 71-block program | 12.1 | 2.7 |
@@ -65,6 +69,7 @@ While the drive is on in a boot from it, at Fast, in the same kind of run:
 | CoCo 3, OS-9 | 17.8 | 2.9 |
 | IBM PC, DOS 3.3 | 13.2 | 3.3 |
 | Apple IIgs, ProDOS from a 5.25-inch disk | 10.5 | 1.7 |
+| The same in Skip | 4.6 | |
 | Tandy 1000, DOS | 10 | 2.5 |
 | Atari 800, 810 | 7.3 | |
 
@@ -76,6 +81,8 @@ While the drive is on in a boot from it, at Fast, in the same kind of run:
 [`PetDiskSkip`](../../src/Retrocore.Hosting/PetDiskSkip.cs) for a drive with its own processor, which they leave
 untouched. [`Apple2DiskSkip`](../../src/Retrocore.Hosting/Apple2DiskSkip.cs) is the pattern for a drive that the
 computer's own processor reads byte by byte: it takes out only the waits, so there is no state to rebuild.
+[`Apple2gsDiskSkip`](../../src/Retrocore.Hosting/Apple2gsDiskSkip.cs) does so for the IIgs's firmware, and gives the
+5.25-inch disks to the Apple II's.
 [`MacDiskSkip`](../../src/Retrocore.Hosting/MacDiskSkip.cs) goes a step further for such a drive: it also reads a sector
 that is without errors, in place of the one routine that does.
 

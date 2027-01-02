@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using System.Runtime.InteropServices;
 
 namespace Retrocore.Machines.Devices;
@@ -25,7 +26,7 @@ namespace Retrocore.Machines.Devices;
 ///   here is thread-safe: the host calls it only while the machine is not running a step.
 ///  </para>
 /// </remarks>
-public sealed class OutputDevice : IOutputDevice
+public sealed class OutputDevice : IOutputDevice, IStateful
 {
     /// <summary>
     ///  How many bytes wait for a file before <see cref="Send"/> writes them.
@@ -419,6 +420,18 @@ public sealed class OutputDevice : IOutputDevice
         Written = 0;
         return isWhole;
     }
+
+    /// <summary>
+    ///  Gets whether there is a file that took all it was given so far.
+    /// </summary>
+    internal bool IsFileWhole => _file is not null && _warning is null;
+
+    ulong IStateful.StateLayout => 1;
+
+    // What no file has is kept. What one has stays in it, and a loaded machine's device has no file.
+    void IStateful.WriteState(StateWriter writer) => writer.Values(_file is null ? _held : []);
+
+    void IStateful.ReadState(StateReader reader) => reader.Into(_held);
 
     // Drops what a file took; a large store, as from a long time with no file, is let go.
     private void Release()

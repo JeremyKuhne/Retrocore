@@ -24,7 +24,6 @@ namespace Retrocore.Machines.Devices;
 [Stateful]
 public sealed partial class ParallelPort
 {
-    [NotState("What was printed stays printed")]
     private readonly OutputDevice _capture;
     private bool _acknowledges;
 
@@ -62,7 +61,6 @@ public sealed partial class ParallelPort
     /// <summary>
     ///  Gets the printer that the host connected, or null without one.
     /// </summary>
-    [NotStateYet]
     public IParallelPrinter? Printer { get; private set; }
 
     /// <summary>

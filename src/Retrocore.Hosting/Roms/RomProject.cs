@@ -186,7 +186,8 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         }
 
         ProjectCpu CpuNamed(string named) =>
-            (named == ProjectCpu.I80286.Name ? ProjectCpu.I80286 : ProjectCpu.Named(named)) ?? throw Wrong($"there is no CPU '{named}'");
+            (((ProjectCpu[])[ProjectCpu.I80286, ProjectCpu.Gpl]).FirstOrDefault(cpu => cpu.Name == named) ?? ProjectCpu.Named(named))
+                ?? throw Wrong($"there is no CPU '{named}'");
 
         // Later ones come before earlier ones.
         Dictionary<string, long> Defines(params ReadOnlySpan<JsonObject?> given)

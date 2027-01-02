@@ -83,12 +83,17 @@ Unanswered ports (`$00`–`$F7`) float high and read `$FF`.
 
 ### Personality modules and ROMs
 
-SOLOS is built from the SDK's [`Solos.asm`](../src/Retrocore.Machines.Sol/Roms/Solos.asm) source when no dump is
-present (`roms: "auto"`, the default) or when `roms: "sdk"` is requested. To run an external dump instead, supply
+SOLOS and the North Star controllers' PROMs come from [the ROM library](Roms.md): from your own places, or the SDK's
+build, of [`Solos.asm`](../src/Retrocore.Machines.Sol/Roms/Solos.asm) for SOLOS.
+
+The North Star controllers' PROMs come from it whichever module there is, unless `roms` is text or there is a
+`romDirectory`. The other modules, and SOLOS with `roms` as text, a `romDirectory` or a `rom`, follow [the older
+rule](Development.md#roms-dumps-or-the-sdks-build). SOLOS is then built from its source when no dump is
+present (`roms: "auto"`) or when `roms: "sdk"` is requested. To run an external dump instead, supply
 personality ROM dumps in `romDirectory` or via `RETROCORE_SOL_ROMS` (checking the directory and its `sol20/`
 subfolder); `roms: "dumps"` refuses to fall back to the SDK source. The `consol`, `bootload`, and `dpmon` modules
 have no SDK sources and require dumps (`roms: "sdk"` is refused for them). Optional character generator dumps
-`6574.bin` / `6575.bin` load automatically when present or from `characterGenerator`; otherwise built-in patterns
+`6574.bin` / `6575.bin` load from `characterGenerator`, or by the older rule from beside the module's; otherwise built-in patterns
 transcribed from Figures 8-5 and 8-6 are used.
 
 | `personality` | Files searched | Notes |
@@ -118,7 +123,7 @@ Launch a Sol in VS Code or Retrocore Desktop with `"machine": "sol"`:
 | --- | --- | --- |
 | `model` | `sol20` | `sol20` (five S-100 slots, 85 keys) or `sol10` (no slots, 70 keys). |
 | `personality` | `solos` | `solos`, `consol`, `bootload`, or `dpmon`. |
-| `roms` | `auto` | `auto` (use dumps if found, else build SOLOS from `Solos.asm`), `sdk` (always build SOLOS from source; refused for other modules or explicit `rom`), or `dumps` (require dumps). |
+| `roms` | | The sets and chips of [the ROM library](Roms.md), or for the older rule `auto` (use dumps if found, else build SOLOS from `Solos.asm`), `sdk` (always build SOLOS from source; refused for other modules or explicit `rom`), or `dumps` (require dumps). |
 | `rom` | | Explicit personality ROM file path or name in `romDirectory`/`RETROCORE_SOL_ROMS`. |
 | `ramKilobytes` | `48` | Sol-20 S-100 RAM (`0`–`48` KB); ignored on Sol-10. |
 | `characterSet` | `6574` | `6574` (geometric symbols) or `6575` (ASCII mnemonics). |

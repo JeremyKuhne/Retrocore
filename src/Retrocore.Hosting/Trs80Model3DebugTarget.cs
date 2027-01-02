@@ -216,6 +216,15 @@ internal sealed partial class Trs80Model3DebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, socket) => socket switch
+        {
+            "characters" => [],
+            "rom-a" => [new(Trs80Model3MemoryArea.Rom, 0, 0x2000)],
+            "rom-b" => [new(Trs80Model3MemoryArea.Rom, 0x2000, 0x1000)],
+            "rom-c" => [new(Trs80Model3MemoryArea.Rom, 0x3000, 0x800)],
+            _ => [new(Trs80Model3MemoryArea.Rom, 0, Trs80Model3Roms.BootSize)]
+        });
+
         string folder = Trs80SdkModules.SourceDirectory(directory);
         bool isLevel1 = _machine.Configuration.Rom == Trs80Rom.Level1;
         bool isBoot = !isLevel1 && _machine.Configuration.Variant == Trs80Model3Variant.Model4P;
@@ -235,7 +244,9 @@ internal sealed partial class Trs80Model3DebugTarget
             SystemRomImage);
 
         if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80Model3MemoryArea.Rom)); }
-        if (names is null || isBoot) { return; }
+        if (isBoot) { return; }
+        names ??= FolderSource(isLevel1 ? "ST_RUN_4" : "NEWSTT");
+        if (names is null) { return; }
         if (isLevel1)
         {
             _level1 = Trs80Level1Basic.From(
@@ -431,9 +442,7 @@ internal sealed partial class Trs80Model3DebugTarget
                 $"TRS-80 {ModelName}",
                 configuration.IsModel4 ? "Z80 at 2.03 or 4.06 MHz" : "Z80 at 2.03 MHz",
                 "The launch's model: 3 (the default), 4 or 4p."),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 (model4P ? "Boot ROM (4K)" : configuration.Rom == Trs80Rom.Level1 ? "Level I BASIC (4K)" : "Model III ROM (14K)")
                     + (SdkRoms ? ", from the SDK's sources" : ""),
                 "MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses, and its rom option picks Level I."),

@@ -240,6 +240,7 @@ internal sealed partial class Trs80Model100DebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, _) => [new(Trs80Model100MemoryArea.Rom, 0, Trs80Model100Roms.RomSize)]);
         AssemblyResult? lines, names;
         try
         {
@@ -263,6 +264,7 @@ internal sealed partial class Trs80Model100DebugTarget
         }
 
         if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80Model100MemoryArea.Rom)); }
+        names ??= FolderSource("MENU", "MAIN", "ERRTAB", "MNUERR");
         if (names is not null) { AddBasic(names); }
     }
 
@@ -395,9 +397,7 @@ internal sealed partial class Trs80Model100DebugTarget
                 ModelName,
                 "OKI 80C85 at 2.4576 MHz",
                 "The launch's model option: 100 or 102; with none, a known ROM tells its model by its digest, and any other is a Model 100."),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 RomValue(),
                 SdkRoms
                     ? "BASIC, TEXT, TELCOM, ADDRSS and SCHEDL, from the SDK's sources (roms is sdk, or no dumps were found)."

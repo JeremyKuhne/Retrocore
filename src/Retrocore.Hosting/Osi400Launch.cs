@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 ///   <c>baudRate</c> (1 to 9600, the default).
 ///  </para>
 ///  <para>
-///   Each PROM is its image in <c>romDirectory</c> (or <c>RETROCORE_OSI_ROMS</c>), <c>65A_FE00.bin</c>,
+///   The PROMs come from the ROM library. With a <c>romDirectory</c>, or <c>roms</c> as text, each is instead its
+///   image there (or in <c>RETROCORE_OSI_ROMS</c>), <c>65A_FE00.bin</c>,
 ///   <c>68A2.bin</c> or <c>65A_boot_FF00.bin</c>, where it is there, and is otherwise built from the SDK's sources, in
 ///   <c>sdkRoms</c> or beside the host. The 68A 8K has no image; it is always built.
 ///  </para>
@@ -36,6 +37,16 @@ internal static class Osi400Launch
     ///  The 6800 model.
     /// </summary>
     internal const string M6800 = "6800";
+
+    /// <summary>
+    ///  The library's hardware for the 6502's boot PROM.
+    /// </summary>
+    internal const string BootHardware = "osi400-boot";
+
+    /// <summary>
+    ///  The library's hardware for a 6800's board with its PROM at <c>$FF00</c>.
+    /// </summary>
+    internal const string SecondHardware = "osi400-6800-ff00";
 
     // Names the folder of the PROMs' dumps.
     private const string RomVariable = "RETROCORE_OSI_ROMS";
@@ -59,21 +70,28 @@ internal static class Osi400Launch
         string sdk = Osi400SdkModules.SdkDirectory(args.FullPath("sdkRoms"));
         bool boot = args.Bool("bootProm") ?? false;
         string monitor = args.String("monitor") ?? (model == M6800 ? "68a" : "65a");
+        LibraryRoms? library = LibraryRoms.For(args);
         IDebugTarget target;
         switch (model)
         {
             case M6502:
             {
                 if (monitor != "65a") { throw new ArgumentException("The 6502's monitor is 65a."); }
-                byte[] prom = Image(Osi400SdkModules.Monitor65AImage)
+                byte[] prom = Library("osi400-6502", "monitor")
+                    ?? Image(Osi400SdkModules.Monitor65AImage)
                     ?? Build(() => Osi400SdkModules.Assemble65A(Path.Join(sdk, Osi400SdkModules.Monitor65ASource)));
 
                 byte[] second = !boot
                     ? []
-                    : Image(Osi400SdkModules.BootImage)
+                    : Library(BootHardware, "boot")
+                        ?? Image(Osi400SdkModules.BootImage)
                         ?? Build(() => Osi400SdkModules.AssembleBoot(Path.Join(sdk, Osi400SdkModules.BootSource)));
 
-                target = new Osi400M6502DebugTarget(new Osi400M6502Machine(configuration, new(prom, second)));
+                target = new Osi400M6502DebugTarget(new Osi400M6502Machine(configuration, new(prom, second)))
+                {
+                    Library = library
+                };
+
                 break;
             }
 
@@ -83,13 +101,18 @@ internal static class Osi400Launch
                 string source = Path.Join(sdk, Osi400SdkModules.Monitor68ASource);
                 byte[] prom = monitor switch
                 {
-                    "68a" => Build68A(source),
-                    "68a2" => Image(Osi400SdkModules.Monitor68A2Image)
+                    "68a" => Library("osi400-6800", "monitor") ?? Build68A(source),
+                    "68a2" => Library(SecondHardware, "monitor")
+                        ?? Image(Osi400SdkModules.Monitor68A2Image)
                         ?? Build(() => Osi400SdkModules.Assemble68A(source, 0xFF)),
                     _ => throw new ArgumentException("The 6800's monitor is 68a or 68a2.")
                 };
 
-                target = new Osi400M6800DebugTarget(new Osi400M6800Machine(configuration, new(prom)), monitor);
+                target = new Osi400M6800DebugTarget(new Osi400M6800Machine(configuration, new(prom)), monitor)
+                {
+                    Library = library
+                };
+
                 break;
             }
 
@@ -102,6 +125,8 @@ internal static class Osi400Launch
         IMachineLifecycle lifecycle = machine;
         for (int cycle = 0; cycle < 64 && !lifecycle.AtResetEntry; cycle++) { machine.StepCycle(); }
         return target;
+
+        byte[]? Library(string hardware, string socket) => library?.Choose(args, hardware).Read(socket);
 
         static byte[] Build68A(string source)
         {

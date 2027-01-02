@@ -1,0 +1,201 @@
+{
+  "hardware": {
+    "trs80-model1": {
+      "name": "TRS-80 Model I",
+      "model": "Level II",
+      "defaultSet": "trs80-level2-13",
+      "sockets": {
+        "rom-a": { "name": "ROM A, Z1", "size": 4096, "description": "$0000-$0FFF: the start of Level II BASIC, and the routines that work the keyboard, the screen and the tape." },
+        "rom-b": { "name": "ROM B, Z2", "size": 4096, "address": "$1000", "description": "$1000-$1FFF: the next part of Level II BASIC." },
+        "rom-c": { "name": "ROM C, Z3", "size": 4096, "address": "$2000", "description": "$2000-$2FFF: the last part of Level II BASIC." }
+      }
+    },
+    "trs80-model1-level1": {
+      "name": "TRS-80 Model I",
+      "model": "Level I",
+      "defaultSet": "trs80-level1",
+      "sockets": {
+        "rom": { "name": "ROM", "size": 4096, "description": "$0000-$0FFF: Level I BASIC, and the routines that work the keyboard, the screen and the tape." }
+      }
+    },
+    "trs80-characters": {
+      "name": "Character generator",
+      "defaultSet": "trs80-characters-stock",
+      "sockets": {
+        "characters": { "name": "Z29", "size": 1024, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "trs80-model3": {
+      "name": "TRS-80 Model III",
+      "defaultSet": "trs80-model3-c",
+      "sockets": {
+        "rom-a": { "name": "ROM A, U104", "size": 8192, "description": "$0000-$1FFF: the start of Model III BASIC, and the routines that work the screen." },
+        "rom-b": { "name": "ROM B, U105", "size": 4096, "address": "$2000", "description": "$2000-$2FFF: the last part of BASIC." },
+        "rom-c": { "name": "ROM C, U106", "size": 2048, "address": "$3000", "description": "$3000-$37FF: the keyboard, the tape, the power-up and disk boot, the clock and the serial port." },
+        "characters": { "name": "U36", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "trs80-model4": {
+      "name": "TRS-80 Model 4",
+      "board": "trs80-model3",
+      "defaultSet": "trs80-model4"
+    },
+    "trs80-model3-level1": {
+      "name": "TRS-80 Model III",
+      "model": "Level I",
+      "defaultSet": "trs80-model3-level1",
+      "sockets": {
+        "rom": { "name": "U104", "size": 4096, "description": "$0000-$0FFF: Level I BASIC, and the routines that work the keyboard, the screen and the tape." },
+        "characters": { "name": "U36", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "trs80-model4p": {
+      "name": "TRS-80 Model 4P",
+      "defaultSet": "trs80-model4p",
+      "sockets": {
+        "rom": { "name": "Boot ROM, U69", "size": 4096, "description": "$0000-$0FFF: starts a disk. The Model III's BASIC is a file on one." },
+        "characters": { "name": "U103", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "trs80-model2": {
+      "name": "TRS-80 Model II, 12 and 16",
+      "defaultSet": "trs80-model2-u54",
+      "sockets": {
+        "boot": { "name": "Boot ROM, U11", "size": 2048, "description": "$0000-$07FF: tests the machine and starts a disk, which then takes its place with RAM." },
+        "characters": { "name": "U9", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "trs80-model100": {
+      "name": "TRS-80 Model 100",
+      "defaultSet": "trs80-model100",
+      "sockets": {
+        "rom": { "name": "ROM, M12", "size": 32768, "description": "$0000-$7FFF: BASIC, TEXT, TELCOM, ADDRSS and SCHEDL, the menu, and the routines under them." }
+      }
+    },
+    "tandy102": {
+      "name": "Tandy 102",
+      "board": "trs80-model100",
+      "defaultSet": "tandy102"
+    }
+  },
+  "roms": [
+    { "id": "trs80-level2-13-a", "title": "Model I Level II ROM A, revision 1.3", "size": 4096, "sha256": "528B98CF450105326920090644BCCE1CA9C74653A4D458B36C5A138784C0E0F5", "fits": ["trs80-model1/rom-a"], "names": ["rom-a_alt.z1"], "sdk": "trs80/level2-13-a" },
+    { "id": "trs80-level2-13-b", "title": "Model I Level II ROM B, revision 1.3", "size": 4096, "sha256": "8BA0773AF2610943EC50BBBE1DBB17C9A9DA1681C838CC2C57A4F702652D9095", "fits": ["trs80-model1/rom-b"], "names": ["rom-b_alt.z2"], "sdk": "trs80/level2-13-b" },
+    { "id": "trs80-level2-13-c", "title": "Model I Level II ROM C, revision 1.3", "size": 4096, "sha256": "E6DE98D3B0AD7FFD3236944574D152005751F6931AA4314CF18F0026812C6A69", "fits": ["trs80-model1/rom-c"], "names": ["rom-c_alt.z3"], "sdk": "trs80/level2-13-c" },
+    { "id": "trs80-level2-12-a", "title": "Model I Level II ROM A, revision 1.2", "size": 4096, "sha256": "F4249FCDCC52F1AD28FE0F8FB5490138B5A4A8BCCDC1333D7B9AC1D09F535D92", "fits": ["trs80-model1/rom-a"], "names": ["rom-a.z1"], "sdk": "trs80/level2-12-a" },
+    { "id": "trs80-level2-12-b", "title": "Model I Level II ROM B, revision 1.2", "size": 4096, "sha256": "4C4FA34B1AAE9BC203A37C87D14FF0435F7AE204F183AE8EA4DDB8317D77C14C", "fits": ["trs80-model1/rom-b"], "names": ["rom-b.z2"], "sdk": "trs80/level2-12-b" },
+    { "id": "trs80-level2-12-c", "title": "Model I Level II ROM C, revision 1.2", "size": 4096, "sha256": "30F90C5C043A667123918CCE7A909E786BC318DF5BF1BF7AF22AE531FDAF417E", "fits": ["trs80-model1/rom-c"], "names": ["rom-c.z3"], "sdk": "trs80/level2-12-c" },
+    { "id": "trs80-level1-rom", "title": "Model I Level I ROM", "size": 4096, "sha256": "74040B583672571038C8239695148194B073333CC7808C952CFECF2A78A20F8C", "fits": ["trs80-model1-level1/rom"], "names": ["level1.rom"], "sdk": "trs80/level1" },
+    { "id": "mcm6670p", "title": "Model I character generator", "description": "The Model I's own, without lowercase letters that reach below the line.", "size": 1024, "sha256": "6DD67D0FDAF689E92BFE4DD78615A709BCE88CB3831427DA0E39D062BA9D9A23", "fits": ["trs80-characters/characters"], "names": ["mcm6670p.z29"], "sdk": "trs80/characters" },
+    { "id": "trs80-characters-lowercase-kit", "title": "Model I lowercase kit's character generator", "description": "Radio Shack's, with lowercase letters that reach below the line.", "size": 1024, "sha256": "DC66592EB604EF7B6A123CF9E1ADB4E742CFC9029198FE22080A0A16548BE05E", "fits": ["trs80-characters/characters"], "names": [], "sdk": "trs80/characters-kit" },
+    { "id": "8041364", "title": "Model III ROM A", "description": "The Model 4 has it too.", "size": 8192, "sha256": "E07657048B17F14AEA5FB896064719BCEEA3B8A16D723E89DBA99A3A7C9257AC", "fits": ["trs80-model3/rom-a"], "names": ["8041364.u104"], "sdk": "trs80/model3-a", "readings": [{ "size": 14336, "sha256": "010FD04E1A7B48583685A5554F12ECFF8DB681C926CAA1814F148D552CA53708", "order": "$0000-$1FFF" }, { "size": 14336, "sha256": "2B3AAB007C784128941B71AD72E2FA669FE9584EC9E93C432DE46C306649EDE5", "order": "$0000-$1FFF" }, { "size": 14336, "sha256": "89AB093F1B4234B8265122ECD4F45D7CDA5C1A0B26EC929BCE32C1756E826133", "order": "$0000-$1FFF" }] },
+    { "id": "8040332", "title": "Model III ROM B", "description": "The Model 4 has it too.", "size": 4096, "sha256": "6C83FBA3F17E29E91389EC3528C31C8F73BA0C1D407CF857FF49E3B88C445D1A", "fits": ["trs80-model3/rom-b"], "names": ["8040332.u105"], "sdk": "trs80/model3-b", "readings": [{ "size": 14336, "sha256": "010FD04E1A7B48583685A5554F12ECFF8DB681C926CAA1814F148D552CA53708", "order": "$2000-$2FFF" }, { "size": 14336, "sha256": "2B3AAB007C784128941B71AD72E2FA669FE9584EC9E93C432DE46C306649EDE5", "order": "$2000-$2FFF" }, { "size": 14336, "sha256": "89AB093F1B4234B8265122ECD4F45D7CDA5C1A0B26EC929BCE32C1756E826133", "order": "$2000-$2FFF" }] },
+    { "id": "8040316c", "title": "Model III ROM C, revision C", "size": 2048, "sha256": "5DC01D433669A66E6E3355F4B2EFDE5CCEA00BDE2BCB4DF6A5DD86D7E7A8E81A", "fits": ["trs80-model3/rom-c"], "names": ["8040316c.u106"], "sdk": "trs80/model3-c", "readings": [{ "size": 14336, "sha256": "010FD04E1A7B48583685A5554F12ECFF8DB681C926CAA1814F148D552CA53708", "order": "$3000-$37FF" }] },
+    { "id": "8040316b", "title": "Model III ROM C, revision B", "size": 2048, "sha256": "8CAB73B8324FFCC9D540AE09421B3C4322C9873070BBC082FA167139563230CE", "fits": ["trs80-model3/rom-c"], "names": ["8040316b.u106"], "sdk": "trs80/model3-c-b", "readings": [{ "size": 14336, "sha256": "2B3AAB007C784128941B71AD72E2FA669FE9584EC9E93C432DE46C306649EDE5", "order": "$3000-$37FF" }] },
+    { "id": "trs80-model4-rom-c", "title": "Model 4 ROM C", "size": 2048, "sha256": "E33DC608E76BDD6C2695349467FEBB17AEA200B6394A491D7025D76AA14AA5F6", "fits": ["trs80-model3/rom-c"], "names": ["trs80m4.rom"], "sdk": "trs80/model4-c", "readings": [{ "size": 14336, "sha256": "89AB093F1B4234B8265122ECD4F45D7CDA5C1A0B26EC929BCE32C1756E826133", "order": "$3000-$37FF" }] },
+    { "id": "8040032", "title": "Model III Level I ROM", "size": 4096, "sha256": "DEF1E136F0231C9D0A4293B49BA192B02A85EE9C6F097FEDA6A72C3CFC7397C9", "fits": ["trs80-model3-level1/rom"], "names": ["8040032.u104"], "sdk": "trs80/model3-level1" },
+    { "id": "8044316a", "title": "Model III character generator", "description": "The Model 4 has it too.", "size": 2048, "sha256": "BA09F130D24E17DCBBC16290A2F357C731F0D96BF76530F5B80EFFF84376BB01", "fits": ["trs80-model3/characters", "trs80-model3-level1/characters"], "names": ["8044316a.u36"], "sdk": "trs80/model3-characters" },
+    { "id": "8075332", "title": "Model 4P boot ROM", "size": 4096, "sha256": "6C1E5D5CCD280EE01D9F852B60DDEC07E719A45699A6220EABD50DF9999632C6", "fits": ["trs80-model4p/rom"], "names": ["8075332.u69"], "sdk": "trs80/model4p" },
+    { "id": "8049007", "title": "Model 4P character generator", "size": 2048, "sha256": "F567F196D93E4C169B3DEFF9EF923A1B41D91ACB3F0D91AB350AD41FE59E6273", "fits": ["trs80-model4p/characters"], "names": ["8049007.u103"], "sdk": "trs80/model4p-characters" },
+    { "id": "trs80-model2-u54", "title": "Model II boot ROM, version 5", "size": 2048, "sha256": "D6DD67F601A6E1B4D99F6FD729AAA9BC3F628D39B9ADF25261D2ED95622B09C1", "fits": ["trs80-model2/boot"], "names": ["u54.u11"], "sdk": "trs80/model2-5" },
+    { "id": "trs80-model2-2119", "title": "Model II boot ROM, version 3", "size": 2048, "sha256": "95E326C1DDB703177B1CFF3DDE696B800CD14A01F1027505DE60E1A2CFF0FE71", "fits": ["trs80-model2/boot"], "names": ["cpu_2119.u11"], "sdk": "trs80/model2-3" },
+    { "id": "trs80-model2-11be", "title": "Model II boot ROM, version 3 with $11BE filled", "size": 2048, "sha256": "2D0CA46374211C25751FF57BF01FCAAACB7044982B1E50E075BD60D4A6159B8E", "fits": ["trs80-model2/boot"], "names": ["cpu_11be.u11"], "sdk": "trs80/model2-3-filled" },
+    { "id": "8047316", "title": "Model II boot ROM, version 2", "size": 2048, "sha256": "3FBFCC68E8DE9CF9E84663A33661FAE9969190C139B954548256A5C01A9662FB", "fits": ["trs80-model2/boot"], "names": ["8047316.u11"], "sdk": "trs80/model2-2" },
+    { "id": "8043216", "title": "Model II boot ROM, version 1", "size": 2048, "sha256": "6F211D269F490C50DEDF0733B8531C272AF10E3F6D88A0F7D0EA6CC8924293A8", "fits": ["trs80-model2/boot"], "names": ["8043216.u11"], "sdk": "trs80/model2-1" },
+    { "id": "8043316", "title": "Model II character generator", "size": 2048, "sha256": "1F38CF71BAB4C66BF9BBCB1D3019515971640325FCAA771F32B2AA7CA5AE8232", "fits": ["trs80-model2/characters"], "names": ["8043316.u9"], "sdk": "trs80/model2-characters" },
+    { "id": "m100rom", "title": "Model 100 ROM", "size": 32768, "sha256": "0ACCD7E877AD6AAD6CED81424F69E876093041F633E4900EA9D5B855830D0236", "fits": ["trs80-model100/rom"], "names": ["m100rom.m12", "m100.bin", "m100rom.bin"], "sdk": "trs80/model100" },
+    { "id": "m102rom", "title": "Tandy 102 ROM", "size": 32768, "sha256": "21598A9172CBD7803C4B0BBEB096358343AD06B22E608AC98BCD5B2D3F1B7473", "fits": ["trs80-model100/rom"], "names": ["m102rom.m12", "t102.bin", "t102_rom.bin", "m102rom.bin"], "sdk": "trs80/tandy102" }
+  ],
+  "sets": {
+    "trs80-level2-13": {
+      "name": "Level II, revision 1.3",
+      "description": "The last. Starts with MEM SIZE.",
+      "hardware": ["trs80-model1"],
+      "roms": { "rom-a": "trs80-level2-13-a", "rom-b": "trs80-level2-13-b", "rom-c": "trs80-level2-13-c" }
+    },
+    "trs80-level2-12": {
+      "name": "Level II, revision 1.2",
+      "description": "Starts with MEMORY SIZE.",
+      "hardware": ["trs80-model1"],
+      "roms": { "rom-a": "trs80-level2-12-a", "rom-b": "trs80-level2-12-b", "rom-c": "trs80-level2-12-c" }
+    },
+    "trs80-level1": {
+      "name": "Level I BASIC",
+      "hardware": ["trs80-model1-level1"],
+      "roms": { "rom": "trs80-level1-rom" }
+    },
+    "trs80-characters-stock": {
+      "name": "Stock characters",
+      "hardware": ["trs80-characters"],
+      "roms": { "characters": "mcm6670p" }
+    },
+    "trs80-characters-kit": {
+      "name": "Lowercase kit",
+      "description": "Radio Shack's, for a machine with the lowercase change.",
+      "hardware": ["trs80-characters"],
+      "roms": { "characters": "trs80-characters-lowercase-kit" }
+    },
+    "trs80-model3-c": {
+      "name": "Revision C",
+      "hardware": ["trs80-model3"],
+      "roms": { "rom-a": "8041364", "rom-b": "8040332", "rom-c": "8040316c", "characters": "8044316a" }
+    },
+    "trs80-model3-b": {
+      "name": "Revision B",
+      "hardware": ["trs80-model3"],
+      "roms": { "rom-a": "8041364", "rom-b": "8040332", "rom-c": "8040316b", "characters": "8044316a" }
+    },
+    "trs80-model4": {
+      "name": "Model 4",
+      "hardware": ["trs80-model4"],
+      "roms": { "rom-a": "8041364", "rom-b": "8040332", "rom-c": "trs80-model4-rom-c", "characters": "8044316a" }
+    },
+    "trs80-model3-level1": {
+      "name": "Level I BASIC",
+      "hardware": ["trs80-model3-level1"],
+      "roms": { "rom": "8040032", "characters": "8044316a" }
+    },
+    "trs80-model4p": {
+      "name": "Model 4P",
+      "hardware": ["trs80-model4p"],
+      "roms": { "rom": "8075332", "characters": "8049007" }
+    },
+    "trs80-model2-u54": {
+      "name": "Version 5",
+      "description": "The last.",
+      "hardware": ["trs80-model2"],
+      "roms": { "boot": "trs80-model2-u54", "characters": "8043316" }
+    },
+    "trs80-model2-2119": {
+      "name": "Version 3",
+      "hardware": ["trs80-model2"],
+      "roms": { "boot": "trs80-model2-2119", "characters": "8043316" }
+    },
+    "trs80-model2-11be": {
+      "name": "Version 3, $11BE filled",
+      "hardware": ["trs80-model2"],
+      "roms": { "boot": "trs80-model2-11be", "characters": "8043316" }
+    },
+    "trs80-model2-2": {
+      "name": "Version 2",
+      "hardware": ["trs80-model2"],
+      "roms": { "boot": "8047316", "characters": "8043316" }
+    },
+    "trs80-model2-1": {
+      "name": "Version 1",
+      "description": "The first.",
+      "hardware": ["trs80-model2"],
+      "roms": { "boot": "8043216", "characters": "8043316" }
+    },
+    "trs80-model100": {
+      "name": "Model 100",
+      "hardware": ["trs80-model100"],
+      "roms": { "rom": "m100rom" }
+    },
+    "tandy102": {
+      "name": "Tandy 102",
+      "hardware": ["tandy102"],
+      "roms": { "rom": "m102rom" }
+    }
+  }
+}

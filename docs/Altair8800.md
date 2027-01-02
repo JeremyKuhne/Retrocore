@@ -484,15 +484,19 @@ DBL and MDBL wait for a disk in drive 0, so inserting one boots it.
 
 `proms` chooses the PROMs, of `dbl`, `mdbl`, `dbl33`, `mbl` and `hdbl`: by default DBL with the 88-DCDD, MDBL with the
 88-MDS, or MBL for a cassette with no program and no controller. `["dbl", "mbl"]` fits both, but only one of DBL, MDBL
-and DBL 3.3 can be fitted, as all are at `$FF00`. They are MITS's dumps, `dbl.bin`, `mdbl.bin`, `dbl33.bin`, `mbl.bin`
-and `hdbl.bin` (from deramp.com's `DBL.HEX` and the others, with 0 for the 28 bytes from `$FCE4` that `HDBL.HEX` leaves
-out), from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, from the cache's `altair-disk` folder when
-every fitted PROM loads from it; otherwise they are assembled from the SDK's sources, or from `sdkRoms` when the launch
-gives it, which are byte-identical to the dumps. `roms` chooses, as on the other machines: `auto` (the default), `sdk`
-to build them whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs' row says which. To run
-an edited `Dbl.asm` or another from `sdkRoms` while dumps are about, set `roms` to `sdk`: under `auto` the dumps run,
-and a PROM's source maps to it only while the source assembles to the dump's bytes. A folder with only some of the
-sources takes the others from the SDK.
+and DBL 3.3 can be fitted, as all are at `$FF00`. They come from [the ROM library](Roms.md): from your own places, or the
+SDK's build.
+
+With a launch's `roms` as `auto`, `sdk` or `dumps`, or a `romDirectory`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds them instead. They are MITS's dumps, `dbl.bin`, `mdbl.bin`,
+`dbl33.bin`, `mbl.bin` and `hdbl.bin` (from deramp.com's `DBL.HEX` and the others, with 0 for the 28 bytes from
+`$FCE4` that `HDBL.HEX` leaves out), from `romDirectory` or `RETROCORE_ALTAIR_ROMS`, and without either, from the
+cache's `altair-disk` folder when every fitted PROM loads from it; otherwise they are assembled from the SDK's
+sources, or from `sdkRoms` when the launch gives it, which are byte-identical to the dumps. `roms` chooses between
+them: `auto`, `sdk` to build them whatever dumps there are, or `dumps` to refuse the launch without them. The PROMs'
+row says which. To run an edited `Dbl.asm` or another from `sdkRoms` while dumps are about, set `roms` to `sdk`: under
+`auto` the dumps run, and a PROM's source maps to it only while the source assembles to the dump's bytes. A folder
+with only some of the sources takes the others from the SDK.
 
 `startProm` chooses the PROM to start at, by the same names, and fits it: `"dbl33"` in place of DBL. HDBL starts at its
 monitor. By default (`auto`) a launch with a cassette and no program or controller starts at MBL, unless `proms` leaves
@@ -517,7 +521,7 @@ boot PROM, `$E900`, so the disk in the first drive boots:
 
 `"diskController": "northStar"` fits it with the drives empty, or with a second disk alone. The boot PROM is
 the SDK's build of [`NorthStarBoot.asm`](../src/Retrocore.Machines.S100/Roms/NorthStarBoot.asm), or its dump,
-`mds-a-boot.bin`, chosen as MITS's PROMs are, by `roms`. The dump is 256 bytes that start `31 14 21`, the two 4-bit
+`mds-a-boot.bin`, found as MITS's PROMs are. The dump is 256 bytes that start `31 14 21`, the two 4-bit
 PROMs of bitsavers' dump of the MDC-A4 board put together.
 
 These images, by Mike Douglas, from deramp.com's `north_star_floppy_controllers/single_density_controller`, boot with

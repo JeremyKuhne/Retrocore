@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
-using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
@@ -159,25 +157,6 @@ public sealed class LaunchRomsTests
             folder => File.Exists(Path.Join(folder, "chip")) ? "dumps" : throw new ArgumentException("chip is missing"),
             () => "sdk",
             root);
-    }
-
-    /// <summary>
-    ///  A user's folder has a machine's ROMs only when a launch would use them: the Model III's set alone is not the Model
-    ///  4's.
-    /// </summary>
-    [TestMethod]
-    public void AFolderHoldsWhatALaunchWouldUse()
-    {
-        string folder = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
-        try
-        {
-            File.WriteAllBytes(Path.Join(folder, "trs80m3.rom"), new byte[Trs80Model3Roms.SystemSize]);
-            MachineRoms.In(folder).Select(machine => machine.Id).Should().Contain("trs80-model3").And.NotContain("trs80-model4");
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
     }
 
     /// <summary>
@@ -712,7 +691,8 @@ public sealed class LaunchRomsTests
             Directory.CreateDirectory(kaypro);
             File.WriteAllBytes(Path.Join(kaypro, "81-149c.u47"), new byte[0x800]);
             File.WriteAllBytes(Path.Join(kaypro, "81-146.u43"), new byte[100]);
-            KayproDebugTarget.Launch([]).SdkRoms.Should().BeTrue("a bad character generator fails the cache's set");
+            JsonObject oldRule = new() { ["roms"] = "auto" };
+            KayproDebugTarget.Launch(oldRule).SdkRoms.Should().BeTrue("a bad character generator fails the cache's set");
             Action dumps = () => KayproDebugTarget.Launch(new JsonObject { ["roms"] = "dumps" });
             dumps.Should().Throw<ArgumentException>();
             Action kayproNamed = () => KayproDebugTarget.Launch(new JsonObject { ["romDirectory"] = kaypro });
@@ -873,7 +853,7 @@ public sealed class LaunchRomsTests
 
         static JsonObject Args(params (string Name, string Value)[] options)
         {
-            JsonObject args = new() { ["diskController"] = false };
+            JsonObject args = new() { ["diskController"] = false, ["roms"] = "auto" };
             foreach ((string name, string value) in options) { args[name] = value; }
             return args;
         }
@@ -1051,7 +1031,9 @@ public sealed class LaunchRomsTests
             Environment.SetEnvironmentVariable("RETROCORE_BBC_ROMS", value: null);
 
             File.WriteAllBytes(Path.Join(root, "bbc-roms", "extract", "bbcb", "os12.rom"), new byte[16384]);
-            using (BbcDebugTarget target = BbcDebugTarget.Launch(Quiet()))
+            JsonObject bbc = Quiet();
+            bbc["roms"] = "auto";
+            using (BbcDebugTarget target = BbcDebugTarget.Launch(bbc))
             {
                 target.SdkRoms.Should().BeTrue("the cache's folder holds only the MOS");
             }

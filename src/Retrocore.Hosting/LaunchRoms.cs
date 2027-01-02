@@ -167,6 +167,27 @@ internal static class LaunchRoms
     internal static bool MayMiss(JsonObject args) => args.Bool(MayMissKey) == true;
 
     /// <summary>
+    ///  Gets the launch without the library's sets and chips, for one whose option names a dump, which goes before them.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The launch, or a copy that leaves them out.</returns>
+    internal static JsonObject WithoutSets(JsonObject args)
+    {
+        if (args["roms"] is not JsonObject) { return args; }
+        JsonObject copy = args.DeepClone().AsObject();
+        copy.Remove("roms");
+        return copy;
+    }
+
+    /// <summary>
+    ///  Gets a launch's <c>roms</c> as text, where its ROMs come from.
+    /// </summary>
+    /// <param name="args">The launch's arguments.</param>
+    /// <returns>The text, or null for none and for the library's sets and chips.</returns>
+    /// <exception cref="ArgumentException">It is neither.</exception>
+    internal static string? Mode(JsonObject args) => args["roms"] is JsonObject ? null : args.String("roms");
+
+    /// <summary>
     ///  Gets whether a launch only asks if its folder holds the machine's ROMs.
     /// </summary>
     /// <param name="args">The launch.</param>

@@ -1,0 +1,37 @@
+{
+  "hardware": {
+    "kaypro2": {
+      "name": "Kaypro II",
+      "defaultSet": "kaypro2",
+      "sockets": {
+        "monitor": { "name": "Monitor, U47", "size": 2048, "description": "$0000-$07FF: starts CP/M from a disk, and has the routines that its BIOS calls." },
+        "characters": { "name": "Character generator, U43", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    },
+    "kaypro4": {
+      "name": "Kaypro 4",
+      "defaultSet": "kaypro4",
+      "sockets": {
+        "monitor": { "name": "Monitor, U47", "size": 4096, "description": "$0000-$0FFF: starts CP/M from a disk, and has the routines that its BIOS calls." },
+        "characters": { "name": "Character generator, U43", "size": 2048, "description": "The shapes of the characters, which only the video circuits read." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "81-149c", "title": "Kaypro II monitor ROM 81-149C", "size": 2048, "sha256": "5231E5DD0F6FB64A8EC50951269C248E00875906E391D044918E212D14B08F55", "fits": ["kaypro2/monitor"], "names": ["81-149c.u47", "81-149c.rom"], "sdk": "kaypro/monitor-2" },
+    { "id": "81-232", "title": "Kaypro 4 monitor ROM 81-232", "size": 4096, "sha256": "0F72F1CECB5A66F7D623156A69C0EA4036E47EB4DF8E8FA165C0E95BD45067A0", "fits": ["kaypro4/monitor"], "names": ["81-232.u47", "81-232.rom"], "sdk": "kaypro/monitor-4" },
+    { "id": "81-146a", "title": "Kaypro character generator 81-146A", "size": 2048, "sha256": "CDE431C9E506EDF11261F7E7D52FD60B1A43FE2D9EA0D3E06F271D4CAB4884FA", "fits": ["kaypro2/characters", "kaypro4/characters"], "names": ["81-146.u43", "81-146a.bin"], "sdk": "kaypro/characters" }
+  ],
+  "sets": {
+    "kaypro2": {
+      "name": "Monitor 81-149C",
+      "hardware": ["kaypro2"],
+      "roms": { "monitor": "81-149c", "characters": "81-146a" }
+    },
+    "kaypro4": {
+      "name": "Monitor 81-232",
+      "hardware": ["kaypro4"],
+      "roms": { "monitor": "81-232", "characters": "81-146a" }
+    }
+  }
+}

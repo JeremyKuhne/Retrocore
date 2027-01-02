@@ -200,6 +200,12 @@ internal sealed partial class KayproDebugTarget
     {
         string sources = KayproSdkModules.SourceDirectory(directory);
         AddMbasic(debug, sources);
+
+        // For any area, as the SDK's is: the transfer routines run at the top of RAM.
+        AddFolderModules(
+            debug,
+            (_, socket) => socket == "monitor" ? [new(Area: null, 0, KayproRoms.MonitorSizeOf(_machine.Model))] : []);
+
         AddMonitor(debug, sources);
 
         // After the ROM, so that a routine's name is the ROM's: CP/M's BIOS has the same names for the constants it calls
@@ -306,9 +312,7 @@ internal sealed partial class KayproDebugTarget
             IsKaypro4
                 ? "Kaypro's first Kaypro 4 (1983), with 81-232 ROM."
                 : "Non-Linear Systems' Kaypro II (1982), with 81-149C ROM."),
-        new(
-            "rom",
-            "ROM",
+        RomRow(
             (IsKaypro4 ? "Monitor ROM 81-232 (4K)" : "Monitor ROM 81-149C (2K)") + (SdkRoms ? ", from the SDK's sources" : ""),
             "The launch's roms option: MAME's dumps from romDirectory, RETROCORE_KAYPRO_ROMS or the cache's kaypro folder, else built from the SDK's sources."),
         new("memory", "Memory", "64 KB, with 4 KB of video RAM", "The ROM and video RAM bank over $0000-$3FFF while the system port's bit 7 is set."),

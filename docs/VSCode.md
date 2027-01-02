@@ -153,17 +153,15 @@ compiler, and a launch's `bcpl` builds and debugs one ([the guide](AltoBcpl.md))
 server's Executive, or the ones Xerox's MoveToKeys gives a file on the pack. Start Machine and Run and Debug start it,
 bare or with a pack; `retrocore bcpl` isn't part of a [project](#projects) yet, so
 Start Machine offers no source or binary and no project targets it.
-The MSX is Spectravideo's SVI-728, on MAME's `svi728` set from `romDirectory`, `RETROCORE_MSX_ROMS` or the cache's
-`msx-roms/extract`, or, when no folder is named and the cache has none, on the SDK's build of the same ROM. `video` `pal` gives it the TMS9929A at 50 Hz. It
+The MSX is Spectravideo's SVI-728, on [the ROM library](Roms.md)'s ROMs, as are the other models. `video` `pal` gives it the TMS9929A at 50 Hz. It
 takes a `cartridge`, up to two `disks`, a `.cas` or `.wav` `cassette`, a `printer`, game controllers as its two joysticks,
 a program or source file, at `$C000` unless it says otherwise, and a `basic` file (`.msx.bas`), which it debugs by the line. The disks' drives, which `diskController` `true` fits
-empty, run MAME's `fscf351` set or the SDK's build of it ([the guide](Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
-computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out, on MAME's `yis503f` or `cx5mu` set with `msx_cart_sfg05` for the FM unit, or the SDK's builds of them; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in, on MAME's
-`nms8250` set from the same places or the SDK's build of it; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
+empty, have a ROM of their own ([the guide](Msx.md)). With `model` `cx5m` it is Yamaha's CX5M music
+computer, or with `video` `ntsc` the CX5MU, with an FM synthesizer that `fmUnit` `false` leaves out; the display panel's **Piano** button plays its music keyboard with the keys. With `nms8250` it is the Philips NMS 8250, an MSX2 with its drives built in; `cartridge2` goes in its second slot, with `cartridge2Board` and `cartridge2Ram` as the
 first's `cartridgeBoard` and `cartridgeRam`, `time` sets its clock and `batteryRam` names a file for the clock's memory.
-With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in, on MAME's `fsa1wx` set or the
-SDK's build. It takes the same options; `programSwitch` `true` starts its own programs in place of BASIC, for which it needs the dumps. With `fsa1st` it is the Panasonic
-FS-A1ST, an MSX turbo R, with an R800 beside its Z80, on MAME's `fsa1st` set or the SDK's build, and takes the FS-A1WX's options but for
+With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive built in.
+It takes the same options; `programSwitch` `true` starts its own programs in place of BASIC, for which it needs a ROM of your own. With `fsa1st` it is the Panasonic
+FS-A1ST, an MSX turbo R, with an R800 beside its Z80, and takes the FS-A1WX's options but for
 `cassette`.
 The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, runs on [the ROM library](Roms.md)'s ROMs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, up to eight `.mdr` cartridges in `microdrives` for the ZX Interface 1 (`interface1`, with `serialBaud` for its serial port) on any but the +2A and +3, a `printer` (on the +2A and +3's port, or on the others' ZX Interface 1, or Sinclair's `zxprinter`), game controllers as the joysticks of its `joystickInterface`, and a
@@ -195,12 +193,10 @@ The Tandy 1000 and, with `model` `1000sx`, the 1000 SX run on MAME's `t1000` or 
 They take up to two `disks`, whose drives `floppyDrives` can name, `hardDisks` on a hard disk card (`hardDiskCard`), `ramKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, on the SX a VGA (`displayAdapter` `vga`, with `vgaMonitor` its display), game controllers as the two
 joysticks, and a program or an 8086 source file, at `$10000` unless it says otherwise ([the guide](Tandy1000.md)). A
 [project](#projects) targets them as `tandy1000` and `tandy1000sx`, in the `bare` or, with your own MS-DOS 3.20 disk, `msdos` environment.
-The TI-99/4A runs MAME's `ti99_4a` set, from `romDirectory`, `RETROCORE_TI99_ROMS` or the cache's
-`ti99-roms/extract`, and without a folder or a whole set in the cache (or with `roms: sdk`) builds the ROM and the GROMs
-from their sources. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
+The TI-99/4A and its cards run [the ROM library](Roms.md)'s ROMs. The debugger shows the console ROM's source and the GROMs', and steps through them by name.
 A launch's `video` as `pal` gives it the TMS9929A at 50 Hz, and its `model` as `99-4qi` makes it the 1983 99/4QI, whose
-menu leaves out cartridges of ROM alone, with GROM 0 from MAME's `ti99_4qi` set or its source. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
-TMS9918 (no bitmap mode) and Equation Calculator in its menu, on MAME's `ti99_4` set or the SDK's build of it. No project
+menu leaves out cartridges of ROM alone. `model` as `99-4` makes it the TI-99/4 of 1979, with 40 keys, the
+TMS9918 (no bitmap mode) and Equation Calculator in its menu. No project
 targets it. SHIFT types its symbols and editing keys, so its keyboard has no
 lower-case letters, brackets, braces, backslash or CTRL characters. Start Machine starts each
 bare, with a source file or binary program (which it doesn't offer for the 99/4), with a cartridge (a `.rpk`
@@ -213,20 +209,14 @@ and `ams-128k`, `ams-256k`, `ams-512k`, `ams-1m`, `foundation-128k`, `myarc-128k
 cards, whose pages or banks a program switches. A [project](#projects) with
 `tms9900` as its CPU targets it as `ti99-4a` or `ti99-4qi`, in the `bare` environment.
 Mini Memory's 4 KB at `>7000` is RAM the memory view can change. A launch's `disks` (TI sector dumps, `.dsk`, or DMK)
-put TI's disk controller card in the box with drives DSK1-DSK3, with MAME's `ti99_fdc` DSR set in `romDirectory` or
-its `ti99_fdc` or `ti99_4a` folder, or else the SDK's build of it, whose source the debugger shows. A
+put TI's disk controller card in the box with drives DSK1-DSK3; the debugger shows its ROM's source, as the other cards'. A
 `diskController` of `corcomp` or `myarc` is CorComp's or Myarc's card in its place, for four drives (DSK1-DSK4) and
-double density, with MAME's `ti99_ccdcc` (or `ti99_ccfdc`) or `ti99_ddcc1` set in `romDirectory` or its
-`ti99_4a` folder or a folder of the set's name in it, or else the SDK's build, whose source it shows too. `myarc-hfdc` is
-Myarc's Hard and Floppy Disk Controller, with MAME's `ti99_hfdc` set or the SDK's build in the same way, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
+double density. `myarc-hfdc` is Myarc's Hard and Floppy Disk Controller, for DSK1-DSK4 and up to three hard disks, WDS1-WDS3: a launch's `hardDisks` names their images
 (their 256-byte sectors alone, an even number of them, `.img`), and Retro Devices makes formatted blank ones. A launch's
-`rs232Card`, or its `printer`, puts TI's RS232 card in the box, with MAME's `ti99_rs232` DSR ROM (`rs232pio_dsr.u1`) in
-`romDirectory` or its `ti99_rs232` or `ti99_4a` folder, or else the SDK's build of it, whose source it shows too: its
+`rs232Card`, or its `printer`, puts TI's RS232 card in the box: its
 serial ports RS232/1 and RS232/2 send to the file Record names in Retro Devices and take typed text. A launch's `speech`
-plugs in the Speech Synthesizer, with MAME's `ti99_speech` speech ROMs (`cd2325a.u2a` and `cd2326a.u2b`) in
-`romDirectory` or its `ti99_speech` or `ti99_4a` folder, or else the SDK's build of them. A launch's `pcodeCard` puts TI's P-Code card in the box, with
-the 32K of memory it needs, with MAME's `ti99_pcode` set in `romDirectory` or its `ti99_pcode` or `ti99_4a` folder, or else
-the SDK's build of it: the console then starts the UCSD p-System at power-up in place of its title screen. The
+plugs in the Speech Synthesizer. A launch's `pcodeCard` puts TI's P-Code card in the box, with
+the 32K of memory it needs: the console then starts the UCSD p-System at power-up in place of its title screen. The
 debugger's Pascal thread steps its p-code ([Pascal.md](Pascal.md#the-ti-994as-p-system)). A launch's `cartridge` and `cartridgeGroms` plug in a
 cartridge from images of its ROM (from `>6000`) and GROMs (from `G>6000`, 8 KB of space per GROM), or `cartridge` alone
 from a `.rpk` package, whose layout names its board: the standard one; the paged one, whose two banks of up to 8 KB a
@@ -1321,12 +1311,8 @@ call's cycles as a `JSR` line does. The machine is configured by:
   unthrottled while the cassette motor runs) and `disks` (JV1, or JV3 with a
   `.jv3` extension, for drives 0-3).
 
-The ROMs are MAME's dumps or the SDK's build of the same chips, which are
-byte-identical, so the Model I needs no external files: `roms` is `auto` (the default),
-`sdk` or `dumps`, and the dumps, under MAME's names (`rom-a.z1`-`rom-c.z3` for 1.2, the
-`_alt` parts for 1.3, `level1.rom` and `mcm6670p.z29`), are in `romDirectory`, else
-`RETROCORE_TRS80_ROMS`, else the cache's `trs80-roms/extract` when they are there; `auto`
-otherwise assembles them from the SDK's sources. Those sources
+The ROMs come from [the ROM library](Roms.md), from your own places or the SDK's build, unless a launch's
+`roms` or `romDirectory` [says otherwise](Trs80ModelI.md#roms). The SDK's sources
 (`Level2.asm` or `Level1.asm`) also debug as ROM modules, so a breakpoint in a ROM
 routine stops there, and stepping into a ROM call from a program goes into its source.
 A dump that is not the same bytes as its source's build, `Level1.asm`'s or the revision's
@@ -1388,12 +1374,8 @@ an eject asks about one not saved.
 
 ## Debugging on the Model 100
 
-`"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102. `roms` chooses its ROM, as
-for the other machines: `sdk` builds it from the SDK's source, byte-identical to the US dump; `dumps` takes yours, which
-is found in `romDirectory` (or `RETROCORE_TRS80M100_ROMS`, or the cache's `trs80m100-roms`) as `m100rom.m12` or
-`m102rom.m12`; and `auto`, the default, takes it the same way, except that with no folder named it builds from the SDK's
-source when the cache has no dump that loads. A named folder must hold the dump. `rom` names a dump's file, with `auto` or
-`dumps`. Its options:
+`"machine": "trs80-model100"` debugs a TRS-80 Model 100, or with `"model": "102"` a Tandy 102. Its ROM comes from [the
+ROM library](Roms.md), and `rom` names another dump's file ([the guide](Trs80Model100.md#the-rom)). Its options:
 
 - `ramKilobytes`: 8, 16, 24 or 32 (the default);
 - `optionRom`: an option ROM's file;
@@ -1458,11 +1440,8 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `startProm`: the PROM to start at, by those names, fitted too; by default (`auto`) MBL,
   when fitted, for a `cassette` with no program and no controller, otherwise the first
   fitted;
-- `roms` and `romDirectory`: where the PROMs come from. MITS's dumps, `dbl.bin`,
-  `mdbl.bin`, `dbl33.bin`, `mbl.bin` and `hdbl.bin`, from `romDirectory` or
-  `RETROCORE_ALTAIR_ROMS`, and without either, those in the cache's `altair-disk` folder
-  when they load; otherwise the SDK's build of the same PROMs. `roms` chooses, as on the
-  PET: `auto` (the default), `sdk` or `dumps`.
+- `roms` and `romDirectory`: where the PROMs come from, [the ROM library](Roms.md) without
+  them ([the guide](Altair8800.md#disks-and-cpm) has the rest).
 
 The Altair has no ROM of its own. A program (`source` or `program`, loaded at `$0100` by
 default) starts there; on the 88-2SIO it sets up the first ACIA (`$03`, then `$15`, to
@@ -1538,8 +1517,8 @@ three drives are listed) fits the double-density North Star MDS-A-D controller w
 both double- and single-density `.nsi` images); and `"diskController": "helios"` (or `.raw` / zipped `.raw` images in
 `"disks"`) fits the Helios II 8-inch PerSci 270 disk controller at ports `$F0`–`$F7` with `HOLD` DMA (boot PTDOS with
 `"personality": "bootload"`). SOLOS
-builds from the SDK's `Solos.asm` source when no dump is present (`roms: "auto"` or `"sdk"`); set `romDirectory` or
-`RETROCORE_SOL_ROMS` to supply external dumps (`solos.bin`/`4.1_s3.bin`, `consol.bin`, `bootload.bin`, or
+comes from [the ROM library](Roms.md); set `romDirectory` or
+`RETROCORE_SOL_ROMS` to supply dumps of the other personality modules (`consol.bin`, `bootload.bin`, or
 `dpmon.bin`). See [the Sol guide](Sol.md) for all launch options and the
 North Star DOS console personalization recipe.
 
@@ -1555,8 +1534,8 @@ The machine is configured by:
 - `bootProm`: on the 6502, OSI's H/D/M boot PROM at `$FF00`;
 - `pia`: the optional PIA at `$FD00`;
 - `baudRate`: the ACIA's, 1 to 9600 (the default);
-- `romDirectory`: PROM images in place of the SDK's builds (`65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin`),
-  `RETROCORE_OSI_ROMS` by default.
+- `roms`: the sets and chips of [the ROM library](Roms.md), which the PROMs come from without it too;
+- `romDirectory`: PROM images in place of the library's (`65A_FE00.bin`, `65A_boot_FF00.bin` and `68A2.bin`).
 
 A launch stops at the reset entry, the monitor's or with `bootProm` the boot PROM's, in its SDK source. A program (`source` or `program`, loaded at `$0200`
 by default) starts there once the monitor has set up the ACIA, and must fit in `$0000`-`$03FF` or a mirror of it; it can print through the
@@ -1653,9 +1632,8 @@ MOS 1.20, BASIC II, DNFS 1.20 and the SAA5050's characters are the SDK sources
 `Mos.asm`, `BbcBasic.asm`, `Dnfs.asm` and `Saa5050.asm`, so both models need nothing
 else, and debugging steps into the sources. Each paged ROM socket is its own memory
 area, so a breakpoint in `BbcBasic.asm` or `Dnfs.asm` stops only while ROMSEL has that
-ROM paged in. MAME's dumps (`os12.rom`, `basic2.rom`, `dnfs120.rom` and `saa5050`), from
-`romDirectory`, `RETROCORE_BBC_ROMS` or the cache's `bbc-roms/extract`, replace the
-sources' ROMs when the debug host finds the whole set, and `roms` chooses, as on the PET. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
+ROM paged in. The ROMs come from [the ROM library](Roms.md), so your own replace
+the sources' where your places have them. A program (`source` or `program`, loaded at `&2000` by default) runs after the MOS
 and BASIC have started for `bootSeconds` (2 by default); [the sample](../sample/bbc/hello.asm)
 prints through `OSASCI`.
 
@@ -2011,11 +1989,8 @@ off and on. See the [Atari guide](Atari800.md) for what is emulated.
 
 `"machine": "trs80-model3"` debugs a Model III, 4 or 4P (`model` `3`, `4` or `4p`;
 `"trs80-model4"` is the Model 4), and `"machine": "trs80-model2"` a Model II, 12 or the
-Z80 side of a Model 16 (`model` `2`, `12` or `16`). Without dumps they run the SDK's
-builds of their ROMs (`Model3.asm`, `Model4PBoot.asm`, `Model2Boot.asm` and the character
-generators), which are byte-identical to MAME's dumps of the ROMs they cover; `roms`,
-`romDirectory`, `RETROCORE_TRS80_ROMS` and the cache's `trs80-roms/extract` choose MAME's
-dumps instead, as on the Model I. When the running
+Z80 side of a Model 16 (`model` `2`, `12` or `16`). They run [the ROM library](Roms.md)'s
+ROMs, as the Model I does. When the running
 ROM is one the sources build, its source debugs as a ROM module, and Model III and Model
 4 BASIC has the BASIC thread, as Level II does. A Model III with `rom` `level1` runs
 Level I BASIC from `Level1.asm`'s Model III build, with the BASIC thread too. The options
@@ -2033,12 +2008,8 @@ for what is emulated.
 
 `"machine": "kaypro2"` debugs a Kaypro II, or with `"model": "4"` a Kaypro 4, a 2.5 MHz Z80 with 64 KB running CP/M 2.2,
 with the same source debugging, cycle counts, `Keeps:` checks and I/O port watchpoints as
-the other Z80 machines. Without dumps it runs the SDK's builds of its monitor ROM and
-character generator (`Kaypro2.asm` and `Kaypro2CharacterGenerator.asm`; `sdkRoms` names
-another copy's directory); `roms` chooses between that build and MAME's dumps,
-`81-149c.u47` (or `81-149c.rom`; `81-232.u47` or `81-232.rom` for the Kaypro 4) and
-`81-146.u43` (or `81-146a.bin`), from `romDirectory`, `RETROCORE_KAYPRO_ROMS` or the
-cache's `kaypro` folder, in the folder or its `kayproii` or `kayproiv` folder; by default the dumps when they are there. `rom` names another monitor dump there. The options are:
+the other Z80 machines. Its monitor ROM and character generator come from [the ROM library](Roms.md), and
+`rom` names another monitor dump ([the guide](Kaypro.md)). The options are:
 
 - `model`: `2` (the default) or `4`;
 - `disks`: images for drive A, then drive B: raw `.img` (or `.dsk`), IMD or DMK images of

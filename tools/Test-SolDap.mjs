@@ -219,12 +219,11 @@ try {
     assert.equal(sol10Frame.columns, 64);
     assert.equal(sol10Frame.rows.length, 16);
 
-    // Dump-free SDK launch: roms: "sdk" ignores RETROCORE_SOL_ROMS and romDirectory-less auto builds SOLOS.
+    // Dump-free launches: roms: "sdk" builds SOLOS, and the ROM library finds the SDK's.
     for (const launchArgs of [
         { machine: "sol", model: "sol20", roms: "sdk", stopOnEntry: false, speed: "max" },
         { machine: "sol", model: "sol20", stopOnEntry: false, speed: "max" }
     ]) {
-        if (!launchArgs.roms && process.env.RETROCORE_SOL_ROMS) continue;
         events.length = 0;
         await request("launch", launchArgs);
         await request("setExceptionBreakpoints", { filters: [] });

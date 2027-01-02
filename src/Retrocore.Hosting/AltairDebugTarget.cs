@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.I8080;
+using Retrocore.Hosting.Roms;
 using Retrocore.Isa;
 using Retrocore.Machines.Altair;
 using Retrocore.Machines.Devices;
@@ -36,7 +37,8 @@ namespace Retrocore.Hosting;
 ///   the printer up.
 ///  </para>
 ///  <para>
-///   The boot PROMs, each an <see cref="AltairProm"/>, are MITS's dumps or the SDK's build of the same PROMs, by
+///   The boot PROMs, each an <see cref="AltairProm"/>, come from the ROM library, unless <c>roms</c> is text or there is a
+///   <c>romDirectory</c>. Then they are MITS's dumps or the SDK's build of the same PROMs, by
 ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_ALTAIR_ROMS</c> or the cache's
 ///   <c>altair-disk</c>, holding each PROM's <see cref="AltairProm.Dump"/>, such as <c>dbl.bin</c>.
 ///  </para>
@@ -155,14 +157,25 @@ internal sealed partial class AltairDebugTarget
             configuration.Switches = MblSwitches(configuration.Console, args.String("cassette"));
         }
 
-        (AltairRoms proms, bool sdkProms) = Proms(args, fitted, sdkRoms);
-        (byte[] cardProm, bool sdkCardProm) = northStar ? NorthStarProm(args, sdkRoms) : ([], false);
+        LibraryRoms? library = LibraryRoms.For(args);
+        (AltairRoms proms, bool sdkProms) = library is null
+            ? Proms(args, fitted, sdkRoms)
+            : (fitted.Aggregate(new AltairRoms(), (roms, prom) => prom.Fit(roms, library.Choose(args, prom.Hardware).Read("prom"))), false);
+
+        (byte[] cardProm, bool sdkCardProm) = (northStar, library) switch
+        {
+            (false, _) => ([], false),
+            (true, null) => NorthStarProm(args, sdkRoms),
+            (true, { } chosen) => (chosen.Choose(args, NorthStarHardware).Read("boot"), false)
+        };
+
         NorthStarController? card = northStar ? new(cardProm, AltairTiming.ClockHertz) : null;
         AltairMachine machine = new(configuration, proms, card);
         ConnectPrinter(args, machine);
         AltairDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
+            Library = library,
             SdkProms = sdkProms,
             SdkCardProm = sdkCardProm
         };
@@ -539,6 +552,10 @@ internal sealed partial class AltairDebugTarget
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (hardware, _) => hardware == NorthStarHardware
+            ? [new(AltairMemoryArea.CardRom, NorthStarController.BootAddress, NorthStarController.PromSize)]
+            : AltairProm.All.Where(prom => prom.Hardware == hardware).Select(prom => new RomChipPart(prom.Area, prom.Address, prom.Size)));
+
         foreach (AltairProm prom in AltairProm.All)
         {
             ReadOnlyMemory<byte> bytes = prom.Bytes(_machine.Roms);
@@ -567,6 +584,9 @@ internal sealed partial class AltairDebugTarget
 
         AddNorthStarModule(debug, directory);
     }
+
+    // The library's hardware for North Star's controller.
+    private const string NorthStarHardware = "north-star-mds-a";
 
     private void AddNorthStarModule(DebugInfo debug, string? directory)
     {
@@ -685,14 +705,16 @@ internal sealed partial class AltairDebugTarget
                         + "137-byte sectors.",
                 Drives.Count > 0 ? [.. Drives.Select(drive => drive.Id)] : null),
             .. NorthStarRow(),
-            new(
+            RomRow(
                 "proms",
                 "Boot PROMs",
                 PromsValue(),
                 "The launch's proms and startProm options: DBL and MDBL boot drive 0 from $FF00, MBL loads a tape from "
-                    + "$FE00, and HDBL has a monitor at $FD00; MITS's dumps "
-                    + "(romDirectory, RETROCORE_ALTAIR_ROMS or the cache's altair-disk), or built from the SDK's sources, "
-                    + "as roms chooses."),
+                    + "$FE00, and HDBL has a monitor at $FD00. "
+                    + (Library is null
+                        ? "They are MITS's dumps (romDirectory, RETROCORE_ALTAIR_ROMS or the cache's altair-disk), or built "
+                            + "from the SDK's sources, as roms chooses."
+                        : "They are the ROM library's.")),
             new(
                 "terminal",
                 "Terminal",

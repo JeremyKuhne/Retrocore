@@ -69,8 +69,11 @@ Every ROM the machine runs is an SDK source, maintained by hand and byte-identic
 
 The paged ROMs name the MOS calls they make through `MosEntries.asm`, whose entries inherit the MOS's documentation.
 
-Debugging steps into these sources whether the machine builds its ROMs from them or loads matching dumps under MAME's
-names, which the launch's `roms` chooses as for every machine: `auto` (the default) takes the dumps from
+The machine's ROMs come from [the ROM library](Roms.md): from your own places, or the SDK's build. Debugging steps
+into these sources wherever a matching ROM came from.
+
+With a launch's `roms` as text, or a `romDirectory`, [the older rule](Development.md#roms-dumps-or-the-sdks-build) finds
+them instead, as dumps under MAME's names: `auto` takes them from
 `romDirectory`, else `RETROCORE_BBC_ROMS`, else the cache's `bbc-roms/extract` when they load from it, and otherwise
 builds the ROMs; `sdk` always builds them; `dumps` refuses the launch without them. The dumps are found in the folder
 itself, its `bbcb` folder, or MAME's `bbc_acorn8271` and `saa5050` folders, and are a whole set: `os12.rom`,
@@ -91,7 +94,7 @@ The MOS, BASIC II and DNFS 1.20 each have a symbol file in [`Symbols`](../src/Re
 which the debugger and the editor use when the source isn't there.
 [The Apple II's guide](Apple2.md#roms-with-symbols-and-no-source) says how they work and where a source of your own goes:
 here it is `Mos.asm`, `BbcBasic.asm` or `Dnfs.asm` in `Sdk\Roms\Acorn` in Retrocore's data folder. The ROMs then come from
-dumps in `romDirectory`. `MosEquates.asm`, `MosEntries.asm` and `Saa5050.asm` stay: the project header includes the first
+your own places in [the ROM library](Roms.md). `MosEquates.asm`, `MosEntries.asm` and `Saa5050.asm` stay: the project header includes the first
 two, the symbol files the first, and the character ROM is built from the third. The parts of DNFS that run in RAM, its Tube and
 NMI code, are listed at the addresses they run at. With a ROM that isn't one of these three, a source of your own is
 used only if it builds exactly that ROM, and the console says nothing when it doesn't.
@@ -125,8 +128,7 @@ The options are:
 - `disks`: SSD, DSD or [HFE](DiskImages.md#hfe-images) images for drives 0 and 1, or [flux
   captures](DiskImages.md#flux-captures), which are only read;
 - `cassette` and `fastCassette` (on by default): a `.uef` tape, or a file with an `.inf` file beside it;
-- `roms`, `romDirectory` and `sdkRoms`: whether the ROMs are the dumps or the SDK's build (`auto`, `sdk` or
-  `dumps`), the dumps' folder, and the folder of the ROM sources, such as the repository's, so breakpoints set there
+- `roms`, `romDirectory` and `sdkRoms`: [where the ROMs come from](#roms), the dumps' folder, and the folder of the ROM sources, such as the repository's, so breakpoints set there
   bind;
 - `sound`: `speaker` (the default) or `off`;
 - `speed`: `1` (the default) runs at 2 MHz, `2`, `4` or `8` that many times as fast, and `"max"` as fast as

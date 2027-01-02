@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Kaypro;
@@ -26,7 +27,8 @@ internal sealed partial class KayproDebugTarget
     ///  <c>disks</c>, drive A first.
     /// </summary>
     /// <remarks>
-    ///  The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>,
+    ///  The ROMs come from the ROM library, unless <c>roms</c> is text, there is a <c>romDirectory</c> or <c>rom</c> names one.
+    ///  Then they are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>,
     ///  then <c>romDirectory</c>, <c>RETROCORE_KAYPRO_ROMS</c> or the cache's <c>kaypro</c> folder (where the tests'
     ///  dumps are), each holding the monitor ROM (<c>81-149c.u47</c> or <c>81-149c.rom</c>, a Kaypro 4's
     ///  <c>81-232.u47</c> or <c>81-232.rom</c>, or the file <c>rom</c> names) in the folder or its <c>kayproii</c> or
@@ -52,21 +54,25 @@ internal sealed partial class KayproDebugTarget
         string[] monitors = args.String("rom") is { } named ? [named] : defaults;
         // The character generator loads with the monitor, so a dump of it that is the wrong size or cannot be read
         // fails the set as a bad monitor does: auto falls back to the SDK's build of both.
-        ((byte[] monitor, byte[]? characterDump), string? directory) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            dumps => LaunchRoms.Load(
+        if (args["rom"] is not null) { args = LaunchRoms.WithoutSets(args); }
+        LibraryRoms? library = args["rom"] is null ? LibraryRoms.For(args) : null;
+        ((byte[] monitor, byte[]? characterDump), string? directory) = library is not null
+            ? (FromLibrary(library.Choose(args, model == KayproModel.Kaypro4 ? "kaypro4" : "kaypro2")), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable,
+                RomFolder,
+                dumps => LaunchRoms.Load(
+                    () => (
+                        Dump(dumps, monitors, KayproRoms.MonitorSizeOf(model)),
+                        Find(dumps, s_characterDumps) is null
+                            ? null
+                            : Dump(dumps, s_characterDumps, KayproRoms.CharacterGeneratorSize)),
+                    $"the {name}'s monitor ROM"),
                 () => (
-                    Dump(dumps, monitors, KayproRoms.MonitorSizeOf(model)),
-                    Find(dumps, s_characterDumps) is null
-                        ? null
-                        : Dump(dumps, s_characterDumps, KayproRoms.CharacterGeneratorSize)),
-                $"the {name}'s monitor ROM"),
-            () => (
-                KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource), model)
-                    .Sections[0].Bytes.ToArray(),
-                (byte[]?)null));
+                    KayproSdkModules.AssembleMonitor(Path.Join(sdk, KayproSdkModules.MonitorSource), model)
+                        .Sections[0].Bytes.ToArray(),
+                    (byte[]?)null));
 
         byte[] characters = characterDump
             ?? KayproSdkModules.AssembleCharacterGenerator(Path.Join(sdk, KayproSdkModules.CharacterGeneratorSource))
@@ -76,8 +82,9 @@ internal sealed partial class KayproDebugTarget
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
         KayproDebugTarget target = new(machine)
         {
+            Library = library,
             MonitorImage = monitor,
-            SdkRoms = directory is null,
+            SdkRoms = library is null && directory is null,
             FastDisk = args.Bool("fastDisk") ?? true
         };
 
@@ -96,6 +103,9 @@ internal sealed partial class KayproDebugTarget
         machine.Reset();
         return target;
     }
+
+    private static (byte[] Monitor, byte[]? Characters) FromLibrary(RomSelection chosen) =>
+        (chosen.Read("monitor"), chosen.Read("characters"));
 
     /// <summary>
     ///  Runs the machine for a while from power-up, ending at an instruction boundary.

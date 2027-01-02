@@ -110,6 +110,11 @@ internal sealed record AltairProm(
     internal static IReadOnlyList<AltairProm> All { get; } = [Dbl, Mdbl, Dbl33, Mbl, Hdbl];
 
     /// <summary>
+    ///  Gets the ROM library's hardware for it.
+    /// </summary>
+    internal string Hardware => $"altair-{Id}";
+
+    /// <summary>
     ///  Gets where it starts, which is <see cref="Address"/> unless given.
     /// </summary>
     internal ushort Start { get; private init; } = Address;

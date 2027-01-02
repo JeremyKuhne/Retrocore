@@ -89,7 +89,7 @@ public sealed class Trs80Model100DebugTargetTests
     }
 
     /// <summary>
-    ///  With no <c>roms</c>, the launch takes the cache's dump when it loads, and otherwise the SDK's build: with no
+    ///  Under <c>auto</c>, the launch takes the cache's dump when it loads, and otherwise the SDK's build: with no
     ///  folder, or a dump of the wrong size, which <c>dumps</c> refuses.
     /// </summary>
     [TestMethod]
@@ -104,7 +104,7 @@ public sealed class Trs80Model100DebugTargetTests
         Environment.SetEnvironmentVariable(Trs80Model100DebugTarget.RomDirectoryVariable, value: null);
         try
         {
-            JsonObject quiet = new() { ["sound"] = "off" };
+            JsonObject quiet = new() { ["roms"] = "auto", ["sound"] = "off" };
             Trs80Model100DebugTarget.Launch(quiet).SdkRoms.Should().BeTrue("the cache has no folder");
 
             Directory.CreateDirectory(folder);

@@ -4,9 +4,7 @@
 
 // BBC Micro DAP integration, with nothing external: boots a Model B on the ROMs built from the SDK's sources (roms
 // sdk), steps from the 6502 sample into Mos.asm and out again, stops at a breakpoint in BASIC's source when a typed
-// PRINT runs, and at the MOS's reset. Then, on the ROMs the debug host chooses (MAME's dumps from RETROCORE_BBC_ROMS or
-// the cache's bbc-roms/extract, never committed, or the SDK's build of the same chips), boots a Model A and a Model B
-// and lists the Model B's hardware.
+// PRINT runs, and at the MOS's reset. Then, on the ROM library's ROMs, boots a Model A and a Model B and lists the Model B's hardware.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -267,8 +265,8 @@ try {
     await screen(text => text.includes("BBC Computer 32K") && text.includes("Acorn DFS") && /^>/m.test(text), "the Model B's prompt");
     const hardware = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
     assert.deepEqual(Object.keys(hardware), ["model", "cpu", "rom", "memory", "video", "sound", "cassette", "disk", "printer"]);
-    // The chips the dumps and the SDK's build share; the row ends with where they came from.
-    assert.match(hardware.rom.value, /^MOS 1\.20, BASIC II, DNFS 1\.20(, from the SDK's sources)?$/);
+    // The ROM library's sets, and the disk interface's.
+    assert.match(hardware.rom.value, /^MOS 1\.20 and BASIC II: .*; DNFS 1\.20: /);
     assert.equal(hardware.memory.value, "32 KB");
     assert.deepEqual(hardware.disk.devices, ["disk0", "disk1"]);
 

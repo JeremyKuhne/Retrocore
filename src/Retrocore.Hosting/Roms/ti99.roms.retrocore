@@ -1,0 +1,183 @@
+{
+  "hardware": {
+    "ti99-4a": {
+      "name": "TI-99/4A",
+      "defaultSet": "ti99-4a",
+      "sockets": {
+        "rom-even": { "name": "U610, even", "size": 4096, "every": 2, "description": "The even addresses of >0000->1FFF: the GPL interpreter, and the routines that work the keyboard, the tape and arithmetic." },
+        "rom-odd": { "name": "U611, odd", "size": 4096, "address": "$0001", "every": 2, "description": "The odd addresses of >0000->1FFF: the other half." },
+        "grom0": { "name": "GROM 0, U500", "size": 6144, "description": "G>0000->17FF: the title screen, the menu and the characters. It is GPL, which the console interprets." },
+        "grom1": { "name": "GROM 1, U501", "size": 6144, "address": "$2000", "description": "G>2000->37FF: TI BASIC." },
+        "grom2": { "name": "GROM 2, U502", "size": 6144, "address": "$4000", "description": "G>4000->57FF: the rest of TI BASIC." }
+      }
+    },
+    "ti99-4qi": {
+      "name": "TI-99/4QI",
+      "board": "ti99-4a",
+      "defaultSet": "ti99-4qi"
+    },
+    "ti99-4": {
+      "name": "TI-99/4",
+      "defaultSet": "ti99-4",
+      "sockets": {
+        "rom-even": { "name": "U610, even", "size": 4096, "every": 2, "description": "The even addresses of >0000->1FFF: the GPL interpreter, and the routines that work the keyboard, the tape and arithmetic." },
+        "rom-odd": { "name": "U611, odd", "size": 4096, "address": "$0001", "every": 2, "description": "The odd addresses of >0000->1FFF: the other half." },
+        "grom0": { "name": "GROM 0, U500", "size": 6144, "description": "G>0000->17FF: the title screen, the menu and the characters. It is GPL, which the console interprets." },
+        "grom1": { "name": "GROM 1, U501", "size": 6144, "address": "$2000", "description": "G>2000->37FF: TI BASIC." },
+        "grom2": { "name": "GROM 2, U502", "size": 6144, "address": "$4000", "description": "G>4000->57FF: the rest of TI BASIC." }
+      }
+    },
+    "ti99-disk": {
+      "name": "TI disk controller",
+      "defaultSet": "ti99-disk",
+      "sockets": {
+        "low": { "name": "U26", "size": 4096, "address": "$4000", "description": ">4000->4FFF: the first half of what works the drives and keeps files." },
+        "high": { "name": "U27", "size": 4096, "address": "$5000", "description": ">5000->5FFF: the second half." }
+      }
+    },
+    "ti99-corcomp": {
+      "name": "CorComp disk controller",
+      "defaultSet": "ti99-corcomp-1989",
+      "sockets": {
+        "first": { "name": "First bank", "size": 8192, "address": "$4000", "description": ">4000->5FFF: what keeps files." },
+        "second": { "name": "Second bank", "size": 8192, "address": "$4000", "description": ">4000->5FFF too: what works the drives, more CALL statements for BASIC, and TI's loader." }
+      }
+    },
+    "ti99-myarc": {
+      "name": "Myarc disk controller",
+      "defaultSet": "ti99-myarc",
+      "sockets": {
+        "rom": { "name": "U3", "size": 8192, "address": "$4000", "description": ">4000->4FFF, in two banks: what works the drives and keeps files." }
+      }
+    },
+    "ti99-myarc-hfdc": {
+      "name": "Myarc hard and floppy disk controller",
+      "defaultSet": "ti99-myarc-hfdc",
+      "sockets": {
+        "rom": { "name": "U34", "size": 16384, "address": "$4000", "description": ">4000->4FFF, in four banks: what works the drives and keeps files." }
+      }
+    },
+    "ti99-rs232": {
+      "name": "TI RS232 card",
+      "defaultSet": "ti99-rs232",
+      "sockets": {
+        "rom": { "name": "U1", "size": 4096, "address": "$4000", "description": ">4000->4FFF: works the serial ports and the parallel one." }
+      }
+    },
+    "ti99-pcode": {
+      "name": "TI P-Code card",
+      "defaultSet": "ti99-pcode",
+      "sockets": {
+        "rom0": { "name": "ROM, U1", "size": 4096, "address": "$4000", "description": ">4000->4FFF: the p-code interpreter's start." },
+        "rom1": { "name": "ROM, U18", "size": 8192, "address": "$5000", "description": ">5000->5FFF, in two banks: the rest of the interpreter." },
+        "grom0": { "name": "GROM 0, U11", "size": 6144, "description": "A part of the UCSD p-System, which is p-code." },
+        "grom1": { "name": "GROM 1, U13", "size": 6144, "address": "$2000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom2": { "name": "GROM 2, U14", "size": 6144, "address": "$4000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom3": { "name": "GROM 3, U16", "size": 6144, "address": "$6000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom4": { "name": "GROM 4, U19", "size": 6144, "address": "$8000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom5": { "name": "GROM 5, U20", "size": 6144, "address": "$A000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom6": { "name": "GROM 6, U21", "size": 6144, "address": "$C000", "description": "A part of the UCSD p-System, which is p-code." },
+        "grom7": { "name": "GROM 7, U22", "size": 6144, "address": "$E000", "description": "The last part of the UCSD p-System, and the interpreter's part that runs in the memory expansion." }
+      }
+    },
+    "ti99-speech": {
+      "name": "Speech Synthesizer",
+      "defaultSet": "ti99-speech",
+      "sockets": {
+        "first": { "name": "U2A", "size": 16384, "description": "The first half of the words it can say." },
+        "second": { "name": "U2B", "size": 16384, "address": "$4000", "description": "The second half." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "994a-rom-even", "title": "TI-99/4A ROM, even addresses", "size": 4096, "sha256": "973A02DAD0BE702535F74CE9C5725406B3DCD999B16DC8345657290D7F806523", "fits": ["ti99-4a/rom-even"], "names": ["994a_rom_hb.u610"], "sdk": "ti99/4a-rom-even", "readings": [{ "size": 8192, "sha256": "599DA51E9E1968A806871D681F17B5ACBB617ACCF07191891265AEE44EBEC2B6", "order": "even" }] },
+    { "id": "994a-rom-odd", "title": "TI-99/4A ROM, odd addresses", "size": 4096, "sha256": "7F29C0F20226800FACEE4078704E6B4632DF1EF8E647D04F274710664CE5B1C8", "fits": ["ti99-4a/rom-odd"], "names": ["994a_rom_lb.u611"], "sdk": "ti99/4a-rom-odd", "readings": [{ "size": 8192, "sha256": "599DA51E9E1968A806871D681F17B5ACBB617ACCF07191891265AEE44EBEC2B6", "order": "odd" }] },
+    { "id": "994a-grom0", "title": "TI-99/4A GROM 0", "size": 6144, "sha256": "55A65EBBB33F7F3B41D14C97C807F8706A2BB21470D28CC9C6E00EE2531872B5", "fits": ["ti99-4a/grom0"], "names": ["994a_grom0.u500"], "sdk": "ti99/4a-grom0" },
+    { "id": "994a-grom1", "title": "TI-99/4A GROM 1", "size": 6144, "sha256": "727FAEBB577CA3FFF4C907965B9DF9676F5AA15327C66ABF3DD37502D94B2F97", "fits": ["ti99-4a/grom1"], "names": ["994a_grom1.u501"], "sdk": "ti99/4a-grom1" },
+    { "id": "994a-grom2", "title": "TI-99/4A GROM 2", "size": 6144, "sha256": "D3D499B1EC1A1ECF8DC48B5D95387F743ED952578404C72BB3529E909C19842A", "fits": ["ti99-4a/grom2"], "names": ["994a_grom2.u502"], "sdk": "ti99/4a-grom2" },
+    { "id": "994qi-grom0", "title": "TI-99/4QI GROM 0", "description": "Its menu lists no programs in a cartridge's ROM alone.", "size": 6144, "sha256": "CC101FF5C8F1F6D7DF597493215B04C80CAA5308934A554567FDD0D8EE4B1686", "fits": ["ti99-4a/grom0"], "names": ["994qi_grom0.u29"], "sdk": "ti99/4qi-grom0" },
+    { "id": "994-rom-even", "title": "TI-99/4 ROM, even addresses", "size": 4096, "sha256": "A2D91E5D51AF7DDA898E99BD74D0D7549183C38223ADFFFD24846C306E5EA5C9", "fits": ["ti99-4/rom-even"], "names": ["994_rom_hb.u610"], "sdk": "ti99/4-rom-even", "readings": [{ "size": 8192, "sha256": "A830F476FD7C32FB11A31AF967311C9A5B6E2BC4837AC27A27A0EEEF474DB3F4", "order": "even" }] },
+    { "id": "994-rom-odd", "title": "TI-99/4 ROM, odd addresses", "size": 4096, "sha256": "268FEF6EC27BBA52DE2C3B9E45864F0CCA1627FBADB8CD52251D651E6BCCEC28", "fits": ["ti99-4/rom-odd"], "names": ["994_rom_lb.u611"], "sdk": "ti99/4-rom-odd", "readings": [{ "size": 8192, "sha256": "A830F476FD7C32FB11A31AF967311C9A5B6E2BC4837AC27A27A0EEEF474DB3F4", "order": "odd" }] },
+    { "id": "994-grom0", "title": "TI-99/4 GROM 0", "size": 6144, "sha256": "690861168A72A105E64A58EF2CB2626991A95AC214F92023D4C632662299EA84", "fits": ["ti99-4/grom0"], "names": ["994_grom0.u500"], "sdk": "ti99/4-grom0" },
+    { "id": "994-grom1", "title": "TI-99/4 GROM 1", "size": 6144, "sha256": "8D6A8354E484F64EBB5174030A55243C07165FC88A0903A9FF7CB187FD9520FC", "fits": ["ti99-4/grom1"], "names": ["994_grom1.u501"], "sdk": "ti99/4-grom1" },
+    { "id": "994-grom2", "title": "TI-99/4 GROM 2", "size": 6144, "sha256": "84FBF94DD443DAF98B3F190BBDE067DAC57ED9B2A667B509F33A6DEF41B0C029", "fits": ["ti99-4/grom2"], "names": ["994_grom2.u502"], "sdk": "ti99/4-grom2" },
+    { "id": "ti99-fdc-u26", "title": "TI disk controller ROM, first half", "size": 4096, "sha256": "76EB91B19BE83AA5EDFE09195546611D37FB9BFC4A61D052708C8EFFBC2B3369", "fits": ["ti99-disk/low"], "names": ["fdc_dsr.u26"], "sdk": "ti99/disk-low" },
+    { "id": "ti99-fdc-u27", "title": "TI disk controller ROM, second half", "size": 4096, "sha256": "8AA956209713E35842E21F5BDEF71BB7ADCED8200E4A6A792CF024A037CC86EA", "fits": ["ti99-disk/high"], "names": ["fdc_dsr.u27"], "sdk": "ti99/disk-high" },
+    { "id": "ccdcc-89-first", "title": "CorComp ROM of 1989, first bank", "size": 8192, "sha256": "A38AEA29DDFA54F667934A40F3ED4161AF48A6484D3ECB8D3CF34BE40ABC87BE", "fits": ["ti99-corcomp/first"], "names": ["ccdcc_v89.u3"], "sdk": "ti99/corcomp-1989-first" },
+    { "id": "ccdcc-89-second", "title": "CorComp ROM of 1989, second bank", "size": 8192, "sha256": "65275417E2AA2038627F91CD58C8F95B61C165A1B33027C880219B23E86AB9A1", "fits": ["ti99-corcomp/second"], "names": ["ccdcc_v89.u4"], "sdk": "ti99/corcomp-1989-second" },
+    { "id": "ccfdc-86-first", "title": "CorComp ROM of 1986, first bank", "size": 8192, "sha256": "AFF9CA529EA244A34DD882B28A69260D7842DD98E19250692BC7DB17DACFADB1", "fits": ["ti99-corcomp/first"], "names": ["ccfdc_v89mg.u1"], "sdk": "ti99/corcomp-1986-first" },
+    { "id": "ccfdc-86-second", "title": "CorComp ROM of 1986, second bank", "size": 8192, "sha256": "E6B3A3CCDCDB61632F86DC8388936F99B10ADACD3FA7CF18A545AC64283AEB4F", "fits": ["ti99-corcomp/second"], "names": ["ccfdc_v89mg.u2"], "sdk": "ti99/corcomp-1986-second" },
+    { "id": "ddcc1", "title": "Myarc DDCC-1 ROM", "size": 8192, "sha256": "125F84A721C270C7C068A32E1D372070461DF0A80E2336A886BD9BD0AE725613", "fits": ["ti99-myarc/rom"], "names": ["ddcc1.u3"], "sdk": "ti99/myarc" },
+    { "id": "hfdc-dsr", "title": "Myarc HFDC ROM", "size": 16384, "sha256": "140A8890F566BF5C555AF5342CEEF77EC3B57F48F276368BACD09E395D7DBC43", "fits": ["ti99-myarc-hfdc/rom"], "names": ["hfdc_dsr.u34"], "sdk": "ti99/myarc-hfdc" },
+    { "id": "rs232pio-dsr", "title": "TI RS232 card ROM", "size": 4096, "sha256": "3305ABAD8D39F44F02FADD771C08C51B505A526657CD07BC5DD0D1398319E1C7", "fits": ["ti99-rs232/rom"], "names": ["rs232pio_dsr.u1"], "sdk": "ti99/rs232" },
+    { "id": "pcode-rom0", "title": "P-Code card ROM U1", "size": 4096, "sha256": "357A273A3AD5C01C99B0492A831CFA99E128DA8F2E061E8CB5F3C2308384E6BA", "fits": ["ti99-pcode/rom0"], "names": ["pcode_rom0.u1"], "sdk": "ti99/pcode-rom0" },
+    { "id": "pcode-rom1", "title": "P-Code card ROM U18", "size": 8192, "sha256": "EC1521328DE3EE77E9091FFE0F2CEFA6DC6DC8BD958637D9330D1E2EF6446C0B", "fits": ["ti99-pcode/rom1"], "names": ["pcode_rom1.u18"], "sdk": "ti99/pcode-rom1" },
+    { "id": "pcode-grom0", "title": "P-Code card GROM 0", "size": 6144, "sha256": "A8329D5E06F7464A4E7B6FD3B51FDBEE3CD9E7E6CED51075A5C55AD0D2C7A3B1", "fits": ["ti99-pcode/grom0"], "names": ["pcode_grom0.u11"], "sdk": "ti99/pcode-grom0" },
+    { "id": "pcode-grom1", "title": "P-Code card GROM 1", "size": 6144, "sha256": "214DB088ADFE8176B09D856DC482E23540EF1C2C3861D63E2EC0B395D9143427", "fits": ["ti99-pcode/grom1"], "names": ["pcode_grom1.u13"], "sdk": "ti99/pcode-grom1" },
+    { "id": "pcode-grom2", "title": "P-Code card GROM 2", "size": 6144, "sha256": "AE8E4486B7F58291B8F973B6DA0BAB55317C940BB6871977A6DD8B33D59DE439", "fits": ["ti99-pcode/grom2"], "names": ["pcode_grom2.u14"], "sdk": "ti99/pcode-grom2" },
+    { "id": "pcode-grom3", "title": "P-Code card GROM 3", "size": 6144, "sha256": "85279F46BA874224DD704606BFB6CD9B1AD4A8B31467FC51EA59D97E966E0553", "fits": ["ti99-pcode/grom3"], "names": ["pcode_grom3.u16"], "sdk": "ti99/pcode-grom3" },
+    { "id": "pcode-grom4", "title": "P-Code card GROM 4", "size": 6144, "sha256": "C16AC59ADF6538A11A1E89A6C9F0258937663C66797FAADF54AC380997472AB6", "fits": ["ti99-pcode/grom4"], "names": ["pcode_grom4.u19"], "sdk": "ti99/pcode-grom4" },
+    { "id": "pcode-grom5", "title": "P-Code card GROM 5", "size": 6144, "sha256": "6EABB9CFE0724128B91F9F84BD0B8724AF503B6A8804DFB5080D069F282D1AEA", "fits": ["ti99-pcode/grom5"], "names": ["pcode_grom5.u20"], "sdk": "ti99/pcode-grom5" },
+    { "id": "pcode-grom6", "title": "P-Code card GROM 6", "size": 6144, "sha256": "21801D65174C4D38D41F429BFD27FCB14784BE1527B83395FFA3349541584FD2", "fits": ["ti99-pcode/grom6"], "names": ["pcode_grom6.u21"], "sdk": "ti99/pcode-grom6" },
+    { "id": "pcode-grom7", "title": "P-Code card GROM 7", "size": 6144, "sha256": "728B099CCABADA6D0FEB4279F5C938EFA2E8545823C0892EA79E6936DE642193", "fits": ["ti99-pcode/grom7"], "names": ["pcode_grom7.u22"], "sdk": "ti99/pcode-grom7" },
+    { "id": "cd2325a", "title": "Speech ROM CD2325A", "size": 16384, "sha256": "4C30828167C0453A1DA80AFA89ED0A41C3FA67D6CDDC77FDEA7DE304A51A4A09", "fits": ["ti99-speech/first"], "names": ["cd2325a.u2a"], "sdk": "ti99/speech-first" },
+    { "id": "cd2326a", "title": "Speech ROM CD2326A", "size": 16384, "sha256": "0C7CCB4F623BA561F7F7BA8F8107F934BE0438399383762199DCA97EF5F1524A", "fits": ["ti99-speech/second"], "names": ["cd2326a.u2b"], "sdk": "ti99/speech-second" }
+  ],
+  "sets": {
+    "ti99-4a": {
+      "name": "TI-99/4A",
+      "hardware": ["ti99-4a"],
+      "roms": { "rom-even": "994a-rom-even", "rom-odd": "994a-rom-odd", "grom0": "994a-grom0", "grom1": "994a-grom1", "grom2": "994a-grom2" }
+    },
+    "ti99-4qi": {
+      "name": "TI-99/4QI",
+      "hardware": ["ti99-4qi"],
+      "roms": { "rom-even": "994a-rom-even", "rom-odd": "994a-rom-odd", "grom0": "994qi-grom0", "grom1": "994a-grom1", "grom2": "994a-grom2" }
+    },
+    "ti99-4": {
+      "name": "TI-99/4",
+      "hardware": ["ti99-4"],
+      "roms": { "rom-even": "994-rom-even", "rom-odd": "994-rom-odd", "grom0": "994-grom0", "grom1": "994-grom1", "grom2": "994-grom2" }
+    },
+    "ti99-disk": {
+      "name": "TI",
+      "hardware": ["ti99-disk"],
+      "roms": { "low": "ti99-fdc-u26", "high": "ti99-fdc-u27" }
+    },
+    "ti99-corcomp-1989": {
+      "name": "1989",
+      "hardware": ["ti99-corcomp"],
+      "roms": { "first": "ccdcc-89-first", "second": "ccdcc-89-second" }
+    },
+    "ti99-corcomp-1986": {
+      "name": "1986",
+      "hardware": ["ti99-corcomp"],
+      "roms": { "first": "ccfdc-86-first", "second": "ccfdc-86-second" }
+    },
+    "ti99-myarc": {
+      "name": "DDCC-1",
+      "hardware": ["ti99-myarc"],
+      "roms": { "rom": "ddcc1" }
+    },
+    "ti99-myarc-hfdc": {
+      "name": "HFDC",
+      "hardware": ["ti99-myarc-hfdc"],
+      "roms": { "rom": "hfdc-dsr" }
+    },
+    "ti99-rs232": {
+      "name": "TI",
+      "hardware": ["ti99-rs232"],
+      "roms": { "rom": "rs232pio-dsr" }
+    },
+    "ti99-pcode": {
+      "name": "UCSD p-System IV.0",
+      "hardware": ["ti99-pcode"],
+      "roms": { "rom0": "pcode-rom0", "rom1": "pcode-rom1", "grom0": "pcode-grom0", "grom1": "pcode-grom1", "grom2": "pcode-grom2", "grom3": "pcode-grom3", "grom4": "pcode-grom4", "grom5": "pcode-grom5", "grom6": "pcode-grom6", "grom7": "pcode-grom7" }
+    },
+    "ti99-speech": {
+      "name": "TI",
+      "hardware": ["ti99-speech"],
+      "roms": { "first": "cd2325a", "second": "cd2326a" }
+    }
+  }
+}

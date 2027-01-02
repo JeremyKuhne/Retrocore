@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Acorn;
 using Retrocore.Machines.Devices;
 using Retrocore.Media.Acorn;
@@ -23,7 +24,8 @@ internal sealed partial class BbcDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
+    ///   The ROMs come from the ROM library, unless <c>roms</c> is text or there is a <c>romDirectory</c>.
+    ///   Then they are MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule:
     ///   <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_BBC_ROMS</c> or the cache's <c>bbc-roms/extract</c>, each
     ///   holding the dumps under MAME's names: <c>os12.rom</c>, <c>basic2.rom</c>, <c>saa5050</c> and, with the disk
     ///   interface, <c>dnfs120.rom</c>, in the folder or its <c>bbcb</c> folder, or in their own MAME sets'
@@ -54,12 +56,15 @@ internal sealed partial class BbcDebugTarget
 
         string? sdkRoms = args.FullPath("sdkRoms");
         string sdk = BbcSdkModules.SdkDirectory(sdkRoms);
-        (BbcRoms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            "RETROCORE_BBC_ROMS",
-            "bbc-roms/extract",
-            dumps => LoadRoms(dumps, diskInterface),
-            () => BuildRoms(sdk, diskInterface));
+        LibraryRoms? library = LibraryRoms.For(args);
+        (BbcRoms roms, string? directory) = library is not null
+            ? (FromLibrary(args, library, model, diskInterface), null)
+            : LaunchRoms.Choose(
+                args,
+                "RETROCORE_BBC_ROMS",
+                "bbc-roms/extract",
+                dumps => LoadRoms(dumps, diskInterface),
+                () => BuildRoms(sdk, diskInterface));
 
         BbcMachine machine = new(roms, model, diskInterface);
         if (machine.Bus.PrinterPort is { } port)
@@ -75,7 +80,8 @@ internal sealed partial class BbcDebugTarget
         BbcDebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkRoms = directory is null
+            Library = library,
+            SdkRoms = library is null && directory is null
         };
 
         // boot holds SHIFT as the machine starts, as SHIFT-BREAK does, so the filing system boots its disk or tape.
@@ -107,8 +113,8 @@ internal sealed partial class BbcDebugTarget
             try
             {
                 BbcRoms roms = new(Dump(directory, MosDump, "bbcb"), Dump(directory, CharacterDump, "saa5050"));
-                roms.Fit(3, Dump(directory, BasicDump, "bbcb"));
-                if (diskInterface) { roms.Fit(0, Dump(directory, DnfsDump, "bbc_acorn8271")); }
+                roms.Fit(BasicSocket, Dump(directory, BasicDump, "bbcb"));
+                if (diskInterface) { roms.Fit(DiskSocket, Dump(directory, DnfsDump, "bbc_acorn8271")); }
                 return roms;
             }
             catch (ArgumentException exception)
@@ -119,12 +125,25 @@ internal sealed partial class BbcDebugTarget
         },
         diskInterface ? "MAME's bbcb, saa5050 and bbc_acorn8271 sets" : "MAME's bbcb and saa5050 sets");
 
+    // The sockets that BASIC and the disk interface's filing system are in.
+    private const int BasicSocket = 3;
+    private const int DiskSocket = 0;
+
+    private static BbcRoms FromLibrary(JsonObject args, LibraryRoms library, BbcModel model, bool diskInterface)
+    {
+        RomSelection board = library.Choose(args, model == BbcModel.ModelA ? "bbc-a" : "bbc-b");
+        BbcRoms roms = new(board.Read("os"), board.Read("characters"));
+        roms.Fit(BasicSocket, board.Read("basic"));
+        if (diskInterface) { roms.Fit(DiskSocket, library.Choose(args, "bbc-disk-interface").Read("dnfs")); }
+        return roms;
+    }
+
     // The SDK's build of the same chips.
     private static BbcRoms BuildRoms(string sdk, bool diskInterface)
     {
         BbcRoms roms = new(Built(BbcSdkModules.AssembleMos), Built(BbcSdkModules.AssembleCharacters));
-        roms.Fit(3, Built(BbcSdkModules.AssembleBasic));
-        if (diskInterface) { roms.Fit(0, Built(BbcSdkModules.AssembleDnfs)); }
+        roms.Fit(BasicSocket, Built(BbcSdkModules.AssembleBasic));
+        if (diskInterface) { roms.Fit(DiskSocket, Built(BbcSdkModules.AssembleDnfs)); }
         return roms;
 
         byte[] Built(Func<string, Assembler.AssemblyResult> assemble) => assemble(sdk).Sections[0].Bytes.ToArray();

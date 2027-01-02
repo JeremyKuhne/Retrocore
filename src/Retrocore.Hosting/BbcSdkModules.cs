@@ -39,6 +39,11 @@ internal static class BbcSdkModules
     /// </summary>
     internal const string DnfsSource = "Dnfs.asm";
 
+    /// <summary>
+    ///  The character generator's source, in <see cref="SdkDirectory"/>.
+    /// </summary>
+    internal const string CharacterSource = "Saa5050.asm";
+
     // The SHA-256 digests of the dumps the sources build: MAME's os12.rom, basic2.rom and dnfs120.rom.
     private static readonly byte[] s_mos = Convert.FromHexString("2D9FEA69017864F6962704481829F95FEE08446C8C3A13826D5D4E44000AC9DE");
     private static readonly byte[] s_basic = Convert.FromHexString("45BD55DC0F6F0F8F1FE9E2481DE7DEF206565EEC8F600BA3068B849CA4132079");
@@ -142,7 +147,7 @@ internal static class BbcSdkModules
     /// <returns>The assembly, byte-identical to the character ROM.</returns>
     /// <exception cref="InvalidDataException">The source has errors.</exception>
     internal static AssemblyResult AssembleCharacters(string directory) =>
-        Assemble(Path.Join(directory, "Saa5050.asm"), 0, BbcRoms.CharacterRomSize);
+        Assemble(Path.Join(directory, CharacterSource), 0, BbcRoms.CharacterRomSize);
 
     /// <summary>
     ///  Builds a Model A's or B's ROMs from the sources: the MOS, the characters, BASIC in socket 3 and, when asked,

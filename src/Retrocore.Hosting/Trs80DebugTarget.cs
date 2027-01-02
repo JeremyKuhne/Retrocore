@@ -232,6 +232,14 @@ internal sealed partial class Trs80DebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, socket) => socket switch
+        {
+            "characters" => [],
+            "rom-b" => [new(Trs80MemoryArea.Rom, 0x1000, 0x1000)],
+            "rom-c" => [new(Trs80MemoryArea.Rom, 0x2000, 0x1000)],
+            _ => [new(Trs80MemoryArea.Rom, 0, 0x1000)]
+        });
+
         // The BASIC thread's routines are the ROM's own, so a dump of another ROM gets neither names nor the thread.
         string folder = Trs80SdkModules.SourceDirectory(directory);
         bool isLevel1 = _machine.Configuration.Rom == Trs80Rom.Level1;
@@ -256,6 +264,7 @@ internal sealed partial class Trs80DebugTarget
                 SystemRomImage);
 
         if (lines is not null) { debug.Add(new SourceMapModule(lines, Trs80MemoryArea.Rom)); }
+        names ??= FolderSource(isLevel1 ? "ST_RUN_4" : "NEWSTT");
         if (names is null) { return; }
         if (isLevel1)
         {
@@ -467,9 +476,7 @@ internal sealed partial class Trs80DebugTarget
         return
         [
             new("model", "TRS-80 Model I", "Z80 at 1.774 MHz", "The keyboard unit's processor."),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 rom + (SdkRoms ? ", from the SDK's sources" : ""),
                 "The launch's rom (level2, the default, or level1), and the Level II revision its power-up message names (1.3 or 1.2): MAME's dumps, from romDirectory, RETROCORE_TRS80_ROMS or the cache's trs80-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new(

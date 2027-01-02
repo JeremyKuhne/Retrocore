@@ -47,7 +47,7 @@ async function testRomAndMemory(): Promise<void> {
     const model1 = { type: "retrocore", request: "launch", name, machine: "trs80-model1", cassette: tape };
     try {
         await vscode.commands.executeCommand("retrocore.machine.switch", { configuration: model1, source: { kind: "configuration" } });
-        await offRow(name, "rom", row => row.value?.startsWith("Level II BASIC 1.3") === true, "the Model I, off, with Level II");
+        await offRow(name, "rom", row => row.value?.startsWith("Level II, revision 1.3") === true, "the Model I, off, with Level II");
         const flagged = await until("the Level I tape flagged", async () => {
             const row = await cassetteRow();
             return row?.mark === "unreadable" ? row : undefined;
@@ -67,7 +67,7 @@ async function testRomAndMemory(): Promise<void> {
         await vscode.commands.executeCommand("retrocore.machine.setting", "ramKilobytes", 16);
         await offRow(name, "memory", row => row.value === "16 KB", "Level I with 16 KB");
         await vscode.commands.executeCommand("retrocore.machine.setting", "rom", "level2");
-        await offRow(name, "rom", row => row.value?.startsWith("Level II BASIC 1.3") === true, "Level II again");
+        await offRow(name, "rom", row => row.value?.startsWith("Level II, revision 1.3") === true, "Level II again");
         assert.equal((await rows()).find(row => row.id === "memory")?.value, "16 KB", "the size chosen stays");
         await vscode.commands.executeCommand("retrocore.machine.setting", "ramKilobytes", 48);
         await offRow(name, "memory", row => row.value === "48 KB", "48 KB");
@@ -83,7 +83,7 @@ async function testRomAndMemory(): Promise<void> {
         if (running?.type !== "retrocore") throw new Error("Start This Machine did not start a Retrocore session.");
         await until("the running machine in the views", async () => {
             if (vscode.debug.activeDebugSession?.id !== running.id || await offName() !== undefined) return undefined;
-            return (await rows()).find(row => row.id === "rom")?.value?.startsWith("Level II BASIC 1.3") ? true : undefined;
+            return (await rows()).find(row => row.id === "rom")?.value?.startsWith("Level II, revision 1.3") ? true : undefined;
         });
         await vscode.commands.executeCommand("retrocore.machine.setting", "rom", "level1", true);
         const restarted = await until("the machine started again with Level I", () => {

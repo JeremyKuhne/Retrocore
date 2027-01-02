@@ -1,0 +1,63 @@
+{
+  "hardware": {
+    "osi400-6502": {
+      "name": "OSI Model 400",
+      "model": "6502",
+      "defaultSet": "osi-65a",
+      "sockets": {
+        "monitor": { "name": "PROM at $FE00", "size": 256, "address": "$FE00", "description": "$FE00-$FEFF: a monitor that works a serial terminal." }
+      }
+    },
+    "osi400-boot": {
+      "name": "OSI Model 400 boot PROM",
+      "defaultSet": "osi-boot",
+      "sockets": {
+        "boot": { "name": "PROM at $FF00", "size": 256, "address": "$FF00", "description": "$FF00-$FFFF: asks for the monitor or a disk." }
+      }
+    },
+    "osi400-6800": {
+      "name": "OSI Model 400",
+      "model": "6800, PROM at $FE00",
+      "defaultSet": "osi-68a",
+      "sockets": {
+        "monitor": { "name": "PROM at $FE00", "size": 256, "address": "$FE00", "description": "$FE00-$FEFF: a monitor that works a serial terminal." }
+      }
+    },
+    "osi400-6800-ff00": {
+      "name": "OSI Model 400",
+      "model": "6800, PROM at $FF00",
+      "defaultSet": "osi-68a2",
+      "sockets": {
+        "monitor": { "name": "PROM at $FF00", "size": 256, "address": "$FF00", "description": "$FF00-$FFFF: a monitor that works a serial terminal." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "osi-65a-prom", "title": "65A serial monitor", "size": 256, "sha256": "A582C2B17CF0CA915F6F048551FA881273B37816DB92373D6C2EE34A12F75F1F", "fits": ["osi400-6502/monitor"], "names": ["65A_FE00.bin"], "sdk": "osi/65a" },
+    { "id": "osi-boot-prom", "title": "H/D/M boot PROM", "size": 256, "sha256": "4692348893DBE65EAB7E17A7A4CC8E37A4DDDBD8F8C313A56BB701946221C3B5", "fits": ["osi400-boot/boot"], "names": ["65A_boot_FF00.bin"], "sdk": "osi/boot" },
+    { "id": "osi-68a-prom", "title": "68A 8K serial monitor", "size": 256, "sha256": "068C3DFE70EDD31CEE80844066A72B37C0098298FCDCB552EBC19E326B7B4E29", "fits": ["osi400-6800/monitor"], "names": [], "sdk": "osi/68a" },
+    { "id": "osi-68a2-prom", "title": "68A2 serial monitor", "size": 256, "sha256": "8F72DBD51987BCC68AF3E249F612C47CEEE9887AAA9BAD2E27963DFAF6EE49FA", "fits": ["osi400-6800-ff00/monitor"], "names": ["68A2.bin"], "sdk": "osi/68a2" }
+  ],
+  "sets": {
+    "osi-65a": {
+      "name": "65A",
+      "hardware": ["osi400-6502"],
+      "roms": { "monitor": "osi-65a-prom" }
+    },
+    "osi-boot": {
+      "name": "H/D/M boot",
+      "hardware": ["osi400-boot"],
+      "roms": { "boot": "osi-boot-prom" }
+    },
+    "osi-68a": {
+      "name": "68A 8K",
+      "hardware": ["osi400-6800"],
+      "roms": { "monitor": "osi-68a-prom" }
+    },
+    "osi-68a2": {
+      "name": "68A2",
+      "hardware": ["osi400-6800-ff00"],
+      "roms": { "monitor": "osi-68a2-prom" }
+    }
+  }
+}

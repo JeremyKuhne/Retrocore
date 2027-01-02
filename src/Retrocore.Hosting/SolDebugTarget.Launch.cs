@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.S100;
 using Retrocore.Machines.Sol;
 using Retrocore.Media.NorthStar;
@@ -73,12 +74,21 @@ internal sealed partial class SolDebugTarget
         bool doubleDensity = diskController == NorthStarDoubleDensity;
         bool helios = diskController == Helios;
 
-        (SolRoms roms, string personalityLabel, string? dumpFolder, bool sdkRoms) = LoadRoms(args, characterSet);
-        (byte[] cardProm, bool sdkCardProm) = doubleDensity
-            ? LoadNorthStarDoubleDensityProm(args, dumpFolder)
-            : northStar
-                ? LoadNorthStarProm(args, dumpFolder)
-                : ([], false);
+        // The other personality modules, which have no source, are only dumps.
+        LibraryRoms? library = LibraryRoms.For(args);
+        bool isDump = args.String("rom") is not null || PersonalityOf(args).Label != Solos;
+        (SolRoms roms, string personalityLabel, string? dumpFolder, bool sdkRoms) = library is null || isDump
+            ? LoadRoms(LaunchRoms.WithoutSets(args), characterSet)
+            : FromLibrary(args, library, model, characterSet);
+
+        (byte[] cardProm, bool sdkCardProm) = (doubleDensity, northStar) switch
+        {
+            (false, false) => ([], false),
+            _ when library is not null =>
+                (library.Choose(args, doubleDensity ? "north-star-mds-a-d" : "north-star-mds-a").Read("boot"), false),
+            (true, _) => LoadNorthStarDoubleDensityProm(args, dumpFolder),
+            _ => LoadNorthStarProm(args, dumpFolder)
+        };
 
         NorthStarDoubleDensityController? doubleDensityCard = doubleDensity
             ? new(cardProm, SolTiming.ClockHertz)
@@ -147,6 +157,7 @@ internal sealed partial class SolDebugTarget
         {
             FastCassette = args.Bool("fastCassette") ?? true,
             FastDisk = args.Bool("fastDisk") ?? true,
+            Library = library,
             SdkRoms = sdkRoms,
             SdkCardProm = sdkCardProm
         };
@@ -629,7 +640,7 @@ internal sealed partial class SolDebugTarget
         }
 
         (string[] names, string label) = PersonalityOf(args);
-        bool isSolos = label == "SOLOS";
+        bool isSolos = label == Solos;
         if (!isSolos && args.String("roms") == "sdk")
         {
             throw new ArgumentException(
@@ -654,6 +665,24 @@ internal sealed partial class SolDebugTarget
         return (roms, label, folder, folder is null);
     }
 
+    private const string Solos = "SOLOS";
+
+    private static (SolRoms Roms, string Label, string? DumpFolder, bool SdkRoms) FromLibrary(
+        JsonObject args,
+        LibraryRoms library,
+        SolModel model,
+        SolCharacterSet characterSet)
+    {
+        RomSelection board = library.Choose(args, model == SolModel.Sol10 ? "sol10" : "sol20");
+        string name = board.Chips[0].Rom?.Title ?? board.Chips[0].Name ?? "none";
+        string label = name.StartsWith(Solos, StringComparison.Ordinal) ? Solos : name;
+        return (
+            CreateRoms(board.Read("personality"), LoadCharacterGenerator(args, characterSet, dumpFolder: null)),
+            label,
+            null,
+            false);
+    }
+
     private static SolRoms CreateRoms(ReadOnlyMemory<byte> personality, ReadOnlyMemory<byte> characterGenerator)
     {
         SolRoms roms = new()
@@ -669,7 +698,7 @@ internal sealed partial class SolDebugTarget
     private static (string[] Names, string Label) PersonalityOf(JsonObject args) =>
         (args.String("personality") ?? "").ToLowerInvariant() switch
         {
-            "" or "solos" => (["solos.bin", "4.1_s3.bin"], "SOLOS"),
+            "" or "solos" => (["solos.bin", "4.1_s3.bin"], Solos),
             "consol" => (["consol.bin"], "CONSOL"),
             "bootload" => (["bootload.bin"], "BOOTLOAD"),
             "dpmon" => (["dpmon.bin"], "DPMON"),

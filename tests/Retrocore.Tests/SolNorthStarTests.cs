@@ -252,7 +252,7 @@ public sealed class SolNorthStarTests
         byte[] customProm = (byte[])expected.Clone();
         customProm[0xFF] = 0x5A;
         File.WriteAllBytes(Path.Join(fallbackValidDir, SolDebugTarget.NorthStarDump), customProm);
-        JsonObject userLaunch = new() { ["diskController"] = "northStar" };
+        JsonObject userLaunch = new() { ["roms"] = "auto", ["diskController"] = "northStar" };
         LaunchRoms.WithFolders(userLaunch, [partialDir, fallbackValidDir]);
         using (SolDebugTarget fromUserFallback = SolDebugTarget.Launch(userLaunch))
         {

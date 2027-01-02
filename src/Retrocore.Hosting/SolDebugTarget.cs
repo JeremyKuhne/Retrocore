@@ -359,6 +359,14 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (hardware, socket) => socket switch
+        {
+            "personality" => [new(SolMemoryArea.PersonalityRom, SolBus.PersonalityBase, SolBus.PersonalitySize)],
+            _ when hardware == "north-star-mds-a-d" =>
+                [new(SolMemoryArea.CardRom, NorthStarDoubleDensityController.BootAddress, NorthStarDoubleDensityController.PromSize)],
+            _ => [new(SolMemoryArea.CardRom, NorthStarController.BootAddress, NorthStarController.PromSize)]
+        });
+
         SolSdkModules.Add(debug, directory, _machine.Roms.Personality.Span);
         if (_northStarDoubleDensity is not null)
         {
@@ -483,6 +491,19 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
         ["media"] = MediaState()
     };
 
+    private HardwareRow PersonalityRow(int romBytes)
+    {
+        const string Id = "personality";
+        const string Label = "Personality module";
+        string text = $"{_personality} ({romBytes / 1024} KB) at $C000{(SdkRoms ? ", from the SDK's source" : "")}";
+        const string Dump = "The launch's personality or rom option, and roms (auto, sdk or dumps): SOLOS can be built from the SDK's "
+            + "Solos.asm source without a dump.";
+
+        // The disk controller's PROM can come from the ROM library beside a dump of the module.
+        bool isFromLibrary = RomSelections.Any(roms => roms.Chips.Any(chip => chip.Socket.Id == Id));
+        return isFromLibrary ? RomRow(Id, Label, text, Dump) : new(Id, Label, text, Dump);
+    }
+
     /// <inheritdoc cref="IDeviceService.Hardware"/>
     public override IReadOnlyList<HardwareRow> Hardware()
     {
@@ -511,12 +532,7 @@ internal sealed partial class SolDebugTarget : MachineDebugTarget<I8080Stepper<S
                 configuration.Model == SolModel.Sol10
                     ? "Processor Technology's standalone Sol-10 Terminal Computer with no S-100 expansion slots."
                     : "Processor Technology's Sol-20 Terminal Computer with five S-100 expansion slots."),
-            new(
-                "personality",
-                "Personality module",
-                $"{_personality} ({romBytes / 1024} KB) at $C000{(SdkRoms ? ", from the SDK's source" : "")}",
-                "The launch's personality or rom option, and roms (auto, sdk or dumps): "
-                    + "SOLOS can be built from the SDK's Solos.asm source without a dump."),
+            PersonalityRow(romBytes),
             new(
                 "memory",
                 "Memory",

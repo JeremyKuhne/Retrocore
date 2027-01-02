@@ -21,11 +21,13 @@ it follows are listed at the end.
 
 The SVI-728's 32 KB ROM is the BIOS and MSX BASIC 1.0. The SDK has its source,
 [`Msx.asm`](../src/Retrocore.Machines.Msx/Roms/Msx.asm) and what it includes, which assembles to the same bytes and is
-what the machine runs when no folder has been set for dumps and the cache has none. The debugger shows that source, so
-you can step into a BIOS call or break in a BASIC statement's routine; [its log](conversions/Msx.md) says where the
-names come from.
+what the machine runs when no place of yours in [the ROM library](Roms.md) has the ROM. The debugger shows that
+source, so you can step into a BIOS call or break in a BASIC statement's routine; [its log](conversions/Msx.md) says
+where the names come from.
 
-With the `roms` option `auto` (the default), a dump is used if there is one: MAME's `svi728` set, whose file is
+The library finds the ROMs of each model here, its disk interface and its FM unit. With a launch's `roms` as text, or a
+`romDirectory`, [the older rule](Development.md#roms-dumps-or-the-sdks-build) finds them instead, as in the rest of this
+section. With `auto`, a dump is used if there is one: MAME's `svi728` set, whose file is
 `728bios.rom`, in `romDirectory`, else `RETROCORE_MSX_ROMS`, else the cache's `msx-roms/extract`, there or in its
 `svi728` folder. A folder you set must have the file; the source's build doesn't stand in for it. `sdk` takes the
 source's build whatever dumps there are, and `dumps` refuses the launch without one.
@@ -45,7 +47,8 @@ The CX5M's BIOS and BASIC are the same source with another `MODEL`, which the ma
 The NMS 8250's BIOS and BASIC, the FS-A1WX's and the FS-A1ST's are the same source too, and the rest of their ROMs have
 theirs, so these computers also run on the source's builds, by the same rule. Only the Panasonics' built-in programs, the
 word processor and the others that `programSwitch` starts, have no source: on the build the place of those is empty, the
-computers start BASIC, and `programSwitch` needs the dumps. The debugger shows the sources where they run, whether it is
+computers start BASIC, and `programSwitch` needs the dumps. In the library, choose `a1wxfirm.rom` as a file for
+`fsa1wx/firmware`, or `a1stfirm.rom` for `fsa1st/firmware`. The debugger shows the sources where they run, whether it is
 the build that runs or the dump, so you can break in `PALETTE`, `CALL KANJI` or `PLAY #2`.
 
 | Source | What | In |
@@ -87,7 +90,7 @@ and with `"model": "fsa1st"` the FS-A1ST. Start Machine and the Desktop's machin
 | Option | What it does |
 | --- | --- |
 | `model` | `svi728` (the default), `cx5m`, `nms8250`, `fsa1wx` or `fsa1st` |
-| `roms` | `auto` (the default), `sdk` or `dumps`: [where the ROM comes from](#the-rom) |
+| `roms` | [Where the ROMs come from](#the-rom): the sets and chips of [the ROM library](Roms.md), or `auto`, `sdk` or `dumps` |
 | `video` | `ntsc` (the default), the TMS9918A at 60 Hz, or `pal`, the TMS9929A at 50 Hz, which is the CX5M's default. The NMS 8250 is always PAL and the FS-A1WX and FS-A1ST NTSC |
 | `cartridge` | A `.rom` or `.bin` image of a cartridge's ROM |
 | `cartridgeBoard` | The [board](#cartridges) the cartridge is on, when `auto` (the default) takes it for another |

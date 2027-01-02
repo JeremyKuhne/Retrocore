@@ -479,7 +479,7 @@ hand and assemble byte-identically to each chip they cover:
 | [`Model3CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model3CharacterGenerator.asm) | The Model III's and Model 4's character generator, and with `MODEL4P` the 4P's. |
 | [`Model2CharacterGenerator.asm`](../src/Retrocore.Machines.Trs80/Roms/Model2CharacterGenerator.asm) | The Model II's character generator. |
 
-Without a ROM directory, a launch runs the SDK's builds: the Model III's revision C ROM (or with `"rom": "level1"` its
+The SDK builds what a launch runs when you have no ROMs of your own: the Model III's revision C ROM (or with `"rom": "level1"` its
 Level I ROM), the Model 4's, the 4P's boot ROM and the Model II's newest boot ROM (version 5). `sdkRoms` names another
 copy of the sources.
 
@@ -492,7 +492,8 @@ launch runs a `.level1.bas` file. Neither ROM reads the other's tapes; a tape re
 console and the Drives view say so, as on the [Model I](Trs80ModelI.md#the-machine). The Model 4 has only the Model III
 ROM, so its warning for a Level I tape names the machines that play one.
 
-The ROMs are MAME's dumps or the SDK's build of the same chips, by the [Model I's rule](Trs80ModelI.md#roms):
+The ROMs come from [the ROM library](Roms.md): from your own places, or the SDK's build. With `roms` as text, a
+`romDirectory` or a `bootRom`, they are MAME's dumps or that build by the [Model I's older rule](Trs80ModelI.md#roms):
 `roms` (`auto`, `sdk` or `dumps`), then `romDirectory`, else `RETROCORE_TRS80_ROMS`, else the cache's
 `trs80-roms\extract`. The SDK's builds are byte-identical to the Model III's revision C ROM, the Model 4's, the 4P's,
 `u54.u11` and the character generators. The dumps are under MAME's names, in the folder or its `trs80m3`,

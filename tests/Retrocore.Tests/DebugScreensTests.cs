@@ -60,7 +60,7 @@ public sealed class DebugScreensTests
         Assert.AreEqual("screen must be green, white or amber on this machine.", error.Message);
 
         // Only a IIe takes an RGB card.
-        Assert.AreEqual(DebugScreens.Rgb, DebugScreens.Require(DebugScreens.Rgb, DebugScreens.WithRgb));
+        Assert.AreEqual(DebugScreens.Rgb, DebugScreens.Require(DebugScreens.Rgb, DebugScreens.Apple2Rgb));
         Assert.ThrowsExactly<ArgumentException>(() => DebugScreens.Require(DebugScreens.Rgb, DebugScreens.WithColor));
     }
 
@@ -74,7 +74,7 @@ public sealed class DebugScreensTests
         foreach (string machine in (string[])["apple2", "apple2gs", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
         {
             foreach (IReadOnlyList<string> screens in (IReadOnlyList<string>[])
-                [DebugScreens.WithRgb, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
+                [DebugScreens.Apple2Rgb, DebugScreens.WithComposite, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
             {
                 foreach (string screen in screens)
                 {
@@ -93,7 +93,7 @@ public sealed class DebugScreensTests
     public void MonitorsAreNamedAsTheExtensionNamesThem()
     {
         string panel = File.ReadAllText(Path.Join(RepositoryRoot(), "extension", "src", "display.ts"));
-        foreach (string screen in DebugScreens.WithRgb)
+        foreach (string screen in DebugScreens.Apple2Rgb)
         {
             string name = DebugScreens.DisplayName("apple2", screen);
             StringAssert.Contains(panel, $"{screen}:'{name}'", screen);

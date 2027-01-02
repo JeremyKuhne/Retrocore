@@ -158,8 +158,9 @@ FPI, the CYA, the Mega II or the VGC, whose behavior comes from [1], the technic
   red, green and blue, and the resistor networks (H2 to H4) that turn those into the RGB monitor's signals also feed an
   MC1377 encoder (UC2) [1 ch. 4, "Video from the Mega II IC"; 6, `schematic` part 3]. Nothing takes the Mega II's dots to
   the composite output. So, unlike the IIe's, its color doesn't come from the dots: a set starts from the colors that the
-  RGB monitor shows, and a screen that decodes the dots as the IIe's **Color composite** does would show what the
-  machine doesn't.
+  RGB monitor shows, and a screen that decoded the dots as the IIe's **Color composite** does would show what the
+  machine doesn't. The IIgs's own **Color composite** is the RGB picture with fine stripes blended
+  ([its rules](AppleIIgs.md#the-composite-output)), which is no output's.
 - The brightness goes through a delay line alone (L3, L4, C1 to C3, between R18 and R19). By its parts' values it
   passes everything to past 8 MHz, which the color subcarrier is well within. So fine detail in the brightness reaches a
   set as false color, as [1 ch. 4] says of mixed mode's text. [17] has some of this cross-talk as always present.

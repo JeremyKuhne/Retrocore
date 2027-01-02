@@ -461,6 +461,9 @@ ${frontPanelStyle}</style></head>
 <label class="speed" id="screenChoice" hidden title="The monitor that shows the picture.">Screen <select id="screenType" aria-label="Screen">
 <option value="color">Color</option><option value="composite">Color composite</option><option value="tv">Color TV</option><option value="rgb">Color RGB</option><option value="white">Black and white</option><option value="green">Green</option><option value="amber">Amber</option>
 </select></label>
+<label class="speed" id="hiresColorsChoice" hidden title="The IIgs's own hi-res colors, or a IIe's brighter ones, whose blue and orange are lighter.">Hi-res colors <select id="hiresColors" aria-label="Hi-res colors">
+<option value="iigs">Apple IIgs</option><option value="iie">Apple IIe</option>
+</select></label>
 <label class="speed" id="tapeSpeedChoice" hidden title="Accelerate or skip supported tape operations.">Tape speed <select id="tapeSpeed" aria-label="Tape speed">
 <option value="normal">Normal</option><option value="fast">Fast</option><option value="skip">Skip</option>
 </select></label>
@@ -705,6 +708,7 @@ window.addEventListener('message',event=>{
     mockingboard=lastFrame?.mockingboard===true;
     if(typeof lastFrame?.sound==='string')showSound(lastFrame.sound);
     syncScreen(lastFrame);
+    syncHiresColors(lastFrame);
     showMouse();
     if(changed)showKeys();
     else if(resized)layout();
@@ -724,9 +728,10 @@ function screenDetail(machine,name,screens){
             :machine==='apple2gs'||machine==='ibmpc'||machine==='pcjr'||machine==='tandy1000'?'An RGB monitor: each pixel in its own color, with sharp edges.'
             :machine==='coco'&&composite?'Sharp, with fine patterns colored a pair of dots at a time.'
             :'Each pixel in its own color, with sharp edges.';
-        case 'composite':return apple2?'Filled areas are solid colors, and text stays sharp.'
+        case 'composite':return machine==='apple2gs'?'Color RGB, with the fine stripes of Super Hi-Res blended into solid colors. Text stays sharp.'
+            :apple2?'Filled areas are solid colors, and text stays sharp.'
             :'Fine patterns become solid colors, as many games expect, and text stays sharp.';
-        case 'tv':return composite?'A television of the time: softer, with colored fringes.'
+        case 'tv':return composite&&machine!=='apple2gs'?'A television of the time: softer, with colored fringes.'
             :machine==='c128'?'A television of the time, for the 40 columns: softer, with colors that run into their neighbors.'
             :'A television of the time: softer, with colors that run into their neighbors.';
         case 'rgb':return 'An RGB monitor: solid colors, exact edges and no fringes.';
@@ -776,6 +781,28 @@ function syncScreen(frame){
     sentScreen=undefined;
     if(document.activeElement!==screenSelect)screenSelect.value=frame.screen;
     showScreenDetail();
+}
+// Whose colors an Apple IIgs's hi-res has, kept and sent as the monitor is.
+const hiresColorsSelect=document.getElementById('hiresColors');
+const chosenHiresColors=()=>api.getState?.()?.hiresColors;
+let sentHiresColors;
+hiresColorsSelect.addEventListener('change',()=>{
+    sentHiresColors=hiresColorsSelect.value;
+    api.setState?.({...(api.getState?.()??{}),hiresColors:sentHiresColors});
+    api.postMessage({command:'hiresColors',hiresColors:sentHiresColors});
+    screen.focus();
+});
+function syncHiresColors(frame){
+    const shown=frame?.hiresColors;
+    document.getElementById('hiresColorsChoice').hidden=typeof shown!=='string';
+    if(typeof shown!=='string')return;
+    const wanted=chosenHiresColors();
+    if(typeof wanted==='string'&&wanted!==shown){
+        if(sentHiresColors!==wanted){sentHiresColors=wanted;api.postMessage({command:'hiresColors',hiresColors:wanted});}
+        return;
+    }
+    sentHiresColors=undefined;
+    if(document.activeElement!==hiresColorsSelect)hiresColorsSelect.value=shown;
 }
 // Sound plays through Web Audio, which only starts after a click or key in the panel. Chunks are queued back to
 // back a little ahead of the clock; one that would queue too far ahead, as when running faster than real time, is

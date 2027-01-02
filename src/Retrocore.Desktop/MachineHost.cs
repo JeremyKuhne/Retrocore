@@ -555,6 +555,25 @@ internal sealed partial class MachineHost : DisposableBase
     }
 
     /// <summary>
+    ///  Gets or sets whose colors an Apple IIgs's hi-res has, or null on a machine with no such choice, which ignores it.
+    /// </summary>
+    internal string? HiresColors
+    {
+        get { using (Gate()) { return (_target as IHiresColorsTarget)?.HiresColors; } }
+        set
+        {
+            using (Gate())
+            {
+                if (_target is not IHiresColorsTarget target || value is null) { return; }
+                target.HiresColors = value;
+            }
+
+            _afterglowStale = true;
+            _frameWanted = true;
+        }
+    }
+
+    /// <summary>
     ///  Gets whether the newest frame is on a color monitor, as <see cref="TakeFrame"/> copies it: false before the first.
     /// </summary>
     internal bool ShowsColor => _frameColor;

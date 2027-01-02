@@ -444,6 +444,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/screen", { screen: input.screen }).then(undefined, showError);
                     }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "hiresColors"
+                    && "hiresColors" in input && (input.hiresColors === "iigs" || input.hiresColors === "iie")) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/hiresColors", { hiresColors: input.hiresColors }).then(undefined, showError);
+                    }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "paste") {
                     // Ctrl+V sends no text, and the clipboard is read here; a paste event sends its own.
                     void paste("text" in input && typeof input.text === "string" ? input.text : undefined).then(undefined, showError);

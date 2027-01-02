@@ -644,6 +644,19 @@ internal sealed partial class DebugSession
             return new JsonObject { ["screen"] = Target.MainDisplay.Monitor };
         }));
 
+        // retro/hiresColors: shows an Apple IIgs's hi-res in its own colors or a IIe's.
+        transport.On("retro/hiresColors", args => Reply(() =>
+        {
+            if (Target is not IHiresColorsTarget colors)
+            {
+                throw new ArgumentException("This machine's hi-res colors can't be changed.");
+            }
+
+            colors.HiresColors = args.String("hiresColors") ?? throw new ArgumentException("hiresColors is required.");
+            if (_run is not { IsCancellationRequested: false }) { NotifyFrame(running: false); }
+            return new JsonObject { ["hiresColors"] = colors.HiresColors };
+        }));
+
         transport.On("retro/panel", args => Reply(() => FrontPanel(args)));
 
         // retro/reset: presses the machine's reset. A cartridge action names its slot and generation.

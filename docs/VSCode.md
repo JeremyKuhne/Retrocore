@@ -1175,7 +1175,7 @@ the panel's width instead; sharp falls back to it when the panel is too small fo
 The panel remembers the choice.
 
 **Screen** picks the machine's monitor: **Color** on the Apple II family, but for the
-IIgs, and the Apple III, **Color composite** and **Color TV** where the machine's NTSC composite video can be
+IIgs, and the Apple III, **Color composite** (the Apple II family's default) and **Color TV** where the machine's NTSC composite video can be
 decoded (below), **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,

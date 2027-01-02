@@ -31,7 +31,7 @@ public class TelevisionLaunchTests
     [DataRow("ti99-4a", null, false)]
     [DataRow("colecovision", null, false)]
     [DataRow("adam", null, false)]
-    [DataRow("apple2gs", null, false)]
+    [DataRow("apple2gs", null, true)]
     [DataRow("msx", null, false)]
     [DataRow("msx", "fsa1wx", false)]
     [DataRow("msx", "fsa1st", false)]

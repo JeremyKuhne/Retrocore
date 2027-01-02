@@ -66,9 +66,15 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithComposite { get; } = [Color, Composite, Television, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of a machine with color video and an RGB card, plain color first.
+    ///  Gets the monitors of an Apple II or II Plus: the composite one first, as its default, as plain color shows a
+    ///  filled area as stripes.
     /// </summary>
-    internal static IReadOnlyList<string> WithRgb { get; } = [Color, Composite, Television, Rgb, White, Green, Amber];
+    internal static IReadOnlyList<string> Apple2 { get; } = [Composite, Color, Television, White, Green, Amber];
+
+    /// <summary>
+    ///  Gets the monitors of a IIe, which takes an RGB card, or a IIc, which takes an adapter.
+    /// </summary>
+    internal static IReadOnlyList<string> Apple2Rgb { get; } = [Composite, Color, Television, Rgb, White, Green, Amber];
 
     /// <summary>
     ///  Gets the monitors of a machine whose video has no color, green first, as its default.
@@ -132,9 +138,10 @@ internal static class DebugScreens
             Color when machine is "apple2gs" or "ibmpc" or "pcjr" or "tandy1000" => "An RGB monitor: each pixel in its own color, with sharp edges.",
             Color when machine == "coco" && screens.Contains(Composite) => "Sharp, with fine patterns colored a pair of dots at a time.",
             Color => "Each pixel in its own color, with sharp edges.",
+            Composite when machine == "apple2gs" => "Color RGB, with the fine stripes of Super Hi-Res blended into solid colors. Text stays sharp.",
             Composite when apple2 => "Filled areas are solid colors, and text stays sharp.",
             Composite => "Fine patterns become solid colors, as many games expect, and text stays sharp.",
-            Television when screens.Contains(Composite) => "A television of the time: softer, with colored fringes.",
+            Television when screens.Contains(Composite) && machine != "apple2gs" => "A television of the time: softer, with colored fringes.",
             Television when machine == "c128" => "A television of the time, for the 40 columns: softer, with colors that run into their neighbors.",
             Television => "A television of the time: softer, with colors that run into their neighbors.",
             Rgb => "An RGB monitor: solid colors, exact edges and no fringes.",

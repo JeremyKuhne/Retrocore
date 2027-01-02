@@ -118,8 +118,8 @@ try {
         "video", "cpu", "rom", "memory", "sound", "cassette", "cartridge", "printer", "userPort", "serial8", "serial9", "serial10", "serial11"
     ]);
     assert.equal(hardware.video.value, "NTSC, the 6560");
-    // The SDK's builds, or the dumps the host found in RETROCORE_VIC20_ROMS or the cache.
-    assert.ok(hardware.rom.value.startsWith("BASIC 2 and kernal 901486-06"), hardware.rom.value);
+    // The ROM library's, from the SDK's builds or the places of this computer's library.
+    assert.ok(hardware.rom.value.startsWith("NTSC kernal, 901486-06"), hardware.rom.value);
     assert.equal(hardware.memory.value, "5 KB, unexpanded");
     assert.equal(hardware.cartridge.value, "empty");
     assert.equal(hardware.serial8.value, "empty");

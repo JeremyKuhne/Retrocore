@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Text.Json.Nodes;
-using Retrocore.Assembler;
 using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Pc;
 
@@ -61,41 +60,13 @@ internal static class PcRomLibrary
     /// <param name="debug">The session's debug information.</param>
     /// <param name="roms">The ROMs of the machine's hardware.</param>
     /// <param name="area">The memory area they are in.</param>
-    internal static void AddFolderModules(DebugInfo debug, RomSelection? roms, PcMemoryArea area)
+    internal static void AddFolderModules(DebugInfo debug, RomSelection? roms, PcMemoryArea area) =>
+        RomFolderModules.Add(debug, roms, chip => chip.Socket.Address == 0 ? [] : [PartOf(chip.Socket, area)]);
+
+    // An AT's two chips have each other's addresses too.
+    private static RomChipPart PartOf(RomSocket socket, PcMemoryArea area)
     {
-        // The two chips of a BIOS are usually built from the same sources, which serve both.
-        if (roms is null) { return; }
-        List<(AssemblyResult Built, int Start)> added = [];
-        RomChip[] chips = [.. roms.Chips.Where(chip => chip.Socket.Address != 0)];
-        foreach (RomChip chip in chips)
-        {
-            (int start, int length) = RomTarget.Image(chip.Socket.Address, chip.Socket.Size, chip.Socket.Every);
-            foreach (AssemblyResult built in chip.Found?.Sources ?? [])
-            {
-                Add(built, start, length);
-                foreach (RomChip other in chips.Where(other => other != chip && other.Socket.Every == 1 && IsIn(built, other)))
-                {
-                    Add(built, other.Socket.Address, other.Socket.Size);
-                }
-            }
-        }
-
-        void Add(AssemblyResult built, int start, int length)
-        {
-            if (added.Any(other => other.Start == start && IsSame(other.Built, built))) { return; }
-            added.Add((built, start));
-            SourceMapModule whole = new(built, area: null, collapseSingleStatementMacros: true);
-            debug.Add(new RangeModule(whole, built, area, start, start + length));
-        }
-
-        bool IsIn(AssemblyResult built, RomChip chip)
-        {
-            (int same, int different) = RomParts.Agreement(built, roms.Read(chip.Socket.Id), chip.Socket.Address);
-            return same != 0 && different == 0;
-        }
-
-        static bool IsSame(AssemblyResult one, AssemblyResult other) => one.Sections.Count == other.Sections.Count
-            && one.Sections.Zip(other.Sections).All(pair => pair.First.Origin == pair.Second.Origin
-                && pair.First.Bytes.Span.SequenceEqual(pair.Second.Bytes.Span));
+        (int start, int length) = RomTarget.Image(socket.Address, socket.Size, socket.Every);
+        return new(area, start, length);
     }
 }

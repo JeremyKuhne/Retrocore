@@ -40,7 +40,9 @@ internal sealed partial class C128DebugTarget
         _basic64Assembly = null;
         _basic64Symbols = null;
         _basic64Rom = null;
-        AssemblyResult? basic = Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision));
+        AssemblyResult? basic = RomFolderModules.SourcesOf(_library?.Board).FirstOrDefault(BuildsBasic64)
+            ?? Build(() => C64SdkModules.AssembleBasic(sixtyFour, C64KernalRevision));
+
         if (basic is null || !BuildsBasic64(basic)) { basic = Listing64(sixtyFour, "Basic"); }
         if (basic is null) { return; }
 

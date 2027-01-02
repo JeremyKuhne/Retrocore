@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting.Project;
 
 namespace Retrocore.Hosting.Roms;
 
@@ -17,9 +18,15 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Dialect">Its assembler's dialect, or null for native.</param>
 /// <param name="Size">How many bytes it has at most, or null for no limit but the address space's.</param>
 /// <param name="Defines">The symbols it alone is given, which come before the target's.</param>
+/// <param name="Cpu">The processor it starts in, or null for the target's.</param>
+/// <param name="Place">
+///  The address the ROM has its first byte at, or null when that is the address it is assembled for.
+/// </param>
 internal sealed record RomSource(
     string Path,
     int? Address,
     AssemblyDialect? Dialect,
     int? Size = null,
-    IReadOnlyDictionary<string, long>? Defines = null);
+    IReadOnlyDictionary<string, long>? Defines = null,
+    ProjectCpu? Cpu = null,
+    int? Place = null);

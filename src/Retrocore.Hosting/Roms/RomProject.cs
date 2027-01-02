@@ -131,7 +131,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             node.String("title") ?? name,
             node.String("description") is { Length: > 0 } description ? description : null,
             fits,
-            (cpu == ProjectCpu.I80286.Name ? ProjectCpu.I80286 : ProjectCpu.Named(cpu)) ?? throw Wrong($"there is no CPU '{cpu}'"),
+            CpuNamed(cpu),
             start,
             size,
             node.String("sha256")?.ToUpperInvariant(),
@@ -139,12 +139,13 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             sources,
             defines,
             socket.Every,
-            checksums);
+            checksums,
+            socket.Upper);
 
         // An address alone is for all of the ROM, or of an AT's two.
         RomChecksum WholeChecksum(string? address)
         {
-            (int from, int length) = RomTarget.Image(start, size, socket.Every);
+            (int from, int length) = RomTarget.Image(start, size, socket.Every, socket.Upper);
             return Checked(new(Address(address) ?? throw Wrong("'checksum' must be an address, or a list"), from, length));
         }
 
@@ -158,7 +159,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
         // A range is at most a ROM's size away from the chip, so that what is assembled stays small.
         RomChecksum Checked(RomChecksum sum)
         {
-            (int from, int length) = RomTarget.Image(start, size, socket.Every);
+            (int from, int length) = RomTarget.Image(start, size, socket.Every, socket.Upper);
             bool isNear = sum.From + sum.Size > from - RomTarget.AddressSpace && sum.From < from + length + RomTarget.AddressSpace;
             return isNear && sum.Address >= sum.From && sum.Address < sum.From + sum.Size
                 ? sum
@@ -175,8 +176,12 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
                 throw Wrong($"a source's 'size' must be from 1 to {RomTarget.AddressSpace}");
             }
 
-            return new(path, Address(source.String("address")), dialect, size, Defines(source.Object("defines")));
+            ProjectCpu? cpu = source.String("cpu") is { } own ? CpuNamed(own) : null;
+            return new(path, Address(source.String("address")), dialect, size, Defines(source.Object("defines")), cpu, Address(source.String("place")));
         }
+
+        ProjectCpu CpuNamed(string named) =>
+            (named == ProjectCpu.I80286.Name ? ProjectCpu.I80286 : ProjectCpu.Named(named)) ?? throw Wrong($"there is no CPU '{named}'");
 
         // Later ones come before earlier ones.
         Dictionary<string, long> Defines(params ReadOnlySpan<JsonObject?> given)

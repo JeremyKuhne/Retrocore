@@ -12,6 +12,11 @@ internal sealed partial class C128DebugTarget
     // The 64's kernal revision C64 mode's chip, 251913-01, holds.
     private const int C64KernalRevision = 3;
 
+    // BASIC 7.0's two chips, the second with the monitor.
+    private const int BasicLowOrigin = 0x4000;
+    private const int BasicHighOrigin = 0x8000;
+    private const int BasicChipSize = 0x4000;
+
     private const string Z80Cpu = "Z80";
 
     // Where the Z80's BIOS is in the kernal's chip, as the 8502 sees it.
@@ -40,14 +45,21 @@ internal sealed partial class C128DebugTarget
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
         (string sdk, string sixtyFour) = SdkDirectories(directory);
-        (int basic, int kernal) = RomYear == 1985 ? (2, 3) : (4, 5);
+        (int basic, int kernal) = (BasicRevision, KernalRevision);
 
         // BASIC 7.0's, assembled once with the BASIC thread's addresses from the same directory.
         if (sdk != _basicSdk) { SetBasicSymbols(sdk); }
+        AddFolderModules(debug);
         AssemblyResult? basicSource = Users("Basic7.asm", C128MemoryArea.Basic, folder => C128SdkModules.AssembleBasicSource(folder, basic));
         if ((basicSource ?? _basicAssembly) is { } basic7)
         {
             debug.Add(new SourceMapModule(basic7, C128MemoryArea.Basic));
+        }
+        else if (Build(() => C128SdkModules.AssembleBasicSource(sdk, basic)) is { } changed)
+        {
+            // Another ROM in one of its two sockets leaves the other its source.
+            AddUnchanged(debug, changed, BasicLowOrigin);
+            AddUnchanged(debug, changed, BasicHighOrigin);
         }
 
         Add("MachineLanguageMonitor", C128MemoryArea.Basic, folder => C128SdkModules.AssembleMonitorSource(folder, basic));
@@ -125,6 +137,15 @@ internal sealed partial class C128DebugTarget
             area,
             rom64,
             C64SdkModules.BasicOrigin);
+    }
+
+    // Adds BASIC 7.0's source for one of its two chips alone, when the machine has that one as the source builds it.
+    private void AddUnchanged(DebugInfo debug, AssemblyResult basic, int origin)
+    {
+        (int same, int different) = RomParts.Agreement(basic, Image(C128MemoryArea.Basic, origin, BasicChipSize), origin);
+        if (same == 0 || different != 0) { return; }
+        SourceMapModule whole = new(basic, C128MemoryArea.Basic);
+        debug.Add(new RangeModule(whole, basic, C128MemoryArea.Basic, origin, origin + BasicChipSize));
     }
 
     // The addresses of BASIC 7.0's chips, which hold the monitor too, or of the kernal's.

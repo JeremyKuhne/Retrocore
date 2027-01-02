@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Assembler;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.Vic20;
@@ -20,8 +21,9 @@ internal sealed partial class Vic20DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>video</c> is <c>ntsc</c> (the 6560, the default) or <c>pal</c> (the 6561). The ROMs are MAME's dumps or
-    ///   the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>,
+    ///   <c>video</c> is <c>ntsc</c> (the 6560, the default) or <c>pal</c> (the 6561). The ROMs come from the
+    ///   ROM library, which <c>roms</c> chooses from, unless it is text or there is a <c>romDirectory</c>. Then they are
+    ///   MAME's dumps or the SDK's build of the same chips, by <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>,
     ///   <c>RETROCORE_VIC20_ROMS</c> or the cache's <c>vic20-roms/extract</c>, each holding the dumps under MAME's
     ///   names in the folder or its <c>vic20</c> (NTSC) or <c>vic20p</c> (PAL) folder.
     ///   <c>ramExpansion</c> is <c>none</c> (the default), <c>3k</c>, <c>8k</c>, <c>16k</c>, <c>24k</c> or <c>32k</c>
@@ -61,21 +63,27 @@ internal sealed partial class Vic20DebugTarget
         };
 
         string sdk = SdkDirectory(args.FullPath("sdkRoms"));
-        (Vic20Roms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            "RETROCORE_VIC20_ROMS",
-            "vic20-roms/extract",
-            dumps => LoadRoms(dumps, standard),
-            () => Vic20SdkModules.BuildRoms(standard, sdk));
 
-        bool sdkRoms = directory is null;
+        // The ROM library's, or what the launch names the old way.
+        CommodoreRomLibrary? library = CommodoreRomLibrary.For(args, SourcesBeside(sdk));
+        RomSelection? board = library?.Choose(args, standard == VicVideoStandard.Ntsc ? NtscRoms : PalRoms);
+        (Vic20Roms roms, string? directory) = board is not null
+            ? (RomsIn(board), null)
+            : LaunchRoms.Choose(
+                args,
+                "RETROCORE_VIC20_ROMS",
+                "vic20-roms/extract",
+                dumps => LoadRoms(dumps, standard),
+                () => Vic20SdkModules.BuildRoms(standard, sdk));
 
         (Vic20Cartridge? cartridge, string? cartridgeName) = LoadCartridge(args);
         Vic20Machine machine = new(roms, standard, expansion, cartridge);
         Vic20DebugTarget target = new(machine)
         {
             FastCassette = args.Bool("fastCassette") ?? true,
-            SdkRoms = sdkRoms,
+            _library = library,
+            KernalStandard = board is not null && library is not null ? StandardOf(board, library.Catalog, standard) : standard,
+            SdkRoms = directory is null,
             CartridgeName = cartridgeName
         };
 
@@ -85,15 +93,14 @@ internal sealed partial class Vic20DebugTarget
 
         // BASIC's addresses, so a basic launch knows where BASIC's prompt and statements are before the session adds
         // the SDK's modules.
-        AssemblyResult? basic = SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))
-            ? Vic20SdkModules.AssembleBasic(sdk, standard)
-            : target.Listing(sdk, "Basic");
+        AssemblyResult? basic = target.FolderBasic() ?? (SdkFiles.Exists(Path.Join(sdk, "Basic.asm"))
+            ? Vic20SdkModules.AssembleBasic(sdk, target.KernalStandard)
+            : target.Listing(sdk, "Basic"));
 
         if (basic is not null) { target.SetBasicSymbols(basic.SymbolsWithHistoricalNames); }
 
         // The drives' DOS source beside the VIC-20's, as the SDK and the repository lay them out.
-        string dos = Path.GetFullPath(Path.Join(sdk, "..", "Serial"));
-        target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
+        target.SdkDosDirectory = CommodoreSources.DrivesBeside(sdk);
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_VIC20_ROMS", "vic20-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
         UserPortInterface.Connect(args, machine.AddRs232);

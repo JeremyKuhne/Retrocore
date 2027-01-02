@@ -70,6 +70,32 @@ internal static class Tour
         }
         """;
 
+    // The title of the VIC-20, in its kernal's chip, and of the Commodore 128, in the first chip of its BASIC.
+    private const string SampleCommodoreSdk = """
+        {
+          "sdk": "1", "name": "my-commodores", "cpu": "6502",
+          "targets": {
+            "vic-kernal": {
+              "kind": "rom",
+              "title": "VIC-20 kernal ROM with my title",
+              "fits": ["vic20/kernal"],
+              "sources": [
+                { "path": "<Roms/Commodore/Vic20/Basic.asm>", "address": "$C000" },
+                { "path": "<Roms/Commodore/Vic20/Kernal.asm>", "address": "$E47C" }
+              ],
+              "defines": { "PAL": 0 }
+            },
+            "basic-7": {
+              "kind": "rom",
+              "title": "Commodore 128 BASIC with my title, first chip",
+              "fits": ["c128/basic-low"],
+              "sources": [{ "path": "<Roms/Commodore/C128/Basic7.asm>", "address": "$4000" }],
+              "defines": { "REVISION": 4 }
+            }
+          }
+        }
+        """;
+
     // The same changed file for the IBM PC, whose third chip of BASIC has it, and for the 1986 PC XT, whose BIOS adds up both chips.
     private const string SamplePcSdk = """
         {
@@ -148,7 +174,7 @@ internal static class Tour
 
         // What the step after the one just done waits for, and until when.
         (Func<bool> Met, string What, long Until)? wait = null;
-        void Until(Func<bool> met, string what) => wait = (met, what, Environment.TickCount64 + 60_000);
+        void Until(Func<bool> met, string what) => wait = (met, what, Environment.TickCount64 + 180_000);
         string game = Path.Join(folder, "crash.d64");
         JsonObject? before = null;
         string blank = Path.Join(folder, "blank.po");
@@ -788,6 +814,64 @@ internal static class Tour
             }),
             ("11lk-xt-library", () => window.ShowRomLibrary().Select("live/my-pc/xt")),
             ("11ll-pc-done", () =>
+            {
+                window.ShowRomLibrary().Close();
+                session.Switch(before ?? throw new InvalidOperationException());
+                window.ShowView(PaneView.Machine);
+            }),
+            ("11lm-vic-live", () =>
+            {
+                window.CloseOverlays();
+                before = session.Configuration;
+                string mine = Path.Join(folder, "my-commodores");
+                (string Path, string From, string To)[] changes =
+                [
+                    (Path.Join("Basic", "Commodore.KernalStartup.asm"), "**** CBM BASIC V2 ****", "**** MY OWN VIC-20 ***"),
+                    (Path.Join("C128", "Basic7.Interpreter.asm"), "COMMODORE BASIC V7.0", "MY OWN 128 BASIC 7.0"),
+                ];
+
+                foreach ((string path, string from, string to) in changes)
+                {
+                    string changed = Path.Join("Roms", "Commodore", path);
+                    Directory.CreateDirectory(Path.GetDirectoryName(Path.Join(mine, changed)) ?? mine);
+                    string source = SdkFiles.ReadAllText(Path.Join(SdkModules.SdkDirectory, changed));
+                    File.WriteAllText(Path.Join(mine, changed), source.Replace(from, to, StringComparison.Ordinal));
+                }
+
+                File.WriteAllText(Path.Join(mine, RomProject.FileName), SampleCommodoreSdk);
+                session.AddRomPlace(mine);
+                session.LookForRoms();
+                session.Switch(MachineCatalog.Configuration(MachineCatalog.ById("vic20") ?? throw new InvalidOperationException()));
+                session.Stop();
+                window.Reveal(PaneView.Machine);
+                window.Pane.BuiltIn.Open = false;
+                window.Pane.RomSection.Open = true;
+                session.SetRoms("chips", "vic20/kernal", new JsonObject { ["sdk"] = "my-commodores/vic-kernal" });
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                window.Pane.PowerOn();
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("MY OWN VIC-20", StringComparison.Ordinal), "the VIC-20 starts with the folder's title");
+            }),
+            ("11ln-128-roms", () =>
+            {
+                JsonObject c128 = MachineCatalog.Configuration(MachineCatalog.ById("c128") ?? throw new InvalidOperationException());
+                c128["diskUnits"] = new JsonArray(8);
+                session.Switch(c128);
+                session.Stop();
+                foreach (RomSelection roms in session.Host.Roms) { window.Pane.RomTree.Expand($"roms/{roms.Key}"); }
+                Expect(
+                    session.Host.Roms.Select(roms => roms.Set.Id).SequenceEqual(["c128-1986", "c1571-05"]),
+                    "a 128 has the ROMs of 1986 and its 1571's");
+            }),
+            ("11lo-128-live", () =>
+            {
+                session.SetRoms("chips", "c128/basic-low", new JsonObject { ["sdk"] = "my-commodores/basic-7" });
+                window.Pane.PowerOn();
+                session.Host.Speed = 0;
+                Until(() => session.Host.ScreenText().Contains("MY OWN 128", StringComparison.Ordinal), "the 128 starts with the folder's title");
+            }),
+            ("11lp-128-library", () => window.ShowRomLibrary().Select("live/my-commodores/basic-7")),
+            ("11lq-commodores-done", () =>
             {
                 window.ShowRomLibrary().Close();
                 session.Switch(before ?? throw new InvalidOperationException());

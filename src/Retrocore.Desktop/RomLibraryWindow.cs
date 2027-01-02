@@ -368,7 +368,7 @@ internal sealed partial class RomLibraryWindow : Window
     {
         RomHardware[] made = [.. catalog.Hardware.Where(hardware => set.Hardware.Contains(hardware.Id))];
         string models = For(catalog, set);
-        return made.Length == 1 && made[0].Model is not null ? $"{made[0].Name} ({models})" : models;
+        return made.Length == 1 && made[0].Model is { } model && model != made[0].Name ? $"{made[0].Name} ({models})" : models;
     }
 
     private static string ModelName(RomCatalog catalog, RomHardware hardware) => hardware.Model is { } model

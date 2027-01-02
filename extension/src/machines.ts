@@ -2763,7 +2763,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pet4032Ram, petSound]
     },
-    // Without dumps, the VIC-20 builds BASIC, the kernal and the character ROM from the SDK's sources. A tape starts in
+    // The VIC-20's ROMs come from the ROM library, which has the SDK's build. A tape starts in
     // the Datasette with PLAY down, a cartridge goes in the expansion port, and a disk brings a 1541 as device 8.
     {
         id: "vic20",

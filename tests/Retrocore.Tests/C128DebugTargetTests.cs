@@ -444,7 +444,7 @@ public sealed class C128DebugTargetTests
         rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cassette", .. serial]);
         rows["serial8"].Should().Be("empty");
         rows["cpu"].Should().Be("The 8502 at 1.02 MHz");
-        rows["rom"].Should().StartWith("1985's: BASIC 318018-02 and 318019-02, kernal 318020-03");
+        rows["rom"].Should().StartWith("ROMs of 1985: 318018-02, 318019-02, 318020-03, 390059-01, 251913-01");
         rows["sound"].Should().Be("off");
         target.ThreadName.Should().Be("C128 8502");
         target.MachineState()["machine"]?.GetValue<string>().Should().Be("c128");

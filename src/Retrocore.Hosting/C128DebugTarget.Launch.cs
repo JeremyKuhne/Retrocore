@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.C64;
 using System.Text.Json.Nodes;
@@ -10,14 +11,19 @@ namespace Retrocore.Hosting;
 
 internal sealed partial class C128DebugTarget
 {
+    // Many times what the Z80's BIOS takes before it hands the 8502 the bus.
+    private const int StartCycles = 50_000;
+
     /// <summary>
     ///  Launches a 128 from a launch request's arguments.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   <c>video</c> is <c>ntsc</c> (the VIC-IIe 8564, the default) or <c>pal</c> (the 8566), whose lines and clock the
-    ///   ROMs measure and set themselves for, so both run the same chips. <c>romYear</c> is the ROMs' year: <c>1986</c> (the default; BASIC 318018-04 and 318019-04, the kernal
-    ///   318020-05) or <c>1985</c> (-02, -02 and -03). The ROMs are MAME's dumps or the SDK's build of the same chips
+    ///   ROMs measure and set themselves for, so both run the same chips. The ROMs come from the
+    ///   ROM library, which <c>roms</c> chooses from; <c>romYear</c> is their year when it chooses no set: <c>1986</c>
+    ///   (BASIC 318018-04 and 318019-04, the kernal 318020-05) or <c>1985</c> (-02, -02 and -03). With <c>roms</c> as
+    ///   text or a <c>romDirectory</c> they are MAME's dumps or the SDK's build of the same chips
     ///   (from the sources in <c>Commodore/C128</c> and <c>Commodore/C64</c>, beside the host or in <c>sdkRoms</c>), by
     ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_C128_ROMS</c> or the
     ///   cache's <c>c128-roms/extract</c>, each holding MAME's <c>c128</c> set in the folder or its <c>c128</c>
@@ -56,14 +62,22 @@ internal sealed partial class C128DebugTarget
             _ => throw new ArgumentException("display must be 40 or 80.")
         };
 
-        // MAME's dumps, or the SDK's build of the same chips.
+        // The ROM library's, or what the launch names the old way: MAME's dumps, or the SDK's build of the same chips.
         (string sdk, string sixtyFour) = SdkDirectories(args.FullPath("sdkRoms"));
-        (C128Roms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            "RETROCORE_C128_ROMS",
-            "c128-roms/extract",
-            dumps => LoadRoms(DumpFolder(dumps), year),
-            () => BuildRoms(sdk, sixtyFour, year));
+        CommodoreRomLibrary? library = CommodoreRomLibrary.For(args, SourcesBeside(sdk, sixtyFour));
+        RomSelection? board = library?.Choose(args, BoardRoms, args.Int("romYear") is { } asked ? $"{BoardRoms}-{asked}" : null);
+        (C128Roms roms, string? directory) = board is not null
+            ? (RomsIn(board), null)
+            : LaunchRoms.Choose(
+                args,
+                "RETROCORE_C128_ROMS",
+                "c128-roms/extract",
+                dumps => LoadRoms(DumpFolder(dumps), year),
+                () => BuildRoms(sdk, sixtyFour, year));
+
+        (int basic, int kernal) = board is not null && library is not null
+            ? (RevisionOf(board, library.Catalog, "basic-high", 2, 4), RevisionOf(board, library.Catalog, "kernal", 3, 5))
+            : year == 1985 ? (2, 3) : (4, 5);
 
         C128Machine machine = new(roms, model);
         machine.Mmu.Key4080Down = eighty;
@@ -83,7 +97,9 @@ internal sealed partial class C128DebugTarget
         {
             CartridgeName = cartridgeName,
             FunctionRomName = functionRomName,
-            RomYear = year,
+            _library = library,
+            BasicRevision = basic,
+            KernalRevision = kernal,
             SdkRoms = directory is null,
             StartDisplayId = eighty ? "vdc" : "main"
         };
@@ -122,9 +138,12 @@ internal sealed partial class C128DebugTarget
         }
 
         // The Z80's start-up, about a thousand cycles, to the 8502's reset entry, so a session starts where a 128
-        // program runs: on the 8502, which the BIOS has handed the bus.
-        while (!machine.ProcessorStarted || !machine.Processor.IsInstructionBoundary) { machine.StepCycle(); }
+        // program runs: on the 8502, which the BIOS has handed the bus. A BIOS that never does, as in an empty socket, leaves
+        // the Z80 with it.
+        for (int cycle = 0; cycle < StartCycles && !HasStarted(); cycle++) { machine.StepCycle(); }
         return target;
+
+        bool HasStarted() => machine.ProcessorStarted && machine.Processor.IsInstructionBoundary;
     }
 
     /// <summary>

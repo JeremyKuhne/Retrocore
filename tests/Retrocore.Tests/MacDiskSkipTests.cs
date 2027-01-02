@@ -242,7 +242,7 @@ public class MacDiskSkipTests
             client.Request("launch", new JsonObject
             {
                 ["machine"] = "macplus",
-                ["sdkRoms"] = BasicNames.Inputs,
+                ["roms"] = "sdk",
                 ["disks"] = new JsonArray(image),
                 ["sound"] = "off",
                 ["speed"] = "max",

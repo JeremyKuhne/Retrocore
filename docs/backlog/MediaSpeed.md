@@ -21,15 +21,15 @@ to a shortcut.
 | Later, measure first | **Apple block devices / ProFile / 3.5-inch controllers; Atari SIO disks** | High-level devices may already avoid most physical work; separate cosmetic activity decay from guest-visible waits. Try only a measured, supported read command, preserving status, data and handshake; for Atari keep the real 810 drive variant separate from the SIO-command model. |
 | Later, measure first | **TRS-80 floppy family / CoCo / Kaypro / Altair disks** | Benchmark by controller, ROM and disk format. Keep DRQ/INTRQ and lost-data behavior, DMA on Model II, CoCo HALT/NMI signaling, real status/error paths, and raw track operations. A shared WD controller is not proof of a shared firmware contract. |
 | Later, measure first | **VIC-20, Apple-1, BBC, TRS-80, CoCo, Altair and Atari tapes** (but for a TRS-80 `level2` project's 500 baud SYSTEM tape, which Skips) | Use verified ROM/loader receive boundaries with known image types, not a change to common waveform clocks. Preserve addresses, framing/checksums and status, transport and continuation. Distinguish variants such as TRS-80 250/500/1500 baud; test a real timing or unsupported-loader case for each. |
-| Later | **Commodore serial 1571/1581, and the C128** | `LOAD` from a 1541 or 1540 Skips on the C64 and VIC-20. The 1571 has its own DOS and the C128 its own kernal, with a fast serial bus and burst loads; the 1581's DOS keeps a track in a cache. Each needs its own receive boundary and DOS variables. Keep the [true-drive design](../C64.md) for drive programs and fast loaders. |
+| Later | **Commodore serial 1571/1581, and the C128** | `LOAD` from a 1541 or 1540 Skips on the C64 and VIC-20. The 1571 has its own DOS and the C128 its own kernal, with a fast serial bus and burst loads; the 1581's DOS keeps a track in a cache. A C64 or VIC-20 project's boot from its disk doesn't Skip yet either. Each drive needs its own receive boundary and DOS variables. Keep the [true-drive design](../C64.md) for drive programs and fast loaders. |
 
 Parent measurements across six SOS/DOS/DFS launches were **2.19 s** in combined disk boot and program load and
 **2.02 s** in subsequent game-data reads, unpinned and already unthrottled. These are aggregate ceilings, not speedup
 forecasts. Don't infer that a faster motor setting would recover them. For comparison, the PET's 194 million cycle
 `LOAD` took 5.741 s in Normal at `max` and 0.258 s in Skip (medians of ten, Release JIT, Ryzen 7 9700X).
 
-Loads and boots at Fast, in one January 2027 run on a shared cloud machine, so only their order means much. The 1541 was
-the slowest by far, and so came first:
+Loads and boots at Fast, but for the second row, in one January 2027 run on a shared cloud machine, so only large
+differences mean much. The 1541 was the slowest for what it loads, and so came first:
 
 | Load | Guest seconds | Host seconds |
 | --- | --- | --- |

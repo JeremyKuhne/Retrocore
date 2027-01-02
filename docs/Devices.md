@@ -192,9 +192,11 @@ program of 167 blocks loads in 4.8 seconds rather than 106. These run the drive,
 
 - a directory (`LOAD"$",8`), `VERIFY`, `SAVE`, and files a program opens and reads itself;
 - a file with a block that is damaged, missing, or written with another disk's ID;
-- a program that loads below `$0400`, over the I/O registers, or past the end of the machine's memory;
+- a file that isn't a program, and a program that loads below `$0400`, at or above `$FF00`, over the I/O registers, or
+  past the end of the machine's memory;
 - a fast loader, or another maker's kernal or DOS;
-- a 1571 or 1581, and every drive of a C128.
+- a 1571 or 1581, and every drive of a C128;
+- a project's boot from the disk it builds.
 
 Finding the file isn't reported as falling back. What the load leaves in memory, on the screen and in the kernal's load
 status is the same as on a real load, but not the time it took, how far the jiffy clock or an interrupt's music has run,

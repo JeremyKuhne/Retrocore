@@ -139,7 +139,7 @@ internal sealed class SerialDiskComputer
     }
 
     /// <summary>
-    ///  Runs until the drive has stopped its motor, and a skip's effect on reports is over.
+    ///  Runs until the drive has stopped the motor that power-on started.
     /// </summary>
     internal void Settle() => Cycles(4_000_000);
 

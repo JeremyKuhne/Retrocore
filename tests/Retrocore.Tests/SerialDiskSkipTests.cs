@@ -68,8 +68,10 @@ public class SerialDiskSkipTests
         skipped.Run("LIST\r");
         skipped.Screen().Should().Contain("10 OPEN15,8,15:INPUT#");
 
-        // A LOAD in a program skips too, and BASIC then runs what it loaded.
-        skipped.Run("NEW\r5 PRINTCHR$(147)\r10 LOAD\"AGAIN\",8\rRUN\r");
+        // A LOAD in a program skips too, and BASIC then runs what it loaded, whose variables go where the first program
+        // ended, so that one is the longer.
+        string rem = new('X', 60);
+        skipped.Run($"NEW\r5 PRINTCHR$(147)\r10 LOAD\"AGAIN\",8\r20 REM{rem}\rRUN\r");
         skipped.Skips.Should().Be(3);
         skipped.Screen().Should().Contain("RESULT 0 OK");
 
@@ -90,15 +92,15 @@ public class SerialDiskSkipTests
     [TestMethod]
     [DataRow("c64-3", "directory")]
     [DataRow("c64-3", "verify")]
-    [DataRow("c64-3", "registers")]
+    [DataRow("c64-3", "not memory")]
     [DataRow("c64-3", "another DOS")]
     [DataRow("vic20", "directory")]
     [DataRow("vic20", "verify")]
-    [DataRow("vic20", "registers")]
+    [DataRow("vic20", "not memory")]
     public void OthersFallBack(string computer, string operation)
     {
         // The last bytes go to the 64's sprites' places, at $D000, or past the end of the VIC-20's memory, at $2000.
-        ushort start = operation != "registers" ? Start : computer == "vic20" ? (ushort)0x1FF0 : (ushort)0xCDB8;
+        ushort start = operation != "not memory" ? Start : computer == "vic20" ? (ushort)0x1FF0 : (ushort)0xCDB8;
         byte[] program = Program(start, 600);
         CommodoreDisk disk = Disk(program);
         SerialDiskComputer made = new(computer, otherDos: operation == "another DOS");
@@ -107,7 +109,6 @@ public class SerialDiskSkipTests
         {
             made.Load("LOAD\"PROG\",8,1\r", MediaSpeed.Skip);
             made.Skips.Should().Be(1);
-            made.Settle();
         }
 
         int skips = made.Skips;
@@ -261,10 +262,15 @@ public class SerialDiskSkipTests
         GcrLayout.ReadSectors([], 0, track, sectors, id).Should().AllSatisfy(sector => sector.Should().BeNull());
 
         // Sync, header, gap and sync come to 40 + 60 + 72 to 90 + 40 cells, so cell 1000 is in sector 0's data.
-        bits[1000 / 8] ^= 0x10;
+        bits[1000 / 8] ^= 0x80;
         Check(GcrLayout.ReadSectors(bits, count, track, sectors, id), lost: 0);
 
-        // The track's sector 1 under sector 2's number: a second sector 1, and no sector 2.
+        // The DOS compares the first cells of the gap after a header's ID too, here sector 0's.
+        (bits, count) = GcrLayout.WriteTrack(track, data, ((byte)'R', (byte)'C'));
+        bits[(40 + 60) / 8] ^= 0x08;
+        Check(GcrLayout.ReadSectors(bits, count, track, sectors, id), lost: 0);
+
+        // The track's sector 1 in sector 2's place: a second sector 1, and no sector 2.
         (bits, count) = GcrLayout.WriteTrack(track, data, ((byte)'R', (byte)'C'));
         int length = SectorCells();
         byte[] twice = [.. bits];

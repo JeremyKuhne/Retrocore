@@ -415,7 +415,12 @@ public static class GcrLayout
             if (ReadByte(bits, count, ref position, ref valid) != 0x08 || !valid) { continue; }
             foreach (ref byte value in header) { value = ReadByte(bits, count, ref position, ref valid); }
             int sector = header[1];
+
+            // The DOS compares eight bytes of cells: these six bytes, and four cells of the gap after them, half a $0.
+            int after = 0;
+            for (int i = 0; i < 4; i++) { after = (after << 1) | (Bit(bits, count, position + i) ? 1 : 0); }
             if (!valid
+                || after != Encode(0) >> 6
                 || (header[0] ^ header[1] ^ header[2] ^ header[3] ^ header[4]) != 0
                 || header[2] != track
                 || sector >= sectors

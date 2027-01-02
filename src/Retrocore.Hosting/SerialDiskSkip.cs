@@ -24,7 +24,8 @@ namespace Retrocore.Hosting;
 ///   <c>Kernal.Serial.asm</c>), none of that byte has moved yet. This then stores the bytes the DOS has left to send,
 ///   reading the rest of the file from the disk by the DOS's rules, and goes on where LOAD's loop ends, with the
 ///   registers and the status the last byte leaves. The kernal then tells the drive to stop talking and closes the
-///   file, as it does when STOP ends a LOAD, so the DOS puts its own variables right.
+///   file, as at the end of any LOAD. To the DOS the file is closed early, as when STOP ends a LOAD, and it puts its own
+///   variables right.
 ///  </para>
 ///  <para>
 ///   It can start at any byte, so a moment that doesn't suit, such as an interrupt just then, costs one byte's time.
@@ -40,7 +41,7 @@ internal abstract class SerialDiskSkip<TBus>(
     private const ushort IoStatus = 0x90;
     private const ushort StopKeyRow = 0x91;
     private const ushort VerifyFlag = 0x93;
-    private const ushort SerialByte = 0xA4;
+    private const ushort ReceivedByte = 0xA4;
     private const ushort EndAddress = 0xAE;
     private const ushort FileNameLength = 0xB7;
     private const ushort SecondaryAddress = 0xB9;
@@ -176,7 +177,7 @@ internal abstract class SerialDiskSkip<TBus>(
         Write(EndAddress, (byte)end);
         Write(EndAddress + 1, (byte)(end >> 8));
         Write(IoStatus, EndOfFile);
-        Write(SerialByte, bytes[^1]);
+        Write(ReceivedByte, bytes[^1]);
 
         // As the loop's last instructions leave them: the call returned, with interrupts on, the byte in A and X, Y
         // from VerifyFlag, and the flags of "bit IoStatus" and, for carry, of the shifts that tested the read timeout.
@@ -190,9 +191,9 @@ internal abstract class SerialDiskSkip<TBus>(
         registers.ProgramCounter = (ushort)(_loop + LoopLength);
         processor.Registers = registers;
 
-        // The DOS keeps the motor on for a while after the last access.
+        // Time for the drive to finish a block it was reading ahead, and to close the file.
         _skipped = drive;
-        _skippedUntil = now + (ulong)(target.MachineHertz * 3);
+        _skippedUntil = now + (ulong)(target.MachineHertz / 2);
         device = drive.Drive;
         return true;
     }
@@ -200,9 +201,10 @@ internal abstract class SerialDiskSkip<TBus>(
     /// <inheritdoc/>
     public bool IsPending(IDevice device)
     {
-        if (_skipped is { } skipped && ReferenceEquals(skipped.Drive, device) && target.MachineTicks < _skippedUntil)
+        if (_skipped is { } skipped && ReferenceEquals(skipped.Drive, device))
         {
-            return true;
+            if (target.MachineTicks < _skippedUntil || skipped.IsMotorStopping) { return true; }
+            _skipped = null;
         }
 
         if (Talker() is not { } drive || !ReferenceEquals(drive.Drive, device)) { return false; }

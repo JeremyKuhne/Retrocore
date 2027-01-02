@@ -16,6 +16,7 @@ public sealed partial class Cbm1541
     // The DOS's variables, by the names its source gives them (Dos1541.Equates.asm).
     private const int JobHeaders = 0x06;
     private const int DiskId = 0x12;
+    private const int DriveStatus = 0x20;
     private const int Listening = 0x79;
     private const int Talking = 0x7A;
     private const int AtnMode = 0x7D;
@@ -36,6 +37,9 @@ public sealed partial class Cbm1541
 
     // ChannelStatus: ready to talk, with more bytes after this one.
     private const byte ReadyWithMore = 0x88;
+
+    // DriveStatus: on, and running out its time before it stops.
+    private const byte MotorStopping = 0x30;
 
     // VIA 1's port B output that pulls CLK.
     private const byte PullsClock = 0x08;
@@ -71,8 +75,14 @@ public sealed partial class Cbm1541
     internal bool IsTalking => _ram[Talking] != 0;
 
     /// <summary>
+    ///  Gets whether the DOS has nothing to do on the disk, and the motor is only running on before it stops.
+    /// </summary>
+    internal bool IsMotorStopping => _ram[DriveStatus] == MotorStopping;
+
+    /// <summary>
     ///  Gets whether the DOS has a file's next byte ready and waits for the listener to let go of DATA to send it, with
-    ///  more bytes after it.
+    ///  more bytes after it and the place of the next one known: not while the byte is the last of a block, whose buffer
+    ///  the DOS has then left. It holds only while the listener waits for a byte, before it lets go of DATA.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -87,7 +97,19 @@ public sealed partial class Cbm1541
             && (_busDrive & PullsClock) == 0
             && (_lines & (SerialLines.Data | SerialLines.Atn)) == SerialLines.Data
             && _ram[Channel] < ChannelCount
-            && _ram[ChannelStatus + _ram[Channel]] == ReadyWithMore;
+            && _ram[ChannelStatus + _ram[Channel]] == ReadyWithMore
+            && (ActiveBuffer >= DataBuffers || _ram[BufferPositions + (ActiveBuffer * 2)] >= 3);
+
+    // The buffer the channel's bytes come from. Bit 7 is set for the channel's buffer that isn't in use, and for none.
+    private int ActiveBuffer
+    {
+        get
+        {
+            int channel = _ram[Channel];
+            int buffer = _ram[ChannelBuffer + channel];
+            return buffer < DataBuffers ? buffer : _ram[ChannelSecondBuffer + channel];
+        }
+    }
 
     /// <summary>
     ///  Reads the bytes the DOS has left to send of the program file it talks from on secondary address 0, the one it
@@ -113,9 +135,7 @@ public sealed partial class Cbm1541
             return null;
         }
 
-        // Bit 7 is set for the channel's buffer that isn't in use.
-        int buffer = _ram[ChannelBuffer + channel];
-        if (buffer >= DataBuffers) { buffer = _ram[ChannelSecondBuffer + channel]; }
+        int buffer = ActiveBuffer;
         if (buffer >= DataBuffers) { return null; }
 
         // The buffer must be a block of this disk, as it is now: one the DOS or a program made itself is not.
@@ -123,8 +143,7 @@ public sealed partial class Cbm1541
         ReadOnlySpan<byte> block = _ram.AsSpan(Buffers + (buffer * SectorSize), SectorSize);
         int position = _ram[BufferPositions + (buffer * 2)];
         byte ready = _ram[ChannelByte + channel];
-        if (position < 3
-            || block[position - 1] != ready
+        if (block[position - 1] != ready
             || Sector(_ram[JobHeaders + (buffer * 2)], _ram[JobHeaders + (buffer * 2) + 1]) is not { } original
             || !block.SequenceEqual(original))
         {

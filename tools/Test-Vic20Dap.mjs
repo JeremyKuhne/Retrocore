@@ -282,7 +282,7 @@ try {
     assert.equal((await request("threads")).threads[0].name, "VIC-20 (PAL) 6502");
     const pal = await rows();
     assert.equal(pal.video.value, "PAL, the 6561");
-    assert.ok(pal.rom.value.startsWith("BASIC 2 and kernal 901486-07"), pal.rom.value);
+    assert.ok(pal.rom.value.startsWith("PAL kernal, 901486-07"), pal.rom.value);
     await request("setExceptionBreakpoints", { filters: ["machineReset"] });
     await request("retro/reset");
     assert.equal((await event("stopped")).reason, "breakpoint");

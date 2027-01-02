@@ -41,7 +41,7 @@ namespace Retrocore.Machines.Apple3;
 ///   page 2 names the character and the hole on page 1 below it holds the row.
 ///  </para>
 ///  <para>
-///   The colors are MAME's, which differ between text and graphics.
+///   The colors are MAME's, which differ between text and graphics. <see cref="Monitor"/> picks what they look like.
 ///  </para>
 ///  <para>
 ///   The Apple III Plus's picture has two rows for each line, both drawn alike until its interlace switch
@@ -52,7 +52,7 @@ namespace Retrocore.Machines.Apple3;
 ///   is on the rows between: the two pages make a picture of 384 rows. Apple II emulation's modes ignore the line.
 ///  </para>
 /// </remarks>
-public sealed class Apple3Video : IVideoSource, ICharacterSet
+public sealed partial class Apple3Video : IVideoSource, ICharacterSet
 {
     private const int Lines = 192;
 
@@ -157,7 +157,13 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
                 continue;
             }
 
-            RenderLine(row, y / _rowsPerLine, state, flashOn);
+            int line = y / _rowsPerLine;
+            RenderLine(row, line, state, flashOn);
+            if (Monitor == Apple3Monitor.Television && state.VideoOn && HasBurst(state))
+            {
+                bool appleIIHires = state.AppleII && (state.Switches & 8) != 0 && !IsMixedText(state, line);
+                ShowOnTelevision(row, appleIIHires);
+            }
         }
     }
 
@@ -275,7 +281,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         bool page2 = (state.Switches & 4) != 0;
         bool hires = (state.Switches & 8) != 0;
         ReadOnlySpan<byte> ram = _bus.Ram;
-        uint[] palette = s_rgbaPalette;
+        uint[] palette = Palette;
         if (!hires)
         {
             int system = ram.Length - 0x8000;
@@ -383,14 +389,18 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
         }
     }
 
+    // Whether a line is one of mixed mode's last four rows of text, in Apple II emulation.
+    private static bool IsMixedText(Apple3VideoLine state, int line) =>
+        (state.Switches & 2) != 0 && line >= MixedTextLine;
+
     // The Apple II's modes: text, lo-res and hi-res, each graphics mode with or without four rows of text.
     private void RenderAppleIILine(Span<uint> line, int y, Apple3VideoLine state, bool flashOn)
     {
-        bool text = (state.Switches & 1) != 0 || ((state.Switches & 2) != 0 && y >= MixedTextLine);
+        bool text = (state.Switches & 1) != 0 || IsMixedText(state, y);
         bool page2 = (state.Switches & 4) != 0;
         bool hires = (state.Switches & 8) != 0;
         ReadOnlySpan<byte> ram = _bus.Ram;
-        uint[] palette = s_rgbaPalette;
+        uint[] palette = Palette;
         uint white = palette[15];
         uint black = palette[0];
         if (text || !hires)
@@ -414,32 +424,7 @@ public sealed class Apple3Video : IVideoSource, ICharacterSet
 
         int scrolled = (y & ~7) | (((y & 7) + state.Scroll) & 7);
         ReadOnlySpan<byte> bytes = ram.Slice(HiresRow(scrolled) + (page2 ? 0x2000 : 0), 40);
-        for (int x = 0; x < Width; x++)
-        {
-            // Bit 7 delays a byte's dots by half a dot, and the dot before reaches into the gap.
-            int column = x / 14;
-            bool delayed = (bytes[column] & 0x80) != 0;
-            int within = (x % 14) - (delayed ? 1 : 0);
-            int dot = within < 0 ? (column * 7) - 1 : (column * 7) + (within / 2);
-            if (!Lit(bytes, dot))
-            {
-                line[x] = black;
-                continue;
-            }
-
-            // Two dots side by side are white; a lone one has the color of its place.
-            if (Lit(bytes, dot - 1) || Lit(bytes, dot + 1))
-            {
-                line[x] = white;
-                continue;
-            }
-
-            bool even = (dot & 1) == 0;
-            line[x] = palette[(bytes[dot / 7] & 0x80) != 0 ? (even ? Blue : Orange) : (even ? Violet : Green)];
-        }
-
-        static bool Lit(ReadOnlySpan<byte> bytes, int dot) =>
-            dot is >= 0 and < 280 && ((bytes[dot / 7] >> (dot % 7)) & 1) != 0;
+        RenderAppleIIHires(line, bytes);
     }
 
     private void Glyph(

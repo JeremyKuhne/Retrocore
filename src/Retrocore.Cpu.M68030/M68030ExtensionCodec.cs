@@ -353,7 +353,8 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     ///   displacement, as <c>[$0008.W,A0,D1.W]</c>, or has none, as <c>[A0,D1.W]</c>. Memory indirection is a second
     ///   pair of brackets, around what is added before the address is read: <c>[[$0008.W,A0,D1.W],$0004.W]</c> or
     ///   <c>[[$0008.W,A0],D1.W,$0004.W]</c>. A register that the word leaves out has a <c>Z</c> before its name, as
-    ///   Motorola writes it; with memory indirection, <c>ZA0</c> and <c>ZD0.W</c> don't show.
+    ///   Motorola writes it; with memory indirection, <c>ZA0</c> shows only in
+    ///   brackets that would be empty, as <c>[[ZA0],D1.W]</c>, and <c>ZD0.W</c> never.
     ///  </para>
     ///  <para>
     ///   A bit field is <c>{offset:width}</c> after its address, a pair of registers <c>D0:D1</c>, and a function code

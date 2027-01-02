@@ -164,7 +164,8 @@ public static partial class IsaParser
 
     // A 32-bit pattern as a key: its bits as digits of base three, since each is 0, 1 or free, which take 51 bits. The
     // next ten number the instructions of one section that have the same pattern, where their fields' classes tell them
-    // apart, as they do the 68030's DIVU.L and DIVUL.L. A derived section's pattern has the key of the one it replaces.
+    // apart, as they do the 68030's DIVU.L and DIVUL.L. A derived section's pattern has the key of the instruction of
+    // its name, or else of the first that the section doesn't list.
     private static ulong LongPatternKey(
         SortedDictionary<ulong, IsaEntry> entries,
         uint value,
@@ -180,7 +181,12 @@ public static partial class IsaParser
         }
 
         key |= (1UL << 63) | (3UL << 61);
-        while (isListed(key) && entries[key].Instruction != instruction) { key += 1UL << PatternBits; }
+        for (ulong same = key; entries.TryGetValue(same, out IsaEntry entry); same += 1UL << PatternBits)
+        {
+            if (entry.Instruction == instruction) { return same; }
+        }
+
+        while (isListed(key)) { key += 1UL << PatternBits; }
         return key;
     }
 

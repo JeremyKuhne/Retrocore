@@ -327,8 +327,7 @@ internal sealed class MemoryHints
     private static string Text(string space, int address) =>
         (space.Length == 0 ? "" : space + ":") + "$" + address.ToString("X4", CultureInfo.InvariantCulture);
 
-    // An address as the file gives it: a number, "$0400", or "aux:$0400" for a bank's; up to 24 bits, as the
-    // disassembler's hints are.
+    // An address as the file gives it: a number, "$0400", or "aux:$0400" for a bank's; up to 24 bits.
     private static (string Space, int Address) Key(JsonNode? node)
     {
         if (node is JsonValue value && value.TryGetValue(out int number)) { return ("", Checked(number)); }

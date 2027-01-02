@@ -68,7 +68,8 @@ internal static class SourceBuild
 
         AssemblyOptions Options(int end) => new(cpu, origin, Math.Max(end - origin, bankSize), allowPcWrap: bankSize != 0)
         {
-            TrimDefaultSection = bankSize != 0,
+            // A file that reaches the end of a 32-bit address space would hold gigabytes.
+            TrimDefaultSection = bankSize != 0 || set?.AddressBits > 24,
             Dialect = dialect ?? AssemblyDialect.Native,
             SourceResolver = new OverlayBaseResolver(OverlayBaseResolver.SdkFallback),
             SdkPaths = [SdkModules.SdkDirectory],

@@ -229,7 +229,7 @@ public sealed partial class M68030ExtensionCodec
         if (isField)
         {
             int open = text.Span.LastIndexOf('{');
-            if (open <= 0 || text.Span[^1] != '}' || text.Span[open..].IndexOf(':') < 0)
+            if (open <= 0 || text.Span[^1] != '}' || WidthSeparator(text.Span[(open + 1)..^1]) < 0)
             {
                 error = $"Expected an address and a bit field's offset and width, such as [A0]{{4:8}}, not '{text}'.";
                 return false;
@@ -545,7 +545,7 @@ public sealed partial class M68030ExtensionCodec
         if (!TryParse(fieldClass, text, out ExtensionOperand operand, out _)) { return true; }
         if (!operand.Qualifier.IsEmpty)
         {
-            int colon = operand.Qualifier.Span.IndexOf(':');
+            int colon = WidthSeparator(operand.Qualifier.Span);
             if (!TryResolvePart(text, operand.Qualifier[(colon + 1)..], constants, ref resolved, out error)
                 || !TryResolvePart(text, operand.Qualifier[..colon], constants, ref resolved, out error))
             {
@@ -554,6 +554,21 @@ public sealed partial class M68030ExtensionCodec
         }
 
         return operand.Index.IsEmpty || TryResolvePart(text, operand.Index, constants, ref resolved, out error);
+    }
+
+    // The colon between a bit field's offset and width, either of which may name a constant in a
+    // scope, as Field::Offset.
+    private static int WidthSeparator(ReadOnlySpan<char> text)
+    {
+        for (int index = 0; index < text.Length; index++)
+        {
+            if (text[index] != ':') { continue; }
+            int length = text[index..].IndexOfAnyExcept(':');
+            if (length != 2) { return index; }
+            index++;
+        }
+
+        return -1;
     }
 
     // Writes the value of a part of the original text over it. The last part is first, so that the others stay in
@@ -695,7 +710,7 @@ public sealed partial class M68030ExtensionCodec
                 Text.PutWord(destination, operand.Detail);
                 return true;
             case M68030OperandKind.BitField:
-                int colon = operand.Qualifier.Span.IndexOf(':');
+                int colon = WidthSeparator(operand.Qualifier.Span);
                 if (!TryGetFieldPart(operand.Qualifier.Span[..colon], width: false, out uint fieldOffset, out error)
                     || !TryGetFieldPart(operand.Qualifier.Span[(colon + 1)..], width: true, out uint width, out error))
                 {

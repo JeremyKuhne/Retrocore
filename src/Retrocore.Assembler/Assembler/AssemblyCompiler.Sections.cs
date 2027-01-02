@@ -425,7 +425,10 @@ internal static partial class AssemblyCompiler
         }
     }
 
-    private static int AlignAddress(int address, int alignment) => checked((address + alignment - 1) / alignment * alignment);
+    // The next multiple of an alignment, or the end of the widest address space where that is past it.
+    private static int AlignAddress(int address, int alignment) => (int)Math.Min(
+        ((long)address + alignment - 1) / alignment * alignment,
+        InstructionEncoding.MaximumAddressSpaceSize);
 
     private static bool RelativeAlignment(in LayoutStatement statement, in LayoutContext context) =>
         statement.Ca65Syntax || (context.SegmentRelative && !context.Logical);

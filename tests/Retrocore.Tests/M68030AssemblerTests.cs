@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68030;
+using Retrocore.Hosting;
 using Retrocore.Isa;
 using NativeAssembler = Retrocore.Assembler.Assembler;
 
@@ -210,11 +211,29 @@ public class M68030AssemblerTests
     [DataRow("MOVE.L [[Outer.W,A0],Outer.L],D0", "20300163000800000008")]
     [DataRow("BFEXTU D1{Outer:Outer * 2},D0", "E9C10210")]
     [DataRow("BFEXTU [Outer,A0]{Outer:d3},D0", "E9E802230008")]
+    [DataRow("BFEXTU D1{Field::Width:Field::Width + 1},D0", "E9C10105")]
+    [DataRow("BFEXTU D1{::Outer:::Outer},D0", "E9C10208")]
     [DataRow("PFLUSH #Outer - 3,#Outer - 4", "F0003095")]
     [DataRow("DIVUL.L D0,D2:D1", "4C401002")]
     [DataRow("movec d0,vbr", "4E7B0801")]
-    public void OtherSpellingsAssemble(string text, string hex) =>
-        AssembleOne($"Outer = 8\n    {text}", hex.Length / 2).Should().Be(hex);
+    public void OtherSpellingsAssemble(string text, string hex)
+    {
+        const string Constants = "Outer = 8\n.scope Field\nWidth = 4\n.endscope\n";
+        AssembleOne($"{Constants}    {text}", hex.Length / 2).Should().Be(hex);
+    }
+
+    /// <summary>
+    ///  Instructions in a scope take the scope's own constants by their short names, in every part of an operand.
+    /// </summary>
+    /// <param name="text">The instruction.</param>
+    /// <param name="hex">Its bytes, in hex.</param>
+    [TestMethod]
+    [DataRow("BFTST D0{Start:Width}", "E8C00084")]
+    [DataRow("BFTST [Width,A0]{Start:D1}", "E8E800A10004")]
+    [DataRow("MOVE.L [[A0],Width],D1", "223001520004")]
+    [DataRow("MOVE.L [[Start.W,A0],D0,Width],D1", "2230012600020004")]
+    public void OperandsTakeTheirScopesConstants(string text, string hex) =>
+        AssembleOne($".scope Field\nStart = 2\nWidth = 4\n    {text}\n.endscope", hex.Length / 2).Should().Be(hex);
 
     /// <summary>
     ///  Operands an instruction cannot take are reported.
@@ -277,6 +296,45 @@ public class M68030AssemblerTests
     /// <returns>Whether its text leaves the register out.</returns>
     private static bool HasUnusedRegister(in DisassembledInstruction instruction) =>
         instruction.Mnemonic is "MULU.L" or "MULS.L" && (instruction.Encoding.Opcode & 0x0407) is > 0 and < 0x0400;
+
+    /// <summary>
+    ///  Without a linker configuration, a file ends with its code rather than with the 32-bit address space.
+    /// </summary>
+    [TestMethod]
+    public void AFileEndsWithItsCode()
+    {
+        string path = Path.Join(Path.GetTempPath(), $"{Guid.NewGuid():N}.asm");
+        File.WriteAllText(path, "    rts\n.align 8\n    rts\n");
+        try
+        {
+            const int SourceOrigin = 0x40800000;
+            AssemblyResult result = SourceBuild.Assemble(path, dialect: null, M68030Isa.Name, SourceOrigin, linkerConfiguration: null);
+            Convert.ToHexString(SourceBuild.OutputBytes(result).Span).Should().Be("4E750000000000004E75");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    ///  Alignment past the last address, and a file too large to hold, are errors.
+    /// </summary>
+    /// <param name="origin">The load address.</param>
+    /// <param name="source">The source.</param>
+    /// <param name="message">The expected diagnostic fragment.</param>
+    [TestMethod]
+    [DataRow(0x40800000, ".align $40000000", "past the last address")]
+    [DataRow(0, ".org $7FFFFFF0\n    rts", "too large")]
+    [DataRow(0x1000, ".align $80000000", "32-bit address space")]
+    public void TheEndOfTheAddressSpaceIsReported(int origin, string source, string message)
+    {
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource(source),
+            new AssemblyOptions(M68030Isa.Name, origin, int.MaxValue - origin) { TrimDefaultSection = true });
+
+        result.Diagnostics.Should().ContainSingle().Which.Message.Should().Contain(message);
+    }
 
     private static string AssembleOne(string text, int size)
     {

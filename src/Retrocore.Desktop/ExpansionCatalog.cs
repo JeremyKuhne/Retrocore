@@ -21,6 +21,7 @@ internal static partial class ExpansionCatalog
     private const string AltoBoards = "Boards and drives";
     private const string ParallelPort = "Parallel port";
     private const string PrinterPort = "Printer port";
+    private const string UserPort = "User port";
 
     private static readonly ExpansionOption[] s_options =
     [
@@ -33,6 +34,9 @@ internal static partial class ExpansionCatalog
         new("vic20", "ramExpansion", "Expansion port", Name: null),
         new("c64", "ramExpansion", "Expansion port", Name: null, "ramExpansion"),
         new("c128", "ramExpansion", "Expansion port", Name: null, "ramExpansion"),
+        new("vic20", "userPort", UserPort, Name: null, "userPort"),
+        new("c64", "userPort", UserPort, Name: null, "userPort"),
+        new("c128", "userPort", UserPort, Name: null, "userPort"),
         new("coco", "diskController", CartridgePort, Name: null, "disk"),
         new("dragon", "diskController", CartridgePort, Name: null, "disk"),
         new("altair", "diskController", Bus, Name: null, "disk", "northStar"),

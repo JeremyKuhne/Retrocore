@@ -34,6 +34,7 @@ internal sealed partial class Vic20DebugTarget
     ///   (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or <c>.t64</c>) in the Datasette with PLAY down. <c>diskUnits</c>,
     ///   <c>diskModel</c> and <c>disks</c> connect 1541 or 1540 drives to the serial bus and put disks in them; see
     ///   <see cref="LaunchDisks"/>. <c>printer</c> connects a printer to it; see <see cref="LaunchPrinter"/>.
+    ///   <c>userPort</c> <c>rs232</c> connects an RS-232 interface to the user port; see <see cref="UserPortInterface"/>.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -95,6 +96,7 @@ internal sealed partial class Vic20DebugTarget
         target.SdkDosDirectory = SdkFiles.Exists(Path.Join(dos, "Dos1541.asm")) ? dos : null;
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_VIC20_ROMS", "vic20-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
+        UserPortInterface.Connect(args, machine.AddRs232);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // Power-up's reset sequence takes seven cycles, after which the kernal's first instruction is next.

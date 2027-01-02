@@ -135,6 +135,7 @@ public sealed partial class M68030Processor<TBus>
         _atBoundary = true;
         _inTrace = true;
         _step = 0;
+        _replay = 0;
         Charge(0, 0, 22 - FrameClocks(6));
         TakeException(TraceVector, _pc, format: 2);
         _inTrace = false;

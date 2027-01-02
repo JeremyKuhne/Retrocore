@@ -93,6 +93,9 @@ public sealed partial class M68030Processor<TBus>
     private uint _resumePartial;
     private uint _resumeTracedBy;
 
+    // What the instruction that goes on had pushed, for when it fails again before it gets that far.
+    private uint _resumePushed;
+
     // The words of the instruction stream that a handler has put in the frame: which halves of the longword at the
     // address they are, and the longword with zeros in the other half. They count until the next jump.
     private uint _stageMask;
@@ -174,8 +177,9 @@ public sealed partial class M68030Processor<TBus>
     {
         int partialCount = _partialCount;
         _partialCount = 0;
-        uint pushed = _pushed;
+        uint pushed = Math.Max(_pushed, _resumePushed);
         _pushed = 0;
+        _resumePushed = 0;
 
         // RTE starts a trace exception again that couldn't start, or the one that an instruction still has coming after
         // it jumped to an odd address.
@@ -388,16 +392,19 @@ public sealed partial class M68030Processor<TBus>
         _registers[A7] = stack + 32;
         SetSystem(status);
         ConditionCodes = status;
-        _isTraced = false;
+
+        // If this address is odd too, the trace still waits.
+        bool traces = (state & (TraceFaulted << 16)) != 0;
+        _isTraced = traces;
+        _tracedBy = TraceAll;
+        if (traces) { _instruction = instruction; }
+
         Jump(pc);
+        _isTraced = false;
 
         // The exception that couldn't start starts again: an interrupt by itself, as its device still asks, and a trace
         // from here. So the cycle that failed needs no run of its own.
-        if ((state & (TraceFaulted << 16)) != 0)
-        {
-            _instruction = instruction;
-            TakeTrace();
-        }
+        if (traces) { TakeTrace(); }
     }
 
     private static int SizeOf(uint specialStatus) => ((int)(specialStatus >> 4) - 1 & 3) + 1;
@@ -489,6 +496,7 @@ public sealed partial class M68030Processor<TBus>
         _resumeProgress = (int)(state >> ProgressShift) & 0x1F;
         _resumePartialCount = partialCount;
         _resumePartial = partial;
+        _resumePushed = gap;
         _resumeTracedBy = (state & TraceKept) != 0 ? state & (TraceAll | TraceFlow) : status;
     }
 }

@@ -314,6 +314,7 @@ public sealed partial class M68030Processor<TBus>
     {
         if ((address & ~15u) != _dataBurstLine) { return; }
 
+        _usedBus = true;
         _waited += (int)(_dataBurstEnd - _clocks);
         _clocks = _dataBurstEnd;
     }

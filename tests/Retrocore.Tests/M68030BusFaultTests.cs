@@ -188,6 +188,18 @@ public sealed class M68030BusFaultTests
         machine.ReadWord(Stack - 8).Should().Be(0x2700);
         machine.ReadLong(Stack - 6).Should().Be(Program + 2);
 
+        // And then the instruction's own word does, before the rest is pushed.
+        machine = Failing("TRAP #0", "NOP");
+        machine.Bus.Respond = cycle => cycle.Address == Stack - 4 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Bus.Respond = cycle => cycle.Address == Program ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Frame - 8);
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.ReadWord(Stack - 8).Should().Be(0x2700);
+        machine.ReadLong(Stack - 6).Should().Be(Program + 2);
+
         // The third of four registers fails.
         machine = Failing("MOVEM.L D0-D3,-[A7]");
         machine.Registers = machine.Registers with { D0 = 10, D1 = 11, D2 = 12, D3 = 13 };
@@ -324,8 +336,8 @@ public sealed class M68030BusFaultTests
     /// </summary>
     /// <param name="traced">Whether it was traced.</param>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
+    [DataRow(data: false)]
+    [DataRow(data: true)]
     public void HandlerDoesLockedInstruction(bool traced)
     {
         M68030TestMachine machine = Failing("TAS [A0]", "NOP");

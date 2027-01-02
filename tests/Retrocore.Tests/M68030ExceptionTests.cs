@@ -348,6 +348,25 @@ public sealed class M68030ExceptionTests
         machine.ReadLong(Stack - 10).Should().Be(0x2000);
         machine.ReadLong(Stack - 4).Should().Be(Program);
 
+        // The same, with a bus error for the handler's RTE, and with an address that is odd again.
+        machine = new M68030TestMachine("JMP [A0]");
+        machine.Load(M68030TestMachine.Handler(2), "RTE");
+        machine.Load(M68030TestMachine.Handler(3), "RTE");
+        machine.Registers = machine.Registers with { A0 = 0x2001, StatusRegister = 0xA700 };
+        machine.Step(2);
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(3));
+        machine.WriteLong(Stack - 32 + 2, 0x2000);
+        machine.Bus.Respond = cycle => cycle.Address == Stack - 4 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(9));
+        machine.Registers.A7.Should().Be(Stack - 12);
+        machine.ReadWord(Stack - 12).Should().Be(0xA700);
+        machine.ReadLong(Stack - 10).Should().Be(0x2000);
+        machine.ReadLong(Stack - 4).Should().Be(Program);
+
         // The trace handler's own odd address isn't the instruction's.
         machine = new M68030TestMachine("MOVEQ #1,D0", "NOP");
         machine.Load(M68030TestMachine.Handler(3), "RTE");

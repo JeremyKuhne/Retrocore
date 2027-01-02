@@ -182,6 +182,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
             _faultInProgress = false;
             _resume = false;
             _replay = 0;
+            _resumePushed = 0;
             _pc = value.ProgramCounter;
             _refill = true;
         }
@@ -216,6 +217,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
         _faultInProgress = false;
         _resume = false;
         _replay = 0;
+        _resumePushed = 0;
         _refill = false;
         _nonMaskablePending = false;
     }
@@ -271,6 +273,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 _partialCount = _resumePartialCount;
                 _partial = _resumePartial;
                 Run(_resumeTracedBy);
+                _resumePushed = 0;
             }
         }
         catch (M68030BusFault)

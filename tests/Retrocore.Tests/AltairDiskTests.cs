@@ -307,8 +307,8 @@ public sealed class AltairDiskTests
             Refuses(Args("dbl", roms: "dumps"), "roms is dumps, but there are none: set romDirectory or RETROCORE_ALTAIR_ROMS, *");
             Directory.CreateDirectory(cached);
             File.WriteAllBytes(Path.Join(cached, "dbl.bin"), halts);
-            Launch(Args("dbl")).SdkProms.Should().BeFalse();
-            Launch(Args("dbl, mbl")).SdkProms.Should().BeTrue("the cache holds no mbl.bin");
+            Launch(Args("dbl", roms: "auto")).SdkProms.Should().BeFalse();
+            Launch(Args("dbl, mbl", roms: "auto")).SdkProms.Should().BeTrue("the cache holds no mbl.bin");
             Refuses(Args("dbl, mbl", roms: "dumps"), "mbl.bin is missing*");
             Launch(Args("dbl", roms: "sdk")).SdkProms.Should().BeTrue();
 

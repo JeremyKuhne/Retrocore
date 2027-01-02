@@ -46,6 +46,8 @@ size and hash. The text beside each scan is OCR, so a number taken from it has t
 15. `inside-appletalk` and `appleshare-programmers-guide-1990`: AppleTalk's protocols, and the calls that workstations
     make.
 16. `apple-numerics-manual-2e-1988`: *Apple Numerics Manual*, second edition (Addison-Wesley, 1988): SANE.
+17. `mc1377-datasheet`: Motorola's *MC1377 Color Television RGB to PAL/NTSC Encoder* data sheet (MC1377/D), for the chip
+    that makes the composite output.
 
 Shared with the Macintosh, in `RetroCore/assets/docs/macintosh`: the IWM's specification, drawing and notes
 (`iwm-spec-1982`, `iwm-343-0041-A-drawing-1984`, `iwm-undocumented-features`, `software-control-of-iwm`); the 800K
@@ -149,6 +151,34 @@ FPI, the CYA, the Mega II or the VGC, whose behavior comes from [1], the technic
   bits clear may be out of order once Super Hi-Res is on; here the two maps are the same.
 - [1 ch. 4] has the palettes in bank `$E0` on page 95 and in `$E1` in Figure 4-18 and on page 91. `$E1` is right: the
   ROM and MAME have them there.
+
+## The composite output
+
+- It is the RGB picture, encoded. The Mega II hands the VGC a color number for each dot, the VGC looks up 12 bits of
+  red, green and blue, and the resistor networks (H2 to H4) that turn those into the RGB monitor's signals also feed an
+  MC1377 encoder (UC2) [1 ch. 4, "Video from the Mega II IC"; 6, `schematic` part 3]. Nothing takes the Mega II's dots to
+  the composite output. So, unlike the IIe's, its color doesn't come from the dots: a set starts from the colors that the
+  RGB monitor shows, and a screen that decodes the dots as the IIe's **Color composite** does would show what the
+  machine doesn't.
+- The brightness goes through a delay line alone (L3, L4, C1 to C3, between R18 and R19). By its parts' values it
+  passes everything to past 8 MHz, which the color subcarrier is well within. So fine detail in the brightness reaches a
+  set as false color, as [1 ch. 4] says of mixed mode's text. [17] has some of this cross-talk as always present.
+- The color signal leaves the MC1377, goes through an amplifier (Q2) and back in. The VGC's MONO/COLOR pin turns on a
+  transistor (Q1) that shorts the amplifier's input to ground, and so stops the burst too, as [17] adds it before that
+  point. It does so for bit 7 of `$C021` and for a screen of text, but not for mixed
+  mode [1 ch. 4, "Monochrome/Color register"; 3 ch. 2, "Text with color"]. C17 on the pin charges through R191 for
+  about 70 microseconds, a line, before Q1 turns on. How fast the pin brings the color back isn't in the documents. Here
+  each line is wholly gray or not.
+- [1 ch. 4] and [3] don't say so of Super Hi-Res with the text switch on. It is taken to be in color, as it isn't text.
+- A line is 228 cycles of the subcarrier, as both come from one clock, so the false colors stand still from line to line
+  and frame to frame.
+- The false colors' hues are assumed to be those that the same dots have on the IIe, whose lines of double hi-res and 80
+  columns start a quarter of a cycle off the others. The documents don't settle them. They depend on how late the
+  brightness is against the burst, and the schematic has only some of that: the color reference inverted by a gate
+  (UF9), the amplifier's inversion (Q2) and the delay line's 43 nanoseconds, 56 degrees. The dots' time in the VGC, by
+  far the most of it at a quarter of a cycle for each dot, isn't given.
+- The burst is 0.6 volts to a white of 1.4 [17, "Composite Video Output"], 43% where the standard has 40%; it is taken
+  as the standard's.
 
 ## The disk port
 

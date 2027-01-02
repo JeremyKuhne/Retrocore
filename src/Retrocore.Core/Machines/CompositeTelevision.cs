@@ -33,15 +33,20 @@ public sealed class CompositeTelevision
     ///  Constructs a television for one machine's signal.
     /// </summary>
     /// <param name="dotHertz">The dot clock in hertz: more than the subcarrier's frequency.</param>
-    /// <param name="lineDots">The dots in a whole scan line, blanking and all.</param>
-    public CompositeTelevision(double dotHertz, int lineDots)
+    /// <param name="lineDots">
+    ///  The dots in a whole scan line, blanking and all, and a fraction where the line doesn't end with a dot.
+    /// </param>
+    /// <param name="phase">
+    ///  The false color of brightness that peaks at the first dot, as <see cref="CompositeDecoder"/> takes it. Left out,
+    ///  the subcarrier is at its peak there, for a machine whose dots fall anywhere in its cycle as it is powered on.
+    /// </param>
+    public CompositeTelevision(double dotHertz, double lineDots, double phase = 0)
     {
         double cycles = lineDots * CompositeDecoder.SubcarrierHertz / dotHertz;
         ShowsFalseColor = Math.Abs(cycles - Math.Round(cycles)) < 0.01;
 
-        // The burst is taken to be of the standard size, and the subcarrier to be at its peak at the first dot, as which
-        // dot it peaks at is a matter of how the machine powered on.
-        _decoder = new(dotHertz, phase: 0, gain: ShowsFalseColor ? 1 : 0);
+        // The burst is taken to be of the standard size.
+        _decoder = new(dotHertz, phase, gain: ShowsFalseColor ? 1 : 0);
     }
 
     /// <summary>

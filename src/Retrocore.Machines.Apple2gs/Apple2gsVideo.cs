@@ -7,8 +7,8 @@ using Retrocore.Machines.Apple2;
 namespace Retrocore.Machines.Apple2gs;
 
 /// <summary>
-///  The Apple IIgs's video on its RGB monitor: the IIe's modes as the Mega II scans them from the slow RAM, and the
-///  Video Graphics Controller's Super Hi-Res, colored text and border.
+///  The Apple IIgs's video on its RGB monitor or, from the composite output, on a color television: the IIe's modes as
+///  the Mega II scans them from the slow RAM, and the Video Graphics Controller's Super Hi-Res, colored text and border.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -32,12 +32,11 @@ namespace Retrocore.Machines.Apple2gs;
 ///   0.
 ///  </para>
 ///  <para>
-///   Not modeled: the composite output, whose color <c>$C021</c> turns off, and the other map of the Super Hi-Res
-///   buffer that [1 ch. 4, Table 4-17] gives the RAM while bits 7 and 6 of the New-Video register are both clear. Here
-///   the buffer is always linear.
+///   Not modeled: the other map of the Super Hi-Res buffer that [1 ch. 4, Table 4-17] gives the RAM while bits 7 and 6
+///   of the New-Video register are both clear. Here the buffer is always linear.
 ///  </para>
 /// </remarks>
-public sealed class Apple2gsVideo : IVideoSource
+public sealed partial class Apple2gsVideo : IVideoSource
 {
     /// <summary>
     ///  The frame's width in pixels.
@@ -176,6 +175,7 @@ public sealed class Apple2gsVideo : IVideoSource
         ReadOnlySpan<byte> ram = _megaII.Ram;
         byte main = ram[address];
         FloatingBus = main;
+        if (_clock.LineCycle == FirstColumnCycle) { _isGray[_clock.Line] = IsGray; }
         if (_clock.Line < SuperHiResRows) { ScanSuperHiRes(_clock.Line, _clock.LineCycle, ram); }
         if (cell < 0) { return; }
         _main[cell] = main;
@@ -245,6 +245,8 @@ public sealed class Apple2gsVideo : IVideoSource
                 textColors,
                 newVideo);
         }
+
+        if (IsTelevision) { ShowOnTelevision(pixels, scanned); }
     }
 
     // A cycle of one of the 200 lines, whose control byte, palette and pixels are at $E1/9D00, $E1/9E00 and $E1/2000
@@ -356,14 +358,17 @@ public sealed class Apple2gsVideo : IVideoSource
     // it. The border right of the display is scanned at the start of the next line's 65 cycles.
     private void RenderBorder(Span<byte> pixels, int line, bool scanned)
     {
-        int scanLine = line < DisplayTop ? line - DisplayTop + Apple2gsClock.LinesPerFrame : line - DisplayTop;
-        int start = (scanLine * Apple2gsClock.CyclesPerLine) + FirstColumnCycle - (ActiveLeft / PixelsPerCycle);
+        int start = (ScanLine(line) * Apple2gsClock.CyclesPerLine) + FirstColumnCycle - (ActiveLeft / PixelsPerCycle);
         for (int x = 0; x < Width; x++)
         {
             int cycle = start + (x / PixelsPerCycle);
             SetPixel(pixels, x, scanned ? _borders[cycle % _borders.Length] : _megaII.Vgc.BorderColor);
         }
     }
+
+    // The scan's line that a line of the frame shows.
+    private static int ScanLine(int line) =>
+        line < DisplayTop ? line - DisplayTop + Apple2gsClock.LinesPerFrame : line - DisplayTop;
 
     private static void SetPixel(Span<byte> pixels, int position, int color) =>
         Palette.Slice(color * 4, 4).CopyTo(pixels.Slice(position * 4, 4));

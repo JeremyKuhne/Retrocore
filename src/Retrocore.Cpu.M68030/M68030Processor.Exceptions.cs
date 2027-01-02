@@ -22,6 +22,7 @@ public sealed partial class M68030Processor<TBus>
     private const uint FormatErrorVector = 14;
     private const uint AutovectorBase = 24;
     private const uint TrapVector = 32;
+    private const uint TranslationErrorVector = 56;
 
     private const int SupervisorData = 5;
     private const int SupervisorProgram = 6;
@@ -152,6 +153,9 @@ public sealed partial class M68030Processor<TBus>
         _cacheControl = 0;
         _instructionCache.Clear();
         _dataCache.Clear();
+        SetTranslationControl(_translationControl & ~EnableTranslation);
+        SetTransparent(ref _transparent0, _transparent0 & ~EnableTransparent);
+        SetTransparent(ref _transparent1, _transparent1 & ~EnableTransparent);
         _tail = 0;
         _step = 0;
 
@@ -397,15 +401,17 @@ public sealed partial class M68030Processor<TBus>
             M68030AddressTiming.CalculateWord,
             operationHead: writes ? 2 : 3);
 
+        // A bus error's handler can change SFC and DFC, and the cycle stays in the space that it was in.
+        int space = (int)Remember(writes ? _destinationFunctionCode : _sourceFunctionCode);
         if (writes)
         {
             Charge(2, 1, 5);
-            Write(address, _registers[register], size, (int)_destinationFunctionCode, locked: false);
+            Write(address, _registers[register], size, space, locked: false);
             return;
         }
 
         Charge(3, 0, 7);
-        uint value = Read(address, size, (int)_sourceFunctionCode, locked: false);
+        uint value = Read(address, size, space, locked: false);
         if (register >= 8)
         {
             _registers[register] = SignExtend(value, size);

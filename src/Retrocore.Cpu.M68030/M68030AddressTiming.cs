@@ -6,7 +6,7 @@ namespace Retrocore.Cpu.M68030;
 
 /// <summary>
 ///  The head, tail and instruction-cache case clocks of every addressing mode, from the tables of MC68030UM 11.6.1 to
-///  11.6.6.
+///  11.6.6 and 11.7.1.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -124,6 +124,11 @@ internal static class M68030AddressTiming
     public const int Move = Modes * 6;
 
     /// <summary>
+    ///  The column for the address of an instruction of the memory management unit (11.7.1).
+    /// </summary>
+    public const int Translate = Modes * 7;
+
+    /// <summary>
     ///  The columns, one after the other.
     /// </summary>
     public static readonly int[] Clocks =
@@ -182,7 +187,15 @@ internal static class M68030AddressTiming
         T(2, 0, 8), T(2, 0, 8), T(2, 0, 10), T(2, 0, 12), T(2, 0, 14),
         T(4, 0, 8), T(4, 0, 10), T(4, 0, 12), T(4, 0, 14),
         T(4, 0, 10), T(4, 0, 12), T(4, 0, 14), T(4, 0, 16),
-        T(4, 0, 14), T(4, 0, 16), T(4, 0, 18), T(4, 0, 20)
+        T(4, 0, 14), T(4, 0, 16), T(4, 0, 18), T(4, 0, 20),
+
+        // Translate. The manual has a head of 2 for ([d16,An],d16), and 4 with an index, which is the one here.
+        T(0, 0, 0), H(4), T(0, 0, 0), T(0, 0, 0), H(4), H(4), H(6), H(4),
+        T(0, 0, 0), T(0, 0, 0),
+        T(4, 0, 8), T(4, 0, 8), T(4, 0, 12), T(4, 0, 12), T(4, 0, 14),
+        H(8), T(6, 0, 12), T(6, 0, 12), T(6, 0, 14),
+        T(6, 0, 10), T(6, 0, 14), T(6, 0, 14), T(6, 0, 16),
+        T(6, 0, 16), T(6, 0, 20), T(6, 0, 20), T(6, 0, 22)
     ];
 
     // A head, a tail and the clocks.

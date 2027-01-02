@@ -218,7 +218,7 @@ public sealed partial class M68030Processor<TBus>
                 TakeUnimplemented(LineAVector);
                 break;
             case M68030Operation.LineF:
-                TakeUnimplemented(LineFVector);
+                ExecuteTranslation(opcode);
                 break;
             default:
                 TakeUnimplemented(IllegalVector);

@@ -35,9 +35,7 @@ public class M68030Benchmarks
         // over:  MOVE.L D2,-(A7) / BSR.S sub / MOVE.L (A7)+,D4 / MULU.W #10,D4 / LSR.L #3,D4 / BRA.S start
         // sub:   ADDQ.L #1,D7 / RTS
         byte[] program = Convert.FromHexString(
-            "41F84000" + "43F85000" + "700F" + "12D8" + "51C8FFFC"
-            + "22280008" + "D481" + "2142000C" + "B481" + "6602" + "7601"
-            + "2F02" + "610A" + "281F" + "C8FC000A" + "E68C" + "60D2" + "5287" + "4E75");
+            "41F8400043F85000700F12D851C8FFFC22280008D4812142000CB481660276012F02610A281FC8FC000AE68C60D252874E75");
 
         byte[] memory = new byte[1 << 20];
         program.CopyTo(memory, 0x1000);

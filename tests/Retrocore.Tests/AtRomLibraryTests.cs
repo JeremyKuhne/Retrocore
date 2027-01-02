@@ -30,14 +30,14 @@ public sealed class AtRomLibraryTests
     public void Cleanup() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>
-    ///  Retrocore's SDK builds each ROM of the AT and the adapters with exactly the hash the catalog gives.
+    ///  Retrocore's SDK builds each ROM of IBM's machines and adapters with exactly the hash the catalog gives.
     /// </summary>
     [TestMethod]
     public void TheSdkBuildsEveryKnownRom()
     {
         Func<string, byte[]> build = RomSdkBuilds.All();
         RomEntry[] roms = [.. RomCatalog.BuiltIn.Roms.Where(rom => rom.Fits.Any(fit => fit.StartsWith("ibm-")))];
-        roms.Should().HaveCount(9);
+        roms.Should().HaveCount(29);
         string.Join("\n", roms.Select(rom => $"{rom.Id} {RomKey.Of(build(rom.Sdk ?? ""))}"))
             .Should().Be(string.Join("\n", roms.Select(rom => $"{rom.Id} {rom.Key}")));
     }

@@ -152,7 +152,25 @@
         },
         "address": { "$ref": "#/definitions/romAddress", "description": "The address of the chip's first byte. The socket's by default." },
         "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "The chip's size in bytes. The socket's by default." },
-        "checksum": { "$ref": "#/definitions/romAddress", "description": "The address of a byte that is set so that all of the ROM's bytes add up to 0, as a PC's BIOS checks. For one of an AT's two BIOS chips it is both chips' bytes." },
+        "checksum": {
+          "description": "The address of a byte that is set so that all of the ROM's bytes add up to 0, as a PC AT's BIOS checks. For one of an AT's two BIOS chips it is both chips' bytes. Or a list, for a ROM whose parts each have their own sum, as a PC XT's do, or whose sum counts the chip beside it. They are set in order.",
+          "oneOf": [
+            { "$ref": "#/definitions/romAddress" },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["address", "from", "size"],
+                "properties": {
+                  "address": { "$ref": "#/definitions/romAddress", "description": "The address of the byte that is set, one of those added up." },
+                  "from": { "$ref": "#/definitions/romAddress", "description": "The first address that is added up." },
+                  "size": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "How many bytes are added up." }
+                }
+              }
+            }
+          ]
+        },
         "sha256": {
           "type": "string",
           "pattern": "^[0-9A-Fa-f]{64}$",

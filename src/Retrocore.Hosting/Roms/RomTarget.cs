@@ -26,9 +26,8 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Every">
 ///  How far apart the addresses of two of its bytes in a row are (<see cref="RomSocket.Every"/>).
 /// </param>
-/// <param name="Checksum">
-///  The address of the byte that makes the sum of the ROM's bytes 0, or null for none. For one of two chips with every
-///  other byte, the sum is both's.
+/// <param name="Checksums">
+///  The bytes that make the sums of its parts 0, in the order they are set, or null for none.
 /// </param>
 internal sealed record RomTarget(
     string Folder,
@@ -45,7 +44,7 @@ internal sealed record RomTarget(
     IReadOnlyList<RomSource> Sources,
     IReadOnlyDictionary<string, long> Defines,
     int Every = 1,
-    int? Checksum = null)
+    IReadOnlyList<RomChecksum>? Checksums = null)
 {
     /// <summary>
     ///  The most bytes a ROM can have, and a source too: an 8-bit processor's address space, or a segment of an 8086's.
@@ -90,8 +89,11 @@ internal sealed record RomTarget(
     /// <exception cref="UnauthorizedAccessException">A source cannot be read.</exception>
     internal RomBuild Build()
     {
-        (int start, int length) = Image(Address, Size, Every);
-        byte[] image = new byte[length];
+        // What is assembled has the chip's addresses, and those that a sum also counts, which can be in the chip beside it.
+        (int chipStart, int chipLength) = Image(Address, Size, Every);
+        IReadOnlyList<RomChecksum> sums = Checksums ?? [];
+        int start = sums.Aggregate(chipStart, static (least, sum) => Math.Min(least, sum.From));
+        byte[] image = new byte[sums.Aggregate(chipStart + chipLength, static (most, sum) => Math.Max(most, sum.From + sum.Size)) - start];
         image.AsSpan().Fill(0xFF);
         bool isFilled = false;
         RomSourceResolver resolver = new(Folder, isConfined: RomPackage.IsUnpacked(Folder));
@@ -107,22 +109,22 @@ internal sealed record RomTarget(
                 int end = Math.Min(section.Origin + section.Bytes.Length, start + image.Length);
                 if (first >= end) { continue; }
                 section.Bytes.Span[(first - section.Origin)..(end - section.Origin)].CopyTo(image.AsSpan(first - start));
-                isFilled = true;
+                isFilled |= first < chipStart + chipLength && end > chipStart;
             }
         }
 
         if (!isFilled)
         {
             throw new InvalidDataException(
-                $"Nothing in {DisplayName}'s sources is at ${start:X4}-${start + image.Length - 1:X4}; give a source an .org or an 'address'.");
+                $"Nothing in {DisplayName}'s sources is at ${chipStart:X4}-${chipStart + chipLength - 1:X4}; give a source an .org or an 'address'.");
         }
 
-        if (Checksum is { } checksum)
+        foreach (RomChecksum sum in sums)
         {
-            image[checksum - start] = 0;
-            int sum = 0;
-            foreach (byte value in image) { sum += value; }
-            image[checksum - start] = (byte)-sum;
+            image[sum.Address - start] = 0;
+            int total = 0;
+            foreach (byte value in image.AsSpan(sum.From - start, sum.Size)) { total += value; }
+            image[sum.Address - start] = (byte)-total;
         }
 
         byte[] chip = new byte[Size];

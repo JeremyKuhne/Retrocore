@@ -98,7 +98,7 @@ a separate VS Code window running the in-repo extension, on
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
 without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. An IIe, a Commodore 64 or an IBM PC AT uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
+from theirs. An IIe, a Commodore 64 or an IBM PC, PC XT or PC AT uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -181,12 +181,12 @@ the `executable`, and a program or source file, at `$6000`, or `$3E00` with 3 KB
 The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
 `cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](AmstradCpc.md)).
-The IBM PC runs on MAME's `ibm5150` set and `cga`'s, `ega`'s or `ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's
-`ibmpc-roms/extract`. Without them it runs the SDK's build of them. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
+The IBM PC runs on [the ROM library](Roms.md)'s ROMs, or with `roms` as text or a `romDirectory` on MAME's `ibm5150` set and `cga`'s, `ega`'s or
+`ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's `ibmpc-roms/extract`, or without them on the SDK's build. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and
 `egaKilobytes` its display and memory, and for the VGA `vgaMonitor` its display. It takes up to four `disks`, a `.wav` `cassette` for Cassette BASIC, `ramKilobytes`, a `printer`, a mouse on COM1 (`serialPort` `mouse`), an [Ad Lib card](AdLib.md) (`soundCard` `adlib`), a [MIDI card](Mpu401.md) (`midiCard` `mpu401`, and `midiOut` for the MIDI device that it plays on or a [Roland MT-32](Mt32.md), `mt32`; or `midiCard` `lapci`, a Roland LAPC-I), game controllers as its two joysticks, and a program or an 8086 source file,
 at `$10000` unless it says otherwise ([the guide](IbmPc.md)). A
 [project](#projects) with `8088` as its CPU targets it as `ibmpc`, in the `bare` environment or, with your own PC DOS disk, `msdos`.
-With `model` `5160` it is the PC XT, on MAME's `ibm5160` set and the `ibm_xebec` folder's fixed disk adapter BIOS, or the SDK's build of both. It takes the
+With `model` `5160` it is the PC XT, on the library's ROMs too, or from the same places as the PC on MAME's `ibm5160` set and the `ibm_xebec` folder's fixed disk adapter BIOS. It takes the
 PC's options but for the `cassette`, two `hardDisks`, and `biosYear`, `1982` or `1986`, the last with 101 keys and 720K drives ([the guide](IbmPc.md#the-pc-xt)). A project targets it as `ibmpcxt`.
 With `model` `5170` it is the PC AT, on [the ROM library](Roms.md)'s ROMs, or with `roms` as text or a `romDirectory` on MAME's
 `ibm5170` or, with `processorMegahertz` 8, `ibm5170a` set from the same places, or without them on the SDK's build as the PC is. It takes two `disks`, of 1.2 MB too, two `hardDisks`, `extendedKilobytes`, a `printer`, a mouse, an Ad Lib card and a MIDI card as the PC does, game controllers, and an 80286 or 8086 source file

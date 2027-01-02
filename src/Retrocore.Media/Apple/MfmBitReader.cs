@@ -20,6 +20,9 @@ internal ref struct MfmBitReader(ReadOnlySpan<byte> bits, int bitCount)
     private const ulong ThreeBytes = 0xFFFF_FFFF_FFFF;
     private readonly ReadOnlySpan<byte> _bits = bits;
 
+    // The last data bit, which the next clock depends on. A mark's is 1.
+    private uint _last = 1;
+
     /// <summary>
     ///  Gets or sets the next bit, counted on past the first revolution.
     /// </summary>
@@ -35,29 +38,38 @@ internal ref struct MfmBitReader(ReadOnlySpan<byte> bits, int bitCount)
         while (Position < 2 * bitCount)
         {
             last = ((last << 1) | Bit()) & ThreeBytes;
-            if (last == ThreeMarks) { return true; }
+            if (last != ThreeMarks) { continue; }
+            _last = 1;
+            return true;
         }
 
         return false;
     }
 
     /// <summary>
-    ///  Reads bytes.
+    ///  Reads bytes: first those after <see cref="FindSyncMarks"/>'s marks.
     /// </summary>
     /// <param name="bytes">Receives them.</param>
-    public void Read(scoped Span<byte> bytes)
+    /// <returns>Whether each clock bit is as MFM has it, 1 only between two 0s.</returns>
+    public bool Read(scoped Span<byte> bytes)
     {
+        uint wrong = 0;
         for (int i = 0; i < bytes.Length; i++)
         {
             uint value = 0;
             for (int bit = 0; bit < 8; bit++)
             {
-                Bit();
-                value = (value << 1) | Bit();
+                uint clock = Bit();
+                uint data = Bit();
+                wrong |= clock ^ (_last | data) ^ 1;
+                value = (value << 1) | data;
+                _last = data;
             }
 
             bytes[i] = (byte)value;
         }
+
+        return wrong == 0;
     }
 
     private uint Bit()

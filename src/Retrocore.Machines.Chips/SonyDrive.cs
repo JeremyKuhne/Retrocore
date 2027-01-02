@@ -79,7 +79,7 @@ namespace Retrocore.Machines.Chips;
 ///   Reference 1.0</em>, John K. Morris (<see href="https://applesaucefdc.com/"/>).
 ///  </para>
 /// </remarks>
-public sealed class SonyDrive
+public sealed partial class SonyDrive
 {
     private const int GcrCellsPerSecond = 500_000;
     private const int SingleSidedCellsPerSecond = 489_600;
@@ -530,6 +530,7 @@ public sealed class SonyDrive
     {
         _now += clocks;
         IsWriting = true;
+        _hasWritten = true;
         if (!IsTurning) { return; }
         byte[] bits = LoadTrack();
         if (!_isWritten && IsWritable && Recorded is { } disk) { bits = PrepareToWrite(disk, bits); }

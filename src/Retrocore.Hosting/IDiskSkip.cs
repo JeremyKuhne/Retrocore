@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Diagnostics.CodeAnalysis;
 using Retrocore.Machines.Devices;
 
 namespace Retrocore.Hosting;
@@ -26,7 +25,7 @@ internal interface IDiskSkip
     ///  to report.
     /// </param>
     /// <returns>Whether a transfer completed, so the machine goes on elsewhere in its program.</returns>
-    bool TryComplete([NotNullWhen(returnValue: true)] out IDevice? device);
+    bool TryComplete(out IDevice? device);
 
     /// <summary>
     ///  Gets whether a busy drive is at work that Skip leaves to the machine on purpose: finding a file whose transfer

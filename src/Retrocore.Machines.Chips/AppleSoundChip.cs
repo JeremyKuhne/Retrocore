@@ -15,7 +15,7 @@ namespace Retrocore.Machines.Chips;
 ///   Driver's sounds [2], and where it leaves them alone, from MAME's emulation [3]. At <c>$000</c> to <c>$7FF</c> is
 ///   the memory. Then come <c>$800</c> the version, 0; <c>$801</c> the mode: 0 off, 1 the buffers, 2 the waves;
 ///   <c>$802</c> the control, whose bit 1 is on for stereo; <c>$803</c>, whose bit 7 empties the buffers; <c>$804</c>
-///   the buffers' status [3]; <c>$806</c> the volume, in bits 5-7; <c>$807</c> the rate: 0 for 22,255 samples a second,
+///   the buffers' status [3]; <c>$806</c> the volume, in bits 5-7; <c>$807</c> the rate: 0 for 22,255 samples a second [1],
 ///   2 for 22,050 and 3 for 44,100 [3]; and from <c>$810</c> each wave's place and step, two longwords whose low 24
 ///   bits count, with 15 bits of fraction [3].
 ///  </para>

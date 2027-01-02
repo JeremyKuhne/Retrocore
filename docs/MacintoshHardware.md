@@ -229,7 +229,7 @@ answer before it goes on to a floppy or asks for one.
   `MacDeletedFileTests`).
 - **The SE/30** starts System 6.0.8 from a 1.4 MB floppy and from a SCSI hard disk. The Finder's screen and the question
   mark's are the same as MAME's, and so are the startup chord's frequencies. The ROM counts the
-  `DBRA`s in a millisecond as it starts: 2,620 here, which is the six clocks each that the 68030's manual has, and 3,929
+  `DBRA`s in a millisecond as it starts: 2,614 here, which is the six clocks each that the 68030's manual has, and 3,929
   in MAME, which is four.
 - **The ROMs' sources** assemble to Apple's bytes, but for the startup disk in the Classic's, which is left out, and the
   sums over it. Their logs are those of the [Plus](conversions/MacPlusRom.md), the [128K and

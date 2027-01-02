@@ -49,9 +49,9 @@ namespace Retrocore.Machines.Macintosh;
 ///   read from them out of the 68030's caches, as they must.
 ///  </para>
 ///  <para>
-///   VIA 1 has the clock, the Apple Desktop Bus and the overlay as in the Macintosh SE, and VIA 2 the interrupts of the
-///   video, SCSI and sound, on CA1, CA2, CB1 and CB2 [1, chapter 4]. The SCSI controller's two outputs are taken to go to
-///   VIA 2 as they are, asserted high. VIA 2's timer 1 drives its PB7, and that VIA 1's CA1: the vertical blanking
+///   VIA 1 has the clock and the Apple Desktop Bus as in the Macintosh SE, and the overlay as in the Macintosh Plus.
+///   VIA 2 has the interrupts of the video, SCSI and sound, on CA1, CA2, CB1 and CB2 [1, chapter 4]. The SCSI
+///   controller's two outputs are taken to go to VIA 2 as they are, asserted high. VIA 2's timer 1 drives its PB7, and that VIA 1's CA1: the vertical blanking
 ///   interrupt of the system, which the real one only follows by its rate. The GLUE gives VIA 1's interrupt level 1,
 ///   VIA 2's 2, the serial controller's 4 and the interrupt switch's 7, and the highest goes to the 68030, which takes
 ///   its autovector [1].

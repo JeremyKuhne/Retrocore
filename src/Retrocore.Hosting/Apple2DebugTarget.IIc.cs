@@ -51,7 +51,7 @@ internal sealed partial class Apple2DebugTarget
     private static readonly string[] s_slotOptions =
     [
         "slot0", "firmwareCardRoms", "diskController", "diskBootRom", "diskSequencerRom", "sequencerLayout", "diskSectors", "mockingboard",
-        "mouse", "disk35", "disk35Images", "disk35Mode", "proFiles", "superSerialCards", "grapplerCards", "scsiCards", "softCard"
+        "mouse", "disk35", "disk35Images", "disk35Mode", "proFiles", "superSerialCards", "grapplerCards", "scsiCards", "videoterm", "softCard"
     ];
 
     private static readonly DebugRegion[] s_portRegions =

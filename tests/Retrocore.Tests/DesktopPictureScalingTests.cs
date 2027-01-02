@@ -42,6 +42,7 @@ public sealed class DesktopPictureScalingTests
     [DataRow("vic20", false, 200, 248, 248, false, 1.5)]
     [DataRow("vic20", false, 224, 296, 296, true, 1.6634)]
     [DataRow("apple2", false, 280, 192, 192, false, 6.0 / 7)]
+    [DataRow("apple2", false, 720, 216, 216, false, 0.3521)]
     [DataRow("apple1", false, 280, 192, 192, false, 6.0 / 7)]
     [DataRow("apple3", false, 280, 384, 192, false, 6.0 / 7)]
     [DataRow("apple2gs", false, 704, 240, 240, false, 3.0 / 7)]

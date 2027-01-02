@@ -1248,6 +1248,17 @@ test("resuming without new pixels clears the stopped beam overlay once", () => {
     assert.equal(screen.context.put.length, 2);
 });
 
+test("a Videoterm's picture has no beam overlay, which is the Apple's", () => {
+    const { screen, window, byId } = loadPanel();
+    (byId.get("overlay") as Element & { checked: boolean }).checked = true;
+    const beam = { scanline: 0, column: 30 };
+    const pixels = Buffer.alloc(720 * 4).toString("base64");
+    const video = { width: 720, height: 1, pixelFormat: "rgba", beam };
+    window.dispatch("message", { data: { machine: "apple2", rows: [""], running: false, video: { ...video, pixels } } });
+    window.dispatch("message", { data: { machine: "apple2", rows: [""], running: true, video } });
+    assert.equal(screen.context.put.length, 1, "no overlay to clear");
+});
+
 test("the screen keeps the machine's keys from VS Code, and lets the debugger's and the Command Palette's through", () => {
     const { posted, screen } = loadPanel();
     const press = (key: string, extra: Record<string, unknown> = {}): boolean => {

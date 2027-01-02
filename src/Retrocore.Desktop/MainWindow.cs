@@ -333,7 +333,8 @@ internal sealed partial class MainWindow : Window
         Content = new Panel { Children = { _root, _overlayZoom } };
 
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
-        // are the machine's. No machine gets a Mac's keys with Command, or the wheel, so those always zoom.
+        // are the machine's. No machine gets a Mac's keys with Command, or the wheel with Ctrl, so those
+        // always zoom.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 

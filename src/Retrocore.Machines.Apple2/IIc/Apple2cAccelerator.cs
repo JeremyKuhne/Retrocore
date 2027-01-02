@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -37,7 +39,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Preliminary Reference</em> (Apple, November 1988).
 ///  </para>
 /// </remarks>
-public sealed class Apple2cAccelerator
+[Stateful]
+public sealed partial class Apple2cAccelerator
 {
     private const int CacheSize = 0x2000;
     private const byte SlowParts = 0x67;

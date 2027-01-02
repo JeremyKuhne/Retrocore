@@ -5,6 +5,7 @@
 using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
+using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.States;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
@@ -186,6 +187,37 @@ public sealed class DesktopStateTests
         again.Start();
         again.TakeCarriedOn().Should().BeNull();
         again.Host.CycleCount.Should().BeLessThan(2_000_000);
+    }
+
+    /// <summary>
+    ///  What a printer holds for no file is in the place of a machine that is closed, so nothing is asked about it. When
+    ///  the place can't be written, it is.
+    /// </summary>
+    [TestMethod]
+    public void WhatAPrinterHoldsIsAskedAboutOnlyWithoutAPlace()
+    {
+        string root = Path.Join(s_root, $"{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        DesktopUser user = DesktopUser.In(root);
+        JsonObject named = MachineCatalog.Configuration(MachineCatalog.Machines.First(machine => machine.Id == "apple2-iie"));
+        named["grapplerCards"] = new JsonArray(new JsonObject { ["slot"] = 1, ["printer"] = "mx80" });
+        using MachineSession session = new(user.Settings, user.Machines, named: named);
+        session.Start();
+        session.Host.Pause();
+        session.Host.WaitHeld();
+        PrinterJob job = session.Host.PagePrinters.Select(device => device.Job).OfType<PrinterJob>().Single();
+        job.Add((byte)'A');
+
+        // A file is where the places' folder would be.
+        string places = Path.Join(user.Machines.Places.LocalData, "Places");
+        File.WriteAllText(places, "");
+        string warning = session.CloseJournalForExit().Should().ContainSingle().Which;
+        MainWindow.DurableCloseWarning(warning).Should().BeTrue();
+        session.Host.HasJournal.Should().BeTrue("the machine can be kept open");
+
+        File.Delete(places);
+        session.TakeOutputNotes();
+        session.CloseJournalForExit().Should().BeEmpty();
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.Devices.Documents;
 using Retrocore.Machines.States;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -15,7 +16,7 @@ using System.Text.Json.Nodes;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  An Apple IIe's state through its file: a machine that loads it runs on exactly as the one it was taken from, with
+///  An Apple II's state through its file: a machine that loads it runs on exactly as the one it was taken from, with
 ///  its disks as they were; and a state that does not fit, or is damaged, is refused.
 /// </summary>
 [TestClass]
@@ -56,6 +57,7 @@ public sealed class SavedStateTests
     [DataRow("""{"softCard":4}""")]
     [DataRow("""{"mouse":4}""")]
     [DataRow("""{"model":"iiplus","videoterm":true}""")]
+    [DataRow("""{"model":"iic"}""")]
     public void ALoadedMachineRunsOnAsTheSavedOne(string cards)
     {
         string image = Disk();
@@ -84,6 +86,73 @@ public sealed class SavedStateTests
         Values(loadedLater).Should().Equal(Values(later));
         Entry(loadedLater, "disks/0").Should().Equal(Entry(later, "disks/0")).And.NotEqual(Entry(path, "disks/0"));
         File.ReadAllBytes(image).Should().Equal(original);
+    }
+
+    /// <summary>
+    ///  The same with a 3.5-inch disk, whose own program writes its blocks through the firmware without end, in each kind
+    ///  of drive: an Apple IIc Plus's own, a UniDisk 3.5 and those of the 3.5 Disk Controller Card.
+    /// </summary>
+    /// <param name="machine">The machine, as JSON, with the disk as <c>$</c>.</param>
+    [TestMethod]
+    [DataRow("""{"model":"iic-plus","diskImage":"$"}""")]
+    [DataRow("""{"model":"iic","uniDiskImages":["$"]}""")]
+    [DataRow("""{"model":"iie-enhanced","disk35":7,"disk35Images":["$"],"disk35Mode":"hardware"}""")]
+    [DataRow("""{"model":"iie-enhanced","disk35":7,"disk35Images":["$"],"disk35Mode":"simple"}""")]
+    public void ALoadedMachineGoesOnWritingA35InchDisk(string machine)
+    {
+        string image = Path.Join(s_root, $"{Guid.NewGuid():N}.po");
+        byte[] disk = new byte[800 * 1024];
+
+        // The boot block: it finds the slot's driver from X, then writes $1000-$11FF, which counts, to one block after another.
+        byte[] program =
+        [
+            0x01,
+            0x86, 0x43,                         // STX $43        the unit
+            0x8A, 0x4A, 0x4A, 0x4A, 0x4A,       // TXA, LSR x 4
+            0x09, 0xC0, 0x85, 0x11,             // ORA #$C0, STA $11
+            0xA0, 0x00, 0x84, 0x10,             // LDY #0, STY $10
+            0x88, 0xB1, 0x10, 0x85, 0x10,       // DEY, LDA ($10),Y, STA $10
+            0xA9, 0x00, 0x85, 0x46, 0x85, 0x47, // LDA #0, STA $46, STA $47
+            0xEE, 0x00, 0x10, 0xE6, 0x46,       // INC $1000, INC $46
+            0xA9, 0x02, 0x85, 0x42,             // LDA #2, STA $42    write
+            0xA9, 0x00, 0x85, 0x44,             // LDA #0, STA $44
+            0xA9, 0x10, 0x85, 0x45,             // LDA #$10, STA $45
+            0x20, 0x32, 0x08,                   // JSR $0832
+            0x4C, 0x1B, 0x08,                   // JMP $081B
+            0x6C, 0x10, 0x00,                   // JMP ($0010)
+        ];
+
+        program.CopyTo(disk, 0);
+        File.WriteAllBytes(image, disk);
+        JsonObject configuration = Configuration(image, machine.Replace("$", image, StringComparison.Ordinal));
+        if (!machine.Contains("\"diskImage\"", StringComparison.Ordinal)) { configuration.Remove("diskImage"); }
+        IDebugTarget saved = OffMachine.Build(configuration);
+        for (int run = 0; run < 1000 && Bus(saved).Peek(0x1000) < 3; run++) { saved.RunCycles(20_000); }
+        Bus(saved).Peek(0x1000).Should().BeInRange(3, 200, "the program runs");
+
+        // At several points, some of which are within a write.
+        for (int point = 0; point < 5; point++)
+        {
+            saved.RunCycles(37_123);
+            string path = Save(saved);
+            SavedState state = SavedState.Read(path);
+            IDebugTarget loaded = OffMachine.Build(configuration);
+            MachineConfiguration.Restore(loaded, state.Saved).Should().BeEmpty();
+            state.Load(loaded);
+            Values(Save(loaded)).Should().Equal(Values(path));
+            for (int run = 0; run < 20; run++)
+            {
+                saved.RunCycles(50_000);
+                loaded.RunCycles(50_000);
+            }
+
+            string later = Save(saved);
+            string loadedLater = Save(loaded);
+            Values(loadedLater).Should().Equal(Values(later));
+            Entry(loadedLater, "disks/0").Should().Equal(Entry(later, "disks/0"));
+        }
+
+        File.ReadAllBytes(image).Should().Equal(disk);
     }
 
     /// <summary>
@@ -299,14 +368,98 @@ public sealed class SavedStateTests
     }
 
     /// <summary>
-    ///  A machine with a printer says that its state can't be saved yet.
+    ///  A machine that prints without end goes on with its page from where it was, and the pages from before are in the
+    ///  files it is saved to later.
+    /// </summary>
+    /// <param name="machine">The machine with its printer, as JSON.</param>
+    /// <param name="slot">The slot of what the printer is on.</param>
+    [TestMethod]
+    [DataRow("""{"grapplerCards":[{"slot":1,"printer":"mx80"}]}""", 1)]
+    [DataRow("""{"grapplerCards":[{"slot":1,"printer":"ml83a"}]}""", 1)]
+    [DataRow("""{"superSerialCards":[{"slot":1,"imageWriter":true}]}""", 1)]
+    [DataRow("""{"model":"iic","printer":"imagewriter"}""", 1)]
+    [DataRow("""{"model":"iic","printer":"fx80"}""", 1)]
+    public void ALoadedMachineGoesOnPrinting(string machine, int slot)
+    {
+        // A boot sector that turns the printer on with PR#, then prints counting characters with a return after 70.
+        byte[] disk = new byte[35 * 16 * 256];
+        byte[] program =
+        [
+            0x01,
+            0xA9, (byte)slot, 0x20, 0x95, 0xFE, // LDA #slot, JSR OUTPORT
+            0xA2, 0x46,                         // LDX #70
+            0xEE, 0x00, 0x10,                   // INC $1000
+            0xAD, 0x00, 0x10, 0x29, 0x3F,       // LDA $1000, AND #$3F
+            0x18, 0x69, 0xA0,                   // CLC, ADC #$A0
+            0x8E, 0x01, 0x10,                   // STX $1001
+            0x20, 0xED, 0xFD,                   // JSR COUT
+            0xAE, 0x01, 0x10, 0xCA,             // LDX $1001, DEX
+            0xD0, 0xE9,                         // BNE the next character
+            0xA9, 0x8D, 0x20, 0xED, 0xFD,       // LDA #$8D, JSR COUT
+            0x4C, 0x06, 0x08,                   // JMP the next line
+        ];
+
+        program.CopyTo(disk, 0);
+        string image = Path.Join(s_root, $"{Guid.NewGuid():N}.dsk");
+        File.WriteAllBytes(image, disk);
+        JsonObject configuration = Configuration(image, machine);
+        IDebugTarget saved = OffMachine.Build(configuration);
+        for (int point = 0; point < 4; point++)
+        {
+            saved.RunCycles(7_654_321);
+            string path = Save(saved);
+            SavedState state = SavedState.Read(path);
+            IDebugTarget loaded = OffMachine.Build(configuration);
+            MachineConfiguration.Restore(loaded, state.Saved).Should().BeEmpty();
+            state.Load(loaded);
+            Values(Save(loaded)).Should().Equal(Values(path));
+            Pages(loaded).Should().Equal(Pages(saved));
+            for (int run = 0; run < 20; run++)
+            {
+                saved.RunCycles(100_000);
+                loaded.RunCycles(100_000);
+            }
+
+            Values(Save(loaded)).Should().Equal(Values(Save(saved)));
+            Pages(loaded).Should().Equal(Pages(saved));
+        }
+
+        Pages(saved)[1].Should().Contain("ABCDEFGH");
+
+        // The head's place, and the text and the dots of each sheet, those that came out first.
+        static List<string> Pages(IDebugTarget target)
+        {
+            PrinterJob job = target.Devices.Installed.OfType<OutputDevice>().Select(device => device.Job).OfType<PrinterJob>().First();
+            PaperWatch watch = job.Watch();
+            List<string> pages = [$"{watch.HeadPosition}"];
+            foreach (PrintedSheet? sheet in watch.Sheets)
+            {
+                pages.Add(string.Concat(sheet?.Text.Select(text => text.Character.ToString()) ?? []));
+                pages.Add(sheet is null ? "" : Convert.ToHexString(SHA256.HashData(sheet.Draw())));
+            }
+
+            watch.Stop();
+            return pages;
+        }
+    }
+
+    /// <summary>
+    ///  What a printer card with no printer holds until a file is named is in the state too.
     /// </summary>
     [TestMethod]
-    public void APrinterIsRefused()
+    public void WhatNoFileHasIsKept()
     {
-        IDebugTarget target = OffMachine.Build(Configuration(Disk(), """{"grapplerCards":[{"slot":1,"printer":"mx80"}]}"""));
-        SavedState.Refusal(target).Should().Contain("printer");
-        target.Invoking(machine => Save(machine)).Should().Throw<SaveStateException>();
+        JsonObject configuration = Configuration(Disk(), """{"grapplerCards":[{"slot":1}]}""");
+        IDebugTarget saved = OffMachine.Build(configuration);
+        Output(saved).Send((byte)'A');
+        Output(saved).Send((byte)'B');
+        SavedState state = SavedState.Read(Save(saved));
+        IDebugTarget loaded = OffMachine.Build(configuration);
+        MachineConfiguration.Restore(loaded, state.Saved).Should().BeEmpty();
+        state.Load(loaded);
+        Output(loaded).Held.ToArray().Should().Equal("AB"u8.ToArray());
+
+        static OutputDevice Output(IDebugTarget target) => target.Devices.Installed.OfType<OutputDevice>().First();
     }
 
     // The machine set up as the app would, with the disk in its first drive.

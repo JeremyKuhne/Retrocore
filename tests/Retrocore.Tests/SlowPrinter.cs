@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Tests;
 
@@ -70,4 +71,10 @@ internal sealed class SlowPrinter(long ticksPerCharacter) : IParallelPrinter
             Lines = (_lines & ~PrinterLines.Busy) | PrinterLines.Acknowledge;
         }
     }
+
+    ulong IStateful.StateLayout => 0;
+
+    void IStateful.WriteState(StateWriter writer) => throw new NotSupportedException();
+
+    void IStateful.ReadState(StateReader reader) => throw new NotSupportedException();
 }

@@ -431,7 +431,7 @@ internal static partial class MediaActions
                 int held = output.Held.Length;
                 string amount = $"{held} {(held == 1 ? "byte" : "bytes")}";
                 notes.Add(
-                    $"The machine's output could not be finalized before close: {output.Info.Name} has {amount} held with no file.");
+                    $"The machine's output could not be finalized before close: {output.Info.Name} has {amount}{HeldWithNoFile}");
             }
         }
 
@@ -460,6 +460,11 @@ internal static partial class MediaActions
     /// <param name="devices">The machine's devices.</param>
     /// <returns>Any concrete write failure encountered while detaching.</returns>
     internal static List<string> CommitCloseOutput(IEnumerable<IDevice> devices) => CloseOutput(devices);
+
+    /// <summary>
+    ///  How the note of bytes held for no file before a machine is closed ends.
+    /// </summary>
+    internal const string HeldWithNoFile = " held with no file.";
 
     /// <summary>
     ///  How the note of bytes held for no file as a machine goes away ends, which loses nothing the person asked for.

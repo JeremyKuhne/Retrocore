@@ -27,7 +27,7 @@ namespace Retrocore.Hosting;
 /// </remarks>
 internal sealed partial class Apple2gsDebugTarget
     : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes, IControllerTarget,
-    IHiresColorsTarget
+    IHiresColorsTarget, IMediaSkipTarget
 {
     private const int TextRowCount = 24;
 
@@ -130,6 +130,23 @@ internal sealed partial class Apple2gsDebugTarget
     ///  </para>
     /// </remarks>
     public override bool IsHeld => _machine.IsHeldInReset;
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        Core core = new(_machine, _appleSoft);
+        for (int count = 0; count < cycles; count++)
+        {
+            speed.TrySkip(out IDevice? device);
+            skipped = device ?? skipped;
+            core.StepCycle();
+        }
+
+        // This forgets the calls, and throws if the processor has stopped.
+        Stepper.Run(cycles: 0);
+        return skipped;
+    }
 
     /// <inheritdoc/>
     public override int InstructionSteps => BlockMoveClocks + base.InstructionSteps;

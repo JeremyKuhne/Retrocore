@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -25,7 +27,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference: [1] <em>Apple IIc Memory Expansion Card Reference Manual</em> (Apple).
 ///  </para>
 /// </remarks>
-public sealed class Apple2cMemoryCard
+[Stateful]
+public sealed partial class Apple2cMemoryCard
 {
     /// <summary>
     ///  The width of the card's address, in bits.

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -31,12 +33,8 @@ namespace Retrocore.Machines.Apple2;
 ///   schematic, figure 11-58 of the same. [3] <em>IIc Plus Preliminary Reference</em> (Apple, November 1988).
 ///  </para>
 /// </remarks>
-/// <param name="resetIwm">Resets the IWM.</param>
-/// <param name="select">
-///  Follows the drive lines: whether the IWM's second drive is the one inside, whether the connector's drives are
-///  3.5-inch ones, and SEL.
-/// </param>
-internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> select)
+[Stateful]
+internal sealed partial class Apple2cMig
 {
     /// <summary>
     ///  The size of the RAM.
@@ -48,11 +46,27 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
     // The address lines that say which of its places an address is, all but the lowest five and line 8.
     private const int Lines = 0xFEE0;
 
+    private readonly Action _resetIwm;
+    private readonly Action<bool, bool, bool> _selectDrives;
     private readonly byte[] _ram = new byte[RamSize];
     private int _page;
     private bool _isInternal;
     private bool _is35;
     private bool _select;
+
+    /// <summary>
+    ///  Creates the chip.
+    /// </summary>
+    /// <param name="resetIwm">Resets the IWM.</param>
+    /// <param name="select">
+    ///  Follows the drive lines: whether the IWM's second drive is the one inside, whether the connector's drives are
+    ///  3.5-inch ones, and SEL.
+    /// </param>
+    internal Apple2cMig(Action resetIwm, Action<bool, bool, bool> select)
+    {
+        _resetIwm = resetIwm;
+        _selectDrives = select;
+    }
 
     /// <summary>
     ///  Gets the RAM.
@@ -107,7 +121,7 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
         switch (address & Lines)
         {
             case 0xCC40:
-                resetIwm();
+                _resetIwm();
                 break;
             case 0xCC80 or 0xCCC0:
                 Select((address & 0x40) == 0, _is35, _select);
@@ -153,6 +167,6 @@ internal sealed class Apple2cMig(Action resetIwm, Action<bool, bool, bool> selec
         _isInternal = isInternal;
         _is35 = is35;
         _select = isSelect;
-        select(isInternal, is35, isSelect);
+        _selectDrives(isInternal, is35, isSelect);
     }
 }

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -29,7 +30,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989).
 ///  </para>
 /// </remarks>
-public sealed class UniDisk35Drive : Apple2Disk35Drive
+[Stateful]
+public sealed partial class UniDisk35Drive : Apple2Disk35Drive
 {
     /// <summary>
     ///  SmartPort's error for no disk.
@@ -77,6 +79,7 @@ public sealed class UniDisk35Drive : Apple2Disk35Drive
     private const uint AnswerClocks = ClocksPerSecond / 1000;
 
     private readonly Func<ulong> _now;
+    [NotState("The disk, which the state keeps itself")]
     private Disk35Disk? _disk;
     private uint? _lastBlock;
     private bool _lastWrite;

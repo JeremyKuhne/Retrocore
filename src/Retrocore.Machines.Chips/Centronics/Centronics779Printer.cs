@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Devices.Documents;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Chips;
 
@@ -50,7 +51,8 @@ namespace Retrocore.Machines.Chips;
 ///   <b>Not modeled.</b> The PRINT switch is on, and paper doesn't run out.
 ///  </para>
 /// </remarks>
-public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
+[Stateful]
+public sealed partial class Centronics779Printer : IParallelPrinter, IPagePrinter
 {
     /// <summary>
     ///  The fewest characters to the inch.
@@ -83,12 +85,15 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     private const int DotRows = 8;
     private const double DotInches = (0.29 + PrinterFont.InkSpreadMillimeters) / 25.4;
 
+    [NotState("Gathered again from the job's characters")]
     private readonly byte[] _line = new byte[LineLength];
     private readonly long _ticksPerSecond;
-    private readonly int _densityTenths;
+    private int _densityTenths;
+    [NotState("Printed again from the job's characters")]
     private readonly PrinterPaper _paper;
     private readonly PrinterJob? _job;
 
+    [NotState("Counted again from the job's characters")]
     private int _count;
     private PrinterLines _lines = PrinterLines.Selected;
     private bool _isAcknowledgeDue;
@@ -154,6 +159,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     public static IReadOnlyList<PrinterFont> Fonts { get; } = [Centronics779Font.Font];
 
     /// <inheritdoc/>
+    [NotState("Made with the printer")]
     public OutputDevice Device { get; }
 
     /// <summary>
@@ -168,6 +174,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     public bool FeedsAfterReturn { get; init; }
 
     /// <inheritdoc/>
+    [NotState("A setting")]
     public bool IsInstant { get; set; }
 
     /// <inheritdoc/>
@@ -195,7 +202,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
         {
             if (value == _paper.StartsAtPerforation) { return; }
             _paper.StartsAtPerforation = value;
-            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+            _job?.AddMove(value ? PaperMove.StartAtPerforation : PaperMove.StartBelowPerforation);
         }
     }
 
@@ -223,6 +230,7 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     }
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public Action? LinesChanged { get; set; }
 
     /// <summary>
@@ -307,15 +315,29 @@ public sealed class Centronics779Printer : IParallelPrinter, IPagePrinter
     {
         PrintLine();
         _paper.FeedToNextSheet();
-        _job?.AddMove(static printer => printer.StartNextPage());
+        _job?.AddMove(PaperMove.StartNextPage);
     }
 
     /// <inheritdoc/>
     public void TearOff()
     {
         // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
-        _job?.AddMove(static printer => printer.TearOff());
+        _job?.AddMove(PaperMove.TearOff);
         _paper.TearOff();
+    }
+
+    // The job's characters and the paper's moves give back all but the lines and the time, which printing them
+    // again changes. They do that at the density that they were printed with.
+    private void StateRead()
+    {
+        if (Format(_densityTenths).ColumnsPerInch != Paper.ColumnsPerInch)
+        {
+            throw new SaveStateException("The state has the Centronics 779 at another density.");
+        }
+
+        long busyUntil = _busyUntil;
+        _job?.Replay();
+        _busyUntil = busyUntil;
     }
 
     // The grid that the dots of a density are on, with a dot as round as its columns allow.

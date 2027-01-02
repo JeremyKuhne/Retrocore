@@ -144,6 +144,12 @@ public sealed class DiskPort35Drive : IDiskDrive, IEjectingSlot
         Inserted(disk, label, format);
     }
 
+    /// <summary>
+    ///  Gets the drive's mechanism at the present, for what takes the waits out of its transfers.
+    /// </summary>
+    /// <returns>The mechanism, or null while the drive isn't the one that is on, or is written.</returns>
+    internal SonyDrive? Running() => _port.Running35() is { } running && running == _port.Drive35(Drive) ? running : null;
+
     private void Inserted(IMedium disk, string label, string format)
     {
         Changed(disk);

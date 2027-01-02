@@ -85,7 +85,6 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private IApple2SlotCard[] _portCards = [];
 
     // The 3.5 controller that runs Apple's own firmware, in any free slot.
-    [NotStateYet]
     private Apple2SuperDriveCard? _superDrive;
 
     /// <summary>
@@ -174,7 +173,6 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <summary>
     ///  Gets what an Apple IIc has built in in place of slots, or null on the other models.
     /// </summary>
-    [NotStateYet]
     public Apple2cPorts? Ports { get; }
 
     /// <summary>

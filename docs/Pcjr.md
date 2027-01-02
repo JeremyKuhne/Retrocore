@@ -34,6 +34,7 @@ the same ROM, has its own. [The PC's guide](IbmPc.md#roms-with-symbols-and-no-so
 | `cartridge`, `cartridge2` | Images for the left and the right slot |
 | `cassette` | A `.wav` recording in the recorder |
 | `fastDisk`, `fastCassette` | Run as fast as they can while the drive or the tape works; `false` runs them at their own speed |
+| `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed), in place of `fastDisk`. Skip takes the waits out of the diskette drives' transfers |
 | `printer` | One of the [printers](Printers.md) on the Parallel Printer Attachment |
 | `sound` | `speaker` (the default) or `off` |
 | `screen` | `color` (the default), `composite` or `tv` ([composite color](#the-machine)), or `white`, `green` or `amber` |

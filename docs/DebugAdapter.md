@@ -142,17 +142,20 @@ start a new stream.
 requested mode; omit both arguments to read the current settings. The response and launch body's `mediaSpeed`
 have `tape` and `disk` values (`null` for a kind not installed).
 
-A project-image launch returns `mediaSpeedResult` with `kind`, `device`, `requested`, `effective`, and `reason`,
-plus `cycles` and `elapsedMilliseconds` for the boot media phase. `effective: "skip"` means a shortcut actually
-ran. `requested: "skip"` with `effective: "fast"` and `reason: "unsupportedOperation"` means real guest cycles ran
-unthrottled. During ordinary execution, `retro/mediaSpeed` reports an actual Skip transition as `effective: "skip"`
-and reports fallback when a device is seen active in status sampling, except a PET tape that qualifies while the ROM
-reads its header, a C64's, VIC-20's or PET's drive while `LOAD` finds its file, and the drive's motor after a skipped
-load. The first two predict the transfer: one refused at its boundary is reported as the data arrives. An Apple II's
-5.25-inch drive, and a 3.5-inch or 5.25-inch drive of an Apple IIgs's disk port, is reported as Skip once, when the waits of a run of
-transfers start to be shortened. Every byte is still read there, and only turns of delay loops and of the search for the
-sector are omitted. A Macintosh's floppy drive
-is reported as Skip once for a run of transfers too, though there a sector's data comes in one step. Fallback is live
+A project-image launch returns `mediaSpeedResult` with `kind`, `device`, `requested`, `effective`, and `reason`, plus
+`cycles` and `elapsedMilliseconds` for the boot media phase. `effective: "skip"` means a shortcut actually ran.
+`requested: "skip"` with `effective: "fast"` and `reason: "unsupportedOperation"` means real guest cycles ran
+unthrottled. During ordinary execution, `retro/mediaSpeed` reports an actual Skip transition as `effective: "skip"` and
+reports fallback when a device is seen active in status sampling, except a PET tape that qualifies while the ROM reads
+its header, a C64's, VIC-20's or PET's drive while `LOAD` finds its file, and the drive's motor after a skipped load.
+The first two predict the transfer: one refused at its boundary is reported as the data arrives. An Apple II's or Apple
+III's 5.25-inch drive, and a 3.5-inch or 5.25-inch drive of an Apple IIgs's disk port, is reported as Skip once, when
+the waits of a run of transfers start to be shortened. Every byte is still read there, and only turns of delay loops and
+of the search for the sector are omitted. A Macintosh's floppy drive is reported as Skip once for a run of transfers
+too, though there a sector's data comes in one step. So is a floppy drive of an IBM PC, PC AT, PCjr, Tandy 1000, Amstrad
+CPC or Spectrum +3, where the controller leaves out its own waits and the program runs every instruction: what follows
+about breakpoints, stepping, watchpoints and automation doesn't hold there, and Skip goes on. A search there for a
+sector that is missing, or whose ID is damaged, runs at Fast and isn't reported. Fallback is live
 telemetry, not a transfer log: short or adjacent operations may not produce separate events. Breakpoints at the transfer
 boundary stop before Skip, and the destination boundary is checked afterward; breakpoints inside the omitted interval do
 not fire. Instruction stepping, data watchpoints, frozen-memory debugging and `retro/runUntil` automation run the real

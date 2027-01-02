@@ -12,8 +12,9 @@ public sealed partial class Upd765FloppyDrives
     ///  One of the drives.
     /// </summary>
     /// <param name="drives">The drives it is one of.</param>
+    /// <param name="drive">Its number, from 0.</param>
     /// <param name="kind">What kind it is.</param>
-    private sealed class Mechanism(Upd765FloppyDrives drives, Upd765DriveKind kind) : IUpd765Drive
+    private sealed class Mechanism(Upd765FloppyDrives drives, int drive, Upd765DriveKind kind) : IUpd765Drive
     {
         // The data bytes that a turn at 300 rpm has room for in double density, at 250 kilobits a second.
         private const int DoubleDensityTurn = 6250;
@@ -91,6 +92,15 @@ public sealed partial class Upd765FloppyDrives
 
         /// <inheritdoc/>
         public double? Position => _motor && Disk is not null ? Turned : null;
+
+        /// <inheritdoc/>
+        public void TurnTo(double position)
+        {
+            if (Position is null) { return; }
+            _turned = position;
+            _started = drives.Controller.Time;
+            drives._hurried = drive;
+        }
 
         private double Turned
         {

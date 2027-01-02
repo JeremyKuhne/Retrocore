@@ -220,7 +220,7 @@ than 18.1, and a ProDOS boot keeps the drive busy for 3.6 seconds rather than 9.
 - DOS 3.2's wait for a sector, on its 13-sector disks; its other delays are shortened;
 - a game or an operating system that reads the disk with code of its own, unless that code is a copy of DOS's;
 - a project's boot from the disk it builds;
-- an Apple II's 3.5-inch disks and hard disks, and every drive of an Apple III.
+- an Apple II's 3.5-inch disks and hard disks.
 
 A run of transfers is reported once. A breakpoint in a delay loop, or in the search for a sector,
 stops fewer times.
@@ -233,6 +233,11 @@ another sector's damaged address passes before its own sector comes. In Skip tha
 succeeds. A start of System 6.0.1 keeps the drive busy for 37 seconds of the IIgs's time rather than 72, and one of
 System 3.2 for 23 rather than 76, with the same screen at the end. UniDisk 3.5 drives, a 3.5 controller's drives, hard
 disks, and a program that reads a 3.5-inch disk with code of its own run at Fast.
+
+On an Apple III, Skip does the same for the 5.25-inch drives, whose transfers the boot ROM and SOS make with routines of
+the same kind. A SOS start keeps the drive busy for 19 seconds of its time rather than 39, with the same screen at the
+end. What is left is mostly the reading and decoding of each byte. Hard disks, a project's boot from the disk it
+builds, and a program that reads the disk with code of its own run at Fast.
 
 On every Macintosh, Skip shortens what the ROM's floppy disk driver does, with 400K, 800K, 720K and 1.4 MB disks. The
 driver waits by a timer for the heads, the motor and the time between two sectors. In Skip those waits end after a
@@ -249,6 +254,21 @@ Fast:
 
 A run of transfers is reported once. A breakpoint where the driver starts to read a sector stops before the sector
 comes, and one between there and its return doesn't stop.
+
+On an IBM PC, PC AT, PCjr or Tandy 1000, an Amstrad CPC and a Spectrum +3, the disk controller itself leaves out the
+waits, whatever program uses it. In Skip the disk turns at once to the sector that a command looks for, and the heads
+step and load at once. The bytes still pass at the disk's own rate, and a command gives the same data and errors, so
+copy protection that reads weak or damaged sectors still works. Protection that measures how long the disk takes to turn
+may not: choose Fast for it. A start of PC DOS 3.3 on a PC keeps the drive busy for 3.8 seconds of the PC's time rather
+than 13.2. These take the time that they take at Fast:
+
+- a program's own waits, such as the second that a BIOS gives the motor;
+- the turns of a search for a sector that isn't there or whose ID is damaged;
+- formatting, and reading a whole track or a sector's ID;
+- hard disks.
+
+A run of transfers is reported once. Breakpoints, stepping and watchpoints work as at Fast, and Skip goes on there, and
+while keys are pasted, since the program runs every instruction.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

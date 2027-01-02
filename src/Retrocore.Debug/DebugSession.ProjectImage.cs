@@ -179,7 +179,8 @@ internal sealed partial class DebugSession
         RunToEntry(build, pace: mode == MediaSpeed.Normal ? new ImageBootPace(began, _speed, Target.MachineHertz) : default);
 
         // With a BASIC entry nothing has booted yet, so there is no boot to report.
-        if (target.BasicEntry is null) { RecordImageLoad(tape: false, mode, device, skipped: false, start, began); }
+        bool skipped = MediaSpeedSettings.TakeControllerReport() is not null;
+        if (target.BasicEntry is null) { RecordImageLoad(tape: false, mode, device, skipped, start, began); }
     }
 
     // Puts an msdos target's disk in drive A, which the BIOS boots, and passes the memory test, which with 640 KB takes

@@ -2488,6 +2488,8 @@ public sealed class ProjectLaunchTests
         Evaluate("IP").Should().Be("$100 (256)");
         int segment = Convert.ToInt32((Evaluate("CS") ?? "").Split(' ')[0].TrimStart('$'), 16);
         ((int?)launched["project"]?["entry"]).Should().Be((segment * 16) + 0x0100);
+        launched["mediaSpeedResult"]?.String("requested").Should().Be("skip");
+        launched["mediaSpeedResult"]?.String("effective").Should().Be("skip", "the disk controller left out its waits");
         JsonNode? frame = client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["stackFrames"]?[0];
         ((int?)frame?["line"]).Should().Be(3, "the program's lines are in the DOS's segment");
         client.Request("continue", new JsonObject { ["threadId"] = 1 });

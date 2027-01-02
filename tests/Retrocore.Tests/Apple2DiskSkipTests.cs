@@ -288,8 +288,12 @@ public class Apple2DiskSkipTests
     private static DiskTrack Track(WozDisk disk, int track) =>
         disk.Track(track * 4) ?? throw new AssertFailedException($"No track {track}.");
 
-    // Makes one cell of each field of a kind wrong, just after its mark.
-    private static void Damage(DiskTrack track, string field)
+    /// <summary>
+    ///  Makes one cell of each field of a kind wrong, just after its mark.
+    /// </summary>
+    /// <param name="track">The track.</param>
+    /// <param name="field"><c>address</c> or <c>data</c>.</param>
+    internal static void Damage(DiskTrack track, string field)
     {
         uint mark = field == "address" ? 0xD5AA96u : 0xD5AAADu;
         uint window = 0;

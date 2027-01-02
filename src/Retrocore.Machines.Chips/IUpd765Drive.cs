@@ -38,6 +38,12 @@ public interface IUpd765Drive
     double? Position { get; }
 
     /// <summary>
+    ///  Turns the disk to a place at once, for a controller that skips its waits. Only a disk that turns is turned.
+    /// </summary>
+    /// <param name="position">How far past its index hole, as a fraction of a turn.</param>
+    void TurnTo(double position);
+
+    /// <summary>
     ///  Moves the heads one cylinder; the drive stops them at its first and last.
     /// </summary>
     /// <param name="inward">Whether to move toward the spindle, to the next higher cylinder.</param>

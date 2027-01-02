@@ -50,6 +50,7 @@ tandy1000 <folder>` makes the files again after a change to the source.
 | `hardDisks` | Images for hard disks 0 and 1, on the [hard disk card](#hard-disks), which they bring |
 | `hardDiskCard` | `true` puts the card in with no images, for a disk that is made or inserted later |
 | `fastDisk` | Runs as fast as it can while a disk controller works; `false` runs it at its own speed |
+| `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed), in place of `fastDisk`. Skip takes the waits out of the diskette drives' transfers |
 | `printer` | One of the [printers](Printers.md) on the parallel port |
 | `serialPort` | What is on [COM1](#the-serial-port): `file` (the default), a device that is always ready, or `mouse` |
 | `sound` | `speaker` (the default) or `off` |

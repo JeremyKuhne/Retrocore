@@ -8,6 +8,7 @@ using Retrocore.Machines;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Apple3;
 using Retrocore.Machines.Chips.ProFile;
+using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using System.Text.Json.Nodes;
 
@@ -27,7 +28,7 @@ namespace Retrocore.Hosting;
 ///   the card's mapping PROM and then the 6502's view.
 ///  </para>
 /// </remarks>
-internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
+internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost, IMediaSkipTarget
 {
     private const byte BrkOpcode = 0x00;
     private const byte JsrOpcode = 0x20;
@@ -433,6 +434,22 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         _calls.Reset();
         FindNextBeamBreak();
         IMos6502Core.ThrowIfStopped(_machine.Processor.Status, _machine.Processor.IsJammed);
+    }
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            speed.TrySkip(out IDevice? device);
+            skipped = device ?? skipped;
+            _machine.StepCycle();
+        }
+
+        // This forgets the calls, looks for the next beam stop, and throws if the processor has stopped.
+        RunCycles(cycles: 0);
+        return skipped;
     }
 
     /// <inheritdoc/>

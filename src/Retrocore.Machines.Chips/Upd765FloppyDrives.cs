@@ -29,6 +29,9 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
     private readonly Mechanism[] _drives;
     private int _selected = -1;
 
+    // The last drive whose disk was turned at once, until that is taken, or -1.
+    private int _hurried = -1;
+
     /// <summary>
     ///  Creates the controller and its drives, empty, with their heads on cylinder 0 and none selected.
     /// </summary>
@@ -40,13 +43,30 @@ public sealed partial class Upd765FloppyDrives : IFloppyController, IUpd765Board
         _clockHertz = clockHertz;
         Controller = new(this, clockHertz);
         _drives = new Mechanism[drives.Length];
-        for (int drive = 0; drive < drives.Length; drive++) { _drives[drive] = new(this, drives[drive]); }
+        for (int drive = 0; drive < drives.Length; drive++) { _drives[drive] = new(this, drive, drives[drive]); }
     }
 
     /// <summary>
     ///  Gets the controller.
     /// </summary>
     public Upd765 Controller { get; }
+
+    /// <summary>
+    ///  Gets whether a disk was turned to a sector at once since <see cref="TakeHurriedDrive"/> was last called, which
+    ///  only happens while the controller <see cref="Upd765.SkipsWaits"/>.
+    /// </summary>
+    public bool HasHurriedDrive => _hurried >= 0;
+
+    /// <summary>
+    ///  Takes the last drive whose disk was turned to a sector at once.
+    /// </summary>
+    /// <returns>The drive, from 0, or -1 if there was none since the last call.</returns>
+    public int TakeHurriedDrive()
+    {
+        int drive = _hurried;
+        _hurried = -1;
+        return drive;
+    }
 
     /// <summary>
     ///  Gets the number of drives.

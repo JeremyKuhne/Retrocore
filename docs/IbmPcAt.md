@@ -49,6 +49,7 @@ own. [The PC's guide](IbmPc.md#roms-with-symbols-and-no-source) tells more.
 | `disks` | Images for drives A and B |
 | `hardDisks` | Images for fixed disks 0 and 1 |
 | `fastDisk` | Runs as fast as it can while a disk controller works; `false` runs the disks at their own speed |
+| `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed), in place of `fastDisk`. Skip takes the waits out of the diskette drives' transfers |
 | `bootSeconds` | How long the BIOS runs before a program loads: 13 seconds, 15 with an EGA, 14 with a VGA, and 0.8 more for each megabyte of extended memory, or 0 with no program |
 
 Each launch writes the battery's memory as IBM's Setup program would, for the drives, memory and display that the

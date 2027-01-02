@@ -23,9 +23,16 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         C64DebugTarget c64 => new C64DiskSkip(c64),
         Vic20DebugTarget vic => new Vic20DiskSkip(vic),
         Apple2DebugTarget apple => new Apple2DiskSkip(new Apple2DiskHost(apple)),
+        Apple3DebugTarget apple => new Apple2DiskSkip(new Apple3DiskHost(apple)),
         Apple2gsDebugTarget apple => new Apple2gsDiskSkip(apple),
         PetDebugTarget pet => new PetDiskSkip(pet),
         MacDebugTarget mac => new MacDiskSkip(mac),
+        PcDebugTarget pc => new Upd765DiskSkip(pc, pc.Machine.Bus.Diskettes.Drives),
+        AtDebugTarget at => new Upd765DiskSkip(at, at.Machine.Bus.Diskettes.Drives),
+        PcjrDebugTarget { Machine.Bus.Diskette: { } diskette } pcjr => new Upd765DiskSkip(pcjr, diskette.Drives),
+        Tandy1000DebugTarget tandy => new Upd765DiskSkip(tandy, tandy.Machine.Bus.Floppy),
+        CpcDebugTarget { Machine.Bus.Disks: { } disks } cpc => new Upd765DiskSkip(cpc, disks),
+        SpectrumDebugTarget { Machine.Bus.Disks: { } disks } spectrum => new Upd765DiskSkip(spectrum, disks),
         _ => null
     };
 
@@ -190,6 +197,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     {
         if (tape) { _tape = speed; }
         else { _disk = speed; }
+        if (!tape && _diskSkip is Upd765DiskSkip chip) { chip.IsOn = speed == MediaSpeed.Skip; }
         bool fast = speed != MediaSpeed.Normal;
         switch (target)
         {
@@ -323,6 +331,11 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
                 && target is PetDebugTarget pet
                 && (DeckMaySkip(pet.Machine.Bus.Cassette1) || DeckMaySkip(pet.Machine.Bus.Cassette2)));
 
+    /// <summary>
+    ///  Gets whether the disk controller leaves out its own waits, whatever the host allows.
+    /// </summary>
+    internal bool ControllerSkips => _disk == MediaSpeed.Skip && _diskSkip is Upd765DiskSkip;
+
     private bool DiskMaySkip => _disk == MediaSpeed.Skip && _diskSkip is { MaySkip: true };
 
     private static bool DeckMaySkip(CommodoreDatasette deck) =>
@@ -399,15 +412,17 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     /// </summary>
     /// <param name="tape">Whether to look for tape rather than disk.</param>
     /// <param name="hostAllowsSkip">
-    ///  Whether the host would let a transfer skip now: no queued input, frozen memory, automation or watchpoint.
+    ///  Whether the host would let a transfer skip now: no queued input, frozen memory, automation or watchpoint. A
+    ///  controller that leaves out its own waits doesn't ask, since the program runs every instruction.
     /// </param>
     /// <returns>The device, or null when there is no fallback.</returns>
-    internal IDevice? FallBack(bool tape, bool hostAllowsSkip = true) =>
-        (tape ? _tape : _disk) == MediaSpeed.Skip
-            && Active(tape) is { } device
-            && !(hostAllowsSkip && (tape ? TapeSkipPending : _diskSkip?.IsPending(device) == true))
-                ? device
-                : null;
+    internal IDevice? FallBack(bool tape, bool hostAllowsSkip = true)
+    {
+        if ((tape ? _tape : _disk) != MediaSpeed.Skip || Active(tape) is not { } device) { return null; }
+        bool allows = hostAllowsSkip || (!tape && ControllerSkips);
+        bool pending = allows && (tape ? TapeSkipPending : _diskSkip?.IsPending(device) == true);
+        return pending ? null : device;
+    }
 
     private PetTapeSkip? Prepared(PetMachine machine, byte port)
     {
@@ -445,7 +460,7 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
 
         if (allowSkip && DiskMaySkip && target is IMediaSkipTarget disk) { return disk.RunMediaCycles(cycles, this); }
         target.RunCycles(cycles);
-        return null;
+        return TakeControllerReport();
     }
 
     /// <summary>
@@ -470,7 +485,18 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
         }
 
         target.RunWithinMachineTicks(ticks, maximum);
-        return null;
+        return TakeControllerReport();
+    }
+
+    /// <summary>
+    ///  Takes the report of a controller that leaves out its own waits, which needs no check at each instruction.
+    /// </summary>
+    /// <returns>The drive that began a run of transfers since the last call, or null.</returns>
+    internal IDevice? TakeControllerReport()
+    {
+        if (!DiskMaySkip || _diskSkip is not Upd765DiskSkip chip) { return null; }
+        chip.TryComplete(out IDevice? device);
+        return device;
     }
 
     private bool NeedsPetCheck(PetDebugTarget pet, int cycles)

@@ -98,7 +98,7 @@ public sealed partial class Upd765
         _isLoaded = true;
         _loadedUnit = Unit;
         _phase = Phase.Loading;
-        Wait(loaded ? 0 : Milliseconds(_loadTime));
+        Wait(loaded ? 0 : CanSkipWaits && SkipsWaits ? ByteTicks(1) : Milliseconds(_loadTime));
     }
 
     private void RunPhase()
@@ -165,9 +165,40 @@ public sealed partial class Upd765
         _phase = Phase.Searching;
         _indexPulses = 0;
         _markSeen = false;
+        if (SkipsWaits && CanSkipWaits) { TurnToSector(); }
         _position = _board.Drive(Unit)?.Position;
         Wait(ByteTicks(1));
     }
+
+    // Turns the disk to the first sector to come that the command looks for. Where there is none, or its ID has an error,
+    // the disk turns on as it does, and the command fails in its own time, with what it saw of the others in its status.
+    private void TurnToSector()
+    {
+        if (_board.Drive(Unit) is not { Position: { } from } drive) { return; }
+        FloppySector? nearest = null;
+        double position = 0;
+        double least = 1;
+        IReadOnlyList<FloppySector> sectors = drive.Sectors(Head, DataRate);
+        for (int index = 0; index < sectors.Count; index++)
+        {
+            if (sectors[index].DoubleDensity != IsMfm || !Matches(sectors[index])) { continue; }
+            double angle = Angle(sectors, index);
+            double ahead = angle >= from ? angle - from : angle + 1 - from;
+            if (ahead < least) { (nearest, position, least) = (sectors[index], angle, ahead); }
+        }
+
+        if (nearest is { IdCrcError: false }) { drive.TurnTo(position); }
+    }
+
+    // Where a sector's ID field begins, as a fraction of a turn.
+    private static double Angle(IReadOnlyList<FloppySector> sectors, int index) =>
+        sectors[index].Angle ?? FirstSector + (index * (1 - FirstSector) / sectors.Count);
+
+    private bool Matches(FloppySector sector) =>
+        sector.Track == _cylinderNumber
+            && sector.Side == _headNumber
+            && sector.Sector == _sectorNumber
+            && sector.SizeCode == _sizeNumber;
 
     // Looks at how far the disk has turned; gives whether its index hole passed.
     private bool Turn()
@@ -199,7 +230,7 @@ public sealed partial class Upd765
         for (int index = 0; index < sectors.Count; index++)
         {
             FloppySector sector = sectors[index];
-            double angle = sector.Angle ?? FirstSector + (index * (1 - FirstSector) / sectors.Count);
+            double angle = Angle(sectors, index);
             bool passes = from <= to ? angle >= from && angle < to : angle >= from || angle < to;
             if (passes && sector.DoubleDensity == IsMfm) { return sector; }
         }
@@ -220,11 +251,7 @@ public sealed partial class Upd765
             return true;
         }
 
-        bool matches = sector.Track == _cylinderNumber
-            && sector.Side == _headNumber
-            && sector.Sector == _sectorNumber
-            && sector.SizeCode == _sizeNumber;
-
+        bool matches = Matches(sector);
         if (_operation == Operation.ReadTrack)
         {
             // Read a track takes every sector, and only notes one that isn't the next or whose ID has an error.

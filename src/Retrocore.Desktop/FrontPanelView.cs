@@ -76,7 +76,7 @@ internal sealed class FrontPanelView : Canvas
     // The width of a control's button, with the longest name by it, such as UNPROTECT.
     private const double BatControlWidth = 124;
 
-    // How far a bat's middle is from the nearest edge of the name above or below it, and room for each of its lines.
+    // How far a bat's buttons reach past its middle, and how much further for each line of the name above or below it.
     private const double BatLabel = 32;
     private const double LabelLine = 20;
 

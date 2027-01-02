@@ -21,7 +21,8 @@ namespace Retrocore.Hosting;
 ///   The Altair has no ROM, so a launch with no <c>source</c> or <c>program</c> starts at address 0 in empty RAM, or at
 ///   the boot PROM that <c>startProm</c> names, that <c>disks</c> need (DBL, or MDBL for Minidisks) or that a
 ///   <c>cassette</c> alone does (MBL). Its options are <c>ramKilobytes</c> (1-64, default 64), <c>switches</c> (the front panel's 16 switches, whose high 8
-///   are the sense switches) and <c>baudRate</c> (the 88-2SIO's, default 9600).
+///   are the sense switches), <c>terminal</c> (<c>glass</c>, or a Teletype at its own speed, <c>teletype</c>, or at full
+///   speed, <c>teletypeFast</c>) and <c>baudRate</c> (the serial board's, default 9600, or 110 for <c>teletype</c>).
 ///  </para>
 ///  <para>
 ///   <c>diskController</c> is true for the 88-DCDD, with 8-inch drives, or <c>minidisk</c> for the 88-MDS, with 5.25-inch

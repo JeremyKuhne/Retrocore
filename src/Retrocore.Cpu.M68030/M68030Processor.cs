@@ -14,7 +14,7 @@ namespace Retrocore.Cpu.M68030;
 /// </typeparam>
 /// <remarks>
 ///  <para>
-///   Written from the MC68030 User's Manual, 3rd edition (Motorola, 1990). One step is a whole instruction or the
+///   Written from the MC68030 User's Manual, second edition (Motorola, 1989). One step is a whole instruction or the
 ///   start of an exception. Its clocks are the manual's instruction timing tables (11.6), with the overlap of an
 ///   instruction's head and the tail of the one before it (equation 11-2), the data cache's effect (11.4), and the
 ///   wait states of the machine's memory. Instruction words that aren't in the instruction cache, and writes, use the
@@ -23,8 +23,8 @@ namespace Retrocore.Cpu.M68030;
 ///  </para>
 ///  <para>
 ///   An instruction whose bus cycle fails takes the bus error exception, and <c>RTE</c> from it goes on with that
-///   cycle, as the 68030 does: the stack frame keeps what the instruction had read, so nothing is read or written
-///   twice.
+///   cycle, as the 68030 does: the stack frame keeps what the instruction had read, and no cycle that
+///   worked is run again. Only <c>TAS</c>, <c>CAS</c> and <c>CAS2</c> start over, as the manual says.
 ///  </para>
 ///  <para>
 ///   The memory management unit and coprocessors aren't here yet: their instructions take the F-line exception.
@@ -92,7 +92,8 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     public Action? DevicesReset { get; set; }
 
     /// <summary>
-    ///  Gets whether a double bus fault has halted the processor. Only a reset starts it again.
+    ///  Gets whether a double bus fault has halted the processor. Only a reset starts it again, or setting
+    ///  <see cref="Registers"/>.
     /// </summary>
     public bool IsHalted => _halted;
 
@@ -266,7 +267,11 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 _resume = false;
                 _replay = _resumeReplay;
                 _progress = _resumeProgress;
+                _partialCount = _resumePartialCount;
+                _partial = _resumePartial;
                 Run();
+                _hasStageC = false;
+                _hasStageB = false;
             }
         }
         catch (M68030BusFault)
@@ -299,7 +304,6 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
         _flowChanged = false;
         _isTraced = true;
         uint opcode = FetchWord();
-        _faultInProgress = false;
         Execute(opcode);
         _replay = 0;
         _progress = 0;

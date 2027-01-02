@@ -30,7 +30,7 @@ public sealed class M68030ProcessorTests
         List<string> wrong = [];
         for (int opcode = 0; opcode < 0xF000; opcode++)
         {
-            // Lines A and F have exceptions of their own; BKPT and ILLEGAL take this one by design.
+            // Line A has an exception of its own, as line F above has; BKPT and ILLEGAL take this one by design.
             if (opcode >> 12 == 10 || opcode == 0x4AFC || (opcode & 0xFFF8) == 0x4848) { continue; }
 
             // Extension words of zero, or the ones that an instruction needs.

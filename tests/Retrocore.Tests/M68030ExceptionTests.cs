@@ -178,6 +178,58 @@ public sealed class M68030ExceptionTests
     }
 
     /// <summary>
+    ///  A device puts its vector on the lowest data lines of its port, whatever the level.
+    /// </summary>
+    /// <param name="port">The device's port.</param>
+    /// <param name="level">The level.</param>
+    [TestMethod]
+    [DataRow(M68030PortSize.Long, 2)]
+    [DataRow(M68030PortSize.Long, 3)]
+    [DataRow(M68030PortSize.Word, 4)]
+    [DataRow(M68030PortSize.Byte, 6)]
+    public void VectorOnEachPort(M68030PortSize port, int level)
+    {
+        var machine = new M68030TestMachine("NOP");
+        machine.Registers = machine.Registers with { StatusRegister = 0x2000 };
+        uint address = 0xFFFFFFF1 | ((uint)level << 1);
+
+        // The bus reads the whole port from the mirrored RAM.
+        uint lowest = port switch
+        {
+            M68030PortSize.Long => address | 3,
+            M68030PortSize.Word => address | 1,
+            _ => address
+        };
+
+        machine.Bus.Memory[lowest & 0xFFFFF] = 0x41;
+        machine.Bus.Respond = cycle => cycle.Access.IsCpuSpace ? new M68030BusResponse(0, port) : null;
+        machine.Bus.Port = port;
+        machine.Cpu.InterruptLevel = level;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(0x41));
+    }
+
+    /// <summary>
+    ///  A debugger's hardware answers BKPT with the instruction to run, in two cycles on an 8-bit port.
+    /// </summary>
+    /// <param name="port">The port.</param>
+    /// <param name="cycles">The cycles.</param>
+    [TestMethod]
+    [DataRow(M68030PortSize.Long, 1)]
+    [DataRow(M68030PortSize.Word, 1)]
+    [DataRow(M68030PortSize.Byte, 2)]
+    public void BreakpointReplacement(M68030PortSize port, int cycles)
+    {
+        var machine = new M68030TestMachine("BKPT #2");
+        machine.Bus.Port = port;
+        machine.WriteLong(8, 0x7633_0000);
+        machine.Step();
+        machine.Registers.D3.Should().Be(0x33);
+        machine.Registers.ProgramCounter.Should().Be(Program + 2);
+        machine.Bus.Cycles.Count(cycle => cycle.Access.IsCpuSpace).Should().Be(cycles);
+    }
+
+    /// <summary>
     ///  Level 7 interrupts once each time the level rises to it, whatever the mask.
     /// </summary>
     [TestMethod]

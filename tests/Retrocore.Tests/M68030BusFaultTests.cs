@@ -116,6 +116,175 @@ public sealed class M68030BusFaultTests
     }
 
     /// <summary>
+    ///  A handler that does MOVEM's failed read has done that register only.
+    /// </summary>
+    [TestMethod]
+    public void HandlerSuppliesOneRegister()
+    {
+        M68030TestMachine machine = Failing("MOVEM.L [A0],D0-D2");
+        machine.WriteLong(Bad + 4, 0x222);
+        machine.WriteLong(Bad - 4, 0x111);
+        machine.Registers = machine.Registers with { A0 = Bad - 4 };
+        machine.Step();
+        machine.WriteLong(Frame + 0x2C, 0x999);
+        machine.Bus.Memory[Frame + 0x0A] = 0;
+        machine.Step();
+        M68030Registers registers = machine.Registers;
+        (registers.D0, registers.D1, registers.D2).Should().Be((0x111u, 0x999u, 0x222u));
+    }
+
+    /// <summary>
+    ///  Only the cycle that failed runs again when an operand takes several, and the frame has the bytes left.
+    /// </summary>
+    /// <param name="port">The memory's port.</param>
+    /// <param name="offset">The operand's start from the address that fails.</param>
+    /// <param name="status">The special status word: what is left to read.</param>
+    /// <param name="cycles">The cycles in all.</param>
+    [TestMethod]
+    [DataRow(M68030PortSize.Word, -2, 0x0165, 3)]
+    [DataRow(M68030PortSize.Byte, -3, 0x0155, 5)]
+    [DataRow(M68030PortSize.Long, -1, 0x0175, 3)]
+    public void OnlyTheFailedCycleRunsAgain(M68030PortSize port, int offset, int status, int cycles)
+    {
+        M68030TestMachine machine = Failing("MOVE.L [A0],D1");
+        uint address = Bad + (uint)offset;
+        machine.Bus.Port = port;
+        machine.WriteLong(address, 0x12345678);
+        machine.Registers = machine.Registers with { A0 = address };
+        machine.Step();
+        machine.ReadWord(Frame + 0x0A).Should().Be((ushort)status);
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.D1.Should().Be(0x12345678);
+        machine.Bus.Cycles.Count(cycle => cycle.Address >= address && cycle.Address < address + 4).Should().Be(cycles);
+    }
+
+    /// <summary>
+    ///  The frame goes under what the instruction has pushed already, and going on gives the stack pointer back.
+    /// </summary>
+    [TestMethod]
+    public void FrameSparesWhatWasPushed()
+    {
+        // The vector's read fails, with TRAP's own frame written.
+        M68030TestMachine machine = Failing("TRAP #0", "NOP");
+        machine.Load(M68030TestMachine.Handler(32), "RTE");
+        machine.Bus.Respond = cycle => cycle.Address == 0x80 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Frame - 8);
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(32));
+        machine.Registers.A7.Should().Be(Stack - 8);
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(Program + 2);
+
+        // The third of four registers fails.
+        machine = Failing("MOVEM.L D0-D3,-[A7]");
+        machine.Registers = machine.Registers with { D0 = 10, D1 = 11, D2 = 12, D3 = 13 };
+        machine.Bus.Respond = cycle => cycle.Address == Stack - 12 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Frame - 12);
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.A7.Should().Be(Stack - 16);
+        uint[] pushed = [.. Enumerable.Range(1, 4).Select(i => machine.ReadLong(Stack - (uint)(i * 4)))];
+        pushed.Should().Equal(13, 12, 11, 10);
+    }
+
+    /// <summary>
+    ///  A bus error while an interrupt starts says which cycle failed, and the interrupt starts again after it.
+    /// </summary>
+    [TestMethod]
+    public void InterruptThatFails()
+    {
+        M68030TestMachine machine = Failing("NOP", "NOP");
+        machine.Registers = machine.Registers with { StatusRegister = 0x2000 };
+        machine.Bus.Respond = cycle => cycle.Access.IsCpuSpace ? M68030BusResponse.Autovector
+            : cycle.Address == 0x68 ? M68030BusResponse.BusError : null;
+
+        machine.Cpu.InterruptLevel = 2;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.Registers.A7.Should().Be(Stack - 32);
+        machine.ReadWord(Stack - 32 + 0x0A).Should().Be(0x0145);
+        machine.ReadLong(Stack - 32 + 0x10).Should().Be(0x68);
+
+        // The mask is still down, so the interrupt comes before the handler, and its second failure doesn't halt.
+        machine.Step();
+        machine.Cpu.IsHalted.Should().BeFalse();
+        machine.Registers.A7.Should().Be(Stack - 64);
+        machine.Bus.Respond = cycle => cycle.Access.IsCpuSpace ? M68030BusResponse.Autovector : null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(26));
+    }
+
+    /// <summary>
+    ///  A trace exception that fails to start comes after the handler, with its own instruction's address.
+    /// </summary>
+    [TestMethod]
+    public void TraceThatFails()
+    {
+        M68030TestMachine machine = Failing("MOVEQ #1,D0", "NOP");
+        machine.Registers = machine.Registers with { StatusRegister = 0xA700 };
+        machine.Bus.Respond = cycle => cycle.Address == 0x24 ? M68030BusResponse.BusError : null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.Bus.Respond = null;
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(9));
+        machine.Registers.A7.Should().Be(Stack - 12);
+        machine.ReadLong(Stack - 10).Should().Be(Program + 2);
+        machine.ReadLong(Stack - 4).Should().Be(Program);
+    }
+
+    /// <summary>
+    ///  RTE checks both ends of a frame, and takes a bus error there. One further in halts the processor.
+    /// </summary>
+    /// <param name="offset">What fails in the frame.</param>
+    /// <param name="halts">Whether the processor halts.</param>
+    [TestMethod]
+    [DataRow(0x06, false)]
+    [DataRow(0x58, false)]
+    [DataRow(0x44, true)]
+    public void FrameThatCannotBeRead(int offset, bool halts)
+    {
+        M68030TestMachine machine = Failing("MOVE.L [A0],D0");
+        machine.Registers = machine.Registers with { A0 = Bad };
+        machine.Step();
+        machine.Bus.Respond = cycle => cycle.Address == Frame + offset && !cycle.IsWrite
+            ? M68030BusResponse.BusError
+            : null;
+
+        machine.Step();
+        machine.Cpu.IsHalted.Should().Be(halts);
+        if (!halts) { machine.Registers.A7.Should().Be(Frame - 92); }
+    }
+
+    /// <summary>
+    ///  A handler can supply instruction words, both or only the first one.
+    /// </summary>
+    /// <param name="status">What it leaves of the special status word's high byte.</param>
+    [TestMethod]
+    [DataRow(0x80)]
+    [DataRow(0x90)]
+    public void HandlerSuppliesInstructionWords(int status)
+    {
+        M68030TestMachine machine = Failing("MOVEQ #1,D0", "MOVEQ #2,D1", "MOVEQ #3,D2", "MOVEQ #4,D3", "NOP", "NOP");
+        machine.Bus.Respond = cycle => cycle.Address == Program + 4 ? M68030BusResponse.BusError : null;
+        machine.Step(3);
+        machine.WriteLong(Frame + 0x0C, 0x7405_7606);
+        machine.Bus.Memory[Frame + 0x0A] = (byte)status;
+        machine.Step();
+        machine.Registers.D2.Should().Be(5);
+        machine.Cpu.Clocks.Should().BeLessThan(1000);
+
+        // Its words serve the instruction that failed, and the next one's fails by itself.
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.ReadLong(Frame + 2).Should().Be(Program + 6);
+    }
+
+    /// <summary>
     ///  A bus error while the first one's frame is written halts the processor until a reset.
     /// </summary>
     [TestMethod]

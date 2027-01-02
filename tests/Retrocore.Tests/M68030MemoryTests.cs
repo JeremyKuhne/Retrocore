@@ -118,6 +118,38 @@ public sealed class M68030MemoryTests
     }
 
     /// <summary>
+    ///  The first part of an operand in two lines asks for no burst, and the second one does.
+    /// </summary>
+    [TestMethod]
+    public void NoBurstForTheFirstOfTwoLines()
+    {
+        var machine = new M68030TestMachine("MOVE.L [A0],D0");
+        machine.Bus.Bursts = true;
+        machine.WriteLong(Data + 14, 0x12345678);
+        machine.Registers = machine.Registers with { CacheControl = 0x1100, A0 = Data + 14 };
+        machine.Step();
+        machine.Registers.D0.Should().Be(0x12345678);
+        machine.Bus.DataCycles.Select(cycle => cycle.Address)
+            .Should().Equal(Data + 14, Data + 16, Data + 20, Data + 24, Data + 28);
+    }
+
+    /// <summary>
+    ///  A cycle that only fills the cache from a narrow port can fail without an exception.
+    /// </summary>
+    [TestMethod]
+    public void FailedCacheFillIsIgnored()
+    {
+        var machine = new M68030TestMachine("MOVE.W [A0],D0", "MOVE.W [A0],D1");
+        machine.Bus.Port = M68030PortSize.Word;
+        machine.WriteLong(Data, 0x12345678);
+        machine.Registers = machine.Registers with { CacheControl = DataCache, A0 = Data };
+        machine.Bus.Respond = cycle => cycle.Address == Data + 2 ? M68030BusResponse.BusError : null;
+        machine.Step(2);
+        machine.Registers.D1.Should().Be(0x1234);
+        machine.Bus.DataCycles.Select(cycle => cycle.Address).Should().Equal(Data, Data + 2, Data, Data + 2);
+    }
+
+    /// <summary>
     ///  A device that asserts CIIN stays out of the cache, and so do the reads of TAS.
     /// </summary>
     [TestMethod]

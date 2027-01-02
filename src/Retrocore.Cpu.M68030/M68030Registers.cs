@@ -133,7 +133,7 @@ public record struct M68030Registers
     public byte DestinationFunctionCode { get; set; }
 
     /// <summary>
-    ///  Gets or sets CACR, the cache control register. Its bits that clear the caches do nothing here.
+    ///  Gets or sets CACR, the cache control register. Setting it here clears no cache.
     /// </summary>
     public uint CacheControl { get; set; }
 

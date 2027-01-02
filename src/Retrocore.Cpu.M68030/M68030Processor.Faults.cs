@@ -27,8 +27,18 @@ public sealed partial class M68030Processor<TBus>
     private const uint StageBAddressOffset = 0x24;
     private const uint InputBufferOffset = 0x2C;
     private const uint VersionOffset = 0x34;
+    private const uint GapOffset = 0x48;
     private const uint PartialOffset = 0x58;
     private const int KeptSteps = 8;
+
+    // The long frame's word before the special status word: the steps done, the bytes done of the operand that failed,
+    // whether instruction words failed, and MOVEM's registers.
+    private const int PartialCountShift = 4;
+    private const uint InstructionFaulted = 1 << 6;
+    private const int ProgressShift = 8;
+
+    // The short frame's: whether the trace exception was starting. The address of its instruction is below.
+    private const uint TraceFaulted = 1;
 
     // RTE takes only frames with its own version number. The manual doesn't give the chip's.
     private const uint FrameVersion = 1;
@@ -47,8 +57,8 @@ public sealed partial class M68030Processor<TBus>
     private readonly (int Register, uint Value)[] _undo = new (int, uint)[4];
     private int _undoCount;
 
-    // The part read of an operand in two longwords, whose second one failed.
-    private bool _hasPartial;
+    // The bytes done of an operand in several cycles, one of which failed, and what they read.
+    private int _partialCount;
     private uint _partial;
 
     // What failed.
@@ -56,22 +66,32 @@ public sealed partial class M68030Processor<TBus>
     private uint _faultAddress;
     private uint _faultData;
     private bool _isAddressError;
+    private bool _isInstructionFault;
 
     // Whether an exception between instructions is starting, so that no instruction has to go on.
     private bool _atBoundary;
+    private bool _inTrace;
 
-    // Whether a bus or address error, or a reset, is starting: another one then halts the processor.
+    // The bytes under the stack pointer that an exception has written its frame to while it starts.
+    private uint _pushed;
+
+    // Whether a bus or address error or a reset is starting, or RTE is loading the frame of one: another one then halts
+    // the processor (7.5.4 and 8.1.13).
     private bool _faultInProgress;
 
     // Whether RTE has found an instruction to go on with, and from where.
     private bool _resume;
     private int _resumeReplay;
     private int _resumeProgress;
+    private int _resumePartialCount;
+    private uint _resumePartial;
 
-    // A longword of the instruction stream that a handler has put in the frame for the one that failed.
-    private bool _hasPatch;
-    private uint _patchAddress;
-    private uint _patch;
+    // The words of the instruction stream that a handler has put in the frame: stage C's at the address, and stage B's
+    // after it.
+    private bool _hasStageC;
+    private bool _hasStageB;
+    private uint _stageAddress;
+    private uint _stages;
 
     // Keeps something that an instruction worked out, for when it goes on after a bus fault.
     private uint Remember(uint value)
@@ -86,6 +106,7 @@ public sealed partial class M68030Processor<TBus>
     private void DataFault(uint address, int size, int space, bool write, bool locked, uint value)
     {
         _isAddressError = false;
+        _isInstructionFault = false;
         _faultAddress = address;
         _faultData = value;
         _specialStatus = DataFaulted | ((uint)(size & 3) << 4) | (uint)space;
@@ -98,15 +119,10 @@ public sealed partial class M68030Processor<TBus>
     // The instruction needs a word whose cycle failed.
     private void InstructionFault()
     {
-        if (_hasPatch && (_pc & ~3u) == _patchAddress)
-        {
-            _hasPatch = false;
-            _pipe0 = _patch;
-            _pipeReady0 = long.MinValue;
-            return;
-        }
+        if (TryPatch(_pc)) { return; }
 
         _isAddressError = false;
+        _isInstructionFault = true;
         _clocks = Math.Max(_clocks, _busFree);
 
         // Both words of a longword come in one cycle.
@@ -116,10 +132,33 @@ public sealed partial class M68030Processor<TBus>
         throw _busFault;
     }
 
+    // Puts the word that a handler supplied for an address in the pipe, which is at it. The longword's other word is
+    // still missing.
+    private bool TryPatch(uint address)
+    {
+        uint word;
+        if (_hasStageC && address == _stageAddress)
+        {
+            word = _stages >> 16;
+        }
+        else if (_hasStageB && address == _stageAddress + 2)
+        {
+            word = _stages & 0xFFFF;
+        }
+        else
+        {
+            return false;
+        }
+
+        _pipe0 = (address & 2) == 0 ? (word << 16) | (_pipe0 & 0xFFFF) : (_pipe0 & 0xFFFF_0000) | word;
+        return true;
+    }
+
     [DoesNotReturn]
     private void AddressError(uint target)
     {
         _isAddressError = true;
+        _isInstructionFault = false;
         _specialStatus = RerunStageC | RerunStageB;
         _faultAddress = target;
         _faultData = 0;
@@ -131,9 +170,14 @@ public sealed partial class M68030Processor<TBus>
     // it takes to go on.
     private void TakeBusFault()
     {
-        bool isPartial = _hasPartial;
-        _hasPartial = false;
-        _hasPatch = false;
+        int partialCount = _partialCount;
+        _partialCount = 0;
+        _hasStageC = false;
+        _hasStageB = false;
+        uint pushed = _pushed;
+        _pushed = 0;
+        bool inTrace = _inTrace;
+        _inTrace = false;
         if (_faultInProgress)
         {
             _halted = true;
@@ -154,7 +198,9 @@ public sealed partial class M68030Processor<TBus>
 
         _atBoundary = false;
         _undoCount = 0;
-        int steps = _step;
+
+        // An instruction that goes on can fail again before it is as far as it was.
+        int steps = Math.Max(_step, _replay);
         int progress = _progress;
         _step = 0;
         _replay = 0;
@@ -163,12 +209,14 @@ public sealed partial class M68030Processor<TBus>
         {
             if (goesOn)
             {
-                TakeLongFault(steps, progress, isPartial);
+                TakeLongFault(steps, progress, partialCount, pushed);
             }
             else
             {
-                TakeShortFault();
+                TakeShortFault(inTrace);
             }
+
+            _faultInProgress = false;
         }
         catch (M68030BusFault)
         {
@@ -177,7 +225,7 @@ public sealed partial class M68030Processor<TBus>
     }
 
     // The frame for a fault between instructions. An address error is one: what jumped is done.
-    private void TakeShortFault()
+    private void TakeShortFault(bool inTrace)
     {
         uint status = StatusRegister;
         uint system = (_system | Supervisor) & ~(uint)(TraceAll | TraceFlow);
@@ -185,23 +233,34 @@ public sealed partial class M68030Processor<TBus>
         uint vector = _isAddressError ? AddressErrorVector : BusErrorVector;
         Charge(0, 0, 36 - (11 * BusClocks));
         WriteFrame(stack, status, _pc, vector, format: 10);
-        WriteFrameLong(stack + SpecialStatusOffset, _specialStatus & ~DataFaulted);
+        WriteFrameLong(stack + SpecialStatusOffset, (inTrace ? TraceFaulted << 16 : 0) | _specialStatus);
         WriteFrameLong(stack + PipeOffset, 0);
         WriteFrameLong(stack + FaultAddressOffset, _faultAddress);
-        WriteFrameLong(stack + NextInstructionOffset, 0);
-        WriteFrameLong(stack + OutputBufferOffset, 0);
+        WriteFrameLong(stack + NextInstructionOffset, _instruction);
+        WriteFrameLong(stack + OutputBufferOffset, _faultData);
         WriteFrameLong(stack + 0x1C, 0);
         EnterFaultHandler(vector, system, stack);
     }
 
-    private void TakeLongFault(int steps, int progress, bool isPartial)
+    private void TakeLongFault(int steps, int progress, int partialCount, uint pushed)
     {
         uint status = StatusRegister;
         uint system = (_system | Supervisor) & ~(uint)(TraceAll | TraceFlow);
-        uint stack = ReadStackPointer(system) - (FaultFrameWords * 2);
-        Charge(0, 0, 62 - (25 * BusClocks));
+        uint top = ReadStackPointer(system);
+
+        // What the instruction has pushed already stays, as going on doesn't push it again. Its stack pointer changes
+        // only when it is done, so the frame goes under those bytes.
+        const uint MostPushed = 64;
+        bool isPush = (_specialStatus & (DataFaulted | ReadCycle)) == DataFaulted
+            && (partialCount != 0 || progress != 0)
+            && top - (_faultAddress - (uint)partialCount) is > 0 and <= MostPushed;
+
+        uint gap = isPush ? top - (_faultAddress - (uint)partialCount) : pushed;
+        uint stack = top - gap - (FaultFrameWords * 2);
+        Charge(0, 0, 62 - (26 * BusClocks));
         WriteFrame(stack, status, _instruction, BusErrorVector, format: 11);
-        uint state = (uint)steps | ((uint)progress << 8) | (isPartial ? 1u << 15 : 0);
+        uint state = (uint)steps | ((uint)partialCount << PartialCountShift) | ((uint)progress << ProgressShift);
+        if (_isInstructionFault) { state |= InstructionFaulted; }
         for (uint offset = 8; offset < FaultFrameWords * 2; offset += 4)
         {
             uint value = offset switch
@@ -215,6 +274,7 @@ public sealed partial class M68030Processor<TBus>
                 // Stage C has the word at the program counter, and stage B the next one.
                 StageBAddressOffset => _pc + 2,
                 VersionOffset => FrameVersion << 12,
+                GapOffset => gap,
                 PartialOffset => _partial,
                 InputBufferOffset => 0,
                 _ => KeptStep(offset) is int step and >= 0 ? _log[step] : 0
@@ -304,20 +364,25 @@ public sealed partial class M68030Processor<TBus>
 
     private void ReturnFromShortFault(uint stack, uint status, uint pc)
     {
-        uint specialStatus = ReadFrame(stack + SpecialStatusOffset, size: 4) & 0xFFFF;
-        uint address = ReadFrame(stack + FaultAddressOffset, size: 4);
-        uint data = ReadFrame(stack + OutputBufferOffset, size: 4);
+        ReadFrame(stack + 0x1C, size: 4);
+        _faultInProgress = true;
+        uint state = ReadFrame(stack + SpecialStatusOffset, size: 4);
+        uint instruction = ReadFrame(stack + NextInstructionOffset, size: 4);
         Charge(1, 0, 36 - (7 * BusClocks));
+        _faultInProgress = false;
         _registers[A7] = stack + 32;
         SetSystem(status);
         ConditionCodes = status;
-        if ((specialStatus & (DataFaulted | ReadCycle)) == DataFaulted)
-        {
-            // A write still to be done. This processor makes no such frame, but a handler can.
-            Write(address, data, SizeOf(specialStatus), (int)specialStatus & 7, locked: false);
-        }
-
+        _isTraced = false;
         Jump(pc);
+
+        // The exception that couldn't start starts again: an interrupt by itself, as its device still asks, and a trace
+        // from here. So the cycle that failed needs no run of its own.
+        if ((state & (TraceFaulted << 16)) != 0)
+        {
+            _instruction = instruction;
+            TakeTrace();
+        }
     }
 
     private static int SizeOf(uint specialStatus) => ((int)(specialStatus >> 4) - 1 & 3) + 1;
@@ -326,13 +391,16 @@ public sealed partial class M68030Processor<TBus>
     // that one is, unless the handler has done it and cleared its bit (8.2.2).
     private void ReturnFromLongFault(uint stack, uint status, uint pc)
     {
+        // Both ends of the frame are checked. A failure after that halts the processor (8.1.13).
+        uint partial = ReadFrame(stack + PartialOffset, size: 4);
+        _faultInProgress = true;
         uint state = ReadFrame(stack + SpecialStatusOffset, size: 4);
         uint specialStatus = state & 0xFFFF;
         uint pipe = ReadFrame(stack + PipeOffset, size: 4);
         uint next = ReadFrame(stack + NextInstructionOffset, size: 4);
         uint stageB = ReadFrame(stack + StageBAddressOffset, size: 4);
         uint input = ReadFrame(stack + InputBufferOffset, size: 4);
-        uint partial = ReadFrame(stack + PartialOffset, size: 4);
+        uint gap = ReadFrame(stack + GapOffset, size: 4);
         Span<uint> kept = stackalloc uint[KeptSteps];
         for (uint offset = 0x1C; offset <= 0x44; offset += 4)
         {
@@ -343,14 +411,18 @@ public sealed partial class M68030Processor<TBus>
         // The reads of the frame were steps too, so the log changes only after the last of them.
         kept.CopyTo(_log);
 
-        Charge(1, 0, 76 - (19 * BusClocks));
-        _registers[A7] = stack + (FaultFrameWords * 2);
+        Charge(1, 0, 76 - (20 * BusClocks));
+        _faultInProgress = false;
+        _isTraced = false;
+        _registers[A7] = stack + (FaultFrameWords * 2) + gap;
         SetSystem(status);
         ConditionCodes = status;
-        int steps = (int)(state >> 16) & 0xFF;
+        state >>= 16;
+        int steps = (int)state & 0xF;
+        int partialCount = (int)(state >> PartialCountShift) & 3;
         bool isLocked = (specialStatus & ReadModifyWrite) != 0;
         bool isDone = (specialStatus & DataFaulted) == 0;
-        bool isData = (specialStatus & (ReadModifyWrite | ReadCycle | 0x37)) != 0;
+        bool isData = (state & InstructionFaulted) == 0;
         if (isLocked && isDone)
         {
             // The handler has done the whole instruction.
@@ -361,6 +433,7 @@ public sealed partial class M68030Processor<TBus>
         if (isLocked)
         {
             steps = 0;
+            partialCount = 0;
         }
         else if (isData && isDone)
         {
@@ -368,22 +441,28 @@ public sealed partial class M68030Processor<TBus>
             if ((specialStatus & ReadCycle) != 0 && steps < KeptSteps)
             {
                 input &= SizeMask(size);
-                _log[steps] = (state & 0x8000_0000) != 0 ? (partial << (size * 8)) | input : input;
+                _log[steps] = partialCount != 0 ? (partial << (size * 8)) | input : input;
             }
 
             steps++;
+            partialCount = 0;
         }
-        else if (!isData && (specialStatus & RerunStageC) == 0)
+
+        Jump(pc);
+        if (!isData)
         {
-            // The handler has read the instruction words.
-            _hasPatch = true;
-            _patchAddress = stageB - 2 & ~3u;
-            _patch = (stageB & 2) != 0 ? pipe : pipe >> 16;
+            // The stages that the handler has filled. Stage B failed too only if it is in the same longword. A word
+            // that can be read now comes from memory.
+            _hasStageC = (specialStatus & RerunStageC) == 0;
+            _hasStageB = (specialStatus & RerunStageB) == 0 && (stageB & 2) != 0;
+            _stageAddress = stageB - 2;
+            _stages = pipe;
         }
 
         _resume = true;
         _resumeReplay = steps;
-        _resumeProgress = (int)(state >> 24) & 0x1F;
-        Jump(pc);
+        _resumeProgress = (int)(state >> ProgressShift) & 0x1F;
+        _resumePartialCount = partialCount;
+        _resumePartial = partial;
     }
 }

@@ -65,9 +65,12 @@ public sealed partial class M68030Processor<TBus>
     {
         uint status = StatusRegister;
         uint system = (_system | Supervisor) & ~(uint)(TraceAll | TraceFlow);
-        uint stack = ReadStackPointer(system) - (format == 2 ? 12u : 8u);
+        uint size = format == 2 ? 12u : 8u;
+        uint stack = ReadStackPointer(system) - size;
+        _pushed = size;
         WriteFrame(stack, status, pc, vector, format);
         uint handler = ReadVector(vector);
+        _pushed = 0;
         SetSystem(system);
         _registers[A7] = stack;
         Jump(handler);
@@ -124,10 +127,17 @@ public sealed partial class M68030Processor<TBus>
     {
         if (!_isTraced || ((system & TraceAll) == 0 && !_flowChanged)) { return; }
 
+        TakeTrace();
+    }
+
+    private void TakeTrace()
+    {
         _atBoundary = true;
+        _inTrace = true;
         _step = 0;
         Charge(0, 0, 22 - FrameClocks(6));
         TakeException(TraceVector, _pc, format: 2);
+        _inTrace = false;
         _atBoundary = false;
     }
 
@@ -151,6 +161,7 @@ public sealed partial class M68030Processor<TBus>
         uint start = Read(4, size: 4, SupervisorProgram, locked: false);
         _registers[A7] = stack;
         Jump(start);
+        _faultInProgress = false;
         _atBoundary = false;
     }
 
@@ -205,22 +216,17 @@ public sealed partial class M68030Processor<TBus>
         {
             BusEnding.Peripheral => AutovectorBase + (uint)level,
             BusEnding.BusError => AutovectorBase,
-            _ => OnPort(value, address, size: 1, response.Port)
+            _ => LowestByte(value, response.Port)
         };
     }
 
-    // The bytes that a device put on its part of the data bus.
-    private static uint OnPort(uint value, uint address, int size, M68030PortSize port)
+    // The byte on a port's least significant data lines, where a device puts its vector (7.4.1).
+    private static uint LowestByte(uint value, M68030PortSize port) => port switch
     {
-        uint offset = port switch
-        {
-            M68030PortSize.Long => address & 3,
-            M68030PortSize.Word => address & 1,
-            _ => 0
-        };
-
-        return Extract(value, offset, size);
-    }
+        M68030PortSize.Long => value & 0xFF,
+        M68030PortSize.Word => (value >> 16) & 0xFF,
+        _ => value >> 24
+    };
 
     private void Stop()
     {
@@ -419,6 +425,16 @@ public sealed partial class M68030Processor<TBus>
         M68030BusAccess access = M68030BusAccess.CreateUnchecked(CpuSpace, size: 2);
         M68030BusResponse response = _bus.Read(address, access, out uint value);
         _clocks += BusClocks + response.WaitClocks;
+        uint replacement = response.Port == M68030PortSize.Long && (address & 2) != 0 ? value & 0xFFFF : value >> 16;
+        if (response.Ending != BusEnding.BusError && response.Port == M68030PortSize.Byte)
+        {
+            // An 8-bit device takes two cycles.
+            access = M68030BusAccess.CreateUnchecked(CpuSpace, size: 1);
+            response = _bus.Read(address + 1, access, out uint low);
+            _clocks += BusClocks + response.WaitClocks;
+            replacement = (replacement & 0xFF00) | (low >> 24);
+        }
+
         _busFree = _clocks;
         if (response.Ending == BusEnding.BusError)
         {
@@ -426,7 +442,6 @@ public sealed partial class M68030Processor<TBus>
             return;
         }
 
-        uint replacement = OnPort(value, address, size: 2, response.Port);
         if (M68030Decoder.Operations[replacement] == M68030Operation.Breakpoint)
         {
             TakeUnimplemented(IllegalVector);

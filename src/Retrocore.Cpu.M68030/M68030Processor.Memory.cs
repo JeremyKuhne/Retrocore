@@ -98,7 +98,11 @@ public sealed partial class M68030Processor<TBus>
 
     private void WaitForPipe()
     {
-        if (_pipeReady0 == long.MaxValue) { InstructionFault(); }
+        if (_pipeReady0 == long.MaxValue)
+        {
+            InstructionFault();
+            return;
+        }
 
         // The overlap with the instruction before lasts only from the word's arrival on.
         long late = _pipeReady0 - _clocks;
@@ -224,28 +228,47 @@ public sealed partial class M68030Processor<TBus>
         _usedBus = false;
         _waited = 0;
         uint value;
-        int room = 4 - (int)(address & 3);
-        if (size <= room)
+        if (_partialCount == 0 && size <= 4 - (int)(address & 3))
         {
-            value = ReadPart(address, size, space, locked, isFurther: false);
+            value = ReadPart(address, size, further: 0, space, locked, isSecond: false, spansLines: false);
         }
         else
         {
-            // Two longwords have parts of it. If both take the bus, the second one's clocks aren't in those charged.
-            uint high = ReadPart(address, room, space, locked, isFurther: false);
-            _partial = high;
-            _hasPartial = true;
-            uint low = ReadPart(address + (uint)room, size - room, space, locked, isFurther: _usedBus);
-            _hasPartial = false;
-            value = (high << ((size - room) * 8)) | low;
+            value = ReadInParts(address, size, space, locked);
         }
 
         _log[_step++ & 15] = value;
         return value;
     }
 
+    // Reads an operand that two longwords have parts of, or the rest of one that a bus fault interrupted. If both parts
+    // take the bus, the second one's clocks aren't in those charged.
+    private uint ReadInParts(uint address, int size, int space, bool locked)
+    {
+        bool isSecond = false;
+        while (true)
+        {
+            uint start = address + (uint)_partialCount;
+            int left = size - _partialCount;
+            int part = Math.Min(left, 4 - (int)(start & 3));
+            bool spansLines = part < left && ((start + (uint)part) & 15) == 0;
+            uint value = ReadPart(start, part, left - part, space, locked, isSecond, spansLines);
+            isSecond = _usedBus;
+            if (_partialCount != 0) { value |= _partial << (part * 8); }
+            if (part == left)
+            {
+                _partialCount = 0;
+                return value;
+            }
+
+            _partial = value;
+            _partialCount += part;
+        }
+    }
+
+    // Reads the bytes of an operand that are in one longword, with some further bytes of it in the next.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private uint ReadPart(uint address, int size, int space, bool locked, bool isFurther)
+    private uint ReadPart(uint address, int size, int further, int space, bool locked, bool isSecond, bool spansLines)
     {
         if ((_cacheControl & EnableDataCache) != 0 && !locked && space != 7)
         {
@@ -256,17 +279,24 @@ public sealed partial class M68030Processor<TBus>
             }
         }
 
-        return ReadFromBus(address, size, space, locked, isFurther);
+        return ReadFromBus(address, size, further, space, locked, isSecond, spansLines);
     }
 
     // The bytes of a longword from an address on, at the bottom.
     private static uint Extract(uint line, uint address, int size) =>
         line << ((int)(address & 3) * 8) >> ((4 - size) * 8);
 
-    private uint ReadFromBus(uint address, int size, int space, bool locked, bool isFurther)
+    private uint ReadFromBus(
+        uint address,
+        int size,
+        int further,
+        int space,
+        bool locked,
+        bool isSecond,
+        bool spansLines)
     {
         _usedBus = true;
-        if (isFurther) { _clocks += BusClocks; }
+        if (isSecond) { _clocks += BusClocks; }
 
         // The cycle may have to wait for those before it.
         long late = _busFree - (_clocks - BusClocks);
@@ -279,14 +309,20 @@ public sealed partial class M68030Processor<TBus>
         uint tag = M68030CacheLines.Tag(address, space);
         uint control = _cacheControl & (EnableDataCache | FreezeDataCache | DataBurst);
         bool caches = (control & ~DataBurst) == EnableDataCache && space != 7;
-        bool burst = caches && !locked && (control & DataBurst) != 0 && _dataCache.IsLineMissing(address, tag);
+
+        // The first part of an operand in two lines asks for no burst (6.1.3.2).
+        bool burst = caches
+            && !locked
+            && !spansLines
+            && (control & DataBurst) != 0
+            && _dataCache.IsLineMissing(address, tag);
 
         // The first cycle's two clocks are charged, and its waits and every further cycle count here.
         uint longword = 0;
         uint have = 0;
         uint offset = address & 3;
         uint wanted = Mask(offset, size);
-        int remaining = size;
+        int remaining = size + further;
         long before = _clocks;
         _clocks -= BusClocks;
         while (true)
@@ -296,6 +332,17 @@ public sealed partial class M68030Processor<TBus>
             _clocks += BusClocks + response.WaitClocks;
             if (response.Ending == BusEnding.BusError)
             {
+                // A cycle only for the cache takes no exception (6.1.3.1).
+                if ((wanted & ~have) == 0) { break; }
+
+                int got = (int)(offset - (address & 3));
+                if (got != 0)
+                {
+                    uint first = _partialCount == 0 ? 0 : _partial << (got * 8);
+                    _partial = first | Extract(longword, address, got);
+                    _partialCount += got;
+                }
+
                 _busFree = _clocks;
                 DataFault((address & ~3u) | offset, remaining, space, write: false, locked, value: 0);
             }
@@ -336,10 +383,15 @@ public sealed partial class M68030Processor<TBus>
             }
 
             // The operand's other bytes, and then, for the cache, the longword's (figure 6-6).
-            if ((wanted & ~have) != 0) { missing = wanted & ~have; }
+            int beyond = 0;
+            if ((wanted & ~have) != 0)
+            {
+                missing = wanted & ~have;
+                beyond = further;
+            }
 
             offset = (uint)BitOperations.LeadingZeroCount(missing) / 8;
-            remaining = BitOperations.PopCount(missing) / 8;
+            remaining = (BitOperations.PopCount(missing) / 8) + beyond;
         }
 
         _busFree = _clocks;
@@ -362,21 +414,24 @@ public sealed partial class M68030Processor<TBus>
             return;
         }
 
-        int room = 4 - (int)(address & 3);
-        if (size <= room)
+        // A bus fault may have interrupted it, with some bytes written.
+        int done = _partialCount;
+        while (true)
         {
-            WritePart(address, value, size, space, locked, aligned: size == 4);
-        }
-        else
-        {
-            WritePart(address, value >> ((size - room) * 8), room, space, locked, aligned: false);
-            WritePart(address + (uint)room, value, size - room, space, locked, aligned: false);
+            uint start = address + (uint)done;
+            int left = size - done;
+            int part = Math.Min(left, 4 - (int)(start & 3));
+            WritePart(start, value, left, part, done, space, locked);
+            done += part;
+            if (part == left) { break; }
         }
 
+        _partialCount = 0;
         _step++;
     }
 
-    private void WritePart(uint address, uint value, int size, int space, bool locked, bool aligned)
+    // Writes the bytes of an operand that are in one longword: the first of the value's low bytes that are left.
+    private void WritePart(uint address, uint value, int left, int size, int done, int space, bool locked)
     {
         long processor = _clocks;
         if (_writeStart > processor - BusClocks) { processor = _writeStart + BusClocks; }
@@ -384,24 +439,26 @@ public sealed partial class M68030Processor<TBus>
         long start = Math.Max(processor - BusClocks, _busFree);
         _writeStart = start;
         _clocks = start;
-        uint offset = address & 3;
-        uint inPlace = value << ((4 - size) * 8) >> (int)(offset * 8);
         if ((_cacheControl & EnableDataCache) != 0 && space != 7)
         {
-            WriteCache(address, inPlace, Mask(offset, size), space, aligned);
+            uint offset = address & 3;
+            uint inPlace = value << ((4 - left) * 8) >> (int)(offset * 8);
+            uint mask = Mask(offset, size);
+            WriteCache(address, inPlace & mask, mask, space, aligned: size == 4);
         }
 
-        int remaining = size;
+        int further = left - size;
         while (true)
         {
-            M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, remaining, locked);
-            M68030BusResponse response = _bus.Write(address, access, OnBus(value, address & 3, remaining));
+            M68030BusAccess access = M68030BusAccess.CreateUnchecked(space, left, locked);
+            M68030BusResponse response = _bus.Write(address, access, OnBus(value, address & 3, left));
             _clocks += BusClocks + response.WaitClocks;
             if (response.Ending == BusEnding.BusError)
             {
                 _busFree = _clocks;
                 _clocks = Math.Max(processor, _clocks);
-                DataFault(address, remaining, space, write: true, locked, value);
+                _partialCount = done;
+                DataFault(address, left, space, write: true, locked, value);
             }
 
             int width = response.Port switch
@@ -411,8 +468,9 @@ public sealed partial class M68030Processor<TBus>
                 _ => 1
             };
 
-            if (width >= remaining) { break; }
-            remaining -= width;
+            if (width >= left - further) { break; }
+            left -= width;
+            done += width;
             address += (uint)width;
         }
 
@@ -467,7 +525,7 @@ public sealed partial class M68030Processor<TBus>
         }
     }
 
-    // The write half of a read-modify-write, which the processor does wait for, as nothing may come between.
+    // The write half of a read-modify-write.
     private void WriteLocked(uint address, uint value, int size) =>
         Write(address, value, size, DataSpace, locked: true);
 

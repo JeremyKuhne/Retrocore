@@ -460,14 +460,21 @@ public sealed partial class M68030Processor<TBus>
                 // The address register itself goes out as if one register had been stored (MC68030UM 3.3, MOVEM).
                 if (descends && register == 8 + ((int)opcode & 7)) { value -= (uint)size; }
                 Write(address, value, size);
-                _step--;
-                _progress = count;
+                FinishRegister(count);
             }
 
             if (!descends) { address += (uint)size; }
         }
 
         if (descends) { _registers[8 + ((int)opcode & 7)] = address; }
+    }
+
+    // A register of MOVEM is done: the next one's bus cycle is the same step again, and a real one.
+    private void FinishRegister(int count)
+    {
+        _step--;
+        _replay = Math.Min(_replay, _step);
+        _progress = count;
     }
 
     private void LoadRegisters(uint opcode)
@@ -504,9 +511,8 @@ public sealed partial class M68030Processor<TBus>
                 _clocks += BusClocks;
                 uint value = Read(address, size, space, locked: false);
                 _clocks += Math.Max(2 - _waited, 0);
-                _step--;
                 _registers[register] = SignExtend(value, size);
-                _progress = count;
+                FinishRegister(count);
             }
 
             address += (uint)size;

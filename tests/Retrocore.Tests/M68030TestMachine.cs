@@ -33,7 +33,7 @@ internal sealed class M68030TestMachine
         Cpu = new(Bus);
         Load(Program, lines);
 
-        // Each vector's handler is at 16 times its number, past the vectors.
+        // Each vector has 16 bytes for its handler, past the vectors.
         for (uint vector = 0; vector < 256; vector++) { WriteLong(vector * 4, Handler(vector)); }
 
         Registers = new()

@@ -17,7 +17,7 @@ close to what Retrocore already does well. Four things decide the cost:
 | --- | --- | --- |
 | Can it be designed from documents? | Yes. Acorn's data sheets for the MEMC, VIDC and IOC, VLSI's data manual for the processors and all three, seven machine manuals and both editions of the *Programmer's Reference Manual* are in hand [1-11], with data sheets for the clock, keyboard, hard disk and 82C711 chips [12-15]. None was found for the A5000's 82C710, but another machine's manual describes its registers [20], and what is left open matters little (question 7) | Good |
 | Is there something to compare with? | Yes. MAME 0.264 starts Arthur 1.20, RISC OS 2.00 and RISC OS 3.11 on its A310 to the desktop (tried 2026-12-27), though it calls its driver preliminary | Good |
-| Will it be fast enough? | Yes, by a trial: a quick ARM2 ran at least 110 million instructions a second, 13 times what the real one can, and with an ARM3's cache at least 4 times. See [Speed](#speed) | Good, if the board doesn't work on every clock |
+| Will it be fast enough? | Yes, by a trial: a quick ARM interpreter ran at least 110 million instructions a second, 13 times what an ARM2 can, and with an ARM3's cache at least 4 times. See [Speed](#speed) | Good, if the board doesn't work on every clock |
 | Can its ROMs be SDK sources, as every machine's should be? | The ROMs are 512K, then 2 MB: far more new code than any so far. See [ROM sources](#rom-sources) | The largest cost, larger than the machine |
 
 Two smaller risks:
@@ -66,8 +66,8 @@ the same C gets on the host. On a shared 2.1 GHz Xeon in the cloud, under the JI
 | With the screen's DMA charged, writes to the screen noticed, and a deadline for the board | 110 to 140 | 7 to 9 ns |
 | With an ARM3's 4K cache as well | 105 to 140 | 7 to 10 ns |
 
-An ARM can't do more than one instruction a clock. So at the lowest of these an 8 MHz ARM2 runs at 13 times the most it
-can do, and a 25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at 4 times. The trial left out aborts,
+An ARM can't do more than one instruction a clock. So at the lowest of these, 105, an 8 MHz ARM2 runs at 13 times the
+most it can do, and a 25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at 4 times. The trial left out aborts,
 protection, the flags in R15, banked registers, interrupts, and all drawing and sound, so the machine will be slower.
 The goals are 10 times real time for the A310 and 3 for the A5000.
 
@@ -77,10 +77,12 @@ The goals are 10 times real time for the A310 and 3 for the A5000.
   its instructions don't overlap by amounts that depend on their neighbours, and the manual gives each one's cycles
   one by one [4 section 2].
 - **The machine prices memory, not the core.** On the 68030 that lets other machines share it. Here it is the MEMC,
-  with its sequential, random and ROM cycles, and the ARM250 is the same core with other prices. The ARM3 adds its cache.
+  with its sequential, random and ROM cycles, and the ARM250 is the same core with other prices. The ARM3 adds its cache
+  and a second clock.
 - **The board has one deadline**, as the ST's has: the next time that anything can interrupt, such as a timer, the
   vertical flyback, the keyboard, the disk controller or the sound. Until then only clocks are counted. A register
-  access catches up the chip it is for, and another only if that one drives a line the access can see.
+  access catches up the chip it is for, and another only if that one drives a line the access can see and has no
+  deadline for it.
 - **The screen's DMA must not be a deadline.** At 640 pixels in 16 colours the MEMC takes four words every 16 clocks
   while the line is drawn, and every 8 in 256 colours, so each run would be a few instructions long. Its clocks are
   charged as part of an access's price, as in the trial, and the VIDC draws later, in runs.

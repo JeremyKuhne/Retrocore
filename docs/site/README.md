@@ -31,5 +31,5 @@ The build stops for a broken link, a missing picture or guide, and a machine of 
 machine needs its id added to a page.
 
 `.github/workflows/site.yml` publishes the site, started by hand or after a release of the printer fonts. It takes the pages from the latest release's tag, so they
-describe the app that people download (from main while that is 0.1.0, which has no pages), and adds the printer fonts' page, which is made by `retrocore --print fonts`. So the link to
+describe the app that people download (from main while that is 0.1.0 or a fix of it, which have no pages), and adds the printer fonts' page, which is made by `retrocore --print fonts`. So the link to
 `printer-fonts/index.html` works on the web site, but not in what this builds.

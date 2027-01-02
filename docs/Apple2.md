@@ -51,7 +51,29 @@ RGB** in the panel's Screen menu). Without a composite signal there is no color 
 another is white, to the run's exact edges; a lone dot is the even dot's violet or blue or the odd dot's green or
 orange, as bit 7 of its byte says; and the gap between two lone dots is filled with their color, so a colored area
 is solid, not striped. There is no half-dot delay. A line one dot wide, as HPLOT draws, is still colored, since each
-of its dots is alone. Text is white on black. Lo-res and double hi-res draw the same 16 colors as on **Color**.
+of its dots is alone. Text is white on black. Lo-res, double lo-res and double hi-res draw the same 16 colors as on **Color**.
+
+**The RGB card's own modes.** On **Color RGB** a IIe has the modes of Video-7's RGB-SL7, which Apple's and other makers' cards
+share. Programs pick them, and the other screens don't show them. With 80 columns off and annunciator 3 off (`$C05E`), 40-column
+text and hi-res have two colors a byte, from the same address in auxiliary memory: the high four bits color the lit dots and the
+low four the dark ones. Double hi-res has four modes:
+
+| Mode | 80 columns as `$C05F` is accessed, the last two times |
+| --- | --- |
+| 140 dots a line in 16 colors, as the machine starts | On, on |
+| 560 dots in black and white | Off, off |
+| Each byte its own: in color with bit 7 set, in black and white without | Off, on |
+| 160 dots in 16 colors, two a byte with the low four bits' first | On, off |
+
+Each access counts only after one to `$C05E`. A program that leaves annunciator 3 off shows its next hi-res picture in two colors a
+byte, as on a real card. A real card starts with 560 dots, and the firmware's reset moves it on by an access to `$C05F`. Retrocore
+starts with 140 and a reset goes back to them, so that programs that don't know the card are in color. A IIc's adapter has all but the
+two-color and 160-dot modes. Video-7's patent (US 4,631,692) describes the modes, and the demonstration disk that came with the card
+shows them.
+
+**Annunciator 3 and 40 columns.** On a IIe, IIc or IIc Plus, but not on a IIe's **Color RGB**, 40-column hi-res loses its half-dot delay while annunciator 3 is off,
+so orange is green and blue is violet, and lo-res draws its color patterns at half the speed, as broken blocks. Jim Sather's
+*Understanding the Apple IIe* describes both. That a IIc does the same is assumed.
 
 **Memory.** The II and II Plus came with 16, 32 or 48 KB on the board (`ramKilobytes`). Past it, reads see the
 floating bus and writes go nowhere, so BASIC finds the top of memory where the RAM ends.
@@ -756,7 +778,7 @@ their programs debug on a Pascal thread, by source line through the compiler's l
 | `Apple2MachineTests`, `Apple2PlusTests`, `Apple2IITests`, `Apple2SlotTests`, `Apple2GamePortTests` | The IIe's soft switches and auxiliary memory, the hardware the II and II Plus lack next to the IIe, slot 0 and peripheral cards, memory sizes, the keyboard, the game port, both Monitors, revision 0, and booting from dumps |
 | `Apple2cTests`, `Apple2cDebugTargetTests` | The IIc, and the IIc Plus's launch: each ROM starting, its mouse, serial and disk ports, Apple's diagnostics (from `RETROCORE_IIC_DISKS`), and the launch, its options, stepping through BASIC on each ROM and a DOS disk. Without the dumps they run the SDK's build, which `SystemSourceTests` compares with the dumps |
 | `Apple2cPlusTests` | The IIc Plus: its MIG chip and accelerator, its ROM starting from each kind of drive, writing blocks to the 3.5-inch ones and setting the speed, and Apple's tour disk (from `RETROCORE_IIC_DISKS`) |
-| `Apple2VideoTests`, `Apple2VideoOracleTests`, `Apple2AudioTests`, `Apple2MockingboardTests` | Text, lo-res, hi-res and double hi-res video (including against apple2ts), the speaker and the Mockingboard |
+| `Apple2VideoTests`, `Apple2RgbCardTests`, `Apple2VideoOracleTests`, `Apple2AudioTests`, `Apple2MockingboardTests` | Text, lo-res, hi-res and double hi-res video (including against apple2ts), the RGB card's modes, the speaker and the Mockingboard |
 | `Apple2Disk35Tests` | Apple's 3.5 controller EPROM's source against its digest and the dump (from `superdrive-roms` under `RETROCORE_CACHE`, or `RETROCORE_SUPERDRIVE_ROMS`), the emulator's firmware's identification against Apple's slot page, booting through the startup scan and a failed boot, SmartPort and ProDOS calls run on the CPU, and ProDOS 8 booting from A2DeskTop's 800K disk (from `<cache>\Test Media\disks\a2desktop`) |
 | `Apple2SuperDriveTests`, `SwimTests` | Apple's 3.5 controller EPROM, built from its source, run on the card's own processor: its self-test, its calls against the `simple` card's, reading, writing and formatting each kind of disk, booting, its diagnostics, a reset, and the host's window on the card's RAM; the SWIM's registers and its switch between the IWM and the ISM |
 | `Apple2MouseTests`, `MouseInterfaceSourceTests` | The mouse card's firmware run on each CPU: its identification, routines, screen holes, clamping, interrupts and BASIC's `IN#`/`PR#`; Apple's mouse firmware's source against the EPROM (from `mouse-roms` under `RETROCORE_CACHE`, or `RETROCORE_MOUSE_ROMS`) and its identification against the emulator's |

@@ -63,6 +63,18 @@ internal sealed partial class Apple2LineRenderer
     public bool Revision0 { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether annunciator 3, when off, takes the delay from 40-column hi-res and halves the speed of
+    ///  40-column lo-res, as on a IIe and a IIc.
+    /// </summary>
+    public bool HasAnnunciator3Modes { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether <see cref="Apple2Monitor.ColorRgb"/> is by a card in a IIe's auxiliary slot, which has
+    ///  40-column text and hi-res in two colors a byte while annunciator 3 is off.
+    /// </summary>
+    public bool HasRgbCard { get; set; }
+
+    /// <summary>
     ///  Draws a line.
     /// </summary>
     /// <param name="pixels">The line's 560 pixels.</param>
@@ -84,6 +96,15 @@ internal sealed partial class Apple2LineRenderer
         ReadOnlySpan<bool> flash,
         ReadOnlySpan<byte> textColors = default)
     {
+        bool card = HasRgbCard && Monitor == Apple2Monitor.ColorRgb;
+        if (HasAnnunciator3Modes && !card && HasSlowColumn(switches, row))
+        {
+            if (_slowMain.Length == 0) { (_slowMain, _slowSwitches) = (new byte[40], new Apple2Switches[40]); }
+            SlowColumns(main, switches, row);
+            main = _slowMain;
+            switches = _slowSwitches;
+        }
+
         if (Monitor == Apple2Monitor.Television)
         {
             RenderTelevisionLine(pixels, row, main, auxiliary, switches, flash);
@@ -119,6 +140,7 @@ internal sealed partial class Apple2LineRenderer
     {
         Span<uint> line = MemoryMarshal.Cast<byte, uint>(pixels)[..Width];
         bool rgb = Monitor == Apple2Monitor.ColorRgb;
+        bool card = rgb && HasRgbCard;
 
         // A text dot is white on black: on an RGB card its text color switches are taken as set to white.
         uint textLit = _palette[RgbWhite];
@@ -130,7 +152,11 @@ internal sealed partial class Apple2LineRenderer
             if (IsText(state, row))
             {
                 int dots = TextDots(state, row, main[column], auxiliary[column], flash[column]);
-                if (textColors.IsEmpty)
+                if (card && IsSlow(state))
+                {
+                    DrawTwoColors(cell, dots, auxiliary[column]);
+                }
+                else if (textColors.IsEmpty)
                 {
                     Draw(cell, dots, textLit, textDark);
                 }
@@ -150,7 +176,12 @@ internal sealed partial class Apple2LineRenderer
             }
             else if (IsDouble(state))
             {
-                DrawDoubleHires(cell, column, main, auxiliary);
+                if (rgb) { DrawRgbDoubleHires(cell, column, main, auxiliary, state); }
+                else { DrawDoubleHires(cell, column, main, auxiliary); }
+            }
+            else if (card && IsSlow(state))
+            {
+                DrawTwoColors(cell, s_doubled[main[column] & 0x7F], auxiliary[column]);
             }
             else if (rgb)
             {

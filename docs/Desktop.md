@@ -259,11 +259,21 @@ saved. The places ROMs come from are shared too, and read again before each chan
 **Load State...** (Ctrl+Shift+L) are in the screen's menu and the machine's **...** menu. A state has the machine's
 memory and cards, its picture, and its disks as they were. A load puts those disks back in the drives as unsaved
 changes, never touching an image file, and **Undo** returns to the machine as it was before. The states are in the
-`States` folder beside the machine file. A hard disk, any image over 4 MB, is pinned in this PC's
-[media history](Devices.md#the-media-history) instead, so a state with one loads on this PC only, and saving it says so.
-A state needs the same cards and the same system ROM, and a Retrocore whose parts hold the same values: another version
-can refuse it. A machine with a printer or a 3.5 Disk Controller Card, the IIc and the other machines can't save their
-state yet ([what is left](backlog/SaveStates.md)).
+`States` folder beside the machine file.
+
+**Name...** on the notice that a state was saved gives it a name, which **Load State...** shows in place of its time.
+Each saved state there has **Rename...**, **Export...** and **Delete** at its right end, and **Undo** on the notice of a
+deleted one brings it back.
+
+A hard disk, any image over 4 MB, is kept in this PC's [media history](Devices.md#the-media-history) instead of being in
+the state's file, and saving such a state says so. It is kept there for as long as a state needs it, unless you delete it
+or clear the history. An exported state has its hard disks in its file too, so **Load State from File...**, at the end of
+the list, loads it on another PC.
+
+A state needs the same system ROM, and a Retrocore whose parts hold the same values: another version can refuse it. A
+machine started with a hard disk image loads only states with the hard disk's card, and one with Disk II ROMs of its own
+only states with that Disk II. A machine with a printer or a 3.5 Disk Controller Card, the IIc and the other machines
+can't save their state yet ([what is left](backlog/SaveStates.md)).
 
 **Carrying on.** One of those machines that is running when it is closed, or when another is shown in its place, carries
 on from there when it is opened again, with **Start Fresh** beside the notice that says so. Its place is used once. It

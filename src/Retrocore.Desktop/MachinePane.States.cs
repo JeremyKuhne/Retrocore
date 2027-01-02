@@ -3,7 +3,9 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Retrocore.Hosting;
+using Retrocore.Media.Volumes;
 
 namespace Retrocore.Desktop;
 
@@ -28,13 +30,13 @@ internal sealed partial class MachinePane
         if (Busy || !_session.Running) { return; }
         Try(() =>
         {
-            SavedState state = _session.SaveState();
+            (string path, SavedState state) = _session.SaveState();
             string names = string.Join(" and ", state.HardDisks);
             string hardDisk = names.Length == 0
                 ? ""
-                : $" It can be loaded on this PC only, as {names} {(state.HardDisks.Count == 1 ? "is" : "are")} in this PC's media history.";
+                : $" Export it in Load State to load it on another PC, as {names} {(state.HardDisks.Count == 1 ? "is" : "are")} in this PC's media history.";
 
-            _window.Notify($"State saved.{hardDisk}", "info", brief: true);
+            _window.Notify($"State saved.{hardDisk}", "info", [("Name...", () => _ = NameState(path, state))], brief: true);
         });
     }
 
@@ -51,29 +53,119 @@ internal sealed partial class MachinePane
             return;
         }
 
-        IReadOnlyList<(string Path, SavedState State)> states = _session.States;
-        if (states.Count == 0)
+        while (true)
         {
-            _window.Notify($"{_session.Name} has no saved states yet. Save State makes one.", "info", brief: true);
-            return;
+            IReadOnlyList<(string Path, SavedState State)> states = _session.States;
+            List<QuickPickItem<(string Path, SavedState State)?>> items = [.. states.Select(ItemOf)];
+            if (items.Count != 0) { items.Add(new() { Label = "", Separator = true }); }
+            items.Add(new() { Label = "Load State from File...", Icon = "folder-opened", Last = true });
+
+            QuickPickAnswer answer = new();
+            string placeholder = states.Count == 0 ? "No saved states yet" : "Select a state";
+            if (await QuickPick.Show(_window.Overlay, items, "Load State", placeholder, answer: answer) is not { } picked)
+            {
+                _window.Screen.Focus();
+                return;
+            }
+
+            if (picked.Value is not { } entry)
+            {
+                await LoadStateFile();
+                return;
+            }
+
+            switch (answer.Action)
+            {
+                case RenameAction:
+                    await NameState(entry.Path, entry.State);
+                    break;
+                case ExportAction:
+                    await ExportState(entry.Path, entry.State);
+                    return;
+                case DeleteAction:
+                    DeleteState(entry.Path, entry.State);
+                    break;
+                default:
+                    await LoadState(() => _session.LoadState(entry.Path));
+                    return;
+            }
         }
-
-        List<QuickPickItem<string>> items = [.. states.Select(entry => new QuickPickItem<string>
-        {
-            Label = entry.State.IsBeforeLoad ? $"Before the last load, {TimeOf(entry.State)}" : TimeOf(entry.State),
-            Detail = string.Join(", ", entry.State.Media) is { Length: > 0 } media ? media : "No disks",
-            Picture = entry.State.Screen,
-            Value = entry.Path,
-        })];
-
-        if ((await QuickPick.Show(_window.Overlay, items, "Load State", "Select a state"))?.Value is not { } path)
-        {
-            _window.Screen.Focus();
-            return;
-        }
-
-        await LoadState(() => _session.LoadState(path));
     }
+
+    private const string RenameAction = "Rename...";
+    private const string ExportAction = "Export...";
+    private const string DeleteAction = "Delete";
+
+    private static QuickPickItem<(string Path, SavedState State)?> ItemOf((string Path, SavedState State) entry)
+    {
+        SavedState state = entry.State;
+        string media = string.Join(", ", state.Media) is { Length: > 0 } names ? names : "No disks";
+        return new()
+        {
+            Label = state.IsBeforeLoad ? $"Before the last load, {TimeOf(state)}" : state.Name ?? TimeOf(state),
+            Detail = state.Name is null ? media : $"{TimeOf(state)}, {media}",
+            Picture = state.Screen,
+            Value = entry,
+            Actions = state.IsBeforeLoad ? [] : [("edit", RenameAction), ("save-as", ExportAction), ("trash", DeleteAction)],
+        };
+    }
+
+    private async Task NameState(string path, SavedState state)
+    {
+        string? name = await _window.Input("Name State", "A name for this state, or nothing to show its time.", state.Name ?? "", _ => null);
+        if (name is not null) { Try(() => SavedState.Rename(path, name.Trim())); }
+    }
+
+    private void DeleteState(string path, SavedState state) => Try(() =>
+    {
+        _session.DeleteState(path);
+        _window.Notify(
+            $"Deleted the state {NameOf(state)}.",
+            "info",
+            [("Undo", () => Try(() => _session.RestoreState(path)))],
+            brief: true);
+    });
+
+    private async Task ExportState(string path, SavedState state)
+    {
+        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Export State",
+            SuggestedFileName = HostFile.SafeName($"{_session.Name} {state.Name ?? $"{state.When:yyyy-MM-dd HH.mm}"}") + SavedState.Extension,
+            FileTypeChoices = [StateFiles],
+            ShowOverwritePrompt = true
+        });
+
+        if (file?.TryGetLocalPath() is not { } to) { return; }
+        try
+        {
+            await Task.Run(() => SavedState.Export(path, to));
+            _window.Notify($"Exported {Path.GetFileName(to)}. It has its disks in it, so another PC can load it.", "info", brief: true);
+        }
+        catch (Exception exception) when (MachineSession.IsRefusal(exception))
+        {
+            _window.Notify(exception.Message);
+        }
+    }
+
+    private async Task LoadStateFile()
+    {
+        IReadOnlyList<IStorageFile> files = await _window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Load State from File",
+            AllowMultiple = false,
+            FileTypeFilter = [StateFiles]
+        });
+
+        if (files.Count != 0 && files[0].TryGetLocalPath() is { } path)
+        {
+            await LoadState(() => _session.LoadState(path));
+        }
+    }
+
+    private static FilePickerFileType StateFiles => new("Saved states") { Patterns = ["*" + SavedState.Extension] };
+
+    private static string NameOf(SavedState state) => state.Name ?? $"from {TimeOf(state)}";
 
     // Asks first, as Stop does, about a changed disk that the machine's journal can't keep.
     private async Task LoadState(Func<SavedState> load)
@@ -87,7 +179,7 @@ internal sealed partial class MachinePane
                 : " Its disks are back as they were then. Your image files have not changed.";
 
             _window.Notify(
-                state.IsBeforeLoad ? $"Back to where you were at {TimeOf(state)}.{disks}" : $"Loaded the state from {TimeOf(state)}.{disks}",
+                state.IsBeforeLoad ? $"Back to where you were at {TimeOf(state)}.{disks}" : $"Loaded the state {NameOf(state)}.{disks}",
                 "info",
                 [("Undo", () => _ = LoadState(_session.UndoLoad))],
                 brief: true);

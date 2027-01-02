@@ -214,7 +214,7 @@ internal static class LaunchMedia
                 return HardDiskPlaces(withCartridge, "hardDisks", media, StBus.MostHardDisks, StBus.HardDiskId);
         }
 
-        JsonObject moved = Cartridges(configuration, media);
+        JsonObject moved = WithBlockController(Cartridges(configuration, media), state);
         bool iigs = Text(configuration, "machine") == DebugMachines.Apple2gs;
         if (media[BlockController] is not JsonObject slot
             || slot["path"] is not JsonValue value
@@ -246,6 +246,40 @@ internal static class LaunchMedia
         // The disk goes back in slot 7 whatever its size.
         if (iigs) { moved["diskController"] = BlockController; }
         return moved;
+    }
+
+    /// <summary>
+    ///  Gets a launch of an Apple II, II Plus or IIe with the Retrocore Block Controller its saved machine has, which only
+    ///  a launch installs: a launch whose hard disk image was left out as it is gone, or one that a state from another
+    ///  machine is loaded into, would install none.
+    /// </summary>
+    /// <param name="configuration">The launch configuration.</param>
+    /// <param name="saved">The saved machine, or null.</param>
+    /// <returns>
+    ///  The configuration, or a copy with the controller, its slot empty, and without the launch's own floppy image: the
+    ///  saved cards and media put a Disk II and its disks back.
+    /// </returns>
+    internal static JsonObject WithBlockController(JsonObject configuration, JsonNode? saved)
+    {
+        if (saved is not JsonObject state
+            || state["cards"] is not JsonObject cards
+            || Text(cards, "7") != BlockController
+            || Text(configuration, "machine") is not (DebugMachines.Apple2 or DebugMachines.Apple2e)
+            || Text(configuration, "model") is "iic" or "iic-plus"
+            || configuration["dos"] is not null
+            || configuration["diskBootRom"] is not null
+            || Text(configuration, "diskController") == BlockController
+            || (configuration["diskController"] is null
+                && Text(configuration, "diskImage") is { } image
+                && ProFileMedia.IsBlockImage(image)))
+        {
+            return configuration;
+        }
+
+        JsonObject launch = (JsonObject)configuration.DeepClone();
+        launch.Remove("diskImage");
+        launch["diskController"] = BlockController;
+        return launch;
     }
 
     // The most that any Macintosh has; the launch refuses more than the model's.

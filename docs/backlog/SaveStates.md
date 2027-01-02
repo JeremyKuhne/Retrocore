@@ -19,8 +19,6 @@ while it ran ([Desktop.md](../Desktop.md#starting-machines)). This is how it wor
 
 ## What is left
 
-- **Naming and deleting states**, which also unpins their hard disks in the media history.
-- **Export State...**, which puts the hard disks in the file, for another PC.
 - **The IIc and IIc Plus**, the 3.5 Disk Controller Card, and machines with a printer attached.
 - **The other machines**, a family at a time. A target gets `IStateTarget` once its parts are `[Stateful]`. The
   handwritten `IMachineState` of the IIe, TRS-80 Model I and Model 100 then goes.

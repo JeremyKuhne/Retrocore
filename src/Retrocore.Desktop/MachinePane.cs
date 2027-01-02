@@ -846,6 +846,7 @@ internal sealed partial class MachinePane : ScrollViewer
                 entry["label"]?.GetValue<string>(),
                 entry["differences"]?["summary"]?.GetValue<string>(),
                 entry["pinned"]?.GetValue<bool>() == true ? "pinned" : null,
+                entry["inState"]?.GetValue<bool>() == true ? "needed by a saved state" : null,
             }.Where(part => !string.IsNullOrEmpty(part))),
             Icon = "history",
             Value = entry,

@@ -240,6 +240,85 @@ public sealed class DesktopStateTests
         again.HasPlace.Should().BeFalse();
     }
 
+    /// <summary>
+    ///  A state has the name it is given, until it is taken away again, and still loads.
+    /// </summary>
+    [TestMethod]
+    public void AStateCanBeNamed()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Session(user, Disk());
+        session.Start();
+        (string path, SavedState state) = session.SaveState();
+        state.Name.Should().BeNull();
+        SavedState.Rename(path, "Before the dragon");
+        session.States.Single().State.Name.Should().Be("Before the dragon");
+        session.LoadState(path).Name.Should().Be("Before the dragon");
+        SavedState.Rename(path, "");
+        session.States.Single(one => !one.State.IsBeforeLoad).State.Name.Should().BeNull();
+    }
+
+    /// <summary>
+    ///  A deleted state comes back with Undo, and is gone for good once the machine is closed.
+    /// </summary>
+    [TestMethod]
+    public void ADeletedStateCanComeBackUntilTheMachineCloses()
+    {
+        DesktopUser user = DesktopUser.In(s_root);
+        using MachineSession session = Session(user, Disk());
+        session.Start();
+        string path = session.SaveState().Path;
+        session.DeleteState(path);
+        session.States.Should().BeEmpty();
+        session.RestoreState(path);
+        session.States.Should().ContainSingle();
+        session.DeleteState(path);
+        session.CloseJournalForExit();
+        Directory.EnumerateFiles(Path.GetDirectoryName(path) ?? "").Should().BeEmpty();
+        session.Invoking(one => one.RestoreState(path)).Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    ///  A state's hard disk is kept in this PC's media history while a state needs it. An exported state has the hard
+    ///  disk in it, and loads in another machine of a PC that has neither the history nor the images.
+    /// </summary>
+    [TestMethod]
+    public void AnExportedStateHasItsHardDisk()
+    {
+        string hard = Path.Join(s_root, $"{Guid.NewGuid():N}.hdv");
+        byte[] blocks = new byte[8 * 1024 * 1024];
+        new Random(2).NextBytes(blocks);
+        File.WriteAllBytes(hard, blocks);
+        string exported = Path.Join(s_root, "Exported" + SavedState.Extension);
+        using (MachineSession session = Session(DesktopUser.In(s_root), hard))
+        {
+            session.Start();
+            (string path, SavedState state) = session.SaveState();
+            string other = session.SaveState().Path;
+            state.HardDisks.Should().Equal(Path.GetFileName(hard));
+            SavedState.Export(path, exported);
+            Kept().Should().BeTrue();
+            SavedState.Delete(path);
+            Kept().Should().BeTrue("another state has the same hard disk");
+            SavedState.Delete(other);
+            Kept().Should().BeFalse();
+
+            bool Kept()
+            {
+                JsonObject drive = state.Drives().Single(drive => drive["version"] is not null);
+                return new MediaHistory().Version(Guid.ParseExact(drive.String("history") ?? "", "N"), drive.String("version")).States.Count != 0;
+            }
+        }
+
+        SavedState.Read(exported, whole: false).HardDisks.Should().BeEmpty();
+        File.Delete(hard);
+        using MachineSession another = Session(DesktopUser.In(s_root), Disk());
+        another.LoadState(exported).Media.Should().Equal(Path.GetFileName(hard));
+        another.Running.Should().BeTrue();
+        another.Problems.Should().BeEmpty();
+        another.SaveState().State.HardDisks.Should().Equal(Path.GetFileName(hard));
+    }
+
     // The machine the app showed last, or a new IIe with the image in its first drive.
     private static MachineSession Session(DesktopUser user, string? image)
     {

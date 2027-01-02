@@ -96,6 +96,12 @@ internal sealed class QuickPickItem<T>
     internal string? Group { get; init; }
 
     /// <summary>
+    ///  Gets the buttons at the row's right end, each a Codicon and what it does, which
+    ///  <see cref="QuickPickAnswer.Action"/> says was pressed.
+    /// </summary>
+    internal IReadOnlyList<(string Icon, string Name)> Actions { get; init; } = [];
+
+    /// <summary>
     ///  Gets whether the item starts out selected, as VS Code's picked items do.
     /// </summary>
     internal bool Picked { get; init; }

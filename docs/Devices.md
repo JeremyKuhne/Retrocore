@@ -397,9 +397,10 @@ the journal can keep its unsaved changes separately. Rows with switches add `set
 ```
 
 The extension saves it for each launch configuration and gives it back as the launch's `machineState`, which the
-host applies after building the machine from the other options: cards first, then media. A card that only the launch
-can install (the Retrocore Block Controller, or a Disk II with ROM dumps) stays as the launch made it, and a disk image that no longer
-exists is reported in the Debug Console and skipped.
+host applies after building the machine from the other options: cards first, then media. A Disk II with ROM
+dumps, which only the launch can install, stays as the launch made it. A saved Retrocore Block Controller goes in an Apple
+II, II Plus or IIe whose launch has none, unless it has `dos` or `diskBootRom`, in place of the launch's own `diskImage`. A
+disk image that no longer exists is reported in the Debug Console and skipped.
 
 `retro/device` acts on one device and returns the new list:
 
@@ -875,8 +876,8 @@ disks for its machines, so it has no such notice.
 
 Thinning keeps every version from the last hour, the newest of each hour for the last day, of each day for the last
 month and of each week before that; then, while the history is larger than its target (1 GB, or the `size` setting
-in megabytes), it drops the oldest it may. It never drops a pinned version, a medium's newest, or the newest that is its
-image as loaded or saved; what must be kept past the target is reported as `over`. Stop waits for version writes, not
+in megabytes), it drops the oldest it may. It never drops a pinned version, one that a saved state needs, a
+medium's newest, or the newest that is its image as loaded or saved; what must be kept past the target is reported as `over`. Stop waits for version writes, not
 for a queued cleanup pass. The first history write of a session checks whether cleanup is due, so short sessions
 do not leave it until Stop. The shared store records the last completed pass so hosts do not repeat a scan within
 ten minutes.
@@ -896,7 +897,7 @@ to follow the setting) and the history's id. `retro/mediaHistory` (and the langu
 `retrocore/machine/history`, with `configuration`, `machineState` and `arguments`, for a machine while off) takes:
 
 - `{ id }`: the drive's disk's versions, newest first, as `{ history, enabled, own, versions, unreadable, size, total }`,
-  each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, label, image, differences,
+  each version `{ id, when, why, machine, drive, disk, writeProtected, length, pinned, inState, label, image, differences,
   missing }`, where `differences` is what changed since the version before (`{ unit, count, summary }`, by `track` for
   WOZ, MOOF, DMK and STX, `block` for 2MG, `byte` for anything else), `size` the bytes this disk's history takes and `total`
   `{ bytes, target, over }` for the whole history;

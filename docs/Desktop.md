@@ -538,7 +538,7 @@ retrocore-desktop [machine file or image] [options]
 | `--scale sharp\|fit\|authentic`, `--scanlines`, `--mask grille\|shadow`, `--persistence none\|steady\|short\|long`, `--lcd` | [The picture](#the-picture) |
 | `--speed 0\|1\|2\|4\|8` | The machine's speed, 0 for Max |
 | `--fast-drives on\|off` | Whether disks and tapes run at Fast [speed](Devices.md#media-speed) |
-| `--composition lowLatency\|default` | Avalonia's low-latency DXGI swap chain on Windows, or its default composition |
+| `--composition lowLatency\|default` | Avalonia's low-latency DXGI swap chain on Windows, or its default composition, whatever **Settings → Appearance → Low-latency drawing** says |
 
 These check and measure the app, and then it exits:
 

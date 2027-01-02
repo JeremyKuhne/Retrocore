@@ -66,7 +66,7 @@ internal static class Program
         string? mediaTour = null;
         string? libraryTour = null;
         string? basicTour = null;
-        string composition = "default";
+        string? composition = null;
         string? theme = null;
         int? zoom = null;
         PictureScaling? scaling = null;
@@ -350,7 +350,7 @@ internal static class Program
         // On Windows, a low-latency DXGI swap chain paces frames to the display's vertical blank; Avalonia's default
         // composition keeps to its own timer. It is not the default, as a G-Sync display flickers with it while a window
         // is resized or a second one draws.
-        if (composition == "lowLatency")
+        if (composition is null ? settings.LowLatency : composition == "lowLatency")
         {
             builder = builder.With(new Win32PlatformOptions
             {

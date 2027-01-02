@@ -647,6 +647,11 @@ public sealed partial class M68030Processor<TBus>
         if ((value & ClearInstructionEntry) != 0) { _instructionCache.Clear(_cacheAddress); }
         if ((value & ClearDataCache) != 0) { _dataCache.Clear(); }
         if ((value & ClearDataEntry) != 0) { _dataCache.Clear(_cacheAddress); }
-        _cacheControl = value & CacheControlKept;
+        _cacheRegister = value & CacheControlKept;
+        UpdateCacheControl();
     }
+
+    private void UpdateCacheControl() => _cacheControl = CachesDisabled
+        ? _cacheRegister & ~(EnableInstructionCache | EnableDataCache | WriteAllocate)
+        : _cacheRegister;
 }

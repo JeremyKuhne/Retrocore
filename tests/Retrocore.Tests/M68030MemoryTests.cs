@@ -94,6 +94,28 @@ public sealed class M68030MemoryTests
     }
 
     /// <summary>
+    ///  CDIS turns both caches off, whatever CACR says, and they have what they had when it is negated.
+    /// </summary>
+    [TestMethod]
+    public void CacheDisableInput()
+    {
+        var machine = new M68030TestMachine("MOVE.L [A0],D0", "MOVE.L [A0],D1", "MOVEC CACR,D2", "MOVE.L [A0],D3");
+        machine.WriteLong(Data, 0x1234);
+        machine.Registers = machine.Registers with { CacheControl = DataCache | 1, A0 = Data };
+        machine.Step();
+        machine.WriteLong(Data, 0x55);
+        machine.Cpu.CachesDisabled = true;
+        machine.Step(2);
+        machine.Registers.D1.Should().Be(0x55, "the cache isn't used");
+        machine.Registers.D2.Should().Be(DataCache | 1, "the register is as it was written");
+        machine.Registers.CacheControl.Should().Be(DataCache | 1);
+
+        machine.Cpu.CachesDisabled = false;
+        machine.Step();
+        machine.Registers.D3.Should().Be(0x1234, "the cache kept what it had");
+    }
+
+    /// <summary>
     ///  A cached read that misses a whole line asks for a burst, and a memory that agrees gives all four longwords.
     /// </summary>
     /// <param name="bursts">Whether the memory bursts.</param>

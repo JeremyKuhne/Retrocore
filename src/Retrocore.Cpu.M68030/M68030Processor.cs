@@ -59,6 +59,9 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     private uint _vectorBase;
     private uint _sourceFunctionCode;
     private uint _destinationFunctionCode;
+
+    // CACR, and what of it counts while CDIS may be asserted.
+    private uint _cacheRegister;
     private uint _cacheControl;
     private uint _cacheAddress;
 
@@ -98,6 +101,20 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     ///  unless the machine wires the coprocessor so.
     /// </summary>
     public Action? DevicesReset { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether CDIS is asserted: neither cache is used, whatever CACR says, and both keep what they have
+    ///  (MC68030UM 5.11.1).
+    /// </summary>
+    public bool CachesDisabled
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateCacheControl();
+        }
+    }
 
     /// <summary>
     ///  Gets whether a double bus fault has halted the processor. Only a reset starts it again, or setting
@@ -146,7 +163,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
             VectorBase = _vectorBase,
             SourceFunctionCode = (byte)_sourceFunctionCode,
             DestinationFunctionCode = (byte)_destinationFunctionCode,
-            CacheControl = _cacheControl,
+            CacheControl = _cacheRegister,
             CacheAddress = _cacheAddress,
             CpuRootPointer = _cpuRoot,
             SupervisorRootPointer = _supervisorRoot,
@@ -186,7 +203,8 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
             _vectorBase = value.VectorBase;
             _sourceFunctionCode = value.SourceFunctionCode & 7u;
             _destinationFunctionCode = value.DestinationFunctionCode & 7u;
-            _cacheControl = value.CacheControl & CacheControlKept;
+            _cacheRegister = value.CacheControl & CacheControlKept;
+            UpdateCacheControl();
             _cacheAddress = value.CacheAddress;
             SetTranslation(in value);
             _ready = true;

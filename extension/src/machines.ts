@@ -3735,8 +3735,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...printing, cpcSound]
     },
-    // The IBM PC: MAME's ibm5150 set with cga, ega or ibm_vga, or without them the SDK's build. It starts PC DOS from a
-    // disk, and without one Cassette BASIC, which loads from a tape.
+    // The IBM PC, on the ROM library's ROMs. It starts PC DOS from a disk, and without one Cassette BASIC, which loads
+    // from a tape.
     {
         id: "ibmpc",
         label: "IBM PC",
@@ -3749,8 +3749,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [pcRam, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, pcDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
-    // The PC XT: MAME's ibm5160 set, the adapter's BIOS, and cga, ega or ibm_vga, or without them the SDK's build. It has no
-    // cassette port.
+    // The PC XT, on the ROM library's ROMs. It has no cassette port.
     {
         id: "ibmpcxt",
         label: "IBM PC XT",

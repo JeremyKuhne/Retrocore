@@ -80,7 +80,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     // The Apple II SCSI Card in each slot, by slot number.
     private readonly Apple2ScsiCard?[] _scsiCards = new Apple2ScsiCard?[8];
 
-    // The cards with a port to something outside the machine, which run every cycle and can interrupt.
+    // The cards with a port to something outside the machine, which can interrupt, and the Videoterm: all run every cycle.
     [NotState("The cards of its other fields")]
     private IApple2SlotCard[] _portCards = [];
 
@@ -586,7 +586,59 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private void PortCardsChanged()
     {
         _portCards = [.. _superSerials.OfType<IApple2SlotCard>(), .. _grapplers.OfType<IApple2SlotCard>()];
+        if (Videoterm is { } videoterm) { _portCards = [.. _portCards, videoterm]; }
         CardChanges++;
+    }
+
+    /// <summary>
+    ///  Gets the Videoterm in slot 3, or null.
+    /// </summary>
+    public Apple2VideotermCard? Videoterm { get; private set; }
+
+    /// <summary>
+    ///  Gets whether the monitor shows the Videoterm's picture rather than the Apple's, as Videx's Soft Video Switch
+    ///  chooses: while annunciator 0 is on and the display is all text, which is when the color burst is off.
+    /// </summary>
+    public bool ShowsVideoterm => Videoterm is not null && Annunciator0 && Has(Apple2Switches.Text);
+
+    /// <summary>
+    ///  Gets whether annunciator 0 is on: <c>$C059</c> turns it on and <c>$C058</c> off.
+    /// </summary>
+    public bool Annunciator0 { get; private set; }
+
+    /// <summary>
+    ///  Puts a Videoterm in slot 3, if it is free, so <c>PR#3</c> and <c>IN#3</c> use it. The keyboard has the shift wire
+    ///  that its firmware supports, to push button 2, from then on.
+    /// </summary>
+    /// <param name="rom">The card's 1K firmware.</param>
+    /// <param name="characters">Its 2K character generator.</param>
+    /// <returns>The card.</returns>
+    /// <exception cref="ArgumentException">A ROM is not its size.</exception>
+    /// <exception cref="InvalidOperationException">The slot is not free.</exception>
+    public Apple2VideotermCard InstallVideoterm(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> characters)
+    {
+        if (!IsSlotFree(Apple2VideotermCard.Slot))
+        {
+            throw new InvalidOperationException("Slot 3 is not free for a card.");
+        }
+
+        Apple2VideotermCard card = new(rom, characters);
+        Videoterm = card;
+        _slots.Set(Apple2VideotermCard.Slot, card);
+        PortCardsChanged();
+        return card;
+    }
+
+    /// <summary>
+    ///  Takes the Videoterm out of slot 3.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">There is none.</exception>
+    public void RemoveVideoterm()
+    {
+        if (Videoterm is null) { throw new InvalidOperationException("Slot 3 has no Videoterm."); }
+        Videoterm = null;
+        Empty(Apple2VideotermCard.Slot);
+        PortCardsChanged();
     }
 
     private const ulong FrameCycles = 65 * 262;
@@ -1192,20 +1244,32 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     ///   and the queue, as a key pressed on the real keyboard replaces the one latched.
     ///  </para>
     ///  <para>
-    ///   The II Plus's keyboard has no lowercase, so a lowercase letter arrives as its capital.
+    ///   The II Plus's keyboard has no lowercase, so a lowercase letter arrives as its capital. With a Videoterm in, the
+    ///   shift wire on push button 2 tells its firmware which it was. An at sign, a right bracket and a caret are typed with
+    ///   shift there, on P, M and N, and its firmware makes them those letters while its lowercase is on.
     ///  </para>
     /// </remarks>
     /// <param name="character">The character code.</param>
     public void QueueKey(byte character)
     {
         if (character > 127) { throw new ArgumentOutOfRangeException(nameof(character)); }
-        if (!_iie && character is >= (byte)'a' and <= (byte)'z') { character -= 32; }
+        bool lowercase = character is >= (byte)'a' and <= (byte)'z';
+        if (!_iie && lowercase) { character -= 32; }
         if (character == ControlC)
         {
             _keys.Clear();
             _keyboard = ControlC | 128;
             Ports?.PressKey();
             return;
+        }
+
+        // The shift wire has to tell a key typed with shift from one without, where that changes what the card's firmware
+        // makes of it, so bit 7 marks the one with.
+        if (Videoterm is not null
+            && !lowercase
+            && character is (>= (byte)'@' and <= (byte)'Z') or (byte)']' or (byte)'^')
+        {
+            character |= 128;
         }
 
         _keys.Enqueue(character);
@@ -1492,7 +1556,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             {
                 int button = address - 0xC061;
                 bool held = _heldAtReset[button] && CycleCount < _resetHoldEnd;
-                return (byte)((FloatingBus() & 127) | (_buttons[button] || held || GamePort.Button(button) ? 128 : 0));
+                return (byte)((FloatingBus() & 127) | (_buttons[button] || held || GamePort.Button(button) || (button == 2 && ShiftWire) ? 128 : 0));
             }
 
             // A paddle's timer reads the same way: bit 7 stays high until it times out.
@@ -1734,6 +1798,12 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             return;
         }
 
+        if (address is 0xC058 or 0xC059)
+        {
+            Annunciator0 = address == 0xC059;
+            return;
+        }
+
         // The rest are the IIe's own switches, but for the display's four pairs.
         if (!_iie && address is < 0xC050 or > 0xC057) { return; }
         Apple2Switches flag = address switch
@@ -1793,9 +1863,17 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private void LatchKey()
     {
         if ((_keyboard & 128) != 0 || _keys.Count == 0 || Ports is { IsKeyboardFree: false }) { return; }
-        _keyboard = (byte)(_keys.Dequeue() | 128);
+        byte key = _keys.Dequeue();
+        _isShifted = key > 127;
+        _keyboard = (byte)(key | 128);
         Ports?.PressKey();
     }
+
+    // Whether the last key latched was typed with a shift key, as QueueKey marks it, which counts as down until the next.
+    private bool _isShifted;
+
+    // Push button 2 with the shift wire, which goes with the Videoterm: on while no shift key is down.
+    private bool ShiftWire => Videoterm is not null && !_isShifted;
 
     private byte FloatingBus() => Video.FloatingBus;
 

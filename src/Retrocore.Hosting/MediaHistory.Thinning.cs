@@ -35,8 +35,8 @@ internal sealed partial class MediaHistory
     /// <summary>
     ///  Thins every medium's history: it keeps every version from the last hour, the newest of each hour for the last
     ///  day, of each day for the last month and of each week before that; then, while the history is over its target,
-    ///  drops the oldest versions it may. It never drops a pinned version, a medium's newest, or the newest that matches
-    ///  an image as it was loaded or saved.
+    ///  drops the oldest versions it may. It never drops a pinned version, one that a saved state needs, a medium's newest,
+    ///  or the newest that matches an image as it was loaded or saved.
     /// </summary>
     /// <param name="target">The size the history aims to stay within, in bytes.</param>
     /// <param name="protectedVersions">Versions that accepted recovery work still needs.</param>
@@ -77,7 +77,7 @@ internal sealed partial class MediaHistory
             HashSet<string> periods = [];
             foreach (HistoryVersion version in versions)
             {
-                if (version.Pinned) { protectedOnes.Add(version); }
+                if (version.Pinned || version.States.Count != 0) { protectedOnes.Add(version); }
                 if (required.Contains((version.Medium, version.Id))) { protectedOnes.Add(version); }
                 TimeSpan age = now - version.When;
                 string? period = age <= TimeSpan.FromHours(1) ? null

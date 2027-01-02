@@ -179,7 +179,7 @@ The IIc and IIc Plus have none of these.
 | --- | --- | --- |
 | 0 | The language card or a firmware card, or empty (`slot0`) | Built in: the IIe's language card |
 | 1, 2, 5 | Disk II controllers, the mouse card, ProFile cards, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The same as the II Plus |
-| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The 80-column firmware |
+| 3 | A Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards, the Videoterm or the Z80 SoftCard | The 80-column firmware |
 | 4 | The Mockingboard, a Disk II controller, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, SCSI cards or the Z80 SoftCard | The same as the II Plus |
 | 6 | The Disk II (`dos`, `diskController: "diskII"`, or with no `diskController`, `diskBootRom` or a floppy `diskImage`), a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or a SCSI card | The same as the II Plus |
 | 7 | The Retrocore Block Controller (with no `dos`: `diskController: "blockController"`, or, with no `diskController` or `diskBootRom`, a `.po`, `.hdv`, `.2mg` or `.chd` `diskImage`), a Disk II, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+ or a SCSI card | The same as the II Plus |
@@ -302,6 +302,36 @@ reports it. FORMAT succeeds and does nothing. A boot that fails, as from a ProFi
 Autostart Monitor's startup scan from the next lower slot, as an empty Disk II drive does; with the II's original
 Monitor, which has no scan, it stops. The emulated ProFile answers at once, with no seek or rotation time, and
 keeps no block tags.
+
+**The Videoterm** goes in slot 3 of a II or II Plus (`videoterm`, or Add Card): Videx's card with 80 columns by 24 rows
+and lowercase letters. It has a 6845, 2 KB of memory of its own and version 2.4 of Videx's firmware, which the SDK has as
+source, [`Videoterm/`](../src/Retrocore.Machines.Apple2/Roms/Videoterm/VideotermCard.asm), with the normal character set.
+`PR#3` turns it on, and then the monitor shows it in place of the Apple's picture, as Videx's Soft Video Switch does: while
+the Apple is in full text mode and annunciator 0 is on (`$C059`, which the firmware turns on). A program that shows graphics has the
+Apple's own picture, and the card's comes back with the text. `PRINT CHR$(26);1` goes back to 40 columns, as
+Control-Reset does on a II Plus.
+
+- **Control-A** at the keyboard turns lowercase on, and off again; it is off at first, and letters are capitals. The II Plus's
+  keyboard has only capitals, so the card comes with the wire from the shift key to push button 2 that the manual describes,
+  and with lowercase on, letters arrive as they are typed. `@`, `]` and `^` are Shift-P, Shift-M and Shift-N on that keyboard,
+  and the firmware takes them for those capitals then: turn lowercase off to type one.
+- **Control-O** and **Control-N**, printed, start and end inverse characters, which come from a second character
+  generator; Videx's inverse one is installed.
+- Printing **Control-L** clears the screen, and **Control-^** (`CHR$(30)`), then the column and the row, each plus 32, moves
+  the cursor.
+- The firmware has entries for Apple Pascal and for the SoftCard's CP/M, which look for a card in slot 3 as they start. They haven't
+  been tried with it here.
+
+| Address | What it does |
+| --- | --- |
+| `$C0B0`, `$C0B1` | The 6845's address register, and the register it chooses. Address bits 2 and 3 choose which 512 bytes of the card's memory are at `$CC00` |
+| `$C300`-`$C3FF` | The card's page |
+| `$C800`-`$CBFF` | Its firmware, the last page of which is the card's page again |
+| `$CC00`-`$CDFF` | 512 bytes of its memory |
+
+The IIe, IIc and IIgs have 80 columns of their own, and don't take the card. The picture is taken once a frame, so a program
+that changes the card's registers in the middle of one shows no split, and the flicker while the 6502 uses the card's memory
+isn't drawn.
 
 **The Super Serial Card** goes in any free slot (`superSerialCards`, or Add Card), as many as there are slots: Apple's
 serial card for a printer, a modem or a terminal, with a 6551 and Apple's own firmware, built from the SDK's
@@ -621,6 +651,7 @@ the tests pin every build by digest.
 | [`SuperSerial/SuperSerialCard.asm`](../src/Retrocore.Machines.Apple2/Roms/SuperSerial/SuperSerialCard.asm) | The Super Serial Card's ROM (341-0065-A, 2 KB), which the emulated card runs: $C800-$CEFF, shared with other cards, and $Cn00-$CnFF in any slot |
 | [`Grappler/GrapplerCard.asm`](../src/Retrocore.Machines.Apple2/Roms/Grappler/GrapplerCard.asm), [`Grappler/GrapplerBank2.asm`](../src/Retrocore.Machines.Apple2/Roms/Grappler/GrapplerBank2.asm) | The SDK's own firmware for the Grappler+ (4 KB), two banks that both run at $C800-$CFFF; the first 256 bytes are also $Cn00-$CnFF in any slot |
 | [`Scsi/`](../src/Retrocore.Machines.Apple2/Roms/Scsi) | The Apple II SCSI Card's ROM, revision C (341-0437-A, 16 KB), which the emulated card runs: sixteen banks of 1 KB that all run at $CC00-$CFFF, a file each but for the two that are the same, `ScsiProDos.asm`; its first 256 bytes are also $Cn00-$CnFF in any slot |
+| [`Videoterm/VideotermCard.asm`](../src/Retrocore.Machines.Apple2/Roms/Videoterm/VideotermCard.asm), [`Videoterm/VideotermCharacters.asm`](../src/Retrocore.Machines.Apple2/Roms/Videoterm/VideotermCharacters.asm) | The Videoterm's firmware, version 2.4 for 60 hertz (1 KB), which the emulated card runs: $C800-$CAFF, and the card's page, $C300-$C3FF, which is also at $CB00. And its normal character generator (2 KB) |
 
 Each of the emulated cards' firmware debugs at its source: a breakpoint in it stops there, and the call stack shows its
 lines. The mouse, ProFile and 3.5 controller cards' firmware reaches nothing inside itself by an absolute address, so
@@ -697,6 +728,7 @@ rest, in the [extension guide](VSCode.md)), are below. *With slots* is every mod
 | `disks` | IIc, IIc Plus | The 5.25-inch disks in the IIc's built-in drive and its external one, or in the IIc Plus's two external ones |
 | `monitor` | II | `original` (the default) or `autostart` |
 | `boardRevision` | II | 1 (the default) or 0, the first boards' four hi-res colors |
+| `videoterm` | II, II Plus | `true` puts Videx's Videoterm, an 80-column card, in slot 3 (`false` by default) |
 | `programmersAid` | II | `true` puts Programmer's Aid #1 in the D0 socket, from the II's dumps' folder when its ROMs are dumps, or the SDK's build (`false` by default) |
 | `ramKilobytes` | II, II Plus | 16, 32 or 48 (the default) |
 | `slot0` | II, II Plus | `languageCard` (the II Plus's default), `firmwareCard` or `empty` (the II's default) |

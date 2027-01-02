@@ -101,7 +101,8 @@ and support flag. Text snapshots also describe mode, model (when available), col
 represented row and row count, decoding, and cursor when known. Text does not render pixels.
 
 - `visibleText` represents the current mapping, not the scanline history. Apple IIe 80 columns interleave
-  auxiliary/main memory; in mixed mode only rows 20–23 are visible. Unmapped glyphs such as MouseText are
+  auxiliary/main memory; in mixed mode only rows 20–23 are visible. While the monitor shows a II Plus's
+  Videoterm, the rows are that card's. Unmapped glyphs such as MouseText are
   represented by `�`. Apple III 80 columns interleave its two system-bank pages in display order; blanking or
   graphics does not expose hidden rows as visible text. Apple III decodes the text code convention, not a custom
   character RAM bitmap. PET is 40 columns and uses its active charset. BBC teletext represents character codes (not

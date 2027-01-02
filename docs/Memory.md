@@ -286,7 +286,7 @@ switched out.
 | `rom` | all | The system ROM (read-only): the IIe's internal firmware, Applesoft and Monitor; on the II and II Plus, the board's ROM (or the slot-0 firmware card's while active); on the IIc and IIc Plus, the ports' firmware, Applesoft and Monitor, the main bank of a 32 KB ROM | $C100-$FFFF (IIe, IIc, IIc Plus); $D000-$FFFF (II, II Plus) |
 | `rom2` | IIc with a 32 KB ROM, IIc Plus | The ROM's other bank, which $C028 changes to and from (read-only) | $C100-$FFFF |
 | `card` | IIc or IIc Plus with a memory expansion card | The card's RAM, by the card's own addresses | $00000-$FFFFF |
-| `slot1`-`slot7` | all with slots | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, Super Serial Card, Grappler+ or SCSI card's firmware, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
+| `slot1`-`slot7` | all with slots | A slot's ROM, while its card has one: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, Super Serial Card, Grappler+ or SCSI card's firmware, the Videoterm's in slot 3, or the Retrocore Block Controller's in slot 7 (read-only) | $Cn00-$CnFF |
 | `z80` | all, with the SoftCard | Memory as the Z80 SoftCard's Z80 sees it, through the card's address translation; it disassembles as Z80 code | $0000-$FFFF |
 
 A bank's addresses are the CPU addresses its bytes answer at when it is mapped, so `aux:$0400` is auxiliary

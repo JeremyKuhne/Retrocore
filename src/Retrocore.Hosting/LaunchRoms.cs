@@ -188,6 +188,24 @@ internal static class LaunchRoms
     }
 
     /// <summary>
+    ///  Refuses a launch when the ROMs from the library of any of its hardware are not all there, unless it allows that.
+    /// </summary>
+    /// <param name="args">The launch.</param>
+    /// <param name="roms">Each piece's ROMs, or none when they don't come from the library.</param>
+    /// <exception cref="MissingRomsException">One is missing.</exception>
+    /// <exception cref="RomsFoundException">The launch only asks for them, and they are there.</exception>
+    internal static void RequireAll(JsonObject args, IReadOnlyList<RomSelection> roms)
+    {
+        if (roms.Count == 0) { return; }
+        if (!MayMiss(args))
+        {
+            foreach (RomSelection each in roms) { Require(each); }
+        }
+
+        Found(args);
+    }
+
+    /// <summary>
     ///  Refuses a machine whose ROMs from the library are not all there, and says how to add them.
     /// </summary>
     /// <param name="roms">The ROMs.</param>

@@ -140,6 +140,11 @@ export const cards: Card[] = [
         args: { action: "addGrappler", printer: "dmp100" }, machines: ["apple2", "apple2gs"]
     },
     {
+        label: "Videx Videoterm",
+        detail: "80 columns with lowercase, for slot 3 of a II or II Plus; PR#3 turns it on",
+        args: { action: "addVideoterm" }, slots: ["slot3"]
+    },
+    {
         label: "Z80 SoftCard", detail: "Microsoft's Z80 card, for CP/M; one at a time",
         args: { action: "addSoftCard" }
     },
@@ -225,7 +230,7 @@ const addedHardwareOptions = [
     "rs232Card", "speech", "tiExtendedBasic", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",
     "dosRom", "pluggedCartridge", "diabloModel", "floppyFirmware", "controlStore", "ethernet",
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
-    "cassetteBitRate", "linePrinter", "scsiCards", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
+    "cassetteBitRate", "linePrinter", "scsiCards", "videoterm", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
     "printer", "printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "vgaMonitor", "cartridge2",

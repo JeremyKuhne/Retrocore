@@ -369,6 +369,8 @@ internal sealed partial class MachineSession : DisposableBase
         }
 
         Keep();
+        string? states = shown is null ? null : StatesFolder;
+        string? id = Id;
         try
         {
             Replace(file, configuration: null, saved: null, another: true);
@@ -380,6 +382,7 @@ internal sealed partial class MachineSession : DisposableBase
             throw;
         }
 
+        EmptyDeleted(states, id);
         Shown(file, shown);
     }
 
@@ -1198,6 +1201,7 @@ internal sealed partial class MachineSession : DisposableBase
         // Held still, so that its place and its journal have the same disks.
         if (Host.Running) { Host.Pause(); }
         KeepPlace();
+        EmptyDeleted(MachineFile is null ? null : StatesFolder, Id);
         string? closeFailure = Host.CloseJournal();
         if (closeFailure is not null) { notes.Add(closeFailure); }
         notes.AddRange(Host.CommitCloseOutput());

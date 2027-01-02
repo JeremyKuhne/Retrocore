@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -34,7 +36,8 @@ namespace Retrocore.Machines.Chips;
 ///   A row still ends by R9 as it is at the line's end.
 ///  </para>
 /// </remarks>
-public sealed class Crtc6845
+[Stateful]
+public sealed partial class Crtc6845
 {
     private static readonly byte[] s_writeMasks =
         [0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x1F, 0x7F, 0x7F, 0xF3, 0x1F, 0x7F, 0x1F, 0x3F, 0xFF, 0x3F, 0xFF, 0x3F, 0xFF];

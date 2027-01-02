@@ -20,7 +20,8 @@ namespace Retrocore.Hosting;
 /// <remarks>
 ///  <para>
 ///   Its file is a zip with <c>state.json</c>, <c>values</c>, <c>screen.png</c> and each floppy and tape in
-///   <c>disks</c>. A hard disk is a version in this PC's media history, pinned there. A machine's kept place
+///   <c>disks</c>. A hard disk is a version in this PC's media history, kept there for it, except in an exported state, which
+///   has it too. A machine's kept place
 ///   (<see cref="IsPlace"/>) only names its hard disk's contents, as the recovery journal has them until it is opened again.
 ///  </para>
 /// </remarks>
@@ -36,7 +37,7 @@ internal sealed class SavedState
     private const string ValuesEntry = "values";
     private const string ScreenEntry = "screen.png";
 
-    // A file can come from anywhere, so nothing larger than a machine could have saved is read from one.
+    // A file can come from anywhere, so its parts are bounded; a disk can be as large as an array.
     private const long MostFacts = 16 * 1024 * 1024;
     private const long MostValues = 256 * 1024 * 1024;
 
@@ -66,6 +67,11 @@ internal sealed class SavedState
     internal DateTime When => DateTime.TryParse(_facts.String("when"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime when)
         ? when.ToLocalTime()
         : default;
+
+    /// <summary>
+    ///  Gets the name the person gave it, or null.
+    /// </summary>
+    internal string? Name => _facts.String("name");
 
     /// <summary>
     ///  Gets the id of the machine it is of, or null for one kept nowhere.
@@ -111,7 +117,11 @@ internal sealed class SavedState
     // A state can name an image by another system's path.
     private static string MediaName(string path) => path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
 
-    private IEnumerable<JsonObject> Drives() => (_facts["drives"] as JsonArray ?? []).OfType<JsonObject>();
+    /// <summary>
+    ///  Gets each drive, and what was in it.
+    /// </summary>
+    /// <returns>The drives.</returns>
+    internal IEnumerable<JsonObject> Drives() => (_facts["drives"] as JsonArray ?? []).OfType<JsonObject>();
 
     /// <summary>
     ///  Gets why a machine's state cannot be saved, or null when it can.
@@ -182,6 +192,7 @@ internal sealed class SavedState
         JsonObject facts = new()
         {
             ["version"] = FormatVersion,
+            ["id"] = $"{Guid.NewGuid():N}",
             ["machine"] = machine,
             ["when"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             ["roms"] = states.RomHash,
@@ -223,7 +234,7 @@ internal sealed class SavedState
                     }
                     else if (!IsPlace)
                     {
-                        medium.Json["version"] = KeepInHistory(medium);
+                        medium.Json["version"] = KeepInHistory(medium, _facts.String("id") ?? "");
                     }
                 }
 
@@ -237,18 +248,19 @@ internal sealed class SavedState
         catch
         {
             File.Delete(partial);
+            LetGo();
             throw;
         }
     }
 
-    // Pins a hard disk as it is in the media history, so it is there for as long as the state is.
-    private static string KeepInHistory(SavedMedium medium)
+    // Keeps a hard disk as it is in the media history, so it is there for as long as the state is.
+    private static string KeepInHistory(SavedMedium medium, string state)
     {
         MediaHistory store = new();
         HistoryVersion version = store.Add(medium.History, medium.Json.String("type") ?? "", medium.Snapshot, "state")
             ?? store.Versions(medium.History)[0];
 
-        store.Pin(medium.History, version.Id, pinned: true, label: null);
+        store.KeepForState(medium.History, version.Id, state, needed: true);
         return version.Id;
     }
 
@@ -296,7 +308,7 @@ internal sealed class SavedState
                 bool inHistory = drive.String("entry") is null;
                 if (!inHistory)
                 {
-                    byte[] image = Entry(zip, drive.String("entry") ?? "", LargestFloppy);
+                    byte[] image = Entry(zip, drive.String("entry") ?? "", Array.MaxLength);
                     if (Hash(image) != drive.String("sha256")) { throw new InvalidDataException(); }
                     snapshot = new(kind, Version: 0, drive.Bool("writeProtected") == true, image);
                 }
@@ -335,7 +347,7 @@ internal sealed class SavedState
         }
 
         throw new SaveStateException(
-            $"This state's hard disk, {name}, is not in this PC's media history. Load the state on the PC that saved it.");
+            $"This state's hard disk, {name}, is not in this PC's media history. Export the state on the PC that saved it, and load that file here.");
     }
 
     private static byte[] Entry(ZipArchive zip, string name, long most)
@@ -397,6 +409,132 @@ internal sealed class SavedState
         values.Object(states.StatefulMachine);
         if (!values.IsAtEnd) { throw new SaveStateException("The state is of a machine with other parts."); }
         states.StateLoaded();
+    }
+
+    /// <summary>
+    ///  Names a state.
+    /// </summary>
+    /// <param name="path">Its file.</param>
+    /// <param name="name">The name, or nothing for none.</param>
+    /// <exception cref="SaveStateException">The file is damaged.</exception>
+    /// <exception cref="IOException">It cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void Rename(string path, string name)
+    {
+        JsonObject facts = Read(path, whole: false)._facts;
+        facts["name"] = name.Length == 0 ? null : name;
+        string partial = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.Copy(path, partial);
+            using (ZipArchive zip = ZipFile.Open(partial, ZipArchiveMode.Update))
+            {
+                zip.GetEntry(FactsEntry)?.Delete();
+                Add(zip, FactsEntry, Encoding.UTF8.GetBytes(facts.ToJsonString()));
+            }
+
+            File.Move(partial, path, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(partial);
+            throw;
+        }
+    }
+
+    /// <summary>
+    ///  Writes a copy of a state that has everything it needs in it, its hard disks too, so that another PC can load it.
+    /// </summary>
+    /// <param name="path">The state's file.</param>
+    /// <param name="to">The file to write, which is replaced.</param>
+    /// <inheritdoc cref="Read" path="/exception"/>
+    internal static void Export(string path, string to)
+    {
+        SavedState state = Read(path);
+        foreach (SavedMedium medium in state._media) { medium.Json.Remove("version"); }
+        SavedState? replaced = File.Exists(to) ? Known(to) : null;
+
+        // A copy of this state made by hand has the same id, and this one still needs its hard disks.
+        bool isCopy = replaced?._facts.String("id") == state._facts.String("id") && !IsSameFile(path, to);
+        if (isCopy) { replaced = null; }
+        state._facts.Remove("id");
+        new SavedState(
+            state._facts,
+            state._values,
+            [.. state._media.Select(medium => medium with { InHistory = false })],
+            state.Screen).Write(to);
+
+        replaced?.LetGo();
+    }
+
+    /// <summary>
+    ///  Deletes a state for good, and lets the media history thin out the hard disks that no other state needs.
+    /// </summary>
+    /// <param name="path">Its file.</param>
+    /// <exception cref="IOException">It cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void Delete(string path)
+    {
+        SavedState? state = Known(path);
+        File.Delete(path);
+        state?.LetGo();
+    }
+
+    /// <summary>
+    ///  Moves a state's file to another's place, which is deleted for good as <see cref="Delete"/> does.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="to">The file it takes the place of, if there is one.</param>
+    /// <exception cref="IOException">It cannot be moved.</exception>
+    /// <exception cref="UnauthorizedAccessException">Likewise.</exception>
+    internal static void Replace(string path, string to)
+    {
+        SavedState? replaced = File.Exists(to) ? Known(to) : null;
+        File.Move(path, to, overwrite: true);
+        replaced?.LetGo();
+    }
+
+    private static bool IsSameFile(string path, string other) =>
+        string.Equals(Path.GetFullPath(path), Path.GetFullPath(other), LaunchMedia.PathComparison);
+
+    private static SavedState? Known(string path)
+    {
+        try
+        {
+            return Read(path, whole: false);
+        }
+        catch (SaveStateException)
+        {
+            // One that is damaged, or from a newer Retrocore, leaves what it needs in the history.
+            return null;
+        }
+    }
+
+    // Lets the media history thin out this state's hard disks, unless another state or a pin keeps them.
+    private void LetGo()
+    {
+        if (_facts.String("id") is not { } id) { return; }
+        MediaHistory store = new();
+        foreach (JsonObject drive in Drives())
+        {
+            if (drive.String("version") is not { } version || !Guid.TryParseExact(drive.String("history"), "N", out Guid history))
+            {
+                continue;
+            }
+
+            try
+            {
+                store.KeepForState(history, version, id, needed: false);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException
+                or InvalidDataException
+                or IOException
+                or UnauthorizedAccessException
+                or ArgumentException)
+            {
+                // It stays, or is gone already, and the state is deleted all the same.
+            }
+        }
     }
 
     /// <summary>

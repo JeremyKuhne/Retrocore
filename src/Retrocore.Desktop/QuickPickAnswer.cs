@@ -18,4 +18,10 @@ internal sealed class QuickPickAnswer
     ///  Gets or sets whether the item was picked with Ctrl+Enter.
     /// </summary>
     internal bool WithControl { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the name of the item's button that was pressed (<see cref="QuickPickItem{T}.Actions"/>), or null for
+    ///  the item itself.
+    /// </summary>
+    internal string? Action { get; set; }
 }

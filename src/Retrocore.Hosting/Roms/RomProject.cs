@@ -117,15 +117,12 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
 
         Dictionary<string, long> defines = Defines(json.Object("defines"), node.Object("defines"));
         int start = Address(node.String("address")) ?? socket.Address;
-        int? checksum = Address(node.String("checksum"));
-        if (checksum is { } at)
+        RomChecksum[] checksums = node?["checksum"] switch
         {
-            (int from, int length) = RomTarget.Image(start, size, socket.Every);
-            if (at < from || at >= from + length)
-            {
-                throw Wrong($"its 'checksum', ${at:X4}, isn't one of its addresses");
-            }
-        }
+            null => [],
+            JsonArray given => [.. given.Select(Checksum)],
+            _ => [WholeChecksum(node.String("checksum"))],
+        };
 
         return new(
             folder,
@@ -142,7 +139,31 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
             sources,
             defines,
             socket.Every,
-            checksum);
+            checksums);
+
+        // An address alone is for all of the ROM, or of an AT's two.
+        RomChecksum WholeChecksum(string? address)
+        {
+            (int from, int length) = RomTarget.Image(start, size, socket.Every);
+            return Checked(new(Address(address) ?? throw Wrong("'checksum' must be an address, or a list"), from, length));
+        }
+
+        RomChecksum Checksum(JsonNode? sum) => Checked(new(
+            Address(sum.String("address")) ?? throw Wrong("a 'checksum' has no 'address'"),
+            Address(sum.String("from")) ?? throw Wrong("a 'checksum' has no 'from'"),
+            sum.Int("size") is { } bytes and > 0 and <= RomTarget.AddressSpace
+                ? bytes
+                : throw Wrong($"a 'checksum' needs a 'size' from 1 to {RomTarget.AddressSpace}")));
+
+        // A range is at most a ROM's size away from the chip, so that what is assembled stays small.
+        RomChecksum Checked(RomChecksum sum)
+        {
+            (int from, int length) = RomTarget.Image(start, size, socket.Every);
+            bool isNear = sum.From + sum.Size > from - RomTarget.AddressSpace && sum.From < from + length + RomTarget.AddressSpace;
+            return isNear && sum.Address >= sum.From && sum.Address < sum.From + sum.Size
+                ? sum
+                : throw Wrong($"its 'checksum', ${sum.Address:X4}, isn't one of its addresses");
+        }
 
         RomSource Source(JsonNode? source)
         {

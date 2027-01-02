@@ -1,5 +1,31 @@
 {
   "hardware": {
+    "ibm-pc": {
+      "name": "IBM PC",
+      "defaultSet": "ibm-pc-821027",
+      "sockets": {
+        "basic-f6": { "name": "U29", "size": 8192, "address": "$F6000", "description": "$F6000-$F7FFF: the first quarter of Cassette BASIC." },
+        "basic-f8": { "name": "U30", "size": 8192, "address": "$F8000", "description": "$F8000-$F9FFF: the second quarter of Cassette BASIC." },
+        "basic-fa": { "name": "U31", "size": 8192, "address": "$FA000", "description": "$FA000-$FBFFF: the third quarter of Cassette BASIC." },
+        "basic-fc": { "name": "U32", "size": 8192, "address": "$FC000", "description": "$FC000-$FDFFF: the last quarter of Cassette BASIC." },
+        "bios": { "name": "U33", "size": 8192, "address": "$FE000", "description": "$FE000-$FFFFF: the BIOS." }
+      }
+    },
+    "ibm-xt": {
+      "name": "IBM PC XT",
+      "model": "1982 BIOS",
+      "defaultSet": "ibm-xt-821108",
+      "sockets": {
+        "low": { "name": "U19", "size": 32768, "address": "$F0000", "description": "$F0000-$F7FFF: the first 8K of Cassette BASIC, after 24K that only the BIOS of 1986 uses." },
+        "high": { "name": "U18", "size": 32768, "address": "$F8000", "description": "$F8000-$FFFFF: the rest of Cassette BASIC, and the BIOS." }
+      }
+    },
+    "ibm-xt-86": {
+      "name": "IBM PC XT",
+      "model": "1986 BIOS",
+      "board": "ibm-xt",
+      "defaultSet": "ibm-xt-860509"
+    },
     "ibm-at": {
       "name": "IBM PC AT",
       "model": "6 MHz",
@@ -14,6 +40,22 @@
       "model": "8 MHz",
       "board": "ibm-at",
       "defaultSet": "ibm-at-851115"
+    },
+    "ibm-fixed-disk": {
+      "name": "Fixed Disk Adapter",
+      "model": "1982",
+      "place": "slot",
+      "defaultSet": "ibm-fixed-disk-1982",
+      "sockets": {
+        "bios": { "name": "BIOS", "size": 8192, "address": "$C8000", "description": "$C8000-$C9FFF: the BIOS of the PC XT's hard disks." }
+      }
+    },
+    "ibm-fixed-disk-85": {
+      "name": "Fixed Disk Adapter",
+      "model": "1985",
+      "board": "ibm-fixed-disk",
+      "place": "slot",
+      "defaultSet": "ibm-fixed-disk-1985"
     },
     "ibm-cga": {
       "name": "Color/Graphics Adapter",
@@ -49,6 +91,26 @@
     }
   },
   "roms": [
+    { "id": "1501476", "title": "PC BIOS 10/27/82", "size": 8192, "sha256": "3700C345F3DCB76039986429ADE9FF0CFFBC2F0CAE535B987B95A5DE8AA0094F", "fits": ["ibm-pc/bios"], "names": ["1501476.u33"], "sdk": "ibm-pc/bios-3" },
+    { "id": "5700671", "title": "PC BIOS 10/19/81", "description": "It doesn't start an adapter with a BIOS of its own.", "size": 8192, "sha256": "0932D30F91DF12761E05BB0229508B4255329990E76264FDC8F1CDC3BF07C0E4", "fits": ["ibm-pc/bios"], "names": ["5700671.u33"], "sdk": "ibm-pc/bios-2" },
+    { "id": "5700051", "title": "PC BIOS 04/24/81", "description": "The first. It doesn't start an adapter with a BIOS of its own.", "size": 8192, "sha256": "A259306C47B43E14EF6378D7BDEFF67331A2519D363BC36B3F354BC91A6874C8", "fits": ["ibm-pc/bios"], "names": ["5700051.u33"], "sdk": "ibm-pc/bios-1" },
+    { "id": "5000019", "title": "Cassette BASIC C1.10, $F6000", "size": 8192, "sha256": "9F5716F27665516F1FA98B8AA8DFBF49D8F7441EC3EF1BE0C736826E247BC1AE", "fits": ["ibm-pc/basic-f6"], "names": ["5000019.u29"], "sdk": "ibm-pc/basic-f6-2" },
+    { "id": "5000021", "title": "Cassette BASIC C1.10, $F8000", "size": 8192, "sha256": "CABB5E8DCE3C88AE8C31E4821C675F9E160F6221368E383734F6B498486CBF74", "fits": ["ibm-pc/basic-f8"], "names": ["5000021.u30"], "sdk": "ibm-pc/basic-f8-2" },
+    { "id": "5000022", "title": "Cassette BASIC C1.10, $FA000", "size": 8192, "sha256": "836D41A2E5444A2EDD1C3F226658742A4FF7D9831FEF7217614E2E8FAAF6BD68", "fits": ["ibm-pc/basic-fa"], "names": ["5000022.u31"], "sdk": "ibm-pc/basic-fa-2" },
+    { "id": "5000023", "title": "Cassette BASIC C1.10, $FC000", "size": 8192, "sha256": "71C3C6FF3AC0C5C9A832D2270CEDE939DB0BDA19C17F26BAF0F38ECA03B79A8F", "fits": ["ibm-pc/basic-fc"], "names": ["5000023.u32"], "sdk": "ibm-pc/basic-fc-2" },
+    { "id": "5700019", "title": "Cassette BASIC C1.00, $F6000", "size": 8192, "sha256": "164C53566D9E88D4DBC1615913C9035FAC8CB91BE5243446B64AE9B5CA74C5FD", "fits": ["ibm-pc/basic-f6"], "names": ["5700019.u29"], "sdk": "ibm-pc/basic-f6-1" },
+    { "id": "5700027", "title": "Cassette BASIC C1.00, $F8000", "size": 8192, "sha256": "302E0CBEDD84AB16D83519B93767C164720A7671988D2EA61C616B5CB29F315B", "fits": ["ibm-pc/basic-f8"], "names": ["5700027.u30"], "sdk": "ibm-pc/basic-f8-1" },
+    { "id": "5700035", "title": "Cassette BASIC C1.00, $FA000", "size": 8192, "sha256": "A9759DBF7A97511EE5CDF47A23E62ACB2913BC12D353428DDC7812E01B079025", "fits": ["ibm-pc/basic-fa"], "names": ["5700035.u31"], "sdk": "ibm-pc/basic-fa-1" },
+    { "id": "5700043", "title": "Cassette BASIC C1.00, $FC000", "size": 8192, "sha256": "A95D3DB2F945A20EC587692913ED8B253AB22BF5E6C38F1EA568DAE1D087D2F3", "fits": ["ibm-pc/basic-fc"], "names": ["5700043.u32"], "sdk": "ibm-pc/basic-fc-1" },
+    { "id": "5000027", "title": "PC XT ROM of 1982, $F0000", "description": "Both versions of 1982 have it. Its first 24K are copies of BASIC's first 8K, which nothing uses.", "size": 32768, "sha256": "1904EF4C9FAA845711BF7F4C6417A2391B109CD6082D91659FDFD4BA76C6E8E9", "fits": ["ibm-xt/low"], "names": ["5000027.u19"], "sdk": "ibm-xt/1982-low-5" },
+    { "id": "1501512", "title": "PC XT BIOS 11/08/82, $F8000", "size": 32768, "sha256": "545AEEA288235C36BE53F23422EFB32E9230DADCE4B19D4B21682B36C3E86FB2", "fits": ["ibm-xt/high"], "names": ["1501512.u18"], "sdk": "ibm-xt/1982-high-5" },
+    { "id": "5000026", "title": "PC XT BIOS 08/16/82, $F8000", "size": 32768, "sha256": "DFFA4FC8EBA019CD0314420555592974AEA1DD46D137C65EB75301B14C67B073", "fits": ["ibm-xt/high"], "names": ["5000026.u18"], "sdk": "ibm-xt/1982-high-4" },
+    { "id": "62X0854", "title": "PC XT BIOS 01/10/86, $F0000", "size": 32768, "sha256": "305308F86F9D5C8F17FC12118F5BCA720EC254F1A9107AA610832A5375DB0B89", "fits": ["ibm-xt/low"], "names": ["62x0854.u19"], "sdk": "ibm-xt/1986-low-1" },
+    { "id": "62X0851", "title": "PC XT BIOS 01/10/86, $F8000", "size": 32768, "sha256": "D55C92A5AF0E3B5FA5F726DFDEAFC405915B35302E3DB66BB68AFDFCF3D9A7F0", "fits": ["ibm-xt/high"], "names": ["62x0851.u18"], "sdk": "ibm-xt/1986-high-1" },
+    { "id": "68X4370", "title": "PC XT BIOS 05/09/86, $F0000", "size": 32768, "sha256": "DB7105778118441BD39BB5554335B4B90A87FEFE1EF1171AFC370822E271AE91", "fits": ["ibm-xt/low"], "names": ["68x4370.u19"], "sdk": "ibm-xt/1986-low-2" },
+    { "id": "62X0890", "title": "PC XT BIOS 05/09/86, $F8000", "size": 32768, "sha256": "F96A33E42173A87336A96EA97FAD2DF0E8B55BC7962F84BE1D5A3D85B2690799", "fits": ["ibm-xt/high"], "names": ["62x0890.u18"], "sdk": "ibm-xt/1986-high-2" },
+    { "id": "5000059", "title": "Fixed Disk Adapter BIOS, 1982", "description": "For the 10 MB drive of the first PC XTs.", "size": 8192, "sha256": "63119BA238F27A602EF893F447FAE96E138D3E59803A298EE678B7B4FBDFE2DB", "fits": ["ibm-fixed-disk/bios"], "names": ["IBM_XEBEC_5000059_1982.BIN"], "sdk": "ibm-fixed-disk/bios-1982" },
+    { "id": "62X0822", "title": "Fixed Disk Adapter BIOS, 1985", "description": "For a 20 MB drive too. The chip has its 4K twice.", "size": 8192, "sha256": "5D7B9A96EA13DC42607BCD92A0C9ADC3F1BCF1AA5B4BD48DCD3494CC12ECF92D", "fits": ["ibm-fixed-disk/bios"], "names": ["IBM_XEBEC_62X0822_1985.BIN"], "sdk": "ibm-fixed-disk/bios-1985" },
     { "id": "6181028", "title": "PC AT BIOS 01/10/84, even addresses", "size": 32768, "sha256": "A7D0F995C25A29F2556FCE563939CBD101F9225F71103DEBE441E3B6458CF933", "fits": ["ibm-at/even"], "names": ["6181028.u27"], "sdk": "ibm-at/even-1", "readings": [{"size": 65536, "sha256": "74E7B36B4EC0ADC5AC3277A887579996C1D2AA755B9892EF3AFE7485C10CE04F", "order": "even" }]},
     { "id": "6181029", "title": "PC AT BIOS 01/10/84, odd addresses", "size": 32768, "sha256": "FADB3A5C949B0096B2F753C76BAC2EDF73040066C1959EEEE8F7D092C836B6C5", "fits": ["ibm-at/odd"], "names": ["6181029.u47"], "sdk": "ibm-at/odd-1", "readings": [{"size": 65536, "sha256": "74E7B36B4EC0ADC5AC3277A887579996C1D2AA755B9892EF3AFE7485C10CE04F", "order": "odd" }]},
     { "id": "6480090", "title": "PC AT BIOS 06/10/85, even addresses", "size": 32768, "sha256": "C8654ED7A922644DB2B2CCE54C540FCFA7CBBAE8C514D7EB3DBFBB8187471BFD", "fits": ["ibm-at/even"], "names": ["6480090.u27"], "sdk": "ibm-at/even-2", "readings": [{"size": 65536, "sha256": "6FB653B58E678CB69B0F943A105C6C803B18A6DB23D13C0ABCCEC5B66C6EE652", "order": "even" }]},
@@ -60,6 +122,60 @@
     { "id": "ibm-vga", "title": "VGA BIOS", "description": "24K, and zeros after it.", "size": 32768, "sha256": "733D204B1622B397A7BE45A18B48E035609A950C413B09F905E9C39427ACC918", "fits": ["ibm-vga/bios"], "names": ["ibm-vga.bin"], "sdk": "ibm-vga/bios" }
   ],
   "sets": {
+    "ibm-pc-821027": {
+      "name": "BIOS 10/27/82",
+      "description": "The last, with Cassette BASIC C1.10. The first that starts adapters with a BIOS, such as the EGA and the VGA.",
+      "hardware": ["ibm-pc"],
+      "roms": { "basic-f6": "5000019", "basic-f8": "5000021", "basic-fa": "5000022", "basic-fc": "5000023", "bios": "1501476" }
+    },
+    "ibm-pc-811019": {
+      "name": "BIOS 10/19/81",
+      "description": "With Cassette BASIC C1.10. It doesn't start an EGA or a VGA. Counts at most 544 KB of memory.",
+      "hardware": ["ibm-pc"],
+      "roms": { "basic-f6": "5000019", "basic-f8": "5000021", "basic-fa": "5000022", "basic-fc": "5000023", "bios": "5700671" }
+    },
+    "ibm-pc-810424": {
+      "name": "BIOS 04/24/81",
+      "description": "The first, with Cassette BASIC C1.00. It doesn't start an EGA or a VGA. Counts at most 544 KB of memory.",
+      "hardware": ["ibm-pc"],
+      "roms": { "basic-f6": "5700019", "basic-f8": "5700027", "basic-fa": "5700035", "basic-fc": "5700043", "bios": "5700051" }
+    },
+    "ibm-xt-821108": {
+      "name": "BIOS 11/08/82",
+      "description": "The usual one before 1986.",
+      "hardware": ["ibm-xt"],
+      "roms": { "low": "5000027", "high": "1501512" }
+    },
+    "ibm-xt-820816": {
+      "name": "BIOS 08/16/82",
+      "description": "The first.",
+      "hardware": ["ibm-xt"],
+      "roms": { "low": "5000027", "high": "5000026" }
+    },
+    "ibm-xt-860509": {
+      "name": "BIOS 05/09/86",
+      "description": "The last. Knows 720K diskettes and the keyboard with 101 keys.",
+      "hardware": ["ibm-xt-86"],
+      "roms": { "low": "68X4370", "high": "62X0890" }
+    },
+    "ibm-xt-860110": {
+      "name": "BIOS 01/10/86",
+      "description": "The first with 720K diskettes and the keyboard with 101 keys.",
+      "hardware": ["ibm-xt-86"],
+      "roms": { "low": "62X0854", "high": "62X0851" }
+    },
+    "ibm-fixed-disk-1982": {
+      "name": "IBM 5000059",
+      "description": "For the 10 MB drive of the first PC XTs.",
+      "hardware": ["ibm-fixed-disk"],
+      "roms": { "bios": "5000059" }
+    },
+    "ibm-fixed-disk-1985": {
+      "name": "IBM 62X0822",
+      "description": "For the drives of 10 and 20 MB of 1986.",
+      "hardware": ["ibm-fixed-disk-85"],
+      "roms": { "bios": "62X0822" }
+    },
     "ibm-at-850610": {
       "name": "BIOS 06/10/85",
       "description": "For 6 MHz. Knows more hard disks than the first, and 720K diskettes.",

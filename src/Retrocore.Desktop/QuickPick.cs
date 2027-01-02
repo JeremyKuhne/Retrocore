@@ -318,6 +318,15 @@ internal static class QuickPick
                 shown.Add((item, row));
                 list.Children.Add(row);
                 if (item.Separator) { continue; }
+                foreach (FlatButton button in row.GetLogicalDescendants().OfType<FlatButton>())
+                {
+                    button.Click += (_, _) =>
+                    {
+                        answer?.Action = (string?)button.Tag;
+                        Close(item);
+                    };
+                }
+
                 row.PointerEntered += (_, _) => Paint();
                 row.PointerExited += (_, _) => Paint();
                 row.PointerPressed += (_, e) =>
@@ -545,9 +554,31 @@ internal static class QuickPick
             body = new DockPanel { Children = { picture, content } };
         }
 
+        double height = body != content ? 62 : item.Wraps ? double.NaN : string.IsNullOrEmpty(item.Detail) ? 22 : 44;
+        if (item.Actions.Count != 0)
+        {
+            StackPanel buttons = new()
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 2,
+                Margin = new Thickness(8, 0, 0, 0),
+            };
+
+            foreach ((string icon, string name) in item.Actions)
+            {
+                FlatButton button = FlatButton.Icon(icon, name);
+                button.Focusable = true;
+                button.Tag = name;
+                buttons.Children.Add(button);
+            }
+
+            DockPanel.SetDock(buttons, Dock.Right);
+            body = new DockPanel { Children = { buttons, body } };
+        }
+
         Border row = new()
         {
-            Height = body != content ? 62 : item.Wraps ? double.NaN : string.IsNullOrEmpty(item.Detail) ? 22 : 44,
+            Height = height,
             Padding = new Thickness(11, item.Wraps ? 4 : 0),
             Margin = new Thickness(6, 0),
             CornerRadius = new CornerRadius(3),

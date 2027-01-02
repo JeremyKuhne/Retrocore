@@ -92,6 +92,7 @@ in [AssemblyStyle.md](../AssemblyStyle.md).
 | The BIOS of the PC XT's Fixed Disk Adapter, of 1982 (`src/Retrocore.Machines.Pc/Roms/FixedDisk/`) | Written in the style | [FixedDiskBios.md](FixedDiskBios.md) |
 | The BIOS of the IBM PC's Enhanced Graphics Adapter (`src/Retrocore.Machines.Pc/Roms/Ega/`) | Written in the style | [EgaBios.md](EgaBios.md) |
 | The BIOS of IBM's VGA card for the PC (`src/Retrocore.Machines.Pc/Roms/Vga/`) | Written in the style | [VgaBios.md](VgaBios.md) |
+| The firmware and character generator of Videx's Videoterm (`src/Retrocore.Machines.Apple2/Roms/Videoterm/`) | Written in the style | [Videoterm.md](Videoterm.md) |
 | The ZX Spectrum 16K's and 48K's ROM (`src/Retrocore.Machines.Spectrum/Roms/`) | Written in the style | [Spectrum.md](Spectrum.md) |
 | The ZX Interface 1's ROM, in its two versions (`src/Retrocore.Machines.Spectrum/Roms/Interface1/`) | Written in the style | [Interface1.md](Interface1.md) |
 | The Jupiter Ace's ROM (`src/Retrocore.Machines.JupiterAce/Roms/`) | Written in the style | [JupiterAce.md](JupiterAce.md) |

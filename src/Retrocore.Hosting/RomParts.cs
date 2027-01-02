@@ -103,7 +103,14 @@ internal sealed class RomParts(
         return sameOther > same ? (sameOther, differentOther) : (same, different);
     }
 
-    private static (int Same, int Different) Agreement(AssemblyResult result, ReadOnlySpan<byte> rom, int origin)
+    /// <summary>
+    ///  Gets how many of a build's bytes are the same as a ROM's, of those at the ROM's addresses.
+    /// </summary>
+    /// <param name="result">The build.</param>
+    /// <param name="rom">The ROM.</param>
+    /// <param name="origin">Its first address.</param>
+    /// <returns>The bytes that are the same and those that differ.</returns>
+    internal static (int Same, int Different) Agreement(AssemblyResult result, ReadOnlySpan<byte> rom, int origin)
     {
         int same = 0, different = 0;
         foreach (AssemblySourceMapEntry entry in result.SourceMap)

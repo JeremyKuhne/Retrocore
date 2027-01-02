@@ -54,6 +54,14 @@ public sealed partial class SonyDrive
     }
 
     /// <summary>
+    ///  Turns the disk to just before the address of a GCR sector on this track, if it isn't there yet.
+    /// </summary>
+    /// <param name="sector">The sector's number.</param>
+    /// <returns>Whether the disk turned.</returns>
+    internal bool TurnToSector(int sector) => LoadCells(isMfm: false) is { } bits
+        && Turn(SonyGcrTrack.FindAddress(bits, _bitCount, _position, sector) - LeadCells);
+
+    /// <summary>
     ///  Reads the GCR data field that comes next, and turns the disk past it.
     /// </summary>
     /// <param name="limit">How many bytes may go by before the field's first mark.</param>

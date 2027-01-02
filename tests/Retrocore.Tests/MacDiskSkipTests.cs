@@ -306,7 +306,13 @@ public class MacDiskSkipTests
         return image;
     }
 
-    private static IMedium Disk(int kilobytes, bool isRecorded)
+    /// <summary>
+    ///  Makes a 3.5-inch disk whose blocks are all different.
+    /// </summary>
+    /// <param name="kilobytes">Its size.</param>
+    /// <param name="isRecorded">Whether it has tracks of cells, rather than blocks.</param>
+    /// <returns>The disk.</returns>
+    internal static IMedium Disk(int kilobytes, bool isRecorded)
     {
         Disk35Disk disk = Disk35Disk.Load(Image(kilobytes));
         return isRecorded ? RecordedSectors35.Record(disk, isMoof: true) : disk;
@@ -328,8 +334,14 @@ public class MacDiskSkipTests
         return distances[distances.Length / 2];
     }
 
-    // Makes one cell of each field of a kind wrong, just after its marks.
-    private static void Damage(RecordedDisk35 disk, int track, int side, string field)
+    /// <summary>
+    ///  Makes one cell of each field of a kind wrong, just after its marks.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="track">The track.</param>
+    /// <param name="side">The track's side.</param>
+    /// <param name="field"><c>address</c> or <c>data</c>.</param>
+    internal static void Damage(RecordedDisk35 disk, int track, int side, string field)
     {
         DiskTrack cells = disk.Track(track, side)?.Cells ?? throw new AssertFailedException("No track.");
         ulong mark = (disk.IsMfm, field) switch

@@ -1,9 +1,9 @@
 # Backlog: tape and disk speed
 
-Status: **built, with Skip for a few tapes.** The three choices, Normal, Fast and Skip, and what Skip supports are in
+Status: **built, with Skip for a few tapes and the 1541.** The three choices, Normal, Fast and Skip, and what Skip supports are in
 [Devices](../Devices.md#media-speed) and the [debug adapter guide](../DebugAdapter.md#media-speed): canonical
 single-program tapes on a PET 4032 with BASIC 4 and a PET 2001 with BASIC 2, and a TRS-80 `level2` project's SYSTEM
-tape. In Skip, everything else runs at Fast speed. What is left is Skip for more of the drives, and the tests that still
+tape, and `LOAD` from a 1541 on the C64 and VIC-20. In Skip, everything else runs at Fast speed. What is left is Skip for more of the drives, and the tests that still
 run at Fast or Normal speed.
 
 ## Skip for more drives
@@ -21,17 +21,37 @@ to a shortcut.
 | Later, measure first | **Apple block devices / ProFile / 3.5-inch controllers; Atari SIO disks** | High-level devices may already avoid most physical work; separate cosmetic activity decay from guest-visible waits. Try only a measured, supported read command, preserving status, data and handshake; for Atari keep the real 810 drive variant separate from the SIO-command model. |
 | Later, measure first | **TRS-80 floppy family / CoCo / Kaypro / Altair disks** | Benchmark by controller, ROM and disk format. Keep DRQ/INTRQ and lost-data behavior, DMA on Model II, CoCo HALT/NMI signaling, real status/error paths, and raw track operations. A shared WD controller is not proof of a shared firmware contract. |
 | Later, measure first | **VIC-20, Apple-1, BBC, TRS-80, CoCo, Altair and Atari tapes** (but for a TRS-80 `level2` project's 500 baud SYSTEM tape, which Skips) | Use verified ROM/loader receive boundaries with known image types, not a change to common waveform clocks. Preserve addresses, framing/checksums and status, transport and continuation. Distinguish variants such as TRS-80 250/500/1500 baud; test a real timing or unsupported-loader case for each. |
-| Later, measure first | **Commodore serial 1540/1541/1571/1581** | Keep the [true-drive design](../C64.md) for arbitrary drive programs. Consider Skip only for verified standard reads. Uploads and fast loaders continue to require the real drive path. |
+| Later | **Commodore serial 1571/1581, and the C128** | `LOAD` from a 1541 or 1540 Skips on the C64 and VIC-20. The 1571 has its own DOS and the C128 its own kernal, with a fast serial bus and burst loads; the 1581's DOS keeps a track in a cache. A C64 or VIC-20 project's boot from its disk doesn't Skip yet either. Each drive needs its own receive boundary and DOS variables. Keep the [true-drive design](../C64.md) for drive programs and fast loaders. |
 
 Parent measurements across six SOS/DOS/DFS launches were **2.19 s** in combined disk boot and program load and
 **2.02 s** in subsequent game-data reads, unpinned and already unthrottled. These are aggregate ceilings, not speedup
 forecasts. Don't infer that a faster motor setting would recover them. For comparison, the PET's 194 million cycle
 `LOAD` took 5.741 s in Normal at `max` and 0.258 s in Skip (medians of ten, Release JIT, Ryzen 7 9700X).
 
+Loads and boots at Fast, but for the second row, in one January 2027 run on a shared cloud machine, so only large
+differences mean much. The 1541 was the slowest for what it loads, and so came first:
+
+| Load | Guest seconds | Host seconds |
+| --- | --- | --- |
+| C64, 1541, a 167-block program | 106.4 | 25.9 |
+| The same in Skip | 4.8 | 0.8 |
+| C64, 1541, an 82-block program | 58.6 | 14.2 |
+| Macintosh Plus, boot | 60 | 18.5 |
+| IBM PC, DOS 3.3 boot | 67.6 | 17 |
+| Apple IIgs, boot | 40 | 9.6 |
+| Atari 800, 810 boot | 11.1 | 2.4 |
+| PET, 4040, `LOAD"*",8` | 5.9 | 1.3 |
+| Kaypro, CP/M boot | 3.9 | 1.2 |
+| Apple IIe, DOS 3.3, `BLOAD FPBASIC` | 18.1 | 1.0 |
+| TRS-80 Model III, boot | 2.9 | 0.4 |
+| BBC, `*CAT` | 2.0 | 0.3 |
+
 ## What each follow-up needs
 
 [`PetTapeSkip`](../../src/Retrocore.Hosting/PetTapeSkip.cs) and
-[`Trs80TapeSkip`](../../src/Retrocore.Debug/Trs80TapeSkip.cs) are the pattern:
+[`Trs80TapeSkip`](../../src/Retrocore.Debug/Trs80TapeSkip.cs) are the pattern for a tape, and
+[`SerialDiskSkip`](../../src/Retrocore.Hosting/SerialDiskSkip.cs) for a drive with its own processor, which it leaves
+untouched:
 
 - **Capture the real transition first,** in Normal at `max`: memory, registers, status and work bytes, interrupt sources
   and the medium's position, just before the transfer and where the ROM goes on. Determine which changes the continuation

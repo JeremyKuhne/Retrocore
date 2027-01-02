@@ -52,9 +52,11 @@ internal sealed partial class DebugSession
 
     private void NotifyMediaSkip(IDevice device)
     {
-        _tapeSpeedFallback = null;
+        bool tape = device is ITapeDrive;
+        if (tape) { _tapeSpeedFallback = null; }
+        else { _diskSpeedFallback = null; }
         Notify("retro/mediaSpeed", WithIdentity(MediaSpeedPolicy.Outcome(
-            tape: true, MediaSpeed.Skip, MediaSpeed.Skip, device.Id)));
+            tape, MediaSpeed.Skip, MediaSpeed.Skip, device.Id)));
     }
 
     // Frozen bytes and queued input can affect the loader; automation observes every instruction, and a watchpoint every
@@ -66,7 +68,7 @@ internal sealed partial class DebugSession
         JsonObject state = MediaSpeedSettings.ToJson();
         state["boot"] = _bootMediaSpeed?.DeepClone();
         state["tapeFallback"] = MediaSpeedSettings.FallBack(tape: true, HostAllowsMediaSkip) is not null;
-        state["diskFallback"] = MediaSpeedSettings.FallBack(tape: false) is not null;
+        state["diskFallback"] = MediaSpeedSettings.FallBack(tape: false, HostAllowsMediaSkip) is not null;
         return state;
     }
 

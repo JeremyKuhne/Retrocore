@@ -164,7 +164,7 @@ finish `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a 
 reads the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as
 falling back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt
 state, which the ROM sets as the header ends. If it refuses there, the fallback is reported once the data starts to
-play. Other tapes, VERIFY, saves and all disk operations fall back to Fast. Writes and saves still run all guest
+play. Other tapes, VERIFY, saves and all of the PET's disk operations fall back to Fast. Writes and saves still run all guest
 cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape
@@ -185,6 +185,24 @@ bit cell it had reached, and the registers and the blinking asterisk are set as 
 then reads the entry address and stops the motor itself. Skip preserves memory, the screen, every register except R
 and where the tape stops, but not the skipped guest time. Other TRS-80 tapes, the Model 4 and 1500 baud fall back to
 Fast.
+
+Skip also supports `LOAD` from a 1541 on the C64, and from a 1541 or 1540 on the VIC-20, typed or in a program, with any
+of the machines' own kernals and the drives' own DOS. The kernal and the DOS find and open the file as on a real load.
+Once the file's address has arrived and its next byte is ready, the rest of the file is read from the disk's tracks, by the
+DOS's rules, and stored; the kernal then closes the file, and the drive goes on as after any load. In the C64's time, a
+program of 167 blocks loads in 4.8 seconds rather than 106. These run the drive, at Fast speed:
+
+- a directory (`LOAD"$",8`), `VERIFY`, `SAVE`, and files a program opens and reads itself;
+- a file with a block that is damaged, missing, or written with another disk's ID;
+- a file that isn't a program, and a program that loads below `$0400`, at or above `$FF00`, over the I/O registers, or
+  past the end of the machine's memory;
+- a fast loader, or another maker's kernal or DOS;
+- a 1571 or 1581, and every drive of a C128;
+- a project's boot from the disk it builds.
+
+Finding the file isn't reported as falling back. What the load leaves in memory, on the screen and in the kernal's load
+status is the same as on a real load, but not the time it took, how far the jiffy clock or an interrupt's music has run,
+or where the drive's head and motor are.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

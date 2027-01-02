@@ -13,7 +13,8 @@ namespace Retrocore.Hosting;
 ///  <para>
 ///   The Altair's follows the drawing on the cover of MITS's <i>Altair 8800 Assembly Manual</i> (1975), its
 ///   Display/Control Board (p. 20), which spaces the lights and switches, and the <i>Operator's Manual</i>'s list of them
-///   (pp. 28-32). The IMSAI's follows the photograph in IMSAI's May 1976 sales brochure (p. 2), the colors of the one
+///   (pp. 28-32). Its proportions, colors and nameplate follow photographs of two machines, the Smithsonian's and one
+///   with colored caps on its switches. The IMSAI's follows the photograph in IMSAI's May 1976 sales brochure (p. 2), the colors of the one
 ///   on its 1974 brochure's cover, and the <i>User Manual</i> (pp. 4-23 to 4-28).
 ///  </para>
 /// </remarks>
@@ -21,6 +22,9 @@ internal static class S100PanelLayouts
 {
     private const string Blue = "blue";
     private const string Red = "red";
+    private const string Green = "green";
+    private const string White = "white";
+    private const string Yellow = "yellow";
     private const string Metal = "metal";
 
     /// <summary>
@@ -35,16 +39,23 @@ internal static class S100PanelLayouts
 
     private static PanelLayout CreateAltair()
     {
-        const double Pitch = 68;
-        const double StatusPitch = 72;
-        const double Left = 162;
-        const double DataRow = 138;
-        const double AddressRow = 290;
-        const double SwitchRow = 466;
-        const double ControlRow = 622;
+        // The case's blue frame is around the panel, so everything is this much in from the picture's corner.
+        const double Frame = 34;
+        const double Pitch = 68.5;
+        const double StatusPitch = 69.5;
+        const double ControlPitch = 140;
+        const double Left = Frame + 238;
+        const double DataRow = Frame + 126;
+        const double AddressRow = Frame + 264;
+        const double SwitchRow = Frame + 402;
+        const double ControlRow = Frame + 540;
+        const double Size = 16;
+        const double Spacing = 1.4;
+        const double Line = 2.6;
+        const string Print = "#e9e8dc";
 
         // The address lights and switches stand in octal digits: A15 alone, and then threes.
-        static double Column(int bit) => 1588 - (bit * Pitch) - (bit / 3 * 30);
+        static double Column(int bit) => Frame + 1655 - (bit * Pitch) - (bit / 3 * 35);
 
         string[] statusRow = ["INTE", "PROT", "MEMR", "INP", "M1", "OUT", "HLTA", "STACK", "WO", "INTA"];
         Dictionary<string, (double X, double Y)> places = [];
@@ -59,74 +70,122 @@ internal static class S100PanelLayouts
         for (int bit = 0; bit < 8; bit++) { places[$"D{bit}"] = (Column(bit), DataRow); }
 
         List<PanelText> texts = [];
-        foreach ((string name, (double x, double y)) in places)
-        {
-            texts.Add(new(name == "INTA" ? "INT" : name, x, y - 36, 19));
-        }
+        foreach ((string name, (double x, double y)) in places) { Label(name == "INTA" ? "INT" : name, x, y - 29); }
 
         List<PanelSwitch> switches = [];
         for (int bit = 15; bit >= 0; bit--)
         {
             switches.Add(new($"a{bit}", Column(bit), SwitchRow, $"A{bit}", "", Metal, bit));
-            texts.Add(new(bit.ToString(CultureInfo.InvariantCulture), Column(bit), SwitchRow - 58, 19));
+            Label(Number(bit), Column(bit), SwitchRow - 43);
         }
 
-        List<PanelBar> bars =
+        double statusStart = places["MEMR"].X - 24;
+        double statusEnd = places["INTA"].X + 24;
+        List<PanelBar> bars = [new(statusStart, DataRow + 22.5, statusEnd - statusStart, 3)];
+        Label("STATUS", (statusStart + statusEnd) / 2, DataRow + 37);
+
+        // Dashes join each data light to the address light below it, and that to its switch.
+        for (int bit = 0; bit < 16; bit++) { Dashes(Column(bit), AddressRow + 18, 16); }
+        for (int bit = 0; bit < 8; bit++) { Dashes(Column(bit), DataRow + 18, 19); }
+
+        // The digits' groups, by their highest and lowest bits, have a line for the address and one for the data.
+        const double DataLine = SwitchRow + 38;
+        const double AddressLine = DataLine + 8;
+        foreach ((int high, int low) in new[] { (15, 15), (14, 12), (11, 9), (8, 6), (5, 3) })
+        {
+            bars.Add(new(Column(high) - 22, AddressLine - (Line / 2), Column(low) - Column(high) + 44, Line));
+        }
+
+        bars.Add(new(Column(7) - 19, DataLine - (Line / 2), Column(6) - Column(7) + 41, Line));
+        bars.Add(new(Column(5) - 22, DataLine - (Line / 2), Column(3) - Column(5) + 44, Line));
+
+        // The last group's two lines step up on their way out between their names.
+        double step = Column(0) + 28;
+        List<PanelShape> shapes =
         [
-            new(places["MEMR"].X - 24, DataRow + 26, places["INTA"].X - places["MEMR"].X + 48, 3),
-            new(Column(15) - 24, AddressRow + 30, Column(8) - Column(15) + 48, 3)
+            new(Path($"M{Column(2) - 22} {DataLine}H{step}l7 -8H{step + 87}"), Print, Line),
+            new(Path($"M{Column(2) - 22} {AddressLine}H{step + 2.8}l7 -8H{step + 87}"), Print, Line),
+
+            // The sense switches' line starts at their name, and has a tick between each four of them.
+            new(
+                Path($"M{Column(15) - 76} {SwitchRow - 25}H{Column(15) - 52}L{Column(15) - 22} {DataLine}H{Column(8) + 25}v-25")
+                    + Path($"M{(Column(14) + Column(13)) / 2} {DataLine}v-25M{(Column(11) + Column(10)) / 2} {DataLine}v-25"),
+                Print,
+                Line),
+            new(AltairNameplate.Arrow, "#f6f4f0", 2.4),
+            new(AltairNameplate.Arrow, "#2f7fc0"),
+            new(AltairNameplate.Names, "#17171a")
         ];
 
-        texts.Add(new("STATUS", (places["MEMR"].X + places["INTA"].X) / 2, DataRow + 46, 19));
-        texts.Add(new("SENSE SW.", Column(15) - 96, AddressRow + 32, 19));
+        texts.Add(new("Data", step + 13, DataLine - 19, Size, Centered: false, Bold: true, Spacing: Spacing));
+        texts.Add(new("Address", step + 13, DataLine + 12, Size, Centered: false, Bold: true, Spacing: Spacing));
+        Label("SENSE SW.", Column(15) - 126, SwitchRow - 25);
 
-        // The digits' groups, by their highest and lowest bits.
-        foreach ((int high, int low) in new[] { (15, 15), (14, 12), (11, 9), (8, 6), (5, 3), (2, 0) })
-        {
-            bars.Add(new(Column(high) - 24, SwitchRow + 56, Column(low) - Column(high) + 48, 3));
-        }
-
-        bars.Add(new(Column(7) - 24, SwitchRow + 48, Column(0) - Column(7) + 48, 3));
-        texts.Add(new("DATA", Column(0) + 40, SwitchRow + 46, 19, Centered: false));
-        texts.Add(new("ADDRESS", Column(0) + 40, SwitchRow + 68, 19, Centered: false));
-
-        Control("power", 112, "OFF", "ON", rest: false);
-        Control("run", 424, "STOP", "RUN", PanelSwitchAction.Stop, PanelSwitchAction.Run);
-        Control("step", 570, "SINGLE STEP", "", PanelSwitchAction.SingleStep);
-        Control("examine", 716, "EXAMINE", "EXAMINE NEXT", PanelSwitchAction.Examine, PanelSwitchAction.ExamineNext);
-        Control("deposit", 862, "DEPOSIT", "DEPOSIT NEXT", PanelSwitchAction.Deposit, PanelSwitchAction.DepositNext);
-        Control("reset", 1008, "RESET", "CLR", PanelSwitchAction.Reset, PanelSwitchAction.ExternalClear);
-        Control("protect", 1154, "PROTECT", "UNPROTECT");
-        Control("aux1", 1300, "AUX", "");
-        Control("aux2", 1446, "AUX", "");
-
-        texts.Add(new("MITS ALTAIR 8800", 420, 790, 74, Bold: true, Dark: true));
-        texts.Add(new("COMPUTER", 1010, 796, 52, Bold: true, Dark: true));
+        // The colors are those of the caps on the photographed machine's switches.
+        Control("power", Frame + 112, "OFF", "ON", Red, rest: false);
+        Control("run", Across(0), "STOP", "RUN", Green, PanelSwitchAction.Stop, PanelSwitchAction.Run);
+        Control("step", Across(1), "SINGLE STEP", "", White, PanelSwitchAction.SingleStep);
+        Control("examine", Across(2), "EXAMINE", "EXAMINE NEXT", Yellow, PanelSwitchAction.Examine, PanelSwitchAction.ExamineNext);
+        Control("deposit", Across(3), "DEPOSIT", "DEPOSIT NEXT", Yellow, PanelSwitchAction.Deposit, PanelSwitchAction.DepositNext);
+        Control("reset", Across(4), "RESET", "CLR", Green, PanelSwitchAction.Reset, PanelSwitchAction.ExternalClear);
+        Control("protect", Across(5), "PROTECT", "UNPROTECT", Green);
+        Control("aux1", Across(6), "AUX", "", Metal);
+        Control("aux2", Across(7), "AUX", "", Metal);
 
         return new(
             "Altair 8800",
-            1880,
-            850,
-            "#141415",
+            1948,
+            820,
+            "#2d2f2f",
             PanelSwitchStyle.Bat,
             Place(places, [.. S100MachinePanel.CommonLights, "PROT"]),
             switches,
             texts,
             bars,
-            [new(0, 730, 1880, 120)]);
+            [new(Frame, Frame + 615, 1948 - (2 * Frame), 89)],
+            shapes,
+            Frame);
+
+        static double Across(int column) => Column(15) + (column * ControlPitch);
+
+        static string Path(FormattableString path) => path.ToString(CultureInfo.InvariantCulture);
+
+        // The panel's ones are plain bars, like a capital I.
+        void Label(string text, double x, double y) =>
+            texts.Add(new(text.Replace('1', 'I'), x, y, Size, Bold: true, Spacing: Spacing));
+
+        void Dashes(double x, double top, double pitch)
+        {
+            for (int dash = 0; dash < 4; dash++)
+            {
+                bars.Add(new(x - 1.5, top + ((dash + 0.22) * pitch), 3, pitch / 2));
+            }
+        }
 
         void Control(
             string id,
             double x,
             string up,
             string down,
+            string color,
             PanelSwitchAction upAction = PanelSwitchAction.None,
             PanelSwitchAction downAction = PanelSwitchAction.None,
             bool? rest = null)
         {
-            switches.Add(new(id, x, ControlRow, up, down, Metal, Rest: rest, UpAction: upAction, DownAction: downAction));
-            Words(texts, up, x, ControlRow - 58, 19, below: false);
-            Words(texts, down, x, ControlRow + 58, 19, below: true);
+            switches.Add(new(id, x, ControlRow, up, down, color, Rest: rest, UpAction: upAction, DownAction: downAction));
+            string[] above = up.Split(' ');
+            for (int index = 0; index < above.Length; index++)
+            {
+                Label(above[index], x, ControlRow - 32 - ((above.Length - 1 - index) * Size));
+            }
+
+            // A switch that rests down reaches further.
+            double first = ControlRow + (rest == false ? 44 : 30);
+            string[] below = down.Split(' ');
+            for (int index = 0; index < below.Length; index++)
+            {
+                if (below[index].Length != 0) { Label(below[index], x, first + (index * Size)); }
+            }
         }
     }
 
@@ -231,6 +290,7 @@ internal static class S100PanelLayouts
             switches,
             texts,
             bars,
+            [],
             []);
 
         void Control(

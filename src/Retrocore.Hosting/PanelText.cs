@@ -14,6 +14,7 @@ namespace Retrocore.Hosting;
 /// <param name="Centered">Whether <paramref name="X"/> is the text's middle.</param>
 /// <param name="Bold">Whether it is bold, as the maker's name is.</param>
 /// <param name="Dark">Whether it is dark on a light band, rather than light on the panel.</param>
+/// <param name="Spacing">How much further apart than usual its letters are.</param>
 internal readonly record struct PanelText(
     string Text,
     double X,
@@ -21,4 +22,5 @@ internal readonly record struct PanelText(
     double Size,
     bool Centered = true,
     bool Bold = false,
-    bool Dark = false);
+    bool Dark = false,
+    double Spacing = 0);

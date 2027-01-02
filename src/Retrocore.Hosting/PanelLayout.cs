@@ -20,6 +20,8 @@ namespace Retrocore.Hosting;
 /// <param name="Texts">What is printed on it.</param>
 /// <param name="Bars">The rules on it, in the text's color.</param>
 /// <param name="Bands">The light bands on it, drawn under all else.</param>
+/// <param name="Shapes">The other shapes printed on it, over its bands.</param>
+/// <param name="Frame">How wide the case's frame around it is, in from the picture's edges, or 0 for none.</param>
 internal sealed record PanelLayout(
     string Name,
     double Width,
@@ -30,7 +32,9 @@ internal sealed record PanelLayout(
     IReadOnlyList<PanelSwitch> Switches,
     IReadOnlyList<PanelText> Texts,
     IReadOnlyList<PanelBar> Bars,
-    IReadOnlyList<PanelBar> Bands)
+    IReadOnlyList<PanelBar> Bands,
+    IReadOnlyList<PanelShape> Shapes,
+    double Frame = 0)
 {
     /// <summary>
     ///  Writes the layout for <c>retro/panel</c>.
@@ -68,10 +72,18 @@ internal sealed record PanelLayout(
             ["size"] = text.Size,
             ["centered"] = text.Centered,
             ["bold"] = text.Bold,
-            ["dark"] = text.Dark
+            ["dark"] = text.Dark,
+            ["spacing"] = text.Spacing
         }).ToJsonArray(),
         ["bars"] = Rectangles(Bars),
-        ["bands"] = Rectangles(Bands)
+        ["bands"] = Rectangles(Bands),
+        ["shapes"] = Shapes.Select(shape => new JsonObject
+        {
+            ["path"] = shape.Path,
+            ["color"] = shape.Color,
+            ["stroke"] = shape.Stroke
+        }).ToJsonArray(),
+        ["frame"] = Frame
     };
 
     private static JsonArray Rectangles(IReadOnlyList<PanelBar> bars) => bars.Select(bar => new JsonObject

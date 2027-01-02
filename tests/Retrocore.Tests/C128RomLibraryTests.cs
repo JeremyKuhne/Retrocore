@@ -77,8 +77,8 @@ public sealed class C128RomLibraryTests
         DebugInfo mixedDebug = new();
         mixed.AddSdkModules(mixedDebug, directory: null);
         Starts(mixed);
-        mixedDebug.Position(mixed, 0x4023).Should().NotBeNull();
-        mixedDebug.Position(mixed, 0x8000).Should().NotBeNull();
+        Path.GetFileName(mixedDebug.Position(mixed, 0x4023)?.Chain[^1].Path).Should().Be("Basic7.Interpreter.asm");
+        Path.GetFileName(mixedDebug.Position(mixed, 0x8003)?.Chain[^1].Path).Should().StartWith("Basic7.").And.EndWith(".asm");
 
         static IEnumerable<string> Names(C128DebugTarget target) => target.RomSelections.Select(roms => $"{roms.Name} {roms.Set.Id}");
     }

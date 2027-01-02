@@ -414,7 +414,10 @@ public sealed class C128DebugTargetTests
 
             Refuses(new() { ["cartridge"] = new JsonArray(file) }, "cartridge is one file's path on the 128.");
             Refuses(new() { ["cartridgeUltimax"] = true }, "cartridgeUltimax needs a cartridge.");
-            Refuses(new() { ["functionRom"] = file }, "functionRom cannot be loaded: A function ROM is 32K*");
+            Refuses(
+                new() { ["functionRom"] = file },
+                "functionRom cannot be loaded: A function ROM is 32K; this one is 8192 bytes.");
+
             File.WriteAllBytes(file, []);
             Refuses(new() { ["functionRom"] = file }, "functionRom cannot be loaded: The file is empty.");
             Refuses(new() { ["cartridge"] = file }, "The cartridge cannot be loaded: *");

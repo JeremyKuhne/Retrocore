@@ -251,8 +251,7 @@ internal sealed partial class C128DebugTarget
         }
         catch (Exception exception) when (exception is IOException
             or UnauthorizedAccessException
-            or InvalidDataException
-            or ArgumentException)
+            or InvalidDataException)
         {
             throw new ArgumentException($"functionRom cannot be loaded: {exception.Message}");
         }

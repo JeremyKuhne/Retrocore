@@ -96,7 +96,7 @@ public class C128FunctionRomTests
     public void OtherSizesAreRefused()
     {
         C128Bus bus = Bus();
-        Assert.ThrowsExactly<ArgumentException>(() => bus.InsertFunctionRom(new byte[0x4000]));
+        Assert.ThrowsExactly<InvalidDataException>(() => bus.InsertFunctionRom(new byte[0x4000]));
         Assert.ThrowsExactly<InvalidDataException>(() => C128Cartridge.Load(new byte[0x1000]));
     }
 

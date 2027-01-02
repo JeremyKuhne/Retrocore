@@ -2111,8 +2111,8 @@ internal static class MachineCatalog
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a
     ///  Dragon with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its
-    ///  memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that
-    ///  reads it.
+    ///  memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, and a 128 that starts with a disk that a
+    ///  1541 cannot read, or has one in a drive now, keeps its 1571.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>

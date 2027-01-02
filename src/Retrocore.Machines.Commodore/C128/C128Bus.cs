@@ -334,11 +334,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     ///  </para>
     /// </remarks>
     /// <param name="rom">The ROM: 32K, or empty to empty the socket.</param>
+    /// <exception cref="InvalidDataException">The ROM has another length.</exception>
     public void InsertFunctionRom(ReadOnlySpan<byte> rom)
     {
         if (rom.Length is not (0 or 0x8000))
         {
-            throw new ArgumentException($"A function ROM is 32K; this one is {rom.Length} bytes.", nameof(rom));
+            throw new InvalidDataException($"A function ROM is 32K; this one is {rom.Length} bytes.");
         }
 
         _internalFunction = rom.ToArray();

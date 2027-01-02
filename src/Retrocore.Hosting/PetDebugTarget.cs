@@ -16,7 +16,7 @@ namespace Retrocore.Hosting;
 ///  keyboard, sound and Datasettes.
 /// </summary>
 internal sealed partial class PetDebugTarget
-    : MachineDebugTarget<Mos6502Stepper<PetDebugTarget.Core>>
+    : MachineDebugTarget<Mos6502Stepper<PetDebugTarget.Core>>, IMediaSkipTarget
 {
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -211,13 +211,8 @@ internal sealed partial class PetDebugTarget
         }
     }
 
-    /// <summary>
-    ///  Runs untracked cycles while checking a possible cassette Skip boundary.
-    /// </summary>
-    /// <param name="cycles">The cycles to run.</param>
-    /// <param name="speed">The media policy.</param>
-    /// <returns>The device whose transfer was skipped, or null.</returns>
-    internal IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
     {
         IDevice? skipped = null;
         for (int count = 0; count < cycles; count++)

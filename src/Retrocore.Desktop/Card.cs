@@ -87,6 +87,11 @@ internal sealed record Card(
         Grappler("Okidata Microline 83A", "ml83a", "The 82A for wide paper, 136 characters to the line"),
         Grappler("Centronics 779", "centronics779", "Capitals only, and no pictures"),
         Grappler("Radio Shack DMP-100", "dmp100", "Text alone, on every other line until Control-I K"),
+        new(
+            "Videx Videoterm",
+            "80 columns with lowercase, for slot 3 of a II or II Plus; PR#3 turns it on",
+            "addVideoterm",
+            Slots: ["slot3"]),
         new("Z80 SoftCard", "Microsoft's Z80 card, for CP/M; one at a time", "addSoftCard"),
         new("Language card", "16 KB of RAM at $D000-$FFFF, for slot 0 of a II or II Plus", "addLanguageCard", Slots: ["slot0"]),
         new("Firmware card", "The other BASIC in ROM: Applesoft on a II, Integer BASIC on a II Plus", "addFirmwareCard", Slots: ["slot0"]),

@@ -56,6 +56,7 @@ public class VideoSourceFrameTests
         [typeof(Apple1Terminal)] = () => new Apple1Terminal(new byte[0x200], new Pia6821()),
         [typeof(Apple2Video)] = () =>
             new Apple2Bus(SdkModules.BuildRoms(Apple2Model.IIeEnhanced, s_inputs)).Video,
+        [typeof(Apple2VideotermCard)] = () => new Apple2VideotermCard(new byte[0x400], new byte[0x800]),
         [typeof(Apple3Video)] = () => new Apple3Video(new Apple3Bus(new Apple3Roms(new byte[0x1000], new byte[256]))),
         [typeof(AtariMachine)] = () => new AtariMachine(new AtariRoms(new byte[AtariRoms.Size])),
         [typeof(StShifter)] = () =>

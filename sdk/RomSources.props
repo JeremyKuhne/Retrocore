@@ -60,6 +60,7 @@
     <RomSource Rom="Apple II Mouse Interface Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Mouse/**" />
     <RomSource Rom="Apple II SCSI Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Scsi/**" />
     <RomSource Rom="Apple Super Serial Card" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/SuperSerial/**" />
+    <RomSource Rom="Videx Videoterm" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Videoterm/**" />
     <RomSource Rom="Apple II DOS 3.2 and 3.3" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/Dos/**" />
     <RomSource Rom="Microsoft SoftCard CP/M" Ships="source" Include="$(RetrocoreMachines)Apple2/Roms/SoftCard/**" />
     <!-- Apple3 -->

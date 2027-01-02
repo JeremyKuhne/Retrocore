@@ -72,6 +72,11 @@ internal static class SdkModules
     internal const int SuperSerialOrigin = 0xC800;
 
     /// <summary>
+    ///  Where the Videoterm's firmware runs, but for the card's own page.
+    /// </summary>
+    internal const int VideotermOrigin = 0xC800;
+
+    /// <summary>
     ///  Where both banks of the Grappler+'s firmware are assembled, the start of the slots' shared ROM space.
     /// </summary>
     internal const int GrapplerOrigin = 0xC800;
@@ -783,6 +788,58 @@ internal static class SdkModules
                 wholeImage: true,
                 range: (Page, Page + 0xFF)));
         }
+    }
+
+    /// <summary>
+    ///  Builds the Videoterm's firmware, version 2.4, and its character generator, from the sources that assemble to the
+    ///  same bytes as Videx's.
+    /// </summary>
+    /// <param name="directory">The ROM source directory; by default the copy beside the host.</param>
+    /// <returns>
+    ///  The assemblies. The firmware's one section is the three pages that run at $C800 and the card's page, for $C300.
+    /// </returns>
+    internal static (AssemblyResult Firmware, AssemblyResult Characters) AssembleVideoterm(string? directory = null)
+    {
+        return (
+            Assemble("VideotermCard.asm", VideotermOrigin, Apple2VideotermCard.RomSize),
+            Assemble("VideotermCharacters.asm", 0, Apple2VideotermCard.CharacterRomSize));
+
+        AssemblyResult Assemble(string file, int origin, int size)
+        {
+            string path = Path.Join(Apple2Directory(directory), "Videoterm", file);
+            AssemblyOptions options = new(ProcessorVariant.Mos6502, origin, size)
+            {
+                SourceResolver = new SdkSourceResolver()
+            };
+
+            AssemblyResult result = AssembleAnyCpu(new AssemblySource(SdkFiles.ReadAllText(path), path), options);
+            return result.Success
+                ? result
+                : throw new InvalidDataException(string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        }
+    }
+
+    /// <summary>
+    ///  Adds the source of the Videoterm's firmware: its three shared pages, and its own page, which answers in slot 3 and
+    ///  after them too.
+    /// </summary>
+    /// <param name="debug">The debug information.</param>
+    /// <param name="firmware">The firmware that <see cref="AssembleVideoterm"/> built.</param>
+    internal static void AddVideoterm(DebugInfo debug, AssemblyResult firmware)
+    {
+        const int Page = 0xC300;
+        const int SharedPage = 0xCB00;
+        debug.Add(new SourceMapModule(
+            firmware,
+            Apple2MemoryArea.CardRom,
+            wholeImage: true,
+            range: (VideotermOrigin, SharedPage - 1)));
+
+        debug.Add(new SourceMapModule(
+            firmware,
+            Apple2MemoryArea.Slot3Rom,
+            wholeImage: true,
+            range: (Page, Page + 0xFF)));
     }
 
     /// <summary>

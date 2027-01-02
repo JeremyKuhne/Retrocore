@@ -237,9 +237,10 @@ internal abstract class SerialDiskSkip<TBus>(
     // Whether the processor is in the serial part of LOAD, or in something it called.
     private bool IsLoading()
     {
+        // An RTS has taken the address off the stack before it goes there.
         ProcessorRegisters registers = processor.Registers;
         if (InLoad(registers.ProgramCounter)) { return true; }
-        for (int at = registers.StackPointer + 1; at < 0xFF; at++)
+        for (int at = registers.StackPointer + (processor.IsInstructionBoundary ? 1 : -1); at < 0xFF; at++)
         {
             if (InLoad(Word((ushort)(StackPage + at)))) { return true; }
         }

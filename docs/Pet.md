@@ -238,7 +238,7 @@ The options are:
 - `cassette1`, `cassette2`: a `.tap`, `.wav`, `.prg` or `.t64` tape, put in with PLAY down;
 - `tapeSpeed`, `diskSpeed`: [Normal, Fast or Skip](Devices.md#media-speed). Both default to Fast; the older
   `fastCassette` boolean is still accepted. Skip can accelerate PET 4032 (both keyboards) and PET 2001
-  BASIC 2 project and interactive loads of a canonical tape; unsupported operations use Fast;
+  BASIC 2 project and interactive loads of a canonical tape, and `LOAD` from a 4040; unsupported operations use Fast;
 - `diskUnits`: the device numbers of disk units on the IEEE-488 bus, such as `[8]`; `diskModel`: `4040` (the
   default) or `2040`; `disks`: `.d64`, `.d67` or `.g64` images or flux captures for the first unit's drive 0, its drive 1, then the
   next unit's (without `diskUnits`, as many units as they need, from 8, and on a 4032 at least one); and
@@ -279,6 +279,7 @@ error table. Comparisons give -1 for true, and AND, OR and NOT work bit by bit, 
 | `PetBasicDialectTests` | Each BASIC's tokens, lines crunched byte for byte, listings that round-trip, lowercase, pointers and variables in memory, and help for every word. |
 | `PetBasicConformanceTests` | Lines crunched by each ROM's own `Tokenize`, run on a 6502 from the SDK's build, against the library's tokenizer; the keyword tables and page-zero pointers against the ROMs'. |
 | `PetDiskTests` | A 4040 on BASIC 2: `LOAD "$0",8` lists the 2040 demo disk; a blank disk formats; programs save, load and run; `S`, `R` and `V` answer on the command channel; the disk written back as D64 and G64; write protection refuses a SAVE. On BASIC 4, with both keyboards: `DIRECTORY` lists the demo disk and keeps the program; `HEADER`, `DSAVE`, `DLOAD`, `RENAME`, `SCRATCH` and `DS$`. |
+| `SerialDiskSkipTests` | [Skip](Devices.md#media-speed) for `LOAD` and `DLOAD` from a 4040, with BASIC 2 and 4, beside the C64's and VIC-20's from a 1541: what it leaves against a real load's, what runs the drive instead, and the debugger's stops around it. |
 | `Pet2040DiskTests` | A 2040 on BASIC 2: MAME's DOS 1 demo disk, a G64 of the real disk, read as D67 sectors, initialized with `I` and listed as MAME lists it; a blank disk formatted as DOS 1, with programs saved, loaded and run, `S`, `R` and `V`, and the disk written back as D67. |
 | `Dos4040SourceTests` | The 4040's DOS (both revisions), controller ROM and GCR PROM by digest, and against the dumps; the DOS's old names cite its listing; a PET and its 4040, all from the SDK's builds, format a disk, save a program and load it back. |
 | `Cbm4040FdcTests` | The read/write electronics alone: every byte of a track read back in each zone, and bytes written and read back. |

@@ -9,8 +9,8 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  Skip for the Commodore 64's and VIC-20's LOAD from a 1541: what it leaves is what the drive's own transfer leaves,
-///  and what it can't take runs at Fast.
+///  Skip for the Commodore 64's and VIC-20's LOAD from a 1541 and the PET's from a 4040: what it leaves is what
+///  the drive's own transfer leaves, and what it can't take runs at Fast.
 /// </summary>
 [TestClass]
 public class SerialDiskSkipTests
@@ -37,6 +37,11 @@ public class SerialDiskSkipTests
     [DataRow("vic20", "1541", 2500)]
     [DataRow("vic20", "1540", (2 * BlockData) - 2)]
     [DataRow("vic20-pal", "1541", (2 * BlockData) - 1)]
+    [DataRow("pet-2", "4040", 2)]
+    [DataRow("pet-2", "4040-1", 8000)]
+    [DataRow("pet-4", "4040", BlockData - 2)]
+    [DataRow("pet-4", "4040", BlockData - 1)]
+    [DataRow("pet-4", "4040", 12000)]
     public void SkipLeavesWhatTheTransferLeaves(string computer, string drive, int length)
     {
         byte[] program = Program(Start, length);
@@ -49,9 +54,12 @@ public class SerialDiskSkipTests
 
         skipped.Peek(Start, length).Should().Equal(program.AsSpan(2).ToArray());
         skipped.Peek(Start, length + 16).Should().Equal(real.Peek(Start, length + 16));
-        skipped.Peek(0x90, 1).Should().Equal(0x40);
+        bool isPet = computer.StartsWith("pet", StringComparison.Ordinal);
+        skipped.Peek(isPet ? 0x96 : 0x90, 1).Should().Equal(0x40);
         foreach ((int address, int count) in (ReadOnlySpan<(int, int)>)
-            [(0x2B, 14), (0x90, 1), (0x93, 1), (0x98, 3), (0xAE, 2), (0xB7, 6)])
+            (isPet
+                ? [(0x28, 14), (0x96, 1), (0x9D, 1), (0xAE, 3), (0xC9, 2), (0xD1, 4), (0xDA, 2), (0xFB, 2)]
+                : [(0x2B, 14), (0x90, 1), (0x93, 1), (0x98, 3), (0xAE, 2), (0xB7, 6)]))
         {
             byte[] left = real.Peek(address, count);
             skipped.Peek(address, count).Should().Equal(left, $"${address:X2} is as LOAD leaves it");
@@ -85,6 +93,21 @@ public class SerialDiskSkipTests
     }
 
     /// <summary>
+    ///  BASIC 4's DLOAD skips as its LOAD does.
+    /// </summary>
+    [TestMethod]
+    public void Basic4DloadSkips()
+    {
+        byte[] program = Program(Start, 3000);
+        SerialDiskComputer made = new("pet-4");
+        made.Insert(Disk(program));
+        made.Load("DLOAD\"PROG\"\r", MediaSpeed.Skip);
+        made.Skips.Should().Be(1);
+        made.FellBack.Should().BeFalse();
+        made.Peek(Start, 3000).Should().Equal(program.AsSpan(2).ToArray());
+    }
+
+    /// <summary>
     ///  What isn't a plain LOAD of a good file into memory runs the drive, and says so.
     /// </summary>
     /// <param name="computer">The machine.</param>
@@ -98,14 +121,27 @@ public class SerialDiskSkipTests
     [DataRow("vic20", "directory")]
     [DataRow("vic20", "verify")]
     [DataRow("vic20", "not memory")]
+    [DataRow("pet-2", "directory")]
+    [DataRow("pet-2", "verify")]
+    [DataRow("pet-4", "not memory")]
+    [DataRow("pet-4", "starts low")]
+    [DataRow("pet-4", "another DOS")]
+    [DataRow("pet-other", "another kernal")]
     public void OthersFallBack(string computer, string operation)
     {
-        // The last bytes go to the 64's sprites' places, at $D000, or past the end of the VIC-20's memory, at $2000.
-        ushort start = operation != "not memory" ? Start : computer == "vic20" ? (ushort)0x1FF0 : (ushort)0xCDB8;
+        // The last bytes go to the 64's sprites' places, at $D000, past the end of the VIC-20's memory, at $2000, or to
+        // the PET's screen, at $8000.
+        ushort start = operation != "not memory" ? Start : (ushort)(computer switch
+        {
+            "vic20" => 0x1FF0,
+            "pet-4" => 0x7F00,
+            _ => 0xCDB8
+        });
+
         int length = 600;
         if (operation == "starts low")
         {
-            // From the tape's buffer on to the screen's first lines, which alone could skip.
+            // From the tape's buffer on past $0400, where a program could skip: to the 64's screen or the PET's BASIC.
             start = 0x033C;
             length = 400;
         }
@@ -134,7 +170,11 @@ public class SerialDiskSkipTests
         made.FellBack.Should().BeTrue();
         string screen = made.Screen();
         if (operation == "verify") { screen.Should().Contain("OK"); }
-        if (operation == "another DOS") { made.Peek(start, 600).Should().Equal(program.AsSpan(2).ToArray()); }
+        if (operation.StartsWith("another", StringComparison.Ordinal))
+        {
+            made.Peek(start, 600).Should().Equal(program.AsSpan(2).ToArray());
+        }
+
         if (operation == "directory")
         {
             made.Run("LIST\r");
@@ -146,8 +186,11 @@ public class SerialDiskSkipTests
     ///  A later block the drive can't read leaves LOAD asking for its next byte without end, as it does on the machine,
     ///  with what came before it loaded.
     /// </summary>
+    /// <param name="computer">The machine.</param>
     [TestMethod]
-    public void DamagedBlockRunsTheDrive()
+    [DataRow("c64-3")]
+    [DataRow("pet-4")]
+    public void DamagedBlockRunsTheDrive(string computer)
     {
         byte[] program = Program(Start, 900);
         SerialDiskComputer real = Load(MediaSpeed.Fast);
@@ -162,10 +205,10 @@ public class SerialDiskSkipTests
         {
             CommodoreDisk disk = Disk(program);
             Damage(disk);
-            SerialDiskComputer computer = new("c64-3");
-            computer.Insert(disk);
-            computer.Load("LOAD\"PROG\",8,1\r", speed, cycles: 12_000_000);
-            return computer;
+            SerialDiskComputer made = new(computer);
+            made.Insert(disk);
+            made.Load("LOAD\"PROG\",8,1\r", speed, cycles: 12_000_000);
+            return made;
         }
     }
 
@@ -183,15 +226,18 @@ public class SerialDiskSkipTests
     }
 
     /// <summary>
-    ///  The debugger stops at a breakpoint where a byte is ready before the transfer skips, and at one on its destination
-    ///  after, and a session tells its client about the skip.
+    ///  The debugger stops at a breakpoint where the kernal takes a byte before the transfer skips, and at one on its
+    ///  destination after, and a session tells its client about the skip.
     /// </summary>
     /// <param name="machine">The machine.</param>
-    /// <param name="ready">Where the kernal finds a byte ready.</param>
+    /// <param name="ready">
+    ///  Where the 64's and VIC-20's kernals find a byte ready, and the PET's starts to ask for one.
+    /// </param>
     /// <param name="after">Where it goes on.</param>
     [TestMethod]
     [DataRow("c64", "EE20", "F528")]
     [DataRow("vic20", "EF26", "F5BF")]
+    [DataRow("pet", "F1C0", "F3C6")]
     [Timeout(120_000)]
     public void DebuggerStopsAroundTheSkip(string machine, string ready, string after)
     {
@@ -203,7 +249,7 @@ public class SerialDiskSkipTests
             File.WriteAllBytes(image, disk.ToD64());
             using DapTestClient client = new();
             client.Request("initialize", []);
-            client.Request("launch", new JsonObject
+            JsonObject launch = new()
             {
                 ["machine"] = machine,
                 ["sdkRoms"] = BasicNames.Inputs,
@@ -213,8 +259,15 @@ public class SerialDiskSkipTests
                 ["speed"] = "max",
                 ["stopOnEntry"] = true,
                 ["diskSpeed"] = "skip"
-            });
+            };
 
+            if (machine == "pet")
+            {
+                launch["model"] = "pet4032";
+                launch["diskUnits"] = new JsonArray(8);
+            }
+
+            client.Request("launch", launch);
             Break(ready);
             client.Request("configurationDone", []);
             client.Event("stopped").String("reason").Should().Be("entry");
@@ -231,7 +284,7 @@ public class SerialDiskSkipTests
             JsonObject skipped = client.Event("retro/mediaSpeed");
             skipped.String("kind").Should().Be("disk");
             skipped.String("effective").Should().Be("skip");
-            skipped.String("device").Should().Be("disk8");
+            skipped.String("device").Should().Be(machine == "pet" ? "disk8-0" : "disk8");
             client.Event("stopped").String("reason").Should().Be("instruction breakpoint");
             Pc().Should().StartWith($"${after}");
 

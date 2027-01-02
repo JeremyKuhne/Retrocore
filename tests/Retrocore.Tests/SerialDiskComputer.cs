@@ -13,25 +13,31 @@ using Retrocore.Media.Commodore;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A Commodore 64 or VIC-20 with a drive, run under its media speeds, which counts what Skip did.
+///  A Commodore 64, VIC-20 or PET with a drive, run under its media speeds, which counts what Skip did.
 /// </summary>
 internal sealed class SerialDiskComputer
 {
     private readonly IDebugTarget _target;
     private readonly MediaSpeedPolicy _speed;
-    private readonly CommodoreKeyboard _keyboard;
+    private readonly Func<byte, bool> _type;
+    private readonly Func<bool> _isTyping;
     private readonly Func<string[]> _screen;
     private readonly Func<ushort, byte> _peek;
-    private readonly Cbm1541 _drive;
+    private readonly CommodoreFloppyDrive _drive;
+    private readonly int _cursorRow = 0xD6;
 
     /// <summary>
     ///  Makes a machine at power-on.
     /// </summary>
     /// <param name="computer">
-    ///  <c>c64-1</c> to <c>c64-3</c> by the kernal's revision, <c>c64-pal</c>, <c>vic20</c> or <c>vic20-pal</c>.
+    ///  <c>c64-1</c> to <c>c64-3</c> by the kernal's revision, <c>c64-pal</c>, <c>vic20</c>, <c>vic20-pal</c>, or a PET
+    ///  by its BASIC, <c>pet-2</c> or <c>pet-4</c>, or <c>pet-other</c> with a kernal that isn't Commodore's.
     /// </param>
-    /// <param name="drive">The VIC-20's drive, <c>1541</c> or <c>1540</c>.</param>
-    /// <param name="otherDos">Whether the 64's drive has a DOS that isn't Commodore's.</param>
+    /// <param name="drive">
+    ///  The VIC-20's drive, <c>1541</c> or <c>1540</c>, or a PET's, <c>4040-1</c> for a 4040 with the first revision of its
+    ///  DOS; otherwise it is one with the second.
+    /// </param>
+    /// <param name="otherDos">Whether the 64's or PET's drive has a DOS that isn't Commodore's.</param>
     internal SerialDiskComputer(string computer, string drive = "1541", bool otherDos = false)
     {
         if (computer.StartsWith("c64", StringComparison.Ordinal))
@@ -41,11 +47,35 @@ internal sealed class SerialDiskComputer
                 computer == "c64-pal" ? VicIIModel.Mos6569 : VicIIModel.Mos6567R8,
                 revision);
 
-            _drive = machine.AddDisk(otherDos ? OtherDos() : C64DiskTests.DriveRoms());
-            _keyboard = machine.Keyboard;
+            _drive = machine.AddDisk(otherDos ? OtherDos() : C64DiskTests.DriveRoms()).Drive;
+            _type = code => machine.Keyboard.Type(code);
+            _isTyping = () => machine.Keyboard.IsTyping;
             _screen = machine.ReadTextScreen;
             _peek = machine.Bus.Peek;
             _target = new C64DebugTarget(machine);
+        }
+        else if (computer.StartsWith("pet", StringComparison.Ordinal))
+        {
+            PetModel model = computer == "pet-2" ? PetModel.Pet2001Basic2 : PetModel.Pet4032;
+            PetRoms computerRoms = PetMachineTests.Roms(model);
+            if (computer == "pet-other")
+            {
+                computerRoms = new(SwapLetters(computerRoms.Image, "EARCHING"u8), computerRoms.Characters);
+            }
+
+            Cbm4040Roms roms = drive == "4040-1"
+                ? Cbm4040SdkModules.BuildRoms(revision: 1)
+                : PetMachineTests.Drive4040Roms();
+
+            if (otherDos) { roms = new(SwapLetters(roms.Dos, "CHANNE"u8), roms.Controller, roms.Gcr); }
+            PetMachine machine = new(computerRoms, model, 32, roms);
+            _drive = machine.Disks[0].Drive0;
+            _type = code => machine.Keyboard.Type(code);
+            _isTyping = () => machine.Keyboard.IsTyping;
+            _cursorRow = 0xD8;
+            _screen = machine.ReadTextScreen;
+            _peek = machine.Bus.Peek;
+            _target = new PetDebugTarget(machine);
         }
         else
         {
@@ -53,8 +83,9 @@ internal sealed class SerialDiskComputer
                 drive,
                 computer == "vic20-pal" ? VicVideoStandard.Pal : VicVideoStandard.Ntsc);
 
-            _drive = unit;
-            _keyboard = machine.Keyboard;
+            _drive = unit.Drive;
+            _type = code => machine.Keyboard.Type(code);
+            _isTyping = () => machine.Keyboard.IsTyping;
             _screen = machine.ReadTextScreen;
             _peek = machine.Bus.Peek;
             _target = new Vic20DebugTarget(machine);
@@ -89,7 +120,7 @@ internal sealed class SerialDiskComputer
     /// <param name="disk">The disk.</param>
     internal void Insert(CommodoreDisk disk)
     {
-        _drive.Drive.Insert(disk, "disk", "G64");
+        _drive.Insert(disk, "disk", "G64");
         WaitForReady();
         Settle();
     }
@@ -130,10 +161,10 @@ internal sealed class SerialDiskComputer
     {
         foreach (char c in text)
         {
-            _keyboard.Type((byte)c).Should().BeTrue();
+            _type((byte)c).Should().BeTrue();
             if (c == '\r')
             {
-                while (_keyboard.IsTyping) { Cycles(1000); }
+                while (_isTyping()) { Cycles(1000); }
             }
         }
     }
@@ -141,7 +172,15 @@ internal sealed class SerialDiskComputer
     /// <summary>
     ///  Runs until the drive has stopped the motor that power-on started.
     /// </summary>
-    internal void Settle() => Cycles(4_000_000);
+    internal void Settle()
+    {
+        ulong limit = _target.CycleCount + 20_000_000;
+        while (_drive.Motor)
+        {
+            _target.CycleCount.Should().BeLessThan(limit, "the motor stops");
+            Cycles(20_000);
+        }
+    }
 
     /// <summary>
     ///  Reads memory as the processor would.
@@ -170,11 +209,11 @@ internal sealed class SerialDiskComputer
         // BASIC prints it before it has relinked the program.
         Cycles(100_000);
 
-        // Whether the line above the kernal's cursor row, at $D6, is the prompt.
+        // Whether the line above the kernal's cursor row is the prompt.
         bool IsReady()
         {
             string[] lines = _screen();
-            int row = _peek(0xD6);
+            int row = _peek((ushort)_cursorRow);
             return row > 0 && row < lines.Length && lines[row - 1].StartsWith("READY.", StringComparison.Ordinal);
         }
     }
@@ -185,7 +224,7 @@ internal sealed class SerialDiskComputer
         {
             if (_speed.RunCycles(Math.Min(cycles, 1000), AllowSkip) is { } device)
             {
-                device.Should().BeSameAs(_drive.Drive);
+                device.Should().BeSameAs(_drive);
                 Skips++;
             }
 
@@ -197,10 +236,15 @@ internal sealed class SerialDiskComputer
     private static Cbm1541Roms OtherDos()
     {
         Cbm1541Roms roms = C64DiskTests.DriveRoms();
-        byte[] high = roms.High.ToArray();
-        int at = high.AsSpan().IndexOf("BM DOS"u8);
+        return new(roms.Low, SwapLetters(roms.High, "BM DOS"u8));
+    }
+
+    private static byte[] SwapLetters(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> message)
+    {
+        byte[] other = rom.ToArray();
+        int at = other.AsSpan().IndexOf(message);
         at.Should().BePositive();
-        (high[at], high[at + 1]) = (high[at + 1], high[at]);
-        return new(roms.Low, high);
+        (other[at], other[at + 1]) = (other[at + 1], other[at]);
+        return other;
     }
 }

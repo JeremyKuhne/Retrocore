@@ -41,6 +41,8 @@ test("the Mockingboard is offered only for slot 4, and Disk II, mouse, ProFile, 
         "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Super Serial Card and ImageWriter II", "Grappler+", ...grapplers, "Z80 SoftCard"
     ]);
     assert.deepEqual(cardsFor("slot5").find(card => card.label === "Z80 SoftCard")?.args, { action: "addSoftCard" });
+    assert.deepEqual(cardsFor("slot3").filter(card => cardsFor("slot5").every(other => other.label !== card.label)).map(card => card.label),
+        ["Videx Videoterm"], "only slot 3 takes the Videoterm");
     assert.deepEqual(cardsFor("slot0").map(card => card.label), ["Language card", "Firmware card"],
         "slot 0 takes the language and firmware cards");
 });

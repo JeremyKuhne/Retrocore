@@ -164,7 +164,7 @@ finish `LOAD`. Named and unnamed direct-mode loads qualify; a `LOAD` run from a 
 reads the header of a tape that qualifies, and nothing above keeps the load on the ROM, the tape is not reported as
 falling back. That is a prediction: the transfer's boundary also checks the processor's and the tape chips' interrupt
 state, which the ROM sets as the header ends. If it refuses there, the fallback is reported once the data starts to
-play. Other tapes, VERIFY, saves and all of the PET's disk operations fall back to Fast. Writes and saves still run all guest
+play. Other tapes, VERIFY and saves fall back to Fast. Writes and saves still run all guest
 cycles.
 
 Skip preserves the program, load status, tape head and continuation, but not the skipped guest time, timer or tape
@@ -203,6 +203,11 @@ program of 167 blocks loads in 4.8 seconds rather than 106. These run the drive,
 Finding the file isn't reported as falling back. What the load leaves in memory, on the screen and in the kernal's load
 status is the same as on a real load, but not the time it took, how far the jiffy clock or an interrupt's music has run,
 or where the drive's head and motor are.
+
+`LOAD` and BASIC 4's `DLOAD` from a 4040 Skip in the same way on a PET 2001 with BASIC 2 and on either PET 4032, with the
+machines' own kernals and either revision of the drive's DOS 2.0. A program of 71 blocks loads in 4.5 seconds of the PET's
+time rather than 12. What the list above says runs the drive does so here too, and so do a 2040 and a program that reaches
+past the end of the PET's RAM.
 
 On an Apple II, II Plus, IIe, IIc or IIc Plus, Skip takes the waits out of 5.25-inch disk transfers, and leaves the rest
 to the machine. DOS 3.3, ProDOS 8, their boot loaders and the drive's boot ROM wait for a sector to come around under the
@@ -319,7 +324,7 @@ option, empty ones included. Each row names the devices on it, by id:
 | Machine | Rows |
 | --- | --- |
 | IIe | `model`, `memory`, `builtIn`, `gamePort` (the game controllers driving it), `auxiliary` (the extended 80-column card, always installed), `slot1` to `slot7` (4 the Mockingboard, 6 the Disk II and 7 the Retrocore Block Controller when the launch or Add Card installs them, and any of them the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card or the Z80 SoftCard) |
-| II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too) |
+| II, II Plus | `model`, `memory`, `builtIn`, `gamePort`, `d0Socket` (the II only: Programmer's Aid #1 or empty, as the launch's `programmersAid` says), `slot0` (the language card, a firmware card with the other BASIC, or empty, as the launch's `slot0` says), `slot1` to `slot7` (as the IIe's, and slot 3 takes a card too, the Videoterm among them) |
 | IIc | `model`, `rom`, `memory`, `memoryCard` (the memory expansion card), `builtIn` (with its 80/40 switch), `gamePort` (the mouse, or what the launch put in its place), `disk` (the disk port with its two drives and any UniDisk 3.5 drives), `serial` (the two serial ports), `printer` (the one on port 1) |
 | IIc Plus | The IIc's, with `accelerator` (whether it runs at 4 MHz) after `rom` and no switch in `builtIn` |
 | Apple IIgs | `model`, `rom`, `memory`, `sound`, `disk` (the disk port with its four drives and any UniDisk 3.5 drives), `serial` (the two serial ports), `printer` (the one on port 1), `gamePort`, `slot1` to `slot7` (a Disk II, a Mockingboard, a ProFile card, a 3.5 controller, a Super Serial Card, a Grappler+, a SCSI card, the Retrocore Block Controller in 7, or empty), `batteryRam` (its file) |
@@ -331,10 +336,10 @@ option, empty ones included. Each row names the devices on it, by id:
 An empty slot's `value` is `empty`, and its `description` says what installs something there. A row's `actions`
 say what `retro/hardware` can do to it: `addCard` on a free IIe slot (1, 2, 4 and 5, 6 without a Disk II, and 7
 without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an empty 0) or Apple IIgs slot (1 to 7, without the Retrocore Block Controller) or Apple III slot (1 to 4), `removeCard` on a Disk II card, the
-Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
+Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card, the Videoterm, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
 other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the SCSI card, the Mockingboard, the Super Serial Card, the Grappler+ and the 3.5
-controller with Apple's firmware, in any slot.
+controller with Apple's firmware, in any slot. The Videoterm goes only in slot 3 of a II or II Plus.
 
 ```json
 { "id": "slot5", "action": "addDiskII", "sectors": 16 }
@@ -347,6 +352,7 @@ controller with Apple's firmware, in any slot.
 { "id": "slot1", "action": "addSuperSerialImageWriter2" }
 { "id": "slot1", "action": "addGrappler" }
 { "id": "slot1", "action": "addGrappler", "printer": "fx80" }
+{ "id": "slot3", "action": "addVideoterm" }
 { "id": "slot5", "action": "addSoftCard" }
 { "id": "slot4", "action": "addSoftCard3" }
 { "id": "slot0", "action": "addLanguageCard" }
@@ -377,7 +383,7 @@ Apple IIgs's `batteryRam` file; the launch configuration is unchanged. The sessi
 runs.
 
 The body's `configuration` is what a later launch can restore: each slot's card (`languageCard` or `firmwareCard` in
-slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `superSerial`, `superSerialImageWriter` or `superSerialImageWriter2`, `grappler` or, with a printer on it, `grapplerMx80`, `grapplerFx80`, `grapplerJx80`, `grapplerFx850`, `grapplerGemini10x`, `grapplerMl80`, `grapplerMl82a`, `grapplerMl83a`, `grapplerCentronics779` or `grapplerDmp100`, `scsi`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
+slot 0 of a II or II Plus, `mockingboard`, `softCard`, `softCard3` (the Apple III's), `mouse`, `proFile`, `disk35` or `superDrive` (the 3.5 disk controller; a later launch keeps the kind it gives itself), `superSerial`, `superSerialImageWriter` or `superSerialImageWriter2`, `grappler` or, with a printer on it, `grapplerMx80`, `grapplerFx80`, `grapplerJx80`, `grapplerFx850`, `grapplerGemini10x`, `grapplerMl80`, `grapplerMl82a`, `grapplerMl83a`, `grapplerCentronics779` or `grapplerDmp100`, `scsi`, `videoterm`, `diskII16` or `diskII13`; `diskII` for one with the launch's ROM dumps, `blockController` (the Retrocore Block Controller), or
 `empty`), and the media in each drive
 that takes media, null when it is empty. Media the host cannot insert again, such as a disk a `dos` launch built, is
 left out; the next launch builds it again, while a changed previous build can be kept in [history](#the-media-history).

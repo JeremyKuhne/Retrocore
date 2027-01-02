@@ -137,7 +137,7 @@ public class Apple2DiskSkipTests
     public void OnlyTheseDrivesArePending()
     {
         Apple2DebugTarget target = Machine("IIeEnhanced", Disk(Program(), year: 1983));
-        Apple2DiskSkip skip = new(target);
+        Apple2DiskSkip skip = new(new Apple2DiskHost(target));
         skip.MaySkip.Should().BeFalse();
         target.Machine.Bus.Read(0xC0E9);
         skip.MaySkip.Should().BeTrue();
@@ -146,7 +146,7 @@ public class Apple2DiskSkipTests
         skip.IsPending(target.Machine.Drives[0]).Should().BeFalse();
 
         target = Machine("apple2cp", Disk(Program(), year: 1983));
-        skip = new(target);
+        skip = new(new Apple2DiskHost(target));
         skip.MaySkip.Should().BeFalse();
         skip.IsPending(target.Machine.Devices.OfType<DiskPort35Drive>().First()).Should().BeFalse();
     }

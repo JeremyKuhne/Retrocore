@@ -1910,8 +1910,9 @@ configured by:
 
 - `video`: `ntsc` (the default: the VIC-IIe 8564 and a 1.02 MHz clock) or `pal` (the 8566 and
   0.99 MHz), on the same ROMs, which find out which they run on; the television choice is NTSC's;
-- `romYear`: `1986` (the default: BASIC 318018-04 and 318019-04, the kernal 318020-05) or
-  `1985` (-02, -02 and -03), when `roms` chooses no set;
+- `romYear`: `1986` (BASIC 318018-04 and 318019-04, the kernal 318020-05) or `1985` (-02,
+  -02 and -03), when `roms` chooses no set; without it, your default set, 1986's until you
+  change it;
 - `display`: `40` (the default) or `80`, which starts with the 40/80 DISPLAY key down, so the
   screen editor starts on the VDC;
 - `controllerType`: `koalaPad` for a KoalaPad in control port 1, whose stylus is the pointer

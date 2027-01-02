@@ -30,8 +30,8 @@ internal sealed partial class C128DebugTarget
 
     /// <summary>
     ///  Assembles the SDK's source of the 64's BASIC for C64 mode's kernal revision and, when it builds C64 mode's
-    ///  BASIC, takes its addresses from it. Otherwise they are from the ROM's symbol file. A BASIC with neither gets no
-    ///  BASIC thread in C64 mode.
+    ///  BASIC, takes its addresses from it. One that an SDK folder builds has them from that folder. Otherwise they are
+    ///  from the ROM's symbol file. A BASIC with none of these gets no BASIC thread in C64 mode.
     /// </summary>
     /// <param name="sixtyFour">The 64's sources' directory.</param>
     internal void SetBasic64Symbols(string sixtyFour)

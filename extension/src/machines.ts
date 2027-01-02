@@ -4310,6 +4310,8 @@ export function settingValue(choice: MachineChoice, configuration: Record<string
 
 // Leaves an option out when it is what the debug host would make it anyway.
 function dropImplied(configuration: Record<string, unknown>, choice: MachineChoice): void {
+    // A 128 without one has the ROM library's default set, which can be another year's.
+    if (choice.option === "romYear") return;
     const { [choice.option]: value, ...rest } = configuration;
     if (value !== undefined && value === impliedValue(choice, rest)) delete configuration[choice.option];
 }

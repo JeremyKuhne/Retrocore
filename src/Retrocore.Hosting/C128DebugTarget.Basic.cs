@@ -250,7 +250,8 @@ internal sealed partial class C128DebugTarget
     /// <summary>
     ///  Assembles the SDK's source of BASIC 7.0 for the machine's ROMs and, when it builds the BASIC the machine runs,
     ///  takes BASIC's addresses from it: its page zero, and where it runs statements, stops and reports errors.
-    ///  Otherwise they are from the ROM's symbol file. A BASIC with neither gets no BASIC thread.
+    ///  A BASIC that an SDK folder builds has them from that folder. Otherwise they are from the ROM's symbol file. A BASIC
+    ///  with none of these gets no BASIC thread.
     /// </summary>
     /// <param name="sdk">The 128's sources' directory.</param>
     internal void SetBasicSymbols(string sdk)

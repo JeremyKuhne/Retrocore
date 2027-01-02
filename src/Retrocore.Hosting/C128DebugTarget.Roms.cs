@@ -33,8 +33,8 @@ internal sealed partial class C128DebugTarget : IRomHost
         selection.Read("characters"),
         selection.Read("c64"));
 
-    // The revision whose source goes with a chip: a live one's REVISION, or the year's that the chip is from. One that
-    // says neither goes by its set.
+    // The revision whose source goes with a chip: a live one's REVISION, or the year's that the chip is from. Another,
+    // such as a published one, goes by its set.
     private static int RevisionOf(RomSelection selection, RomCatalog catalog, string socket, int first, int last)
     {
         RomChip chip = selection.Chips.First(chip => chip.Socket.Id == socket);
@@ -43,7 +43,7 @@ internal sealed partial class C128DebugTarget : IRomHost
             return (int)live;
         }
 
-        string? known = catalog.Identify(RomKey.Of(selection.Read(socket)), out _)?.Id ?? catalog.RootOf(selection.Set);
+        string? known = RomCatalog.BuiltIn.Identify(RomKey.Of(selection.Read(socket)), out _)?.Id ?? catalog.RootOf(selection.Set);
         return known is "318018-02" or "318019-02" or "318020-03" or "c128-1985" ? first : last;
     }
 

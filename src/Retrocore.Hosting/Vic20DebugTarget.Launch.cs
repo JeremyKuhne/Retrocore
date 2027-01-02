@@ -82,7 +82,7 @@ internal sealed partial class Vic20DebugTarget
         {
             FastCassette = args.Bool("fastCassette") ?? true,
             _library = library,
-            KernalStandard = board is not null && library is not null ? StandardOf(board, library.Catalog, standard) : standard,
+            KernalStandard = board is not null ? StandardOf(board, standard) : standard,
             SdkRoms = directory is null,
             CartridgeName = cartridgeName
         };

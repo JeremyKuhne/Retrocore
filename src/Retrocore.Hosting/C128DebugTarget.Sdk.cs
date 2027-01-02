@@ -38,8 +38,8 @@ internal sealed partial class C128DebugTarget
     ///   (<c>C64/Kernal.asm</c>) from there to <c>$FFFF</c>, while C64 mode maps them.
     ///  </para>
     ///  <para>
-    ///   The user's own source of a part comes before the SDK's, and a part with neither debugs against the listing made
-    ///   from its symbol file (<see cref="CommodoreSymbols.C128"/>, <see cref="CommodoreSymbols.C64"/>).
+    ///   The source that an SDK folder built a ROM from comes first. The user's own source of a part comes
+    ///   before the SDK's, and a part with neither debugs against the listing made from its symbol file (<see cref="CommodoreSymbols.C128"/>, <see cref="CommodoreSymbols.C64"/>).
     ///  </para>
     /// </remarks>
     public override void AddSdkModules(DebugInfo debug, string? directory)

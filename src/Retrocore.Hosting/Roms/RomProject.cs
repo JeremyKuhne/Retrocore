@@ -117,6 +117,11 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
 
         Dictionary<string, long> defines = Defines(json.Object("defines"), node.Object("defines"));
         int start = Address(node.String("address")) ?? socket.Address;
+        if (socket.Upper is not null && start != socket.Address)
+        {
+            throw Wrong($"its 'address' isn't ${socket.Address:X4}, where the first half of '{socket.Id}' is");
+        }
+
         RomChecksum[] checksums = node?["checksum"] switch
         {
             null => [],

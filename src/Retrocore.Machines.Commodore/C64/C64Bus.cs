@@ -559,11 +559,7 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
             Cia1.Flag = Cassette.Read;
         }
 
-        // Received data is CIA 2's FLAG as well as its PB0, so that a start bit's fall interrupts.
-        if (Rs232 is { } rs232 && rs232.Tick((Cia2.PortAOutput & 0x04) != 0))
-        {
-            Cia2.Flag = rs232.ReceivedData;
-        }
+        if (Rs232 is { } rs232) { TickRs232(rs232); }
 
         // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
         // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
@@ -622,7 +618,13 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
-        if (Rs232 is { } rs232) { Cia2.PortBInput = rs232.PortB(Cia2.PortBOutput); }
+    }
+
+    // Received data is CIA 2's FLAG as well as its PB0, so that a start bit's fall interrupts.
+    private void TickRs232(UserPortRs232 rs232)
+    {
+        if (rs232.Tick((Cia2.PortAOutput & 0x04) != 0)) { Cia2.Flag = rs232.ReceivedData; }
+        Cia2.PortBInput = rs232.PortB(Cia2.PortBOutput);
     }
 
     /// <summary>

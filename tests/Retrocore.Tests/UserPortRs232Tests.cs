@@ -93,7 +93,7 @@ public class UserPortRs232Tests
     }
 
     /// <summary>
-    ///  The other end's rate is the kernal's 50 to 19,200 baud.
+    ///  The other end's rate is 50 to 19,200 baud.
     /// </summary>
     [TestMethod]
     public void RefusesOtherRates()
@@ -145,7 +145,7 @@ public class UserPortRs232Tests
         port.Device.Held.ToArray().Should().Equal("HELLO\r"u8.ToArray());
 
         // The kernal never sets the byte that says it waits for a start bit until it has taken a character, so it takes
-        // the first one's start bit as data: this one is lost.
+        // the first one's start bit as data and gets it wrong: a 0 stays one, which GET# reads as an empty string.
         port.Send("\0WORLD!"u8);
         run(2_000_000);
         screen().Should().Contain(static line => line.TrimEnd() == "GOT WORLD!");

@@ -5140,7 +5140,7 @@
                 "type": "integer",
                 "minimum": 50,
                 "maximum": 19200,
-                "description": "The baud rate of the other end of a serial port's cable. Color Computer: the serial I/O port's, 600 by default, the rate PRINT #-2 starts at; POKE 150,41 makes it 1200. ZX Spectrum: the ZX Interface 1's, 9600 by default, the rate its ROM starts with; FORMAT \"t\";1200 or FORMAT \"b\";1200 changes it. VIC-20, 64 and 128: with userPort rs232, 1200 by default, the rate of OPEN 2,2,0,CHR$(8)."
+                "description": "The baud rate of the other end of a serial port's cable. Color Computer: the serial I/O port's, 600 by default, the rate PRINT #-2 starts at; POKE 150,41 makes it 1200. ZX Spectrum: the ZX Interface 1's, 9600 by default, the rate its ROM starts with; FORMAT \"t\";1200 or FORMAT \"b\";1200 changes it. VIC-20, 64 and 128: with userPort rs232, 1200 by default; a program asks for the same rate with OPEN 2,2,0,CHR$(8)."
               },
               "userPort": {
                 "type": "string",

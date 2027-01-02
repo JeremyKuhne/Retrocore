@@ -7,7 +7,8 @@ cartridges, 1540, 1541, 1571 and 1581 drives, ROM sources, debuggers and clients
 
 - The 64C (the 8580 and 251913-01's combined ROM), the SX-64, the VIC-1001, the 128D and 128DCR.
 - A light pen for the host to point (the VIC-II's latch is built).
-- The CIA's PC handshake pin, for user-port parallel cables and [RS-232](../C64.md#debugging) cables that use the CIA's serial port to go faster than the kernal.
+- The CIA's PC handshake pin, for user-port parallel cables.
+- [RS-232](../C64.md#debugging) cables that use the CIAs' serial ports to go faster than the kernal's 2400 baud.
 - [Disk speed](MediaSpeed.md): skipping proven standard operations without changing the true-drive path that fast
   loaders and uploaded code need.
 - A closer model of the filter distortion of the 6581 and the 8580. reSID, which MAME and VICE use, is GPL, so the SID

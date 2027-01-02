@@ -164,7 +164,7 @@ export const cards: Card[] = [
         args: { action: "add2040" }, slots: ieeeDevices, machines: ["pet"]
     },
     {
-        label: "1571 disk drive", detail: "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks, or .nib, .nbz and flux captures",
+        label: "1571 disk drive", detail: "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71 or .g71 disks, .nib, .nbz and flux captures, or another machine's MFM disks, such as a Kaypro's, as .imd, .dmk, .td0, .img or .hfe",
         args: { action: "add1571" }, slots: serialDevices, machines: ["c128"]
     },
     {
@@ -219,7 +219,7 @@ const fingerprintedOptions = [
 
 /** The hardware options added since, which a fingerprint names only when a launch gives them. */
 const addedHardwareOptions = [
-    "roms", "cartridge", "cartridgeUltimax", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
+    "roms", "cartridge", "cartridgeUltimax", "functionRom", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
     "rs232Card", "speech", "tiExtendedBasic", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",

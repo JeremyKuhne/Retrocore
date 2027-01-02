@@ -4,9 +4,11 @@
 
 using Retrocore.Basic;
 using Retrocore.Hosting;
+using Retrocore.Hosting.Catalog;
 using Retrocore.Machines;
 using Retrocore.Machines.Commodore;
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Serial;
 using System.Text.Json.Nodes;
 
@@ -27,6 +29,7 @@ public sealed class C128DebugTargetTests
     public void LaunchRefusesWhatItDoesNotKnow()
     {
         Refuses(new() { ["romYear"] = 1987 }, "romYear must be 1985 or 1986.");
+        Refuses(new() { ["video"] = "secam" }, "video must be ntsc or pal.");
         Refuses(new() { ["display"] = "60" }, "display must be 40 or 80.");
         string empty = Path.Join(Path.GetTempPath(), $"retrocore-c128-{Guid.NewGuid():N}");
         Directory.CreateDirectory(empty);
@@ -42,12 +45,6 @@ public sealed class C128DebugTargetTests
         }
 
         DebugMachines.Require("c128").Should().Be(DebugMachines.C128);
-
-        static void Refuses(JsonObject args, string message)
-        {
-            Action launch = () => C128DebugTarget.Launch(args).Dispose();
-            launch.Should().Throw<ArgumentException>().WithMessage(message);
-        }
     }
 
     /// <summary>
@@ -305,6 +302,135 @@ public sealed class C128DebugTargetTests
     }
 
     /// <summary>
+    ///  The launch's <c>video</c> gives the 128 a PAL VIC-IIe, which the kernal finds (<c>PAL_NTSC</c>, <c>$0A03</c>,
+    ///  <c>$FF</c> for PAL), and then sets the VDC for 50 pictures a second too; the
+    ///  screens leave out the NTSC television.
+    /// </summary>
+    [TestMethod]
+    public void VideoPicksThePalMachine()
+    {
+        using C128DebugTarget target = Launch(new() { ["video"] = "pal" });
+        C128Machine machine = target.Machine;
+        machine.Vic.Model.Should().Be(VicIIModel.Mos6569);
+        target.VideoSize.Should().Be((384, 272));
+        target.MachineState()["standard"]?.GetValue<string>().Should().Be("pal");
+        target.Screens.Should().Equal(DebugScreens.WithColor);
+        Dictionary<string, string> rows = target.Hardware().ToDictionary(row => row.Id, row => row.Value);
+        rows["video"].Should().Be("PAL, the VIC-IIe 8566 and the VDC 8563");
+        rows["cpu"].Should().Be("The 8502 at 0.99 MHz");
+
+        target.Boot(3);
+        target.ShowsReady.Should().BeTrue();
+        machine.Bus.Ram[0x0A03].Should().Be(0xFF);
+        long frames = machine.Vdc.Frames;
+        target.Boot(1);
+        (machine.Vdc.Frames - frames).Should().BeInRange(49, 51);
+
+        using C128DebugTarget ntsc = Launch([]);
+        ntsc.MachineState()["standard"]?.GetValue<string>().Should().Be("ntsc");
+        ntsc.Boot(3);
+        ntsc.Machine.Bus.Ram[0x0A03].Should().Be(0);
+    }
+
+    /// <summary>
+    ///  The launch's <c>cartridge</c> goes in the expansion port: a 128 cartridge, by its file, starts in C128 mode,
+    ///  and any other is a 64's, which starts C64 mode and whose freezer's button Freeze presses. Its
+    ///  <c>functionRom</c> goes in the socket inside. The Machine view names them.
+    /// </summary>
+    [TestMethod]
+    public void CartridgeAndFunctionRomComeFromTheLaunch()
+    {
+        string folder = Path.Join(Path.GetTempPath(), $"retrocore-c128-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        string file = Path.Join(folder, "counter.bin");
+        string freezer = Path.Join(folder, "replay.crt");
+        try
+        {
+            // The 128's header with ID 1, which starts it, and a loop at $800A.
+            byte[] own = new byte[0x2000];
+            byte[] header = [0x4C, 0x0A, 0x80, 0x4C, 0x0A, 0x80, 0x01, 0x43, 0x42, 0x4D, 0x4C, 0x0A, 0x80];
+            header.CopyTo(own, 0);
+            File.WriteAllBytes(file, own);
+            string image = Path.Join(folder, "counter.crt");
+            File.WriteAllBytes(image, C128FunctionRomTests.Crt(hardware: 0, (0, 0x8000, own)));
+            (StartFile.Best(image)?.Machine.Id).Should().Be("c128");
+            using (C128DebugTarget target = Launch(new() { ["cartridge"] = image, ["cartridgeUltimax"] = true }))
+            {
+                target.Machine.Bus.FunctionCartridge.Should().NotBeNull("cartridgeUltimax says nothing of a .crt");
+            }
+
+            using (C128DebugTarget target = Launch(new() { ["cartridge"] = file }))
+            {
+                target.Boot(1);
+                target.ProgramCounter.Should().BeInRange(0x800A, 0x800C, "the kernal started the cartridge");
+                target.Machine.Mmu.C64Mode.Should().BeFalse();
+                Row(target, "cartridge").Should().Be("counter.bin");
+                Row(target, "functionRom").Should().Be("empty");
+                target.Key(CommodoreCartridge.FreezeKey).Should().BeFalse("a 128 cartridge has no freeze button");
+            }
+
+            string inside = Path.Join(folder, "inside.rom");
+            File.WriteAllBytes(inside, [.. own, .. new byte[0x6000]]);
+            using (C128DebugTarget target = Launch(new() { ["functionRom"] = inside }))
+            {
+                target.Boot(1);
+                target.ProgramCounter.Should().BeInRange(0x800A, 0x800C, "the kernal started the function ROM");
+                target.Machine.Bus.Ram[0x0AC2].Should().Be(1, "it is the internal low ROM");
+                Row(target, "functionRom").Should().Be("inside.rom");
+                Row(target, "cartridge").Should().Be("empty");
+            }
+
+            // A 64 cartridge: CBM80 at $8004 and a loop at $8009.
+            byte[] sixtyFour = new byte[0x2000];
+            header = [0x09, 0x80, 0x09, 0x80, 0xC3, 0xC2, 0xCD, 0x38, 0x30, 0x4C, 0x09, 0x80];
+            header.CopyTo(sixtyFour, 0);
+            File.WriteAllBytes(file, sixtyFour);
+            using (C128DebugTarget target = Launch(new() { ["cartridge"] = file }))
+            {
+                target.Boot(1);
+                target.ProgramCounter.Should().BeInRange(0x8009, 0x800B);
+                target.Machine.Mmu.C64Mode.Should().BeTrue();
+                Row(target, "cartridge").Should().Be("counter.bin, in C64 mode");
+            }
+
+            byte[] replay = C64Cartridge.FromImages(
+                C64CartridgeType.ActionReplay,
+                exrom: false,
+                game: false,
+                new byte[0x8000],
+                romH: null,
+                "ACTION REPLAY").ToCrt();
+
+            File.WriteAllBytes(freezer, replay);
+            using (C128DebugTarget target = Launch(new() { ["cartridge"] = freezer }))
+            {
+                Row(target, "cartridge").Should().Be("ACTION REPLAY, Action Replay, which Freeze stops, in C64 mode");
+                target.Key(CommodoreCartridge.FreezeKey).Should().BeTrue("an Action Replay has the button");
+            }
+
+            Refuses(
+                new() { ["cartridge"] = file, ["ramExpansion"] = "1750" },
+                "The expansion port takes a cartridge or a ramExpansion, not both.");
+
+            Refuses(new() { ["cartridge"] = new JsonArray(file) }, "cartridge is one file's path on the 128.");
+            Refuses(new() { ["cartridgeUltimax"] = true }, "cartridgeUltimax needs a cartridge.");
+            Refuses(
+                new() { ["functionRom"] = file },
+                "functionRom cannot be loaded: A function ROM is 32K; this one is 8192 bytes.");
+
+            File.WriteAllBytes(file, []);
+            Refuses(new() { ["functionRom"] = file }, "functionRom cannot be loaded: The file is empty.");
+            Refuses(new() { ["cartridge"] = file }, "The cartridge cannot be loaded: *");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static string Row(C128DebugTarget target, string id) => target.Hardware().Single(row => row.Id == id).Value;
+    }
+
+    /// <summary>
     ///  The launch's <c>display</c> 80 starts with 40/80 DISPLAY down, so the screen editor starts on the VDC; the
     ///  Machine view names the chips, the processor that has the bus and the ROMs' year.
     /// </summary>
@@ -314,7 +440,7 @@ public sealed class C128DebugTargetTests
         using C128DebugTarget target = Launch(new() { ["romYear"] = 1985, ["display"] = "80", ["sound"] = "off" });
         target.Machine.Mmu.Key4080Down.Should().BeTrue();
         Dictionary<string, string> rows = target.Hardware().ToDictionary(row => row.Id, row => row.Value);
-        string[] serial = ["ramExpansion", "printer", "userPort", "serial8", "serial9", "serial10", "serial11"];
+        string[] serial = ["cartridge", "functionRom", "ramExpansion", "printer", "userPort", "serial8", "serial9", "serial10", "serial11"];
         rows.Keys.Should().Equal(["video", "cpu", "rom", "memory", "sound", "cassette", .. serial]);
         rows["serial8"].Should().Be("empty");
         rows["cpu"].Should().Be("The 8502 at 1.02 MHz");
@@ -1052,6 +1178,12 @@ public sealed class C128DebugTargetTests
 
     // The kernal's START, where its reset vector points in both years' kernals.
     private const uint KernalStart = 0xFF3D;
+
+    private static void Refuses(JsonObject args, string message)
+    {
+        Action launch = () => C128DebugTarget.Launch(args).Dispose();
+        launch.Should().Throw<ArgumentException>().WithMessage(message);
+    }
 
     private static C128DebugTarget Launch(JsonObject args) => C128DebugTarget.Launch(args);
 

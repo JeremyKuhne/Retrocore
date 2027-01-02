@@ -324,7 +324,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     : machine === "pet" ? petTitle(model)
                     : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
                     : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
-                    : machine === "c128" ? "Commodore 128"
+                    : machine === "c128" ? (standard === "pal" ? "Commodore 128 (PAL)" : "Commodore 128")
                         : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                             : machine === "atari800" ? model ?? "Atari 800"
                                 : machine === "atarist" ? model ?? "Atari ST"

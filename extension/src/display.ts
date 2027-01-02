@@ -11,7 +11,7 @@ import { frontPanelScript, frontPanelStyle } from "./panel";
  * The key code in a message from the display panel, or undefined for another message: a whole number from 0 to 340,
  * since the BBC Micro's COPY, cursor and function keys and the Atari's START, SELECT, OPTION, BREAK and SYSTEM RESET
  * have codes above 127, the VIC-20's, the 64's and the 128's RESTORE, RUN/STOP with RESTORE, and SHIFT with the
- * Commodore key are 256-258, the 64's freezer button is 259, the 128's own keys are 260-285 (ESC, ALT, HELP, CAPS
+ * Commodore key are 256-258, the 64's and the 128's freezer button is 259, the 128's own keys are 260-285 (ESC, ALT, HELP, CAPS
  * LOCK and 40/80 among them), and the Sol's physical keys (SolKey) span 256-340.
  * The debug host refuses a code above its machine's own largest.
  */
@@ -440,6 +440,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
+<button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
 <button id="c128-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <button id="frontPanelButton" hidden aria-pressed="true" title="Show or hide the machine's front panel">Front Panel</button>

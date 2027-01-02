@@ -13,7 +13,7 @@ import { keepResolved, resolveVariables } from "./launchVariables";
 import { changesFrom, fitting } from "./hardware";
 import type { Device } from "./drives";
 import { languageRequest } from "./languageClient";
-import { catalogMachine, hardDiskRefusal, launchConfiguration, machineById, dropsDoubleSidedDrive, groupedMachines, holdsDoubleSidedDisk, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
+import { catalogMachine, hardDiskRefusal, launchConfiguration, machineById, drops1571, groupedMachines, holds1571Disk, startsWithDisks, withSetting, type Machine, type MachineChoice } from "./machines";
 import { activeTargetRead, withActiveTarget } from "./activeTarget";
 import { entryName, entrySetup, fileLaunch, readEntry, setupFields, withFileMachine, type MachineEntry } from "./machineEntry";
 import { launchesMachineFile, launchTarget, savedName, withProjectMachine } from "./project";
@@ -446,8 +446,8 @@ export class OffMachine {
 
     /**
      * Why the machine shown cannot take a setting, if it cannot: it has no such setting; its disks need their
-     * controller, and the Model I's controller its Expansion Interface; a 128 with a .d71 or .g71, at its start or
-     * in its drives, keeps its 1571; a cartridge holds BASIC's slot or a
+     * controller, and the Model I's controller its Expansion Interface; a 128 has a disk, at its start or in its
+     * drives, that a 1541 cannot read; a cartridge holds BASIC's slot or a
      * Dragon's one port; a TI-99/4A's P-Code card keeps its memory expansion; a Microdrive cartridge the ZX Interface 1; Level I
      * cannot read the disk a Start Machine setup starts from; or the BASIC file it runs names its dialect, which
      * keeps the ROM whose BASIC that is.
@@ -465,12 +465,12 @@ export class OffMachine {
         if (driveOptions.has(option) && value === false && startsWithDisks(configuration)) {
             return `${this.name ?? "The machine"} starts with disks in its drives, so it keeps its ${choice.label.toLowerCase()}.`;
         }
-        if (dropsDoubleSidedDrive(configuration, option, value)) {
-            return `${this.name ?? "The machine"} starts with a double-sided disk, so it keeps its 1571.`;
+        if (drops1571(configuration, option, value)) {
+            return `${this.name ?? "The machine"} starts with a disk that a 1541 cannot read.`;
         }
         // A disk put in while it ran is in its machine file's media, or in the saved machine of its configuration.
-        if (holdsDoubleSidedDisk(this.file ?? this.saved.get(target.configuration), option, value)) {
-            return `${this.name ?? "The machine"} has a double-sided disk in a drive, so it keeps its 1571.`;
+        if (holds1571Disk(this.file ?? this.saved.get(target.configuration), option, value)) {
+            return `${this.name ?? "The machine"} has a disk in a drive that a 1541 cannot read.`;
         }
         // A cartridge holds the left slot, where BASIC would go, or covers an XL's or XE's built-in BASIC.
         const basicOut = atariBasicRefusal(this.name ?? "The machine", configuration, option, value);

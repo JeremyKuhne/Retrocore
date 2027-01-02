@@ -3376,7 +3376,7 @@
                   9600
                 ],
                 "default": 9600,
-                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program. IMSAI 8080: the same for the SIO 2, which has 75 baud too, and the MIO's serial port. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600. Sol-20 and Sol-10: alias for serialBaudRate (default 9600)."
+                "description": "Altair 8800: the terminal's baud rate, on the 88-2SIO and the 88-SIO, one of 110, 150, 300, 600, 1200, 2400, 4800 or 9600, which sets how fast characters reach the terminal and keys reach the program; 110 when left out with the terminal teletype. IMSAI 8080: the same for the SIO 2, which has 75 baud too, and the MIO's serial port. Model 400: the ACIA's, from its 555 timer, any rate from 1 to 9600. Sol-20 and Sol-10: alias for serialBaudRate (default 9600)."
               },
               "console": {
                 "type": "string",
@@ -3387,6 +3387,17 @@
                   "Altair 8800: the terminal is on the 88-SIO, at ports $00 and $01."
                 ],
                 "description": "Altair 8800: the serial board the terminal is on. Altair BASIC picks its terminal by the sense switches: 4K BASIC 3.2 uses the 88-SIO with them down and the 88-2SIO with A11 up; the 4.0 BASICs use the 88-2SIO with them down and the 88-SIO with A13 up."
+              },
+              "terminal": {
+                "type": "string",
+                "enum": ["glass", "teletype", "teletypeFast"],
+                "enumDescriptions": [
+                  "Altair 8800: a glass terminal, Lear Siegler's ADM-3A, with 24 lines of 80 characters.",
+                  "Altair 8800: a Teletype Model 33, which prints capitals on paper, 72 to a line, at 110 baud, 10 characters a second.",
+                  "Altair 8800: a Teletype Model 33 that keeps up with baudRate, 9600 by default."
+                ],
+                "default": "glass",
+                "description": "Altair 8800: the terminal on its serial board. The wheel looks back along a Teletype's paper."
               },
               "upperCase": {
                 "type": "boolean",

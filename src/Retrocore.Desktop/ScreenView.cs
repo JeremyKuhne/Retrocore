@@ -370,7 +370,7 @@ internal sealed class ScreenView : Control
 
         _stepped = time;
 
-        // A new frame with the same pixels as the last is drawn too: the low-latency swap chain keeps the display's pace
+        // A new frame with the same pixels as the last is drawn too: the low-latency swap chain, when it is on, keeps the display's pace
         // only while it is drawn to.
         if (_frameSeen != seen) { InvalidateVisual(); }
         _topLevel?.RequestAnimationFrame(_onFrame);
@@ -722,6 +722,7 @@ internal sealed class ScreenView : Control
         "apple2" when width == 720 => (720, 432),
         "trs80-model1" => (768, 576),
         "imsai" when width == 560 => (560, 480),
+        "altair" when PictureShape.IsPaper(machine, (int)height) => (width, height),
         "trs80-model3" or "altair" or "imsai" or "osi400" => (640, 480),
         "sol" => (576, 416),
         "trs80-model2" => (640, 576),
@@ -847,6 +848,18 @@ internal sealed class ScreenView : Control
         _buttonsDown &= ~(1 << button);
         _mouseDown = _buttonsDown != 0;
         PlaceMouse(e, pressed: false, button);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+
+        // A notch of the wheel is three lines of a Teletype's paper.
+        if (e.Delta.Y != 0 && _host.LookBack((int)Math.Round(e.Delta.Y * 3, MidpointRounding.AwayFromZero)))
+        {
+            e.Handled = true;
+        }
     }
 
     /// <inheritdoc/>

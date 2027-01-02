@@ -13,7 +13,10 @@ namespace Retrocore.Hosting;
 /// <param name="Y">Its center from the panel's top.</param>
 /// <param name="Up">The lettering above it, such as <c>EXAMINE</c>, or for one of the 16 its name; else empty.</param>
 /// <param name="Down">The lettering below it, such as <c>EXAMINE NEXT</c>; empty when none.</param>
-/// <param name="Color">Its color, <c>blue</c>, <c>red</c> or <c>metal</c>.</param>
+/// <param name="Color">
+///  Its color: <c>blue</c> or <c>red</c> for a paddle, and <c>metal</c>, <c>red</c>, <c>green</c>, <c>white</c> or
+///  <c>yellow</c> for a bat.
+/// </param>
 /// <param name="Bit">The bit of the 16 switches that it sets, or null for a spring-return switch.</param>
 /// <param name="Rest">Where a switch that is not one of the 16 stands: up, down, or null for its middle.</param>
 /// <param name="UpAction">What pushing it up does.</param>

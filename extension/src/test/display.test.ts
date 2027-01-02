@@ -374,6 +374,28 @@ test("on the Macintosh, the mouse moves in dots, and the keys are held, with Ctr
     }
 });
 
+test("a Teletype's paper keeps its shape and its dots, and the wheel looks back along it", () => {
+    const { posted, screen, window, byId, sharpSize } = loadPanel();
+    const show = (width: number, height: number, paper?: boolean): void => {
+        window.dispatch("message", { data: {
+            machine: "altair", rows: [], cycles: 1, running: true, paper,
+            video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4, 255).toString("base64") }
+        } });
+        posted.splice(0);
+    };
+
+    show(640, 240);
+    screen.dispatch("wheel", { deltaY: -100 });
+    assert.deepEqual(posted, [], "the glass terminal has nothing to look back at");
+
+    show(1275, 960, true);
+    assert.equal((byId.get("display") as Element).style.aspectRatio, "1275/960");
+    assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("altair", 1300, 1000, 1))), { width: 1275, height: 960, scale: 1 });
+    screen.dispatch("wheel", { deltaY: -100 });
+    screen.dispatch("wheel", { deltaY: 100 });
+    assert.deepEqual(posted, [{ lookBack: 3 }, { lookBack: -3 }]);
+});
+
 test("the Atari ST holds its keys by their scan codes, and its mouse has two buttons and moves in its frame's dots", () => {
     const { posted, screen, window, document, frames, byId, sharpSize } = loadPanel();
     const show = (width: number, height: number): void => {
@@ -2249,7 +2271,7 @@ test("a front panel is drawn once from its layout, its lights follow each frame,
             { id: "run", x: 90, y: 50, up: "RUN", down: "STOP", color: "red", bit: null, rest: null },
             { id: "power", x: 150, y: 50, up: "", down: "OFF", color: "red", bit: null, rest: null }
         ],
-        texts: [{ text: "RUN", x: 90, y: 20, size: 12, centered: true, bold: false, dark: false }], bars: [], bands: []
+        texts: [{ text: "RUN", x: 90, y: 20, size: 12, centered: true, bold: false, dark: false, spacing: 0 }], bars: [], bands: [], shapes: [], frame: 0
     };
     const children = (element: unknown): Element[] => (element as Element).children as Element[];
     const label = (element: Element): string | null => element.getAttribute("aria-label");
@@ -2267,7 +2289,7 @@ test("a front panel is drawn once from its layout, its lights follow each frame,
     show({ panelLayout: layout, machine: "imsai" });
     const svg = children(front)[0];
     const groups = children(svg);
-    const glow = (light: number): string | null => children(groups.filter(group => children(group).length === 3 && children(group)[0].textContent !== "")[light])[2].getAttribute("opacity");
+    const glow = (light: number): string | null => children(groups.filter(group => children(group).length === 5 && children(group)[0].textContent !== "")[light])[3].getAttribute("opacity");
     assert.equal(glow(0), "1");
     assert.equal(glow(1), "0");
     show(frame({ lights: [0, 64], switches: 0 }));

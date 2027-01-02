@@ -587,7 +587,7 @@ function draw(frame){
     document.getElementById('display').style.aspectRatio=shown.other?'4/3'
         :frame.machine==='zx81'?'320/'+(frame.video?.height??288)
         :frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
-        :frame.machine==='atarist'?video.width+'/'+video.height
+        :frame.machine==='atarist'||frame.paper===true?video.width+'/'+video.height
         :frame.machine==='apple2'&&video.width===720?'4/3'
         :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=shown.rows.join('\\n');
@@ -703,8 +703,8 @@ window.addEventListener('message',event=>{
         ||(event.data?.machine==='spectrum'&&lastFrame?.joysticks!==event.data.joysticks)
         ||((event.data?.machine==='c64'||event.data?.machine==='c128')&&c64Lines(lastFrame)!==c64Lines(event.data))
         ||(event.data?.machine==='imsai'&&lastFrame?.video?.width!==event.data.video?.width);
-    // A program that sets a VGA's mode changes the frame's size, and nothing about the keys.
-    const resized=(event.data?.machine==='ibmpc'||event.data?.machine==='tandy1000')
+    // A program that sets a VGA's mode changes the frame's size, and nothing about the keys, as an Altair's Teletype does.
+    const resized=(event.data?.machine==='ibmpc'||event.data?.machine==='tandy1000'||event.data?.machine==='altair')
         &&(lastFrame?.video?.width!==event.data.video?.width||lastFrame?.video?.height!==event.data.video?.height);
     lastFrame=event.data;draw(lastFrame);
     // A frame without it, as the Apple III's or the Color Computer's, is a machine with no Mockingboard.
@@ -881,6 +881,12 @@ document.getElementById('sound').addEventListener('click',()=>{
     api.postMessage({command:'sound',mode});
 });
 screen.addEventListener('pointerdown',()=>{if(soundMode!=='off')startAudio();});
+// The wheel looks back along a Teletype's paper, three lines a notch.
+screen.addEventListener('wheel',event=>{
+    if(lastFrame?.paper!==true||event.deltaY===0)return;
+    event.preventDefault();
+    api.postMessage({lookBack:event.deltaY<0?3:-3});
+},{passive:false});
 // Beam overlay is off until ticked, and kept with the panel's state like the volume.
 const overlay=document.getElementById('overlay');
 overlay.checked=saved?.overlay===true;
@@ -1198,7 +1204,8 @@ function sharpSize(machine,width,height,ratio){
     if((machine==='ibmpc'||machine==='tandy1000')&&lastFrame?.machine===machine&&frame?.width>0
         &&!(frame.width===704&&frame.height===480)&&!(frame.width===752&&frame.height===382))
         return vgaSize(frame.width,frame.height,width*ratio,height*ratio,ratio);
-    const [w,h]=machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
+    const [w,h]=machine==='altair'&&lastFrame?.paper===true?[frame?.width??1275,frame?.height??960]
+        :machine==='atarist'?[lastFrame?.video?.width??832,lastFrame?.video?.height??552]
         :machine==='ibmpc'&&lastFrame?.video?.width===752?[1504,1146]
         :machine==='msx'&&lastFrame?.video?.width===568?(lastFrame.video.height===588?[852,588]:[568,lastFrame.video.height])
         :machine==='c128'&&drawnDisplay!=='main'?[640,400]
@@ -1215,6 +1222,8 @@ ${frontPanelScript}function layout(){
     const size=scaleMode==='sharp'
         ?sharpSize(machine(),bezel.clientWidth-20,window.innerHeight-others,window.devicePixelRatio||1)
         :null;
+    // A Teletype's paper is larger than most panels have room for, and its type would lose dots.
+    document.getElementById('screen').style.imageRendering=lastFrame?.paper===true&&!size?'auto':'';
     // A front panel leaves less room, so with it the picture that fills the width shrinks to show both, though to no
     // less than 320 pixels high.
     const room=(size||frontPanel.hidden)?0:Math.max(320,window.innerHeight-others);

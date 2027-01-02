@@ -333,7 +333,8 @@ internal sealed partial class MainWindow : Window
         Content = new Panel { Children = { _root, _overlayZoom } };
 
         // Zoom keys go first to the window, so no control takes them, unless the screen has the keyboard and they
-        // are the machine's. No machine gets a Mac's keys with Command, or the wheel, so those always zoom.
+        // are the machine's. No machine gets a Mac's keys with Command, or the wheel with Ctrl, so those
+        // always zoom.
         AddHandler(KeyDownEvent, OnZoomKey, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnZoomWheel, RoutingStrategies.Tunnel);
 
@@ -1652,6 +1653,21 @@ internal sealed partial class MainWindow : Window
             "Pane opacity",
             new StackPanel { Orientation = Orientation.Horizontal, Children = { opacity, opacityText } },
             "Side pane background opacity"));
+
+        if (OperatingSystem.IsWindows())
+        {
+            ComboBox latency = Options.Choice(["On", "Off"], _settings.LowLatency ? 0 : 1);
+            latency.SelectionChanged += (_, _) =>
+            {
+                _settings.LowLatency = latency.SelectedIndex == 0;
+                _settings.Save();
+            };
+
+            appearance.Children.Add(Options.Row(
+                "Low-latency drawing",
+                latency,
+                "Sends pictures to the display more directly. Can make a G-Sync or other variable refresh display flicker. Takes effect the next time Retrocore starts."));
+        }
 
         return new ScrollViewer
         {

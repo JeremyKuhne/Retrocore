@@ -3041,6 +3041,16 @@ export const machines: readonly Machine[] = [
                 default: "2sio"
             },
             {
+                option: "terminal",
+                label: "Display",
+                values: [
+                    { label: "Glass terminal", detail: "A Lear Siegler ADM-3A, 80 by 24", value: "glass" },
+                    { label: "Teletype", detail: "A Model 33 that prints on paper, 10 characters a second", value: "teletype" },
+                    { label: "Teletype, full speed", detail: "A Model 33 as fast as the glass terminal", value: "teletypeFast" }
+                ],
+                default: "glass"
+            },
+            {
                 option: "upperCase",
                 label: "Caps lock",
                 values: [

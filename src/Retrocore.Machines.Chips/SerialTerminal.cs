@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Runtime.InteropServices;
+using Retrocore.Machines.Chips.Teletype;
 
 namespace Retrocore.Machines.Chips;
 
@@ -59,15 +60,23 @@ public class SerialTerminal : IVideoSource
     /// </summary>
     /// <param name="line">The serial port.</param>
     /// <param name="cyclesPerFrame">The machine cycles in one terminal frame.</param>
-    public SerialTerminal(ISerialLine line, int cyclesPerFrame)
+    /// <param name="teletype">The Teletype that prints in place of the screen, or null for the screen.</param>
+    public SerialTerminal(ISerialLine line, int cyclesPerFrame, Teletype33? teletype = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cyclesPerFrame);
         _keys = new(line);
         _cyclesPerFrame = cyclesPerFrame;
+        Teletype = teletype;
         line.Transmitted = Print;
         ClearScreen();
     }
+
+    /// <summary>
+    ///  Gets the Teletype that prints in place of the screen, or null for the screen. <see cref="Line"/> has the last lines
+    ///  of its paper.
+    /// </summary>
+    public Teletype33? Teletype { get; }
 
     /// <summary>
     ///  Gets the cursor's row.
@@ -95,10 +104,10 @@ public class SerialTerminal : IVideoSource
     public int PendingKeys => _keys.Pending;
 
     /// <inheritdoc/>
-    public int Width => Columns * PixelsPerCharacter;
+    public int Width => Teletype is null ? Columns * PixelsPerCharacter : Teletype33.Width;
 
     /// <inheritdoc/>
-    public int Height => Rows * LinesPerRow;
+    public int Height => Teletype is null ? Rows * LinesPerRow : Teletype33.Height;
 
     /// <inheritdoc/>
     public int CyclesPerFrame => _cyclesPerFrame;
@@ -129,8 +138,9 @@ public class SerialTerminal : IVideoSource
     /// <param name="code">The character.</param>
     public void Type(byte code)
     {
+        Teletype?.Look(int.MinValue / 2);
         bool letter = code is >= (byte)'a' and <= (byte)'z';
-        _keys.Send(UpperCase && letter ? (byte)(code - 0x20) : code);
+        _keys.Send((UpperCase || Teletype is not null) && letter ? (byte)(code - 0x20) : code);
     }
 
     /// <summary>
@@ -141,6 +151,7 @@ public class SerialTerminal : IVideoSource
         Array.Fill(_screen, (byte)' ');
         CursorRow = 0;
         CursorColumn = 0;
+        Teletype?.TearOff();
     }
 
     /// <summary>
@@ -175,6 +186,13 @@ public class SerialTerminal : IVideoSource
     internal void Print(byte value)
     {
         int code = value & 0x7F;
+        if (Teletype is { } teletype)
+        {
+            teletype.Print(value);
+            Follow(code);
+            return;
+        }
+
         if (_escape != 0)
         {
             Escape(code);
@@ -220,6 +238,12 @@ public class SerialTerminal : IVideoSource
     {
         IVideoSource.ThrowIfNotFrame(pixels, Width, Height);
 
+        if (Teletype is { } teletype)
+        {
+            teletype.Render(pixels);
+            return;
+        }
+
         ReadOnlySpan<byte> font = SerialTerminalFont.Glyphs;
 
         // White is every byte set, and black only the alpha, the last byte of the four in memory.
@@ -246,6 +270,23 @@ public class SerialTerminal : IVideoSource
                     }
                 }
             }
+        }
+    }
+
+    // Keeps the text of the paper's last lines, for what reads the screen.
+    private void Follow(int code)
+    {
+        if (code == 0x0A) { LineFeed(); }
+        else if (code == 0x0D) { CursorColumn = 0; }
+        else if (code is >= 0x20 and < 0x7F)
+        {
+            if (CursorColumn >= Teletype33.Columns)
+            {
+                CursorColumn = 0;
+                LineFeed();
+            }
+
+            _screen[(CursorRow * Columns) + CursorColumn++] = (byte)(code >= 0x60 ? code - 0x20 : code);
         }
     }
 

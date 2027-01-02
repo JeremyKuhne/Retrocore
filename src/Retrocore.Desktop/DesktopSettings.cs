@@ -168,6 +168,11 @@ internal sealed class DesktopSettings
     internal bool Controllers { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether the windows are drawn through a low-latency swap chain on Windows, from the next start.
+    /// </summary>
+    internal bool LowLatency { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether a running machine that is closed carries on from there the next time it is opened.
     /// </summary>
     internal bool KeepPlace { get; set; } = true;
@@ -350,6 +355,7 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         int volume = DefaultVolume;
         bool controllers = true;
+        bool lowLatency = false;
         bool keepPlace = true;
         bool cheatSheets = true;
         UpdateChecks updateChecks = UpdateChecks.Never;
@@ -401,6 +407,8 @@ internal sealed class DesktopSettings
             }
 
             if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
+
+            if (desktop["lowLatency"] is JsonValue direct && direct.TryGetValue(out bool draws)) { lowLatency = draws; }
 
             if (desktop["keepPlace"] is JsonValue place && place.TryGetValue(out bool keeps)) { keepPlace = keeps; }
 
@@ -560,6 +568,7 @@ internal sealed class DesktopSettings
             Volume = Math.Clamp(volume, 0, 100),
             FastPaste = fastPaste,
             Controllers = controllers,
+            LowLatency = lowLatency,
             KeepPlace = keepPlace,
             CheatSheets = cheatSheets,
             UpdateChecks = updateChecks,
@@ -624,6 +633,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
+                ["lowLatency"] = LowLatency,
                 ["keepPlace"] = KeepPlace,
                 ["cheatSheets"] = CheatSheets,
                 ["updateChecks"] = UpdateChecks.ToString().ToLowerInvariant(),

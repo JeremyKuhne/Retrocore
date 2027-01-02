@@ -2247,6 +2247,27 @@ internal sealed partial class MachineHost : DisposableBase
     // The machine's request for its Apple keys or game-port buttons, such as apple2/button, or null.
     private string? ButtonRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/button", StringComparison.Ordinal));
 
+    /// <summary>
+    ///  Looks back along a Teletype's paper, when the machine has one.
+    /// </summary>
+    /// <param name="lines">The lines to go back, or less than zero to go forward.</param>
+    /// <returns>Whether there is paper.</returns>
+    internal bool LookBack(int lines)
+    {
+        using (Gate())
+        {
+            if (!_target.Devices.Requests.TryGetValue("retro/paper", out Func<JsonObject, JsonObject>? look))
+            {
+                return false;
+            }
+
+            look(new JsonObject { ["back"] = lines });
+        }
+
+        _frameWanted = true;
+        return true;
+    }
+
     // The machine's request that clears its terminal's screen, such as apple1/clearScreen, or null.
     private string? ClearRequest() => _target.Devices.Requests.Keys.FirstOrDefault(key => key.EndsWith("/clearScreen", StringComparison.Ordinal));
 

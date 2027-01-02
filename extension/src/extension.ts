@@ -401,6 +401,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/panel", panelSwitch(input)).then(undefined, showError);
                     }
+                } else if (typeof input === "object" && input !== null && "lookBack" in input && typeof input.lookBack === "number") {
+                    // A Teletype's paper, looked back along with the wheel.
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/paper", { back: input.lookBack }).then(undefined, showError);
+                    }
                 } else if (panelKoalaPad(input) !== undefined) {
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/koalaPad", panelKoalaPad(input)).then(undefined, showError);

@@ -175,14 +175,15 @@ internal static class AssemblySyntax
 
     /// <summary>
     ///  Measures a size suffix on a mnemonic: <c>.w</c>, which forces absolute addressing on an 8-bit CPU, or
-    ///  <c>.b</c>, <c>.w</c> or <c>.l</c>, which a 68000 mnemonic such as <c>MOVE.L</c> names its size with.
+    ///  <c>.b</c>, <c>.w</c> or <c>.l</c>, which a 68000 mnemonic such as <c>MOVE.L</c> names its size with, or
+    ///  <c>.s</c>, <c>.d</c>, <c>.x</c> or <c>.p</c>, a format of its floating-point coprocessor's.
     /// </summary>
     /// <param name="text">The text immediately after the mnemonic.</param>
     /// <returns>The suffix length, or zero when the text does not start with a complete suffix.</returns>
     internal static int SizeSuffixLength(ReadOnlySpan<char> text) =>
         text.Length >= 2
             && text[0] == '.'
-            && text[1] is 'b' or 'B' or 'w' or 'W' or 'l' or 'L'
+            && char.ToLowerInvariant(text[1]) is 'b' or 'w' or 'l' or 's' or 'd' or 'x' or 'p'
             && (text.Length == 2 || char.IsWhiteSpace(text[2]))
                 ? 2
                 : 0;

@@ -27,13 +27,15 @@ public sealed partial class M68030ExtensionCodec
     /// <remarks>
     ///  <para>
     ///   The registers are the 68000's, those with a <c>Z</c> before them that an address leaves out, and the control
-    ///   registers that <c>MOVEC</c> and <c>PMOVE</c> name, in any case.
+    ///   registers that <c>MOVEC</c> and <c>PMOVE</c> name, in any case, and the floating-point coprocessor's.
     ///  </para>
     /// </remarks>
     public override bool IsRegister(ReadOnlySpan<char> text) =>
         IsRegisterName(text)
             || TryGetBits(s_controlRegisters, text, out _)
             || TryGetBits(s_mmuRegisters, text, out _)
+            || TryGetBits(s_floatControlRegisters, text, out _)
+            || TryGetFloatRegister(text, out _)
             || (text is ['Z' or 'z', .. var suppressed] && IsRegisterName(suppressed));
 
     private static bool IsRegisterName(ReadOnlySpan<char> text) => Text.TryGetRegister(text, out _) || IsProgramCounter(text);
@@ -50,8 +52,12 @@ public sealed partial class M68030ExtensionCodec
     ///   <c>[d.W,PC]</c> are the addresses without the size, which have no extension word of this kind.
     ///  </para>
     ///  <para>
-    ///   An outer displacement and a bit field's offset and width are numbers and constants defined earlier, since an
-    ///   operand has one expression that the assembler evaluates.
+    ///   An outer displacement, a bit field's offset and width and a k-factor are numbers and constants defined
+    ///   earlier, since an operand has one expression that the assembler evaluates.
+    ///  </para>
+    ///  <para>
+    ///   An immediate operand of a real format is a number, as <c>#1.5</c> or <c>#-2E10</c>, or the format's bits in
+    ///   hexadecimal, as <c>#$3FC00000</c>. It isn't an expression.
     ///  </para>
     /// </remarks>
     public override bool TryParse(
@@ -71,7 +77,7 @@ public sealed partial class M68030ExtensionCodec
 
         switch (kind)
         {
-            case M68030OperandKind.Address or M68030OperandKind.BitField:
+            case M68030OperandKind.Address or M68030OperandKind.BitField or M68030OperandKind.Packed:
                 return TryParseAddress(fieldClass, text, out operand, out error);
             case M68030OperandKind.List or M68030OperandKind.ReversedList when text.Span[0] != '#':
                 bool isList = Text.TryParseList(text.Span, out uint mask);
@@ -116,6 +122,11 @@ public sealed partial class M68030ExtensionCodec
         M68030OperandKind.MmuRegister => "a register of the memory management unit, such as TC",
         M68030OperandKind.MmuTranslationRegister => "TC, TT0, TT1, SRP or CRP",
         M68030OperandKind.FunctionCode => "a function code: a number such as #5, a data register, SFC or DFC",
+        M68030OperandKind.FloatRegisters => "a floating-point register or two, such as FP0,FP1",
+        M68030OperandKind.FloatControlRegister => "FPCR, FPSR or FPIAR",
+        M68030OperandKind.FloatControlList => "a list of control registers, such as FPCR/FPSR",
+        M68030OperandKind.FloatList
+            or M68030OperandKind.ReversedFloatList => "a list of floating-point registers, such as FP0-FP3/FP7",
         M68030OperandKind.CompareAndSwapPair => "two sets of registers, such as D0:D1,D2:D3,[A0]:[A1]",
         _ => "a data register"
     };
@@ -138,6 +149,33 @@ public sealed partial class M68030ExtensionCodec
             case M68030OperandKind.RegisterPair or M68030OperandKind.TwoRegisters:
                 if (!TryParsePair(text, out uint high, out uint low)) { return false; }
                 bits = (high << 3) | low;
+                return true;
+            case M68030OperandKind.FloatRegisters:
+                int comma = text.IndexOf(',');
+                ReadOnlySpan<char> source = comma < 0 ? text : text[..comma].Trim();
+                ReadOnlySpan<char> target = comma < 0 ? text : text[(comma + 1)..].Trim();
+                if (!TryGetFloatRegister(source, out first) || !TryGetFloatRegister(target, out int second))
+                {
+                    return false;
+                }
+
+                bits = (uint)(first << 3 | second);
+                return true;
+            case M68030OperandKind.FloatControlRegister or M68030OperandKind.FloatControlList:
+                foreach (Range part in text.Split('/'))
+                {
+                    if (!TryGetBits(s_floatControlRegisters, text[part].Trim(), out uint bit) || (bits & bit) != 0)
+                    {
+                        return false;
+                    }
+
+                    bits |= bit;
+                }
+
+                return true;
+            case M68030OperandKind.FloatList or M68030OperandKind.ReversedFloatList:
+                if (!TryParseFloatList(text, out bits)) { return false; }
+                if (kind == M68030OperandKind.FloatList) { bits = ReverseByte(bits); }
                 return true;
             case M68030OperandKind.ControlRegister:
                 return TryGetBits(s_controlRegisters, text, out bits);
@@ -172,6 +210,35 @@ public sealed partial class M68030ExtensionCodec
             default:
                 return false;
         }
+    }
+
+    private static bool TryGetFloatRegister(ReadOnlySpan<char> text, out int register)
+    {
+        bool found = text is ['F' or 'f', 'P' or 'p', >= '0' and <= '7'];
+        register = found ? text[2] - '0' : 0;
+        return found;
+    }
+
+    // FP0-FP3/FP7, as a mask with FP0 in bit 0.
+    private static bool TryParseFloatList(ReadOnlySpan<char> text, out uint mask)
+    {
+        mask = 0;
+        foreach (Range part in text.Split('/'))
+        {
+            ReadOnlySpan<char> registers = text[part];
+            int dash = registers.IndexOf('-');
+            ReadOnlySpan<char> from = (dash < 0 ? registers : registers[..dash]).Trim();
+            if (!TryGetFloatRegister(from, out int first)) { return false; }
+            int last = first;
+            if (dash >= 0 && (!TryGetFloatRegister(registers[(dash + 1)..].Trim(), out last) || last < first))
+            {
+                return false;
+            }
+
+            mask |= (2u << last) - (1u << first);
+        }
+
+        return true;
     }
 
     private static bool TryGetIndirect(ReadOnlySpan<char> text, out uint register)
@@ -215,7 +282,7 @@ public sealed partial class M68030ExtensionCodec
         return false;
     }
 
-    // An effective address, with a bit field's offset and width after it where the class has one.
+    // An effective address, with a bit field's offset and width or a k-factor after it where the class has one.
     private bool TryParseAddress(
         byte fieldClass,
         ReadOnlyMemory<char> text,
@@ -225,8 +292,28 @@ public sealed partial class M68030ExtensionCodec
         operand = default;
         ReadOnlyMemory<char> address = text;
         ReadOnlyMemory<char> qualifier = default;
-        bool isField = s_classes[fieldClass & ClassMask].Kind == M68030OperandKind.BitField;
-        if (isField)
+        M68030OperandKind kind = s_classes[fieldClass & ClassMask].Kind;
+        uint factor = 0;
+        if (kind == M68030OperandKind.Packed)
+        {
+            int open = text.Span.LastIndexOf('{');
+            if (open <= 0 || text.Span[^1] != '}' || Text.Trim(text[(open + 1)..^1]) is not { IsEmpty: false } inner)
+            {
+                error = $"Expected an address and a k-factor, such as [A0]{{17}}, not '{text}'.";
+                return false;
+            }
+
+            address = Text.Trim(text[..open]);
+            if (TryGetDataRegister(inner.Span, out factor))
+            {
+                factor = FactorRegister | (factor << FactorRegisterShift);
+            }
+            else
+            {
+                qualifier = inner;
+            }
+        }
+        else if (kind == M68030OperandKind.BitField)
         {
             int open = text.Span.LastIndexOf('{');
             if (open <= 0 || text.Span[^1] != '}' || WidthSeparator(text.Span[(open + 1)..^1]) < 0)
@@ -244,11 +331,18 @@ public sealed partial class M68030ExtensionCodec
             return Malformed(text, out error);
         }
 
-        uint bits = isField ? parsed.Bits << (2 * FieldBits) : parsed.Bits;
+        uint bits = parsed.Bits << QualifierBits(kind) | factor;
         if (!IsValid(fieldClass, bits))
         {
             error = $"The instruction cannot take '{text}' here.";
             return false;
+        }
+
+        if (bits == ImmediateMode && OperandSize(fieldClass) >= RealSize)
+        {
+            // A real number isn't an expression that the assembler evaluates.
+            qualifier = parsed.Expression;
+            parsed.Expression = default;
         }
 
         operand = new()
@@ -529,8 +623,8 @@ public sealed partial class M68030ExtensionCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   An outer displacement and a bit field's offset and width become numbers, since the assembler evaluates one
-    ///   expression for an operand, an address or its base displacement.
+    ///   An outer displacement, a bit field's offset and width and a k-factor become numbers, since the assembler
+    ///   evaluates one expression for an operand, an address or its base displacement.
     ///  </para>
     /// </remarks>
     public override bool TryResolve(
@@ -543,7 +637,13 @@ public sealed partial class M68030ExtensionCodec
         resolved = text;
         error = null;
         if (!TryParse(fieldClass, text, out ExtensionOperand operand, out _)) { return true; }
-        if (!operand.Qualifier.IsEmpty)
+        M68030OperandKind kind = s_classes[fieldClass & ClassMask].Kind;
+        if (kind == M68030OperandKind.Packed && !operand.Qualifier.IsEmpty)
+        {
+            // It comes after any outer displacement, so it goes first.
+            if (!TryResolvePart(text, operand.Qualifier, constants, ref resolved, out error)) { return false; }
+        }
+        else if (kind == M68030OperandKind.BitField)
         {
             int colon = WidthSeparator(operand.Qualifier.Span);
             if (!TryResolvePart(text, operand.Qualifier[(colon + 1)..], constants, ref resolved, out error)
@@ -613,7 +713,7 @@ public sealed partial class M68030ExtensionCodec
     {
         M68030OperandKind kind = s_classes[operand.FieldClass & ClassMask].Kind;
         ushort mode = AddressMode(kind, operand.Bits);
-        if (mode is not (Indexed or ProgramIndexed)) { return FixedSize(kind, mode, operand.FieldClass >> SizeShift); }
+        if (mode is not (Indexed or ProgramIndexed)) { return FixedSize(kind, mode, OperandSize(operand.FieldClass)); }
         TryGetIndexSize((int)operand.Detail, out int size);
         return size;
     }
@@ -635,7 +735,7 @@ public sealed partial class M68030ExtensionCodec
         [NotNullWhen(returnValue: false)] out string? error)
     {
         M68030OperandKind kind = s_classes[operand.FieldClass & ClassMask].Kind;
-        int operandSize = operand.FieldClass >> SizeShift;
+        int operandSize = OperandSize(operand.FieldClass);
         bits = operand.Bits;
         error = null;
         if (kind is M68030OperandKind.Branch or M68030OperandKind.BranchWord or M68030OperandKind.BranchLong
@@ -719,7 +819,16 @@ public sealed partial class M68030ExtensionCodec
 
                 bits |= (fieldOffset << FieldBits) | width;
                 break;
-            case not M68030OperandKind.Address:
+            case M68030OperandKind.Packed when !operand.Qualifier.IsEmpty:
+                if (!TryParseNumber(operand.Qualifier.Span, out long factor) || factor is < -64 or > 63)
+                {
+                    error = $"A k-factor is -64 to 63 or a data register, not '{operand.Qualifier}'.";
+                    return false;
+                }
+
+                bits |= (uint)factor & (FactorRegister - 1);
+                break;
+            case not (M68030OperandKind.Address or M68030OperandKind.Packed):
                 return true;
         }
 
@@ -734,6 +843,9 @@ public sealed partial class M68030ExtensionCodec
                 return TryShortAddress(value, destination, out error);
             case AbsoluteLong:
                 return TryLongAddress(value, destination, out error);
+            case Immediate when operandSize >= RealSize:
+                var format = (M68030RealFormat)(operandSize - RealSize);
+                return M68030RealLiteral.TryWrite(operand.Qualifier.Span, format, destination, out error);
             case Immediate:
                 return Text.TryImmediate(operandSize, value, destination, out error);
             case Indexed:

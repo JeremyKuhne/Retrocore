@@ -112,5 +112,35 @@ internal enum M68030OperandKind : byte
     /// <summary>
     ///  CAS2's two sets of a compare register, an update register and an address register.
     /// </summary>
-    CompareAndSwapPair
+    CompareAndSwapPair,
+
+    /// <summary>
+    ///  An address and a packed decimal number's k-factor.
+    /// </summary>
+    Packed,
+
+    /// <summary>
+    ///  A source and a destination floating-point register, or one that is both.
+    /// </summary>
+    FloatRegisters,
+
+    /// <summary>
+    ///  FPCR, FPSR or FPIAR.
+    /// </summary>
+    FloatControlRegister,
+
+    /// <summary>
+    ///  Two or three of FPCR, FPSR and FPIAR.
+    /// </summary>
+    FloatControlList,
+
+    /// <summary>
+    ///  A list of floating-point registers, with FP0 in the high bit.
+    /// </summary>
+    FloatList,
+
+    /// <summary>
+    ///  A list of floating-point registers, with FP0 in the low bit.
+    /// </summary>
+    ReversedFloatList
 }

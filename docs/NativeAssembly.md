@@ -476,7 +476,7 @@ applies to any instructions before it; without one, the host's CPU applies.
 | `I80286` | The Intel 80286: the 8086's instructions and [its own](#80286-operands), for real and protected mode, with 24-bit addresses. |
 | `V30` | The NEC V30 and V20: the 8086's instructions, the 80186's and [its own](#v30-operands), with 20-bit addresses. |
 | `M68000` | The Motorola 68000, with 24-bit addresses, and the 68008, which has fewer address lines. |
-| `M68030` | The Motorola 68030: the 68000's instructions and [those it adds](#68030-operands), with its memory management unit's and 32-bit addresses. Code and data can be placed below `$7FFFFFFF`; operands reach every address. |
+| `M68030` | The Motorola 68030: the 68000's instructions and [those it adds](#68030-operands), with its memory management unit's, the 68882's and 32-bit addresses. Code and data can be placed below `$7FFFFFFF`; operands reach every address. |
 | `TMS9900` | The Texas Instruments TMS 9900. |
 | `GPL` | The TI-99/4A's GPL byte code, from the GPL Programmer's Guide (1979). |
 | `Pcode` | Apple Pascal's p-code, which has no instructions of its own: [`Pcode.asm`](../src/Retrocore.Pascal/Pcode.asm) writes each p-code as a macro. |
@@ -914,7 +914,19 @@ The instructions the 68000 does not have are written as Motorola writes them, wi
 | `TC` `SRP` `CRP` `TT0` `TT1` `MMUSR` | The memory management registers of `PMOVE` and `PMOVEFD`. |
 | `#fc` `Dn` `SFC` `DFC` | The function code of `PFLUSH`, `PLOADR`, `PLOADW`, `PTESTR` and `PTESTW`. |
 
-The floating-point coprocessor's instructions are not there yet.
+The instructions of the floating-point coprocessor, the 68882 or 68881, name their operand's format: `.B`, `.W`, `.L`,
+`.S`, `.D`, `.X` or `.P`. Their operands are these:
+
+| Operand | Used by |
+| --- | --- |
+| `FP0` to `FP7` | The registers, always in format `.X`: `FADD.X FP1,FP0`. An operation of one number may name its register once, as in `FSQRT.X FP0`. |
+| `FP1:FP2` | The cosine and sine registers of `FSINCOS`. |
+| `#1.5` `#-2E10` `#$3FC00000` | An immediate operand of a real format: a number, or the format's bits. It isn't an expression. |
+| `{17}` `{D1}` | The k-factor of `FMOVE.P` to memory, after the address. |
+| `FP0-FP3/FP7` `D1` | The registers of `FMOVEM.X`, as a list or a data register that holds one. |
+| `FPCR` `FPSR` `FPIAR` | The control registers of `FMOVE.L`, and a list of two or three of them for `FMOVEM.L`. |
+
+A branch such as `FBEQ.W` is a word one without its size.
 
 ```asm
 .cpu M68030
@@ -924,6 +936,9 @@ Start:  move.l [[Table,PC],d0.w*4,8],d1
         movec d2,VBR
         pflush #5,#7,[a0]
         bne.l Start
+        fmove.x fp2,-[a7]
+        fmul.d #0.5,fp2
+        fbge Start
         rtd #4
 Table:  .dbyt $4080, $0000
 ```

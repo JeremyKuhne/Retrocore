@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using System.Globalization;
+using System.Numerics;
 using Retrocore.Isa;
 using Text = Retrocore.Cpu.M68000.M68000OperandText;
 
@@ -75,7 +77,16 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     private const int PairAddressShift = 6;
     private const int PairFixedBits = 0x0E38;
 
-    // The classes by name; immediate, and one whose modes include an immediate, take a size, the others none.
+    // The size of an operand in a real format is this and the format. Smaller ones are a byte, a word and a long word.
+    private const int RealSize = 4;
+
+    // A k-factor is seven bits, or with the bit above them set, a data register in the highest three.
+    private const int FactorBits = 7;
+    private const uint FactorRegister = 1 << FactorBits;
+    private const int FactorRegisterShift = 4;
+
+    // The classes by name; immediate, and one whose modes include an immediate, take a size, unless it is for a real
+    // format, and the others none.
     private static readonly (string Name, M68030OperandKind Kind, ushort Modes)[] s_classes =
     [
         ("all", M68030OperandKind.Address, All),
@@ -108,8 +119,29 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         ("mmu-translation-register", M68030OperandKind.MmuTranslationRegister, 0),
         ("function-code", M68030OperandKind.FunctionCode, 0),
         ("table-level", M68030OperandKind.TableLevel, 0),
-        ("compare-and-swap-pair", M68030OperandKind.CompareAndSwapPair, 0)
+        ("compare-and-swap-pair", M68030OperandKind.CompareAndSwapPair, 0),
+        ("memory-except-immediate", M68030OperandKind.Address, All & ~(DataRegister | AddressRegister | Immediate)),
+        ("state-save", M68030OperandKind.Address, (Control & Alterable) | Predecrement),
+        ("packed", M68030OperandKind.Packed, Alterable & ~(DataRegister | AddressRegister)),
+        ("float-registers", M68030OperandKind.FloatRegisters, 0),
+        ("float-control-register", M68030OperandKind.FloatControlRegister, 0),
+        ("float-control-list", M68030OperandKind.FloatControlList, 0),
+        ("float-list", M68030OperandKind.FloatList, 0),
+        ("float-list-reversed", M68030OperandKind.ReversedFloatList, 0),
+        ("data-single", M68030OperandKind.Address, All & ~AddressRegister),
+        ("memory-double", M68030OperandKind.Address, All & ~(DataRegister | AddressRegister)),
+        ("memory-extended", M68030OperandKind.Address, All & ~(DataRegister | AddressRegister)),
+        ("memory-packed", M68030OperandKind.Address, All & ~(DataRegister | AddressRegister))
     ];
+
+    // The last classes are those of the real formats, in the order of M68030RealFormat.
+    private static readonly int s_firstRealClass = s_classes.Length - 4;
+
+    private static int OperandSize(byte fieldClass)
+    {
+        int real = (fieldClass & ClassMask) - s_firstRealClass;
+        return real >= 0 ? RealSize + real : fieldClass >> SizeShift;
+    }
 
     // MOVEC's registers by the low twelve bits of its second word.
     private static readonly (string Name, uint Bits)[] s_controlRegisters =
@@ -122,6 +154,14 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         ("CAAR", 0x802),
         ("MSP", 0x803),
         ("ISP", 0x804)
+    ];
+
+    // The floating-point control registers by their bits in a list, in the order of memory.
+    private static readonly (string Name, uint Bits)[] s_floatControlRegisters =
+    [
+        ("FPCR", 4),
+        ("FPSR", 2),
+        ("FPIAR", 1)
     ];
 
     // PMOVE's registers by the high six bits of its second word.
@@ -181,7 +221,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             if (candidate != known) { continue; }
 
             // A size is needed exactly where an immediate can be.
-            bool sized = kind == M68030OperandKind.Immediate || (modes & Immediate) != 0;
+            bool sized = kind == M68030OperandKind.Immediate || ((modes & Immediate) != 0 && index < s_firstRealClass);
             if (sized != (size != 0)) { return false; }
             fieldClass = (byte)(index | (size << SizeShift));
             return true;
@@ -197,14 +237,19 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         return kind switch
         {
             M68030OperandKind.Address => (modes & ModeBit(bits)) != 0,
-            M68030OperandKind.BitField => (modes & ModeBit(bits >> (2 * FieldBits))) != 0
+            M68030OperandKind.BitField => (modes & AddressMode(kind, bits)) != 0
                 && IsFieldPart(bits >> FieldBits)
                 && IsFieldPart(bits),
+            M68030OperandKind.Packed => (modes & AddressMode(kind, bits)) != 0
+                && ((bits & FactorRegister) == 0 || (bits & ((1 << FactorRegisterShift) - 1)) == 0),
             // These displacements are the word and long branches' opcodes.
             M68030OperandKind.Branch => bits is not (0 or 0xFF),
             M68030OperandKind.TableLevel => bits != 0,
             M68030OperandKind.TwoRegisters => bits >> 3 != (bits & 7),
             M68030OperandKind.OneRegister => bits >> 3 == (bits & 7),
+            M68030OperandKind.FloatControlRegister => BitOperations.PopCount(bits) == 1,
+            M68030OperandKind.FloatControlList => BitOperations.PopCount(bits) > 1,
+            M68030OperandKind.FloatList or M68030OperandKind.ReversedFloatList => bits != 0,
             M68030OperandKind.ControlRegister => NameOf(s_controlRegisters, bits) is not null,
             M68030OperandKind.MmuRegister => NameOf(s_mmuRegisters, bits) is not null,
             M68030OperandKind.MmuTranslationRegister => bits != MmuStatusRegister && NameOf(s_mmuRegisters, bits) is not null,
@@ -228,7 +273,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         }
         else
         {
-            size = FixedSize(kind, mode, fieldClass >> SizeShift);
+            size = FixedSize(kind, mode, OperandSize(fieldClass));
             if (kind == M68030OperandKind.CompareAndSwapPair
                 && extension.Length >= size
                 && (Text.Word(extension) & PairFixedBits) != 0)
@@ -243,13 +288,6 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     // The length of an operand whose own extension words don't say it.
     private static int FixedSize(M68030OperandKind kind, ushort mode, int operandSize) => kind switch
     {
-        M68030OperandKind.Address or M68030OperandKind.BitField => mode switch
-        {
-            Displacement or AbsoluteShort or ProgramDisplacement => 2,
-            AbsoluteLong => 4,
-            Immediate => operandSize == 3 ? 4 : 2,
-            _ => 0
-        },
         M68030OperandKind.Immediate => operandSize == 3 ? 4 : 2,
         M68030OperandKind.BranchLong or M68030OperandKind.DisplacementLong => 4,
         M68030OperandKind.BranchWord
@@ -257,7 +295,15 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             or M68030OperandKind.List
             or M68030OperandKind.ReversedList
             or M68030OperandKind.CompareAndSwapPair => 2,
-        _ => 0
+        _ => mode switch
+        {
+            Displacement or AbsoluteShort or ProgramDisplacement => 2,
+            AbsoluteLong => 4,
+            Immediate => operandSize >= RealSize
+                ? M68030RealLiteral.Size((M68030RealFormat)(operandSize - RealSize))
+                : operandSize == 3 ? 4 : 2,
+            _ => 0
+        }
     };
 
     // An index word's length with its displacements, unless it has a reserved combination.
@@ -285,7 +331,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     public override uint Decode(byte fieldClass, uint bits, ReadOnlySpan<byte> extension, uint extensionAddress)
     {
         M68030OperandKind kind = s_classes[fieldClass & ClassMask].Kind;
-        int operandSize = fieldClass >> SizeShift;
+        int operandSize = OperandSize(fieldClass);
         ushort mode = AddressMode(kind, bits);
         return unchecked(kind switch
         {
@@ -297,17 +343,17 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             M68030OperandKind.DisplacementLong => Text.Long(extension),
             M68030OperandKind.List => Text.Word(extension),
             M68030OperandKind.ReversedList => Text.Reverse(Text.Word(extension)),
-            M68030OperandKind.Address or M68030OperandKind.BitField => mode switch
+            _ => mode switch
             {
                 AbsoluteShort => (uint)(short)Text.Word(extension),
                 AbsoluteLong => Text.Long(extension),
                 ProgramDisplacement => extensionAddress + (uint)(short)Text.Word(extension),
                 ProgramIndexed => BaseDisplacement(extension)
                     + (Text.Word(extension) is var word && (word & FullFormat) != 0 && (word & SuppressBase) != 0 ? 0 : extensionAddress),
+                Immediate when operandSize >= RealSize => Text.Long(extension),
                 Immediate => Text.ImmediateValue(operandSize, extension),
                 _ => bits
-            },
-            _ => bits
+            }
         });
     }
 
@@ -334,14 +380,13 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         return kind switch
         {
             M68030OperandKind.Branch or M68030OperandKind.BranchWord or M68030OperandKind.BranchLong => ExtensionReference.Target,
-            M68030OperandKind.Address or M68030OperandKind.BitField => AddressMode(kind, bits) switch
+            _ => AddressMode(kind, bits) switch
             {
                 // An indexed address depends on a register, so only the displacement alone is a static target.
                 ProgramDisplacement => ExtensionReference.Target,
                 AbsoluteShort or AbsoluteLong => ExtensionReference.Address,
                 _ => ExtensionReference.None
-            },
-            _ => ExtensionReference.None
+            }
         };
     }
 
@@ -360,6 +405,11 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     ///   A bit field is <c>{offset:width}</c> after its address, a pair of registers <c>D0:D1</c>, and a function code
     ///   a number, as <c>#5</c>, or a register. CAS2's operands are one: <c>D0:D1,D2:D3,[A0]:[A1]</c>.
     ///  </para>
+    ///  <para>
+    ///   A packed decimal number's k-factor is <c>{17}</c> or <c>{D1}</c> after its address. An immediate operand of a
+    ///   real format is its bits, as <c>#$3F800000</c> for 1 in single precision. An operation from a floating-point
+    ///   register and back to it names it once, as <c>FABS.X FP0</c>.
+    ///  </para>
     /// </remarks>
     public override void Format(
         byte fieldClass,
@@ -370,7 +420,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         ref int length)
     {
         M68030OperandKind kind = s_classes[fieldClass & ClassMask].Kind;
-        int operandSize = fieldClass >> SizeShift;
+        int operandSize = OperandSize(fieldClass);
         uint value = Decode(fieldClass, bits, extension, extensionAddress);
         switch (kind)
         {
@@ -385,8 +435,45 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
                 AppendFieldPart(buffer, ref length, bits & FieldMask, zero: 32);
                 buffer[length++] = '}';
                 break;
+            case M68030OperandKind.Packed:
+                FormatAddress(bits >> QualifierBits(kind), operandSize, value, extension, buffer, ref length);
+                buffer[length++] = '{';
+                if ((bits & FactorRegister) != 0)
+                {
+                    Text.AppendRegister(buffer, ref length, (int)(bits >> FactorRegisterShift) & 7);
+                }
+                else
+                {
+                    AppendFactor(buffer, ref length, (int)(bits << (32 - FactorBits)) >> (32 - FactorBits));
+                }
+
+                buffer[length++] = '}';
+                break;
             case M68030OperandKind.Immediate:
                 Text.AppendImmediate(buffer, ref length, operandSize, value, extension);
+                break;
+            case M68030OperandKind.FloatRegisters:
+                AppendFloatRegister(buffer, ref length, (int)bits >> 3);
+                if (bits >> 3 != (bits & 7))
+                {
+                    buffer[length++] = ',';
+                    AppendFloatRegister(buffer, ref length, (int)bits & 7);
+                }
+
+                break;
+            case M68030OperandKind.FloatControlRegister or M68030OperandKind.FloatControlList:
+                bool isFirst = true;
+                foreach ((string register, uint bit) in s_floatControlRegisters)
+                {
+                    if ((bits & bit) == 0) { continue; }
+                    if (!isFirst) { buffer[length++] = '/'; }
+                    Append(buffer, ref length, register);
+                    isFirst = false;
+                }
+
+                break;
+            case M68030OperandKind.FloatList or M68030OperandKind.ReversedFloatList:
+                AppendFloatList(buffer, ref length, kind == M68030OperandKind.FloatList ? ReverseByte(bits) : bits);
                 break;
             case M68030OperandKind.Displacement:
                 Text.AppendSigned(buffer, ref length, (int)value, 4);
@@ -505,9 +592,56 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
                 break;
             default:
                 buffer[length++] = '#';
-                Text.AppendImmediate(buffer, ref length, operandSize, value, extension);
+                if (operandSize < RealSize)
+                {
+                    Text.AppendImmediate(buffer, ref length, operandSize, value, extension);
+                    break;
+                }
+
+                // The bits of a real number, which another number could be written the same as.
+                int size = M68030RealLiteral.Size((M68030RealFormat)(operandSize - RealSize));
+                buffer[length++] = '$';
+                Convert.TryToHexString(extension[..size], buffer[length..], out int written);
+                length += written;
                 break;
         }
+    }
+
+    // A list of floating-point registers, FP0 in bit 0, as FP0-FP3/FP7.
+    private static void AppendFloatList(Span<char> buffer, ref int length, uint mask)
+    {
+        bool isFirst = true;
+        for (int register = 0; register < 8; register++)
+        {
+            if ((mask & (1u << register)) == 0) { continue; }
+            if (!isFirst) { buffer[length++] = '/'; }
+            AppendFloatRegister(buffer, ref length, register);
+            int last = register;
+            while ((mask & (1u << (last + 1))) != 0) { last++; }
+            if (last != register)
+            {
+                buffer[length++] = '-';
+                AppendFloatRegister(buffer, ref length, last);
+            }
+
+            isFirst = false;
+            register = last;
+        }
+    }
+
+    private static void AppendFloatRegister(Span<char> buffer, ref int length, int register)
+    {
+        Append(buffer, ref length, "FP");
+        buffer[length++] = (char)('0' + register);
+    }
+
+    private static uint ReverseByte(uint bits) => Text.Reverse(bits) >> 8;
+
+    // A k-factor in decimal, -64 to 63.
+    private static void AppendFactor(Span<char> buffer, ref int length, int factor)
+    {
+        factor.TryFormat(buffer[length..], out int written, provider: CultureInfo.InvariantCulture);
+        length += written;
     }
 
     // An address with an index word; value is what its base displacement reaches where its base is the PC.
@@ -683,8 +817,17 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     // The mode's bit of an operand that is an address, or 0 for another.
     private static ushort AddressMode(M68030OperandKind kind, uint bits) => kind switch
     {
-        M68030OperandKind.Address => ModeBit(bits),
-        M68030OperandKind.BitField => ModeBit(bits >> (2 * FieldBits)),
+        M68030OperandKind.Address
+            or M68030OperandKind.BitField
+            or M68030OperandKind.Packed => ModeBit(bits >> QualifierBits(kind)),
+        _ => 0
+    };
+
+    // The bits after an address's mode and register that hold what it is qualified by.
+    private static int QualifierBits(M68030OperandKind kind) => kind switch
+    {
+        M68030OperandKind.BitField => 2 * FieldBits,
+        M68030OperandKind.Packed => FactorBits + 1,
         _ => 0
     };
 

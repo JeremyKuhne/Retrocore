@@ -15,15 +15,17 @@
 # - A 32-bit pattern is an opcode word and a second word, for the instructions whose second word selects them or holds
 #   operands. The extension words of their addresses follow both.
 #
-# The instructions of the memory management unit are coprocessor 0's. Those of a floating-point coprocessor, such as
-# the 68882, aren't here, and neither are the 68020's CALLM and RTM, which the 68030 doesn't have.
+# The instructions of the memory management unit are coprocessor 0's, and those of the 68882 or 68881, the floating-point
+# coprocessor, coprocessor 1's, the number that Motorola's assemblers give it. Without one they take the F-line exception. The 68020's CALLM and RTM aren't here, since the 68030 doesn't have them.
 
 [isa]
 endian big
 address-bits 32
 registers D0:32 D1:32 D2:32 D3:32 D4:32 D5:32 D6:32 D7:32 A0:32 A1:32 A2:32 A3:32 A4:32 A5:32 A6:32 A7:32 USP:32 ISP:32 MSP:32 PC:32 SR:16 CCR:8
 registers VBR:32 SFC:3 DFC:3 CACR:32 CAAR:32 TC:32 TT0:32 TT1:32 MMUSR:16
+registers FP0:80 FP1:80 FP2:80 FP3:80 FP4:80 FP5:80 FP6:80 FP7:80 FPCR:32 FPSR:32 FPIAR:32
 alias DBRA=DBF BHS=BCC BLO=BCS BHS.W=BCC.W BLO.W=BCS.W BHS.L=BCC.L BLO.L=BCS.L
+alias FBF=FBF.W FBEQ=FBEQ.W FBOGT=FBOGT.W FBOGE=FBOGE.W FBOLT=FBOLT.W FBOLE=FBOLE.W FBOGL=FBOGL.W FBOR=FBOR.W FBUN=FBUN.W FBUEQ=FBUEQ.W FBUGT=FBUGT.W FBUGE=FBUGE.W FBULT=FBULT.W FBULE=FBULE.W FBNE=FBNE.W FBT=FBT.W FBSF=FBSF.W FBSEQ=FBSEQ.W FBGT=FBGT.W FBGE=FBGE.W FBLT=FBLT.W FBLE=FBLE.W FBGL=FBGL.W FBGLE=FBGLE.W FBNGLE=FBNGLE.W FBNGL=FBNGL.W FBNLE=FBNLE.W FBNLT=FBNLT.W FBNGE=FBNGE.W FBNGT=FBNGT.W FBSNE=FBSNE.W FBST=FBST.W
 flags CCR X=4 N=3 Z=2 V=1 C=0
 # The exception vectors that hold code addresses, by their offsets from the vector base register, which reset clears:
 # the 68000's, then those for a coprocessor protocol violation, a format error, a floating-point coprocessor's seven
@@ -43,10 +45,13 @@ flag C carry "Set when an add carries out of the top bit, a subtract or compare 
 # condition always holds.
 flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE BHI.W BLS.W BCC.W BCS.W BNE.W BEQ.W BVC.W BVS.W BPL.W BMI.W BGE.W BLT.W BGT.W BLE.W DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
 flow branch BHI.L BLS.L BCC.L BCS.L BNE.L BEQ.L BVC.L BVS.L BPL.L BMI.L BGE.L BLT.L BGT.L BLE.L
-flow jump BRA BRA.W BRA.L JMP
+flow branch FBEQ.W FBOGT.W FBOGE.W FBOLT.W FBOLE.W FBOGL.W FBOR.W FBUN.W FBUEQ.W FBUGT.W FBUGE.W FBULT.W FBULE.W FBNE.W FBSEQ.W FBGT.W FBGE.W FBLT.W FBLE.W FBGL.W FBGLE.W FBNGLE.W FBNGL.W FBNLE.W FBNLT.W FBNGE.W FBNGT.W FBSNE.W FBSF.W FBST.W
+flow branch FBEQ.L FBOGT.L FBOGE.L FBOLT.L FBOLE.L FBOGL.L FBOR.L FBUN.L FBUEQ.L FBUGT.L FBUGE.L FBULT.L FBULE.L FBNE.L FBSEQ.L FBGT.L FBGE.L FBLT.L FBLE.L FBGL.L FBGLE.L FBNGLE.L FBNGL.L FBNLE.L FBNLT.L FBNGE.L FBNGT.L FBSNE.L FBSF.L FBST.L
+flow branch FDBF FDBEQ FDBOGT FDBOGE FDBOLT FDBOLE FDBOGL FDBOR FDBUN FDBUEQ FDBUGT FDBUGE FDBULT FDBULE FDBNE FDBSF FDBSEQ FDBGT FDBGE FDBLT FDBLE FDBGL FDBGLE FDBNGLE FDBNGL FDBNLE FDBNLT FDBNGE FDBNGT FDBSNE FDBST
+flow jump BRA BRA.W BRA.L JMP FBT.W FBT.L
 flow call BSR BSR.W BSR.L JSR
 flow return RTS RTD RTE RTR
-flow break TRAP TRAPT TRAPT.W TRAPT.L ILLEGAL BKPT
+flow break TRAP TRAPT TRAPT.W TRAPT.L FTRAPT FTRAPT.W FTRAPT.L ILLEGAL BKPT
 flow wait STOP
 
 [forms]
@@ -90,6 +95,16 @@ BitFieldToData       "{},D{}"          fields=ext,bits
 DataToBitField       "D{},{}"          fields=bits,ext
 CompareAndSwap       "D{},D{},{}"      fields=bits,bits,ext
 SecondAddress        "{},{}"           fields=ext,ext
+Float                "FP{}"            fields=bits
+FloatToFloat         "FP{},FP{}"       fields=bits,bits
+ConstantToFloat      "#{},FP{}"        fields=bits,bits
+FloatToPair          "FP{},FP{}:FP{}"  fields=bits,bits,bits
+AddressToPair        "{},FP{}:FP{}"    fields=ext,bits,bits
+AddressToFloat       "{},FP{}"         fields=ext,bits
+FloatToAddress       "FP{},{}"         fields=bits,ext
+AddressRegToFpiar    "A{},FPIAR"       fields=bits
+FpiarToAddressReg    "FPIAR,A{}"       fields=bits
+DataToPredecrement   "D{},-[A{}]"      fields=bits,bits
 # A form with a longer list goes before one that takes the start of its text, whose last field would take the rest.
 FlushAddress         "{},#{},{}"       fields=ext,bits,ext
 Flush                "{},#{}"          fields=ext,bits
@@ -533,3 +548,566 @@ TestAddress          "{},{},#{}"       fields=ext,ext,bits
 1111_0000_00_MMMRRR_100_lll_1_0_000_fffff  PTESTR  TestAddress          $1=f:function-code $2=MR:control-alterable $3=l
 1111_0000_00_MMMRRR_100_lll_0_1_AAA_fffff  PTESTW  TestAddressTo        $1=f:function-code $2=MR:control-alterable $3=l:table-level $4=A
 1111_0000_00_MMMRRR_100_lll_1_1_AAA_fffff  PTESTR  TestAddressTo        $1=f:function-code $2=MR:control-alterable $3=l:table-level $4=A
+
+# The 68882's instructions, coprocessor 1's (MC68881/MC68882 User's Manual, sections 4.6 to 4.9). An operand of a
+# floating-point format is a real number such as #1.5, or its bits in hexadecimal. An operation of one operand from a
+# register and back to it can name the register once.
+1111_0010_00_000000_000_SSS_NNN_0000000  FMOVE.X    FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0000000  FMOVE.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000000  FMOVE.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000000  FMOVE.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000000  FMOVE.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000000  FMOVE.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000000  FMOVE.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000000  FMOVE.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0000001  FINT.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0000001  FINT.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000001  FINT.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000001  FINT.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000001  FINT.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000001  FINT.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000001  FINT.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000001  FINT.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0000010  FSINH.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0000010  FSINH.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000010  FSINH.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000010  FSINH.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000010  FSINH.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000010  FSINH.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000010  FSINH.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000010  FSINH.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0000011  FINTRZ.X   Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0000011  FINTRZ.B   AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000011  FINTRZ.W   AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000011  FINTRZ.L   AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000011  FINTRZ.S   AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000011  FINTRZ.D   AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000011  FINTRZ.X   AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000011  FINTRZ.P   AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0000100  FSQRT.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0000100  FSQRT.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000100  FSQRT.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000100  FSQRT.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000100  FSQRT.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000100  FSQRT.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000100  FSQRT.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000100  FSQRT.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0000110  FLOGNP1.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0000110  FLOGNP1.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0000110  FLOGNP1.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0000110  FLOGNP1.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0000110  FLOGNP1.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0000110  FLOGNP1.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0000110  FLOGNP1.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0000110  FLOGNP1.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001000  FETOXM1.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001000  FETOXM1.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001000  FETOXM1.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001000  FETOXM1.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001000  FETOXM1.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001000  FETOXM1.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001000  FETOXM1.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001000  FETOXM1.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001001  FTANH.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001001  FTANH.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001001  FTANH.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001001  FTANH.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001001  FTANH.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001001  FTANH.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001001  FTANH.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001001  FTANH.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001010  FATAN.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001010  FATAN.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001010  FATAN.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001010  FATAN.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001010  FATAN.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001010  FATAN.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001010  FATAN.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001010  FATAN.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001100  FASIN.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001100  FASIN.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001100  FASIN.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001100  FASIN.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001100  FASIN.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001100  FASIN.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001100  FASIN.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001100  FASIN.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001101  FATANH.X   Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001101  FATANH.B   AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001101  FATANH.W   AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001101  FATANH.L   AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001101  FATANH.S   AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001101  FATANH.D   AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001101  FATANH.X   AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001101  FATANH.P   AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001110  FSIN.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001110  FSIN.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001110  FSIN.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001110  FSIN.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001110  FSIN.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001110  FSIN.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001110  FSIN.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001110  FSIN.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0001111  FTAN.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0001111  FTAN.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0001111  FTAN.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0001111  FTAN.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0001111  FTAN.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0001111  FTAN.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0001111  FTAN.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0001111  FTAN.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010000  FETOX.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010000  FETOX.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010000  FETOX.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010000  FETOX.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010000  FETOX.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010000  FETOX.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010000  FETOX.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010000  FETOX.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010001  FTWOTOX.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010001  FTWOTOX.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010001  FTWOTOX.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010001  FTWOTOX.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010001  FTWOTOX.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010001  FTWOTOX.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010001  FTWOTOX.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010001  FTWOTOX.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010010  FTENTOX.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010010  FTENTOX.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010010  FTENTOX.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010010  FTENTOX.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010010  FTENTOX.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010010  FTENTOX.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010010  FTENTOX.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010010  FTENTOX.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010100  FLOGN.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010100  FLOGN.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010100  FLOGN.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010100  FLOGN.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010100  FLOGN.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010100  FLOGN.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010100  FLOGN.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010100  FLOGN.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010101  FLOG10.X   Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010101  FLOG10.B   AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010101  FLOG10.W   AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010101  FLOG10.L   AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010101  FLOG10.S   AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010101  FLOG10.D   AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010101  FLOG10.X   AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010101  FLOG10.P   AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0010110  FLOG2.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0010110  FLOG2.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0010110  FLOG2.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0010110  FLOG2.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0010110  FLOG2.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0010110  FLOG2.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0010110  FLOG2.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0010110  FLOG2.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011000  FABS.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011000  FABS.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011000  FABS.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011000  FABS.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011000  FABS.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011000  FABS.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011000  FABS.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011000  FABS.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011001  FCOSH.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011001  FCOSH.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011001  FCOSH.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011001  FCOSH.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011001  FCOSH.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011001  FCOSH.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011001  FCOSH.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011001  FCOSH.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011010  FNEG.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011010  FNEG.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011010  FNEG.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011010  FNEG.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011010  FNEG.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011010  FNEG.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011010  FNEG.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011010  FNEG.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011100  FACOS.X    Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011100  FACOS.B    AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011100  FACOS.W    AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011100  FACOS.L    AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011100  FACOS.S    AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011100  FACOS.D    AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011100  FACOS.X    AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011100  FACOS.P    AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011101  FCOS.X     Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011101  FCOS.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011101  FCOS.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011101  FCOS.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011101  FCOS.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011101  FCOS.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011101  FCOS.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011101  FCOS.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011110  FGETEXP.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011110  FGETEXP.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011110  FGETEXP.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011110  FGETEXP.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011110  FGETEXP.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011110  FGETEXP.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011110  FGETEXP.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011110  FGETEXP.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0011111  FGETMAN.X  Address           $1=SN:float-registers
+1111_0010_00_MMMRRR_010_110_NNN_0011111  FGETMAN.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0011111  FGETMAN.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0011111  FGETMAN.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0011111  FGETMAN.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0011111  FGETMAN.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0011111  FGETMAN.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0011111  FGETMAN.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100000  FDIV.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100000  FDIV.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100000  FDIV.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100000  FDIV.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100000  FDIV.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100000  FDIV.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100000  FDIV.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100000  FDIV.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100001  FMOD.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100001  FMOD.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100001  FMOD.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100001  FMOD.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100001  FMOD.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100001  FMOD.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100001  FMOD.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100001  FMOD.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100010  FADD.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100010  FADD.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100010  FADD.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100010  FADD.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100010  FADD.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100010  FADD.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100010  FADD.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100010  FADD.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100011  FMUL.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100011  FMUL.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100011  FMUL.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100011  FMUL.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100011  FMUL.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100011  FMUL.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100011  FMUL.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100011  FMUL.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100100  FSGLDIV.X  FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100100  FSGLDIV.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100100  FSGLDIV.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100100  FSGLDIV.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100100  FSGLDIV.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100100  FSGLDIV.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100100  FSGLDIV.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100100  FSGLDIV.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100101  FREM.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100101  FREM.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100101  FREM.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100101  FREM.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100101  FREM.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100101  FREM.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100101  FREM.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100101  FREM.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100110  FSCALE.X   FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100110  FSCALE.B   AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100110  FSCALE.W   AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100110  FSCALE.L   AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100110  FSCALE.S   AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100110  FSCALE.D   AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100110  FSCALE.X   AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100110  FSCALE.P   AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0100111  FSGLMUL.X  FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0100111  FSGLMUL.B  AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0100111  FSGLMUL.W  AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0100111  FSGLMUL.L  AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0100111  FSGLMUL.S  AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0100111  FSGLMUL.D  AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0100111  FSGLMUL.X  AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0100111  FSGLMUL.P  AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0101000  FSUB.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0101000  FSUB.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0101000  FSUB.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0101000  FSUB.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0101000  FSUB.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0101000  FSUB.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0101000  FSUB.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0101000  FSUB.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0111000  FCMP.X     FloatToFloat      $1=S $2=N
+1111_0010_00_MMMRRR_010_110_NNN_0111000  FCMP.B     AddressToFloat    $1=MR:data.b $2=N
+1111_0010_00_MMMRRR_010_100_NNN_0111000  FCMP.W     AddressToFloat    $1=MR:data.w $2=N
+1111_0010_00_MMMRRR_010_000_NNN_0111000  FCMP.L     AddressToFloat    $1=MR:data.l $2=N
+1111_0010_00_MMMRRR_010_001_NNN_0111000  FCMP.S     AddressToFloat    $1=MR:data-single $2=N
+1111_0010_00_MMMRRR_010_101_NNN_0111000  FCMP.D     AddressToFloat    $1=MR:memory-double $2=N
+1111_0010_00_MMMRRR_010_010_NNN_0111000  FCMP.X     AddressToFloat    $1=MR:memory-extended $2=N
+1111_0010_00_MMMRRR_010_011_NNN_0111000  FCMP.P     AddressToFloat    $1=MR:memory-packed $2=N
+1111_0010_00_000000_000_SSS_NNN_0110CCC  FSINCOS.X  FloatToPair       $1=S $2=C $3=N
+1111_0010_00_MMMRRR_010_110_NNN_0110CCC  FSINCOS.B  AddressToPair     $1=MR:data.b $2=C $3=N
+1111_0010_00_MMMRRR_010_100_NNN_0110CCC  FSINCOS.W  AddressToPair     $1=MR:data.w $2=C $3=N
+1111_0010_00_MMMRRR_010_000_NNN_0110CCC  FSINCOS.L  AddressToPair     $1=MR:data.l $2=C $3=N
+1111_0010_00_MMMRRR_010_001_NNN_0110CCC  FSINCOS.S  AddressToPair     $1=MR:data-single $2=C $3=N
+1111_0010_00_MMMRRR_010_101_NNN_0110CCC  FSINCOS.D  AddressToPair     $1=MR:memory-double $2=C $3=N
+1111_0010_00_MMMRRR_010_010_NNN_0110CCC  FSINCOS.X  AddressToPair     $1=MR:memory-extended $2=C $3=N
+1111_0010_00_MMMRRR_010_011_NNN_0110CCC  FSINCOS.P  AddressToPair     $1=MR:memory-packed $2=C $3=N
+1111_0010_00_000000_000_SSS_000_0111010  FTST.X     Float             $1=S
+1111_0010_00_MMMRRR_010_110_000_0111010  FTST.B     Address           $1=MR:data.b
+1111_0010_00_MMMRRR_010_100_000_0111010  FTST.W     Address           $1=MR:data.w
+1111_0010_00_MMMRRR_010_000_000_0111010  FTST.L     Address           $1=MR:data.l
+1111_0010_00_MMMRRR_010_001_000_0111010  FTST.S     Address           $1=MR:data-single
+1111_0010_00_MMMRRR_010_101_000_0111010  FTST.D     Address           $1=MR:memory-double
+1111_0010_00_MMMRRR_010_010_000_0111010  FTST.X     Address           $1=MR:memory-extended
+1111_0010_00_MMMRRR_010_011_000_0111010  FTST.P     Address           $1=MR:memory-packed
+1111_0010_00_000000_010_111_NNN_iiiiiii  FMOVECR.X  ConstantToFloat   $1=i $2=N
+
+# Moves to memory. A packed decimal number has how many digits it gets in braces after the address, its k-factor: a
+# number, or a data register that holds it.
+1111_0010_00_MMMRRR_011_110_SSS_0000000  FMOVE.B    FloatToAddress    $1=S $2=MR:data-alterable
+1111_0010_00_MMMRRR_011_100_SSS_0000000  FMOVE.W    FloatToAddress    $1=S $2=MR:data-alterable
+1111_0010_00_MMMRRR_011_000_SSS_0000000  FMOVE.L    FloatToAddress    $1=S $2=MR:data-alterable
+1111_0010_00_MMMRRR_011_001_SSS_0000000  FMOVE.S    FloatToAddress    $1=S $2=MR:data-alterable
+1111_0010_00_MMMRRR_011_101_SSS_0000000  FMOVE.D    FloatToAddress    $1=S $2=MR:memory-alterable
+1111_0010_00_MMMRRR_011_010_SSS_0000000  FMOVE.X    FloatToAddress    $1=S $2=MR:memory-alterable
+1111_0010_00_MMMRRR_011_r11_SSS_kkkkkkk  FMOVE.P    FloatToAddress    $1=S $2=MRrk:packed
+
+# The control registers, and lists of them and of the floating-point registers. A list of FP0 to FP7 can be in a data
+# register.
+1111_0010_00_MMMRRR_100_ccc_0000000000  FMOVE.L    SecondAddress     $1=MR:data.l $2=c:float-control-register
+1111_0010_00_001RRR_100_001_0000000000  FMOVE.L    AddressRegToFpiar $1=R
+1111_0010_00_MMMRRR_101_ccc_0000000000  FMOVE.L    AddressToAddress  $1=c:float-control-register $2=MR:data-alterable
+1111_0010_00_001RRR_101_001_0000000000  FMOVE.L    FpiarToAddressReg $1=R
+1111_0010_00_MMMRRR_100_ccc_0000000000  FMOVEM.L   SecondAddress     $1=MR:memory-except-immediate $2=c:float-control-list
+1111_0010_00_MMMRRR_101_ccc_0000000000  FMOVEM.L   AddressToAddress  $1=c:float-control-list $2=MR:memory-alterable
+1111_0010_00_MMMRRR_110_10_000_llllllll  FMOVEM.X   SecondAddress     $1=MR:movem-load $2=l:float-list
+1111_0010_00_MMMRRR_110_11_000_0rrr0000  FMOVEM.X   AddressToData     $1=MR:movem-load $2=r
+1111_0010_00_MMMRRR_111_10_000_llllllll  FMOVEM.X   ListToAddress     $1=l:float-list $2=MR:control-alterable
+1111_0010_00_MMMRRR_111_11_000_0rrr0000  FMOVEM.X   DataToAddress     $1=r $2=MR:control-alterable
+1111_0010_00_100RRR_111_00_000_llllllll  FMOVEM.X   ListToPredecrement  $1=l:float-list-reversed $2=R
+1111_0010_00_100RRR_111_01_000_0rrr0000  FMOVEM.X   DataToPredecrement  $1=r $2=R
+1111_0011_00_MMMRRR  FSAVE      Address           $1=MR:state-save
+1111_0011_01_MMMRRR  FRESTORE   Address           $1=MR:movem-load
+
+# Conditions. The first 16 don't mind an unordered comparison, one with a NaN, and the others set BSUN for it.
+1111_0010_10_000000_0000000000000000  FNOP       Implied
+1111_0010_10_000000  FBF.W      Address           $1=:branch-word
+1111_0010_10_000001  FBEQ.W     Address           $1=:branch-word
+1111_0010_10_000010  FBOGT.W    Address           $1=:branch-word
+1111_0010_10_000011  FBOGE.W    Address           $1=:branch-word
+1111_0010_10_000100  FBOLT.W    Address           $1=:branch-word
+1111_0010_10_000101  FBOLE.W    Address           $1=:branch-word
+1111_0010_10_000110  FBOGL.W    Address           $1=:branch-word
+1111_0010_10_000111  FBOR.W     Address           $1=:branch-word
+1111_0010_10_001000  FBUN.W     Address           $1=:branch-word
+1111_0010_10_001001  FBUEQ.W    Address           $1=:branch-word
+1111_0010_10_001010  FBUGT.W    Address           $1=:branch-word
+1111_0010_10_001011  FBUGE.W    Address           $1=:branch-word
+1111_0010_10_001100  FBULT.W    Address           $1=:branch-word
+1111_0010_10_001101  FBULE.W    Address           $1=:branch-word
+1111_0010_10_001110  FBNE.W     Address           $1=:branch-word
+1111_0010_10_001111  FBT.W      Address           $1=:branch-word
+1111_0010_10_010000  FBSF.W     Address           $1=:branch-word
+1111_0010_10_010001  FBSEQ.W    Address           $1=:branch-word
+1111_0010_10_010010  FBGT.W     Address           $1=:branch-word
+1111_0010_10_010011  FBGE.W     Address           $1=:branch-word
+1111_0010_10_010100  FBLT.W     Address           $1=:branch-word
+1111_0010_10_010101  FBLE.W     Address           $1=:branch-word
+1111_0010_10_010110  FBGL.W     Address           $1=:branch-word
+1111_0010_10_010111  FBGLE.W    Address           $1=:branch-word
+1111_0010_10_011000  FBNGLE.W   Address           $1=:branch-word
+1111_0010_10_011001  FBNGL.W    Address           $1=:branch-word
+1111_0010_10_011010  FBNLE.W    Address           $1=:branch-word
+1111_0010_10_011011  FBNLT.W    Address           $1=:branch-word
+1111_0010_10_011100  FBNGE.W    Address           $1=:branch-word
+1111_0010_10_011101  FBNGT.W    Address           $1=:branch-word
+1111_0010_10_011110  FBSNE.W    Address           $1=:branch-word
+1111_0010_10_011111  FBST.W     Address           $1=:branch-word
+1111_0010_11_000000  FBF.L      Address           $1=:branch-long
+1111_0010_11_000001  FBEQ.L     Address           $1=:branch-long
+1111_0010_11_000010  FBOGT.L    Address           $1=:branch-long
+1111_0010_11_000011  FBOGE.L    Address           $1=:branch-long
+1111_0010_11_000100  FBOLT.L    Address           $1=:branch-long
+1111_0010_11_000101  FBOLE.L    Address           $1=:branch-long
+1111_0010_11_000110  FBOGL.L    Address           $1=:branch-long
+1111_0010_11_000111  FBOR.L     Address           $1=:branch-long
+1111_0010_11_001000  FBUN.L     Address           $1=:branch-long
+1111_0010_11_001001  FBUEQ.L    Address           $1=:branch-long
+1111_0010_11_001010  FBUGT.L    Address           $1=:branch-long
+1111_0010_11_001011  FBUGE.L    Address           $1=:branch-long
+1111_0010_11_001100  FBULT.L    Address           $1=:branch-long
+1111_0010_11_001101  FBULE.L    Address           $1=:branch-long
+1111_0010_11_001110  FBNE.L     Address           $1=:branch-long
+1111_0010_11_001111  FBT.L      Address           $1=:branch-long
+1111_0010_11_010000  FBSF.L     Address           $1=:branch-long
+1111_0010_11_010001  FBSEQ.L    Address           $1=:branch-long
+1111_0010_11_010010  FBGT.L     Address           $1=:branch-long
+1111_0010_11_010011  FBGE.L     Address           $1=:branch-long
+1111_0010_11_010100  FBLT.L     Address           $1=:branch-long
+1111_0010_11_010101  FBLE.L     Address           $1=:branch-long
+1111_0010_11_010110  FBGL.L     Address           $1=:branch-long
+1111_0010_11_010111  FBGLE.L    Address           $1=:branch-long
+1111_0010_11_011000  FBNGLE.L   Address           $1=:branch-long
+1111_0010_11_011001  FBNGL.L    Address           $1=:branch-long
+1111_0010_11_011010  FBNLE.L    Address           $1=:branch-long
+1111_0010_11_011011  FBNLT.L    Address           $1=:branch-long
+1111_0010_11_011100  FBNGE.L    Address           $1=:branch-long
+1111_0010_11_011101  FBNGT.L    Address           $1=:branch-long
+1111_0010_11_011110  FBSNE.L    Address           $1=:branch-long
+1111_0010_11_011111  FBST.L     Address           $1=:branch-long
+1111_0010_01_MMMRRR_0000000000_000000  FSF        Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000001  FSEQ       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000010  FSOGT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000011  FSOGE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000100  FSOLT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000101  FSOLE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000110  FSOGL      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_000111  FSOR       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001000  FSUN       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001001  FSUEQ      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001010  FSUGT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001011  FSUGE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001100  FSULT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001101  FSULE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001110  FSNE       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_001111  FST        Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010000  FSSF       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010001  FSSEQ      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010010  FSGT       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010011  FSGE       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010100  FSLT       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010101  FSLE       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010110  FSGL       Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_010111  FSGLE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011000  FSNGLE     Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011001  FSNGL      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011010  FSNLE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011011  FSNLT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011100  FSNGE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011101  FSNGT      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011110  FSSNE      Address           $1=MR:data-alterable
+1111_0010_01_MMMRRR_0000000000_011111  FSST       Address           $1=MR:data-alterable
+1111_0010_01_001RRR_0000000000_000000  FDBF       DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000001  FDBEQ      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000010  FDBOGT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000011  FDBOGE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000100  FDBOLT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000101  FDBOLE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000110  FDBOGL     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_000111  FDBOR      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001000  FDBUN      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001001  FDBUEQ     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001010  FDBUGT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001011  FDBUGE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001100  FDBULT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001101  FDBULE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001110  FDBNE      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_001111  FDBT       DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010000  FDBSF      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010001  FDBSEQ     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010010  FDBGT      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010011  FDBGE      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010100  FDBLT      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010101  FDBLE      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010110  FDBGL      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_010111  FDBGLE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011000  FDBNGLE    DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011001  FDBNGL     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011010  FDBNLE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011011  FDBNLT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011100  FDBNGE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011101  FDBNGT     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011110  FDBSNE     DataToAddress     $1=R $2=:branch-word
+1111_0010_01_001RRR_0000000000_011111  FDBST      DataToAddress     $1=R $2=:branch-word
+1111_0010_01_111100_0000000000_000000  FTRAPF     Implied
+1111_0010_01_111010_0000000000_000000  FTRAPF.W   ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000000  FTRAPF.L   ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000001  FTRAPEQ    Implied
+1111_0010_01_111010_0000000000_000001  FTRAPEQ.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000001  FTRAPEQ.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000010  FTRAPOGT   Implied
+1111_0010_01_111010_0000000000_000010  FTRAPOGT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000010  FTRAPOGT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000011  FTRAPOGE   Implied
+1111_0010_01_111010_0000000000_000011  FTRAPOGE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000011  FTRAPOGE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000100  FTRAPOLT   Implied
+1111_0010_01_111010_0000000000_000100  FTRAPOLT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000100  FTRAPOLT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000101  FTRAPOLE   Implied
+1111_0010_01_111010_0000000000_000101  FTRAPOLE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000101  FTRAPOLE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000110  FTRAPOGL   Implied
+1111_0010_01_111010_0000000000_000110  FTRAPOGL.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000110  FTRAPOGL.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_000111  FTRAPOR    Implied
+1111_0010_01_111010_0000000000_000111  FTRAPOR.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_000111  FTRAPOR.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001000  FTRAPUN    Implied
+1111_0010_01_111010_0000000000_001000  FTRAPUN.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001000  FTRAPUN.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001001  FTRAPUEQ   Implied
+1111_0010_01_111010_0000000000_001001  FTRAPUEQ.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001001  FTRAPUEQ.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001010  FTRAPUGT   Implied
+1111_0010_01_111010_0000000000_001010  FTRAPUGT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001010  FTRAPUGT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001011  FTRAPUGE   Implied
+1111_0010_01_111010_0000000000_001011  FTRAPUGE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001011  FTRAPUGE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001100  FTRAPULT   Implied
+1111_0010_01_111010_0000000000_001100  FTRAPULT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001100  FTRAPULT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001101  FTRAPULE   Implied
+1111_0010_01_111010_0000000000_001101  FTRAPULE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001101  FTRAPULE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001110  FTRAPNE    Implied
+1111_0010_01_111010_0000000000_001110  FTRAPNE.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001110  FTRAPNE.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_001111  FTRAPT     Implied
+1111_0010_01_111010_0000000000_001111  FTRAPT.W   ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_001111  FTRAPT.L   ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010000  FTRAPSF    Implied
+1111_0010_01_111010_0000000000_010000  FTRAPSF.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010000  FTRAPSF.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010001  FTRAPSEQ   Implied
+1111_0010_01_111010_0000000000_010001  FTRAPSEQ.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010001  FTRAPSEQ.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010010  FTRAPGT    Implied
+1111_0010_01_111010_0000000000_010010  FTRAPGT.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010010  FTRAPGT.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010011  FTRAPGE    Implied
+1111_0010_01_111010_0000000000_010011  FTRAPGE.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010011  FTRAPGE.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010100  FTRAPLT    Implied
+1111_0010_01_111010_0000000000_010100  FTRAPLT.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010100  FTRAPLT.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010101  FTRAPLE    Implied
+1111_0010_01_111010_0000000000_010101  FTRAPLE.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010101  FTRAPLE.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010110  FTRAPGL    Implied
+1111_0010_01_111010_0000000000_010110  FTRAPGL.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010110  FTRAPGL.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_010111  FTRAPGLE   Implied
+1111_0010_01_111010_0000000000_010111  FTRAPGLE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_010111  FTRAPGLE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011000  FTRAPNGLE  Implied
+1111_0010_01_111010_0000000000_011000  FTRAPNGLE.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011000  FTRAPNGLE.L  ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011001  FTRAPNGL   Implied
+1111_0010_01_111010_0000000000_011001  FTRAPNGL.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011001  FTRAPNGL.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011010  FTRAPNLE   Implied
+1111_0010_01_111010_0000000000_011010  FTRAPNLE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011010  FTRAPNLE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011011  FTRAPNLT   Implied
+1111_0010_01_111010_0000000000_011011  FTRAPNLT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011011  FTRAPNLT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011100  FTRAPNGE   Implied
+1111_0010_01_111010_0000000000_011100  FTRAPNGE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011100  FTRAPNGE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011101  FTRAPNGT   Implied
+1111_0010_01_111010_0000000000_011101  FTRAPNGT.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011101  FTRAPNGT.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011110  FTRAPSNE   Implied
+1111_0010_01_111010_0000000000_011110  FTRAPSNE.W ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011110  FTRAPSNE.L ImmediateWide     $1=:immediate.l
+1111_0010_01_111100_0000000000_011111  FTRAPST    Implied
+1111_0010_01_111010_0000000000_011111  FTRAPST.W  ImmediateWide     $1=:immediate.w
+1111_0010_01_111011_0000000000_011111  FTRAPST.L  ImmediateWide     $1=:immediate.l

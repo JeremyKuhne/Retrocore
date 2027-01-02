@@ -14,7 +14,8 @@ internal sealed partial class DiskIIDrive
     // After the mark: the volume, track, sector and checksum, each as two nibbles, in 4-and-4.
     private const int AddressBits = 64;
 
-    // Room before the mark for the read electronics to find the nibbles in the self-sync gap: five 10-bit nibbles do it.
+    // Room before the mark for the read electronics to find the nibbles in the self-sync gap: five 10-bit
+    // nibbles do it, and this is eight.
     private const int SyncBits = 80;
 
     /// <summary>

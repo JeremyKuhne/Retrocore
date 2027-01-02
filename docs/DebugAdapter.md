@@ -148,8 +148,8 @@ unthrottled. During ordinary execution, `retro/mediaSpeed` reports an actual Ski
 and reports fallback when a device is seen active in status sampling, except a PET tape that qualifies while the ROM
 reads its header, a C64's or VIC-20's drive while `LOAD` finds its file, and the drive's motor after a skipped load. The
 first two predict the transfer: one refused at its boundary is reported as the data arrives. An Apple II's 5.25-inch
-drive is reported as Skip once, when the waits of a run of transfers start to be shortened; no instruction is omitted
-there. Fallback is live telemetry, not a transfer log: short or adjacent operations may not produce separate events.
+drive is reported as Skip once, when the waits of a run of transfers start to be shortened. Every
+byte is still read there, and only turns of delay loops are omitted. Fallback is live telemetry, not a transfer log: short or adjacent operations may not produce separate events.
 Breakpoints at the transfer boundary stop before Skip, and the destination boundary is checked afterward; breakpoints
 inside the omitted interval do not fire. Instruction stepping, data watchpoints, frozen-memory debugging and
 `retro/runUntil` automation run the real firmware.

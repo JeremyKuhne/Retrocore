@@ -23,8 +23,8 @@ public class Apple2DiskSkipTests
     private static readonly string s_inputs = Path.Join(AppContext.BaseDirectory, "Inputs");
 
     /// <summary>
-    ///  A boot and a BLOAD leave the same memory and screen in less than half of the time; and DOS then saves, and reads
-    ///  back, what the other speeds read too.
+    ///  A boot and a BLOAD leave the same memory in a fraction of the time; and DOS then saves, and reads back, what
+    ///  the other speeds read too.
     /// </summary>
     /// <param name="model">The machine: a model, or a IIc by its ROM's name.</param>
     /// <param name="year">The DOS 3.3.</param>
@@ -45,7 +45,8 @@ public class Apple2DiskSkipTests
         memory.AsSpan(Start, program.Length).ToArray().Should().Equal(program);
 
         // The Monitor's RNDL and RNDH count while it waits for a key. DOS counts the motor's time in MotorTime, and down
-        // the address fields that pass in RetriesLeft. What is below the stack pointer is what the last calls left.
+        // the address fields that pass in RetriesLeft. Most of the stack's page is what
+        // finished calls left.
         int[] timed = [0x46, 0x47, 0x4E, 0x4F, 0x0578];
         Enumerable.Range(0, 0xC000)
             .Where(at => memory[at] != left[at] && !timed.Contains(at) && at is < 0x0100 or >= 0x01F0)
@@ -126,6 +127,26 @@ public class Apple2DiskSkipTests
         target.Machine.Bus.Read(0xC0E9);
         policy.RunCycles(1000).Should().BeNull();
         policy.FallBack(tape: false).Should().BeSameAs(target.Machine.Drives[0]);
+    }
+
+    /// <summary>
+    ///  A 5.25-inch drive that has just started isn't reported before the code that reads it has run; one of another kind
+    ///  always is.
+    /// </summary>
+    [TestMethod]
+    public void OnlyTheseDrivesArePending()
+    {
+        Apple2DebugTarget target = Machine("IIeEnhanced", Disk(Program(), year: 1983));
+        Apple2DiskSkip skip = new(target);
+        target.RunCycles(200_000);
+        target.Machine.Bus.Read(0xC0E9);
+        skip.MaySkip.Should().BeTrue();
+        skip.IsPending(target.Machine.Drives[0]).Should().BeFalse("it has turned since the last look");
+
+        target = Machine("apple2cp", Disk(Program(), year: 1983));
+        skip = new(target);
+        skip.MaySkip.Should().BeFalse();
+        skip.IsPending(target.Machine.Devices.OfType<DiskPort35Drive>().First()).Should().BeFalse();
     }
 
     /// <summary>

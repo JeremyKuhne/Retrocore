@@ -15,8 +15,8 @@ namespace Retrocore.Hosting;
 /// <param name="target">The machine.</param>
 /// <remarks>
 ///  <para>
-///   DOS 3.3's RWTS, ProDOS's Disk II driver and the Disk II boot ROM (<c>Dos/*.asm</c> and <c>DiskII/Boot.asm</c> are
-///   their sources) all read a sector by waiting until its address field comes by. As each starts to look, this turns
+///   DOS 3.3's RWTS (<c>Dos/*.asm</c> is its source), the Disk II boot ROM (<c>DiskII/Boot.asm</c>) and ProDOS 8's Disk II
+///   driver and loader, as they are on its disks, all read a sector by waiting until its address field comes by. As each starts to look, this turns
 ///   the disk to just before the field. The program then reads the field and the data itself, so an error, a write, a
 ///   wrong track or a damaged sector does what it always does, and nothing but the disk's angle differs.
 ///  </para>
@@ -112,9 +112,11 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     {
         get
         {
-            if (Turning() is not null) { return true; }
-            _idleAt = target.MachineTicks;
-            return false;
+            bool idle = true;
+            IReadOnlyList<IDevice> devices = target.Devices.Installed;
+            for (int i = 0; i < devices.Count; i++) { idle &= !Turns(devices[i]); }
+            if (idle) { _idleAt = target.MachineTicks; }
+            return !idle;
         }
     }
 
@@ -142,7 +144,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     /// </remarks>
     public bool IsPending(IDevice device) =>
         (ReferenceEquals(_shortened, device) && target.MachineTicks < _shortenedUntil)
-            || target.MachineTicks - _idleAt < (ulong)(target.MachineHertz / 10);
+            || (Turns(device) && target.MachineTicks - _idleAt < (ulong)(target.MachineHertz / 10));
 
     // Each of the patterns starts with an opcode of its own, or nearly, so most instructions cost one look.
     private bool Shorten(ushort at) => Peek(at) switch
@@ -174,7 +176,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         return Matches(sector, ProDosSector) ? Peek(Word(sector + 4)) : null;
     }
 
-    // Turns the disk to a sector. If the program looks for the same one again within a turn, it didn't find it, and then
+    // Turns the disk to a sector. If the program looks for the same one again so soon, it may not have found it, and then
     // it looks in its own time, as it would.
     private bool Seek(byte sector)
     {
@@ -227,17 +229,16 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         IReadOnlyList<IDevice> devices = target.Devices.Installed;
         for (int i = 0; i < devices.Count; i++)
         {
-            if (devices[i] is not (Apple2FloppyDrive or DiskPort525Drive) || devices[i].Activity == DeviceActivity.Idle)
-            {
-                continue;
-            }
-
+            if (!Turns(devices[i])) { continue; }
             if (turning is not null) { return null; }
             turning = (IDiskDrive)devices[i];
         }
 
         return turning;
     }
+
+    private static bool Turns(IDevice device) =>
+        device is Apple2FloppyDrive or DiskPort525Drive && device.Activity != DeviceActivity.Idle;
 
     // The address after the JSR that came here.
     private int Caller()

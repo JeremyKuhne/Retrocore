@@ -24,8 +24,8 @@ namespace Retrocore.Debug;
 ///   BASIC name addresses; <c>--dos</c> (<c>3.3</c>, <c>3.3-1980</c>, <c>3.2</c> or <c>none</c>, by default
 ///   <c>3.3</c>) whose DOS does, where it runs in 48K; <c>--cpu</c> the instruction set, by default <c>Mos6502</c>
 ///   (another CPU's program, such as a Z80's with <c>--cpu Z80</c>, gets no machine's names, as with
-///   <c>--machine none</c>; <c>--cpu M68000</c> takes flat 24-bit addresses and <c>--cpu W65C816</c> reads
-///   up to one program bank, preserving unknown-width instructions as bytes);
+///   <c>--machine none</c>; <c>--cpu M68000</c> takes flat 24-bit addresses, <c>--cpu M68030</c> 32-bit
+///   ones, and <c>--cpu W65C816</c> reads up to one program bank, preserving unknown-width instructions as bytes);
 ///   and <c>--hints</c> a <see cref="DisassemblyHints"/> file.
 ///  </para>
 ///  <para>
@@ -192,7 +192,7 @@ internal static partial class DisassembleCommand
         return difference is null ? 0 : 1;
     }
 
-    // An address as the program's CPU writes it: four hex digits for a 16-bit CPU, six for a 24-bit CPU.
+    // An address as the program's CPU writes it: four hex digits for 16 bits, six for 24 and eight for 32.
     private static string Hex(DisassemblyProgram program, uint address) =>
         "$" + address.ToString($"X{program.Set.AddressDigits}", CultureInfo.InvariantCulture);
 

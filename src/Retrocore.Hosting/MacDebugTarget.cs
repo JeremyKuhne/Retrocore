@@ -5,6 +5,7 @@
 using Retrocore.Assembler;
 using Retrocore.Cpu.M68000;
 using Retrocore.Isa;
+using Retrocore.Machines.Devices;
 using Retrocore.Machines.Macintosh;
 using System.Buffers.Binary;
 using System.Text.Json.Nodes;
@@ -23,7 +24,7 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class MacDebugTarget
-    : MachineDebugTarget<M68000Stepper<MacDebugTarget.Core>>, IRecordingTarget
+    : MachineDebugTarget<M68000Stepper<MacDebugTarget.Core>>, IRecordingTarget, IMediaSkipTarget
 {
     private static readonly DebugRegisters s_registers = new(M68000Isa.Description);
 
@@ -757,6 +758,21 @@ internal sealed partial class MacDebugTarget
         if (pressed) { keyboard.Press(key); }
         else { keyboard.Release(key); }
         return [];
+    }
+
+    /// <inheritdoc/>
+    public IDevice? RunMediaCycles(int cycles, MediaSpeedPolicy speed)
+    {
+        IDevice? skipped = null;
+        for (int count = 0; count < cycles; count++)
+        {
+            speed.TrySkip(out IDevice? device);
+            skipped = device ?? skipped;
+            _machine.Step();
+        }
+
+        Stepper.Forget();
+        return skipped;
     }
 
     // mac/mouse: moves the mouse by dx steps right and dy steps down, and sets its button when pressed is given.

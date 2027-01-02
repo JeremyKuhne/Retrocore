@@ -36,7 +36,9 @@ internal sealed partial class AnalysisEngine
 
     private const int InitialReferenceCapacity = 256;
 
-    // A 24-bit source and the kind's byte fit below the target.
+    // A source and the kind's byte fit below the target in 64 bits where addresses are at most 24 bits wide.
+    private const int PackedAddressBits = 24;
+
     private const int TargetKeyShift = 32;
 
     private const int SourceKeyShift = 8;
@@ -208,6 +210,12 @@ internal sealed partial class AnalysisEngine
     /// </remarks>
     private void SortReferences()
     {
+        if (_set.AddressBits > PackedAddressBits)
+        {
+            SortWideReferences();
+            return;
+        }
+
         ulong[] keys = ArrayPool<ulong>.Shared.Rent(_referenceCount);
         try
         {
@@ -224,6 +232,25 @@ internal sealed partial class AnalysisEngine
         finally
         {
             ArrayPool<ulong>.Shared.Return(keys);
+        }
+    }
+
+    private void SortWideReferences()
+    {
+        UInt128[] keys = ArrayPool<UInt128>.Shared.Rent(_referenceCount);
+        try
+        {
+            for (int index = 0; index < _referenceCount; index++)
+            {
+                DisassemblyReference reference = _references[index];
+                keys[index] = new(reference.Target, ((ulong)reference.Source << SourceKeyShift) | (byte)reference.Kind);
+            }
+
+            Array.Sort(keys, _references, 0, _referenceCount);
+        }
+        finally
+        {
+            ArrayPool<UInt128>.Shared.Return(keys);
         }
     }
 

@@ -18,12 +18,16 @@ namespace Retrocore.Assembler;
 /// </remarks>
 public readonly struct DisassembledInstruction
 {
-    // An instruction is at most fourteen bytes: a GPL MOVE whose count, destination and source are each in form V,
-    // four bytes, takes thirteen (GPL Programmer's Guide, Table 3.2, format 9), and a 68000's at most ten. Bytes
-    // 0-3 are in _low, 4-7 in _middle, 8-11 in _high and 12-13 in _top, each first byte in the low eight bits.
+    // An instruction is at most 22 bytes. A GPL MOVE whose count, destination and source are each in form V,
+    // four bytes, takes thirteen (GPL Programmer's Guide, Table 3.2, format 9), a 68000's at most ten, and a 68030's
+    // at most 22: a MOVE of two full-format addresses (MC68030 User's Manual, 2.5). Bytes 0-3 are in _low, 4-7 in
+    // _middle, 8-11 in _high, 12-15 in _fourth, 16-19 in _fifth and 20-21 in _top, each first byte in the low eight
+    // bits.
     private readonly uint _low;
     private readonly uint _middle;
     private readonly uint _high;
+    private readonly uint _fourth;
+    private readonly uint _fifth;
     private readonly ushort _top;
     private readonly ushort _set;
     private readonly ushort _encoding;
@@ -32,7 +36,7 @@ public readonly struct DisassembledInstruction
     /// <summary>
     ///  The most bytes an instruction takes.
     /// </summary>
-    public const int MaximumSize = 14;
+    public const int MaximumSize = 22;
 
     /// <summary>
     ///  The most bytes a postbyte field and the bytes it selects take, in an MC6809 instruction of at most five bytes.
@@ -56,7 +60,9 @@ public readonly struct DisassembledInstruction
         _low = Pack(bytes, 0, size);
         _middle = size > 4 ? Pack(bytes, 4, size) : 0;
         _high = size > 8 ? Pack(bytes, 8, size) : 0;
-        _top = size > 12 ? (ushort)Pack(bytes, 12, size) : (ushort)0;
+        _fourth = size > 12 ? Pack(bytes, 12, size) : 0;
+        _fifth = size > 16 ? Pack(bytes, 16, size) : 0;
+        _top = size > 20 ? (ushort)Pack(bytes, 20, size) : (ushort)0;
     }
 
     /// <summary>
@@ -214,6 +220,8 @@ public readonly struct DisassembledInstruction
         0 => _low,
         1 => _middle,
         2 => _high,
+        3 => _fourth,
+        4 => _fifth,
         _ => _top
     };
 
@@ -411,7 +419,8 @@ public readonly struct DisassembledInstruction
 
     private uint OpcodeWord(InstructionSet set)
     {
-        set.TryReadOpcodeWord([GetByte(0), Size > 1 ? GetByte(1) : (byte)0, Size > 2 ? GetByte(2) : (byte)0], out uint word);
+        // The bytes that the instruction doesn't have are zero.
+        set.TryReadOpcodeWord([(byte)_low, (byte)(_low >> 8), (byte)(_low >> 16), (byte)(_low >> 24)], out uint word);
         return word;
     }
 

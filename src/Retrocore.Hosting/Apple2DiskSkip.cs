@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Diagnostics.CodeAnalysis;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Devices;
 
@@ -124,7 +123,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     }
 
     /// <inheritdoc/>
-    public bool TryComplete([NotNullWhen(returnValue: true)] out IDevice? device)
+    public bool TryComplete(out IDevice? device)
     {
         device = null;
         if (!target.IsInstructionBoundary || target.IsHeld) { return false; }

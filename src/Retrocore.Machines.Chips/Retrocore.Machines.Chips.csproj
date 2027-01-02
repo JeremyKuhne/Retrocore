@@ -11,11 +11,13 @@
 
   <ItemGroup>
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Hosting" />
     <InternalsVisibleTo Include="Retrocore.Machines.Acorn" />
     <InternalsVisibleTo Include="Retrocore.Machines.Atari" />
     <InternalsVisibleTo Include="Retrocore.Machines.AtariST" />
     <InternalsVisibleTo Include="Retrocore.Machines.Pc" />
     <InternalsVisibleTo Include="Retrocore.Machines.Cpc" />
+    <InternalsVisibleTo Include="Retrocore.Machines.Macintosh" />
     <InternalsVisibleTo Include="Retrocore.Machines.Msx" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />

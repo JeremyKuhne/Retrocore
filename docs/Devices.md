@@ -220,10 +220,26 @@ than 18.1, and a ProDOS boot keeps the drive busy for 3.6 seconds rather than 9.
 - DOS 3.2's wait for a sector, on its 13-sector disks; its other delays are shortened;
 - a game or an operating system that reads the disk with code of its own, unless that code is a copy of DOS's;
 - a project's boot from the disk it builds;
-- 3.5-inch disks, hard disks, and every drive of an Apple IIgs or Apple III.
+- an Apple II's 3.5-inch disks and hard disks, and every drive of an Apple IIgs or Apple III.
 
 A run of transfers is reported once. A breakpoint in a delay loop, or in the search for a sector,
 stops fewer times.
+
+On every Macintosh, Skip shortens what the ROM's floppy disk driver does, with 400K, 800K, 720K and 1.4 MB disks. The
+driver waits by a timer for the heads, the motor and the time between two sectors. In Skip those waits end after a
+millisecond, the disk turns at once to the next sector's address, which the driver still reads, and the sector's data
+then goes into memory in one step, with its tags. On a Plus that starts System 6.0.8, the drive is busy for 7.4 seconds
+of the Macintosh's time rather than 27.2, and for 9.0 rather than 31.1 on an SE FDHD with a 1.4 MB disk. At least 2.5
+seconds of each are the motor, which the driver leaves on after a transfer. The driver reads a sector as on a real
+drive, after the shorter waits, when it has an error or is compared with memory. Writes are its own too. These run at
+Fast:
+
+- a program that reads the disk with code of its own, as some copy protection does;
+- a track that a flux capture has as times, without cells, but for the driver's waits, which are shortened there too;
+- hard disks.
+
+A run of transfers is reported once. A breakpoint where the driver starts to read a sector stops before the sector
+comes, and one between there and its return doesn't stop.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

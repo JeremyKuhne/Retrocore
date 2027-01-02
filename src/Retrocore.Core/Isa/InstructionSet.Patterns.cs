@@ -12,8 +12,11 @@ public sealed partial class InstructionSet
     // building and then for decoding, and the encoding of every opcode word, -1 for none. Where opcodes have up to three
     // bytes, the table is of the first two, and has below -1 for a pair that three-byte opcodes begin with: -2 for the
     // first of the 256-word tables that follow it, one for each value of the third byte, -3 for the second, and so on.
+    // Where they have up to two words, it is of the first, and a word that a second one follows has the number of a
+    // list of the encodings to try: -2 for the first of _longWords, and so on.
     private List<(OpcodePattern Pattern, byte[]? Classes)>? _patterns;
     private int[]? _wordDecode;
+    private int[][]? _longWords;
 
     // The two-byte words, and the third bytes of a pair.
     private const int PairCount = 1 << 16;
@@ -30,20 +33,22 @@ public sealed partial class InstructionSet
     public ExtensionWordCodec? Extensions { get; private init; }
 
     /// <summary>
-    ///  Gets whether the set's opcodes are given as bit patterns of 8, 16 or 24 bits, with operand fields in their bits.
+    ///  Gets whether the set's opcodes are given as bit patterns of 8, 16, 24 or 32 bits, with operand fields in
+    ///  their bits.
     /// </summary>
     public bool HasOpcodePatterns => _patterns is not null;
 
     /// <summary>
-    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 to 3, or 0 for a set
+    ///  Gets the length in bytes of the opcode word of a set whose opcodes are bit patterns: 1 to 4, or 0 for a set
     ///  without bit patterns.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   A set may give some opcodes as one byte and others as two, as the 8086's have a second byte where it selects
-    ///   the instruction or its operands, or as three, as the 80286's after <c>0F</c>. Its opcode words are as long as
-    ///   its longest opcode, the first byte the high one whatever the set's byte order, and a shorter opcode leaves the
-    ///   low ones unused: <see cref="IsaEncoding.OpcodeLength"/> says how many bytes an encoding has.
+    ///   the instruction or its operands, as three, as the 80286's after <c>0F</c>, or as four, as the 68030's with a
+    ///   second word. Its opcode words are as long as its longest opcode, the first byte the high one whatever the
+    ///   set's byte order, and a shorter opcode leaves the low ones unused: <see cref="IsaEncoding.OpcodeLength"/> says
+    ///   how many bytes an encoding has.
     ///  </para>
     /// </remarks>
     public int OpcodeWordSize { get; private set; }
@@ -55,7 +60,7 @@ public sealed partial class InstructionSet
     /// <param name="word">Receives the word.</param>
     /// <returns>
     ///  Whether the set has bit patterns and there are bytes enough; one is enough, the others read as zero, in a set
-    ///  whose opcodes differ in length or have three bytes.
+    ///  whose opcodes differ in length or have more than two bytes.
     /// </returns>
     public bool TryReadOpcodeWord(ReadOnlySpan<byte> bytes, out uint word)
     {
@@ -90,7 +95,7 @@ public sealed partial class InstructionSet
     }
 
     /// <summary>
-    ///  Writes an encoding's opcode word as its one to three bytes, in the order the set has them.
+    ///  Writes an encoding's opcode word as its one to four bytes, in the order the set has them.
     /// </summary>
     /// <param name="encoding">The encoding ID, of an opcode given as a bit pattern.</param>
     /// <param name="destination">Where the word goes.</param>
@@ -176,7 +181,7 @@ public sealed partial class InstructionSet
     /// <returns>Whether the word decodes as an encoding of this set; never for a set without bit patterns.</returns>
     public bool TryDecodeOpcodeWord(uint word, out int encoding)
     {
-        encoding = _wordDecode is { } words && word < 1u << (OpcodeWordSize * 8) ? EncodingOf(words, word) : -1;
+        encoding = _wordDecode is { } words && word < 1UL << (OpcodeWordSize * 8) ? EncodingOf(words, word) : -1;
         return encoding >= 0;
     }
 
@@ -184,8 +189,27 @@ public sealed partial class InstructionSet
     private int EncodingOf(int[] words, uint word)
     {
         if (OpcodeWordSize < 3) { return words[word]; }
+        if (OpcodeWordSize == 4) { return LongEncodingOf(words, word); }
         int entry = words[word >> 8];
         return entry >= -1 ? entry : words[ThirdByteTable(entry) + (int)(word & 0xFF)];
+    }
+
+    // The encoding of an opcode word of two, or of one whose second isn't the opcode's.
+    private int LongEncodingOf(int[] words, uint word)
+    {
+        int entry = words[word >> 16];
+        if (entry >= -1 || _longWords is not { } lists || _patterns is not { } patterns) { return entry; }
+        foreach (int encoding in lists[-2 - entry])
+        {
+            (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
+            if ((word & pattern.Mask) == pattern.Value
+                && IsValid(pattern, classes, _formArray[_encodingArray[encoding].Form], word))
+            {
+                return encoding;
+            }
+        }
+
+        return -1;
     }
 
     // Where the table is that a pair's entry below -1 stands for.
@@ -313,6 +337,12 @@ public sealed partial class InstructionSet
     // match a word that no more specific pattern takes are an error.
     private void BuildWordDecode(List<(OpcodePattern Pattern, byte[]? Classes)> patterns)
     {
+        if (OpcodeWordSize == 4)
+        {
+            BuildLongWordDecode(patterns);
+            return;
+        }
+
         // Three-byte words are too many for a table of all. Only a few pairs of bytes have a third byte in the opcode.
         bool hasThirdBytes = OpcodeWordSize == 3;
         int tableCount = hasThirdBytes ? PairCount : 1 << (OpcodeWordSize * 8);
@@ -329,19 +359,7 @@ public sealed partial class InstructionSet
         int[] words = new int[tableCount + pairs.Count * ThirdByteCount];
         for (int index = 0; index < words.Length; index++) { words[index] = -1; }
 
-        int[] order = new int[patterns.Count];
-        int[] fixedBits = new int[patterns.Count];
-        for (int index = 0; index < order.Length; index++)
-        {
-            order[index] = index;
-            fixedBits[index] = patterns[index].Pattern.FixedBits;
-        }
-
-        // Most fixed bits first; an encoding ID breaks ties, so the order is the same on every run.
-        Array.Sort(order, (left, right) => fixedBits[left] != fixedBits[right]
-            ? fixedBits[right].CompareTo(fixedBits[left])
-            : left.CompareTo(right));
-
+        int[] order = MostSpecificFirst(patterns, out int[] fixedBits);
         foreach (int encoding in order)
         {
             (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
@@ -396,6 +414,106 @@ public sealed partial class InstructionSet
             words[pair.Key] = pair.Value;
         }
 
+        _wordDecode = words;
+    }
+
+    // The encodings, most fixed bits first; an encoding ID breaks ties, so the order is the same on every run.
+    private static int[] MostSpecificFirst(
+        List<(OpcodePattern Pattern, byte[]? Classes)> patterns,
+        out int[] fixedBits)
+    {
+        int[] order = new int[patterns.Count];
+        int[] counts = new int[patterns.Count];
+        for (int index = 0; index < order.Length; index++)
+        {
+            order[index] = index;
+            counts[index] = patterns[index].Pattern.FixedBits;
+        }
+
+        Array.Sort(order, (left, right) => counts[left] != counts[right]
+            ? counts[right].CompareTo(counts[left])
+            : left.CompareTo(right));
+
+        fixedBits = counts;
+        return order;
+    }
+
+    // A table of the first words: the encodings of patterns of one word as BuildWordDecode places them, and for a word
+    // that patterns of two words begin with, a list of these and then the one-word pattern's, most fixed bits first.
+    private void BuildLongWordDecode(List<(OpcodePattern Pattern, byte[]? Classes)> patterns)
+    {
+        const int FirstWordShift = 16;
+        int[] words = new int[1 << FirstWordShift];
+        for (int index = 0; index < words.Length; index++) { words[index] = -1; }
+
+        int[] order = MostSpecificFirst(patterns, out int[] fixedBits);
+        Dictionary<uint, List<int>> longer = [];
+        foreach (int encoding in order)
+        {
+            (OpcodePattern pattern, byte[]? classes) = patterns[encoding];
+            OperandForm form = Forms[_encodings[encoding].Form];
+            if (pattern.Size is not (2 or 4))
+            {
+                throw new FormatException($"Instruction set '{Name}' has opcodes of four bytes, so the others need two.");
+            }
+
+            if (HasExtendedField(form) && classes is null) { continue; }
+            uint first = pattern.Value >> FirstWordShift;
+            uint free = ~pattern.Mask >> FirstWordShift;
+            for (uint bits = free; ; bits = (bits - 1) & free)
+            {
+                uint word = first | bits;
+                if (pattern.Size == 4)
+                {
+                    if (!longer.TryGetValue(word, out List<int>? list))
+                    {
+                        list = [];
+                        longer.Add(word, list);
+                    }
+
+
+                    foreach (int other in list)
+                    {
+                        // Classes may tell two patterns apart, as they do divisions with one register or two.
+                        OpcodePattern listed = patterns[other].Pattern;
+                        if (fixedBits[other] == fixedBits[encoding]
+                            && patterns[other].Classes is null
+                            && classes is null
+                            && ((listed.Value ^ pattern.Value) & listed.Mask & pattern.Mask) == 0)
+                        {
+                            throw Ambiguous(other, encoding, (word << FirstWordShift) | listed.Value | pattern.Value);
+                        }
+                    }
+
+                    list.Add(encoding);
+                }
+                else if (IsValid(pattern, classes, form, word << FirstWordShift))
+                {
+                    int other = words[word];
+                    if (other < 0)
+                    {
+                        words[word] = encoding;
+                    }
+                    else if (fixedBits[other] == fixedBits[encoding])
+                    {
+                        throw Ambiguous(other, encoding, word << FirstWordShift);
+                    }
+                }
+
+                if (bits == 0) { break; }
+            }
+        }
+
+        int[][] lists = new int[longer.Count][];
+        int count = 0;
+        foreach (KeyValuePair<uint, List<int>> pair in longer)
+        {
+            if (words[pair.Key] >= 0) { pair.Value.Add(words[pair.Key]); }
+            words[pair.Key] = -2 - count;
+            lists[count++] = [.. pair.Value];
+        }
+
+        _longWords = lists;
         _wordDecode = words;
     }
 

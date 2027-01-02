@@ -675,7 +675,8 @@ public sealed class Sid
             _lowPass += _lowPassGain * _bandPass;
 
             // States decaying after a sound would sink into subnormals, slow to compute with; they are silence. The
-            // low-pass one goes at a higher level: one too small to move the band-pass one off 0 would stay as it is for good.
+            // low-pass one goes at a higher level: one too small to move the band-pass one off 0 would take seconds to
+            // fade.
             if (MathF.Abs(_bandPass) < 1e-20f)
             {
                 _bandPass = 0;

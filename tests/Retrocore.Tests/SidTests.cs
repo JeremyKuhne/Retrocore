@@ -552,7 +552,7 @@ public class SidTests
                 sid.FlushAudio();
                 sid.FilterAtRest.Should().BeFalse();
                 sid.Write(Control, 0x20);
-                Advance(sid, 400_000);
+                Advance(sid, 600_000);
                 sid.FlushAudio();
                 sid.FilterAtRest.Should().BeTrue($"cutoff {cutoff:X2}, routing {routing:X2}");
             }

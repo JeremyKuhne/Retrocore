@@ -104,7 +104,7 @@ internal sealed record Card(
             Machines: ["pet"]),
         new(
             "1571 disk drive",
-            "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71, .g71, .nib or .nbz disks",
+            "The 128's double-sided drive on the serial bus, with its fast serial mode; insert .d64, .g64, .d71, .g71, .nib or .nbz disks, or another machine's MFM disks, such as a Kaypro's",
             "add1571",
             Slots: ["serial8", "serial9", "serial10", "serial11"],
             Machines: ["c128"]),

@@ -217,7 +217,7 @@ public partial class Cbm1571Tests
             "30 PRINT#15,\"M-W\"CHR$(0)CHR$(3)CHR$(3)CHR$(1)CHR$(2)CHR$(3)",
             "40 PRINT#15,\"U0\"CHR$(130)CHR$(7)CHR$(9):CLOSE15:END");
 
-        FloppyDisk disk = drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
+        FloppyDisk disk = drive.Drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
         byte[] written = KayproFormat.Encode(disk).Bytes;
         int from = ((7 * KayproFormat.SectorsPerTrack) + 2) * KayproFormat.SectorSize;
         int to = ((7 * KayproFormat.SectorsPerTrack) + 9) * KayproFormat.SectorSize;
@@ -289,7 +289,7 @@ public partial class Cbm1571Tests
             "10 B$=\"U0\"+CHR$(6)+CHR$(128)+CHR$(0)+CHR$(2)+CHR$(2)+CHR$(10)+CHR$(0)+CHR$(0)+CHR$(229)",
             "20 OPEN15,8,15,B$:CLOSE15:END");
 
-        FloppyDisk disk = drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
+        FloppyDisk disk = drive.Drive.Floppy ?? throw new AssertFailedException("The drive has no MFM disk.");
         Assert.AreEqual(3, disk.Cylinders);
         for (int track = 0; track < 3; track++)
         {
@@ -332,7 +332,7 @@ public partial class Cbm1571Tests
         C128Machine machine = C128MachineTests.Machine();
         Cbm1571 drive = machine.AddDisk(Roms());
         C128TapeTests.WaitForReady(machine);
-        drive.InsertFloppy(disk);
+        drive.Drive.Insert(disk, "disk", "IMD");
         return (machine, drive);
     }
 

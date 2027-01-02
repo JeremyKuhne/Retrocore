@@ -802,7 +802,7 @@ WOZ for Apple's, G64 for Commodore's or ATX for an Atari's.
 
 An `.hfe` image holds each track as the bits that the drive's head reads, marks and gaps included. It is the format of
 the HxC floppy emulators, and a Gotek with FlashFloppy takes it too. These machines read and save it: the TRS-80s, Color
-Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, Amstrad CPC, IBM PC, PCjr, Tandy 1000s and Atari STs. HFE
+Computer, Dragons, Kaypros, IMSAI, BBC Micro, Adam, TI-99/4A, MSX, ZX Spectrum +3, Amstrad CPC, IBM PC, PCjr, Tandy 1000s, Atari STs, and the C64's and C128's 1581 and the C128's 1571. HFE
 images of Commodore and Amiga disks, which are recorded otherwise, show no sectors.
 
 - All three versions of the format read. Versions 2 and 3 can have weak bits, which here read the same each time.

@@ -52,6 +52,12 @@ internal sealed partial class Apple2LineRenderer
     public Apple2Monitor Monitor { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether <see cref="Apple2Monitor.ColorRgb"/> shows hi-res in the four colors a composite monitor
+    ///  does, which are brighter, rather than in the palette's.
+    /// </summary>
+    public bool HasCompositeHiresColors { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether hi-res has no half-dot delay, as on an Apple II revision 0.
     /// </summary>
     public bool Revision0 { get; set; }
@@ -114,10 +120,9 @@ internal sealed partial class Apple2LineRenderer
         Span<uint> line = MemoryMarshal.Cast<byte, uint>(pixels)[..Width];
         bool rgb = Monitor == Apple2Monitor.ColorRgb;
 
-        // A text dot is white on black on an RGB card (its text color switches set to white), else the composite
-        // monitor's text color.
-        uint textLit = rgb ? _palette[RgbWhite] : s_text[1];
-        uint textDark = rgb ? _palette[RgbBlack] : s_text[0];
+        // A text dot is white on black: on an RGB card its text color switches are taken as set to white.
+        uint textLit = _palette[RgbWhite];
+        uint textDark = _palette[RgbBlack];
         for (int column = 0; column < 40; column++)
         {
             Apple2Switches state = switches[column];
@@ -349,7 +354,7 @@ internal sealed partial class Apple2LineRenderer
                 color = dot == 0 ? RgbLoneDotColor(column - 1, 6, main[column - 1]) : RgbLoneDotColor(column, dot - 1, main[column]);
             }
 
-            cell[dot * 2] = cell[(dot * 2) + 1] = _palette[color];
+            cell[dot * 2] = cell[(dot * 2) + 1] = HasCompositeHiresColors ? CompositeHiresColor(color) : _palette[color];
         }
     }
 
@@ -386,6 +391,17 @@ internal sealed partial class Apple2LineRenderer
             _ => RgbOrange
         };
 
+    // The composite monitor's color for one of the lo-res palette's that an RGB card shows hi-res in.
+    private static uint CompositeHiresColor(int color) => s_hires[color switch
+    {
+        RgbBlack => 0,
+        RgbGreen => 1,
+        RgbViolet => 2,
+        RgbOrange => 5,
+        RgbBlue => 6,
+        _ => 3
+    }];
+
     // The lo-res palette entries that an RGB card shows hi-res and text in.
     private const int RgbBlack = 0;
     private const int RgbViolet = 3;
@@ -410,9 +426,6 @@ internal sealed partial class Apple2LineRenderer
         0,0,0,255, 1,255,1,255, 255,1,255,255, 255,255,255,255,
         0,0,0,255, 255,150,1,255, 1,150,255,255, 255,255,255,255
     ]);
-
-    // A composite color monitor's text, dark and lit.
-    private static readonly uint[] s_text = Rgba([16,21,16,255, 182,243,182,255]);
 
     // Monochrome monitors' dots: dark, then lit in green, amber and white.
     private static readonly uint[] s_phosphors = Rgba([0,0,0,255, 51,255,102,255, 255,176,0,255, 240,240,240,255]);

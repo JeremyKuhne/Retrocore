@@ -26,7 +26,8 @@ namespace Retrocore.Hosting;
 ///  </para>
 /// </remarks>
 internal sealed partial class Apple2gsDebugTarget
-    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes, IControllerTarget
+    : MachineDebugTarget<W65C816Stepper<Apple2gsDebugTarget.Core>>, IRecordingTarget, IDebugCallNotes, IControllerTarget,
+    IHiresColorsTarget
 {
     private const int TextRowCount = 24;
 
@@ -291,7 +292,8 @@ internal sealed partial class Apple2gsDebugTarget
             ["rows"] = (text ? TextRows(columns) : []).ToJsonArray(),
             ["video"] = VideoObject(),
             ["screen"] = _screen,
-            ["screens"] = Screens.ToJsonArray()
+            ["screens"] = Screens.ToJsonArray(),
+            ["hiresColors"] = HiresColors
         };
     }
 
@@ -372,7 +374,7 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithTelevision;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithComposite;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -381,8 +383,25 @@ internal sealed partial class Apple2gsDebugTarget
         set
         {
             _screen = DebugScreens.Require(value, Screens);
-            _machine.Bus.Video.IsTelevision = _screen == DebugScreens.Television;
+            _machine.Bus.Video.Monitor = _screen switch
+            {
+                DebugScreens.Composite => Apple2gsMonitor.Blended,
+                DebugScreens.Television => Apple2gsMonitor.Television,
+                _ => Apple2gsMonitor.Rgb
+            };
         }
+    }
+
+    /// <inheritdoc/>
+    public string HiresColors
+    {
+        get => _machine.Bus.Video.HasIIeHiresColors ? IHiresColorsTarget.IIe : IHiresColorsTarget.IIgs;
+        set => _machine.Bus.Video.HasIIeHiresColors = value switch
+        {
+            IHiresColorsTarget.IIe => true,
+            IHiresColorsTarget.IIgs => false,
+            _ => throw new ArgumentException($"hiresColors must be {IHiresColorsTarget.IIgs} or {IHiresColorsTarget.IIe}, not {value}.")
+        };
     }
 
     /// <inheritdoc cref="IDisplay.Render"/>

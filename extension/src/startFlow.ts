@@ -7,7 +7,7 @@
 // quick picks.
 
 import { readFileSync } from "node:fs";
-import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, dropsDoubleSidedDrive, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, solDiskControllerFor, solDiskRefusal, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
+import { altairDiskController, bringsHardDiskController, catalogMachine, defaultValue, drops1571, hasBuiltInAtariBasic, hasPrinter, impliedValue, isLevel1, launchConfiguration, machineById, minidiskController, namesDragonDos, northStarController, settingValue, solDiskControllerFor, solDiskRefusal, startsWithDisks, startsWithMicrodrives, startsWithNorthStarDisk, withSetting, type Machine } from "./machines";
 
 /** The launch property Start Machine marks its launches with, so where a session came from is known; the debug host ignores it. */
 export const startOrigin = "retrocoreOrigin";
@@ -98,6 +98,9 @@ export function runChoices(machine: Machine): RunChoice[] {
                 break;
             case "c64":
                 detail = "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only";
+                break;
+            case "c128":
+                detail = "Plugs it into the expansion port: the 128's own, or a 64's, which starts C64 mode. Cartridges with RAM or freezer state are launch-only";
                 break;
             case "coco":
             case "dragon":
@@ -431,7 +434,7 @@ export function interface1Refusal(
 /**
  * Why a setup cannot take a change, if it cannot: an Atari cartridge keeps BASIC out of its slot, a Dragon's keeps the
  * disk controller out of its port, an Altair's disk keeps the controller it is for, a TI-99/4A's P-Code card keeps its memory expansion, a Microdrive cartridge the ZX Interface 1, a first Tandy 1000 has no hard disk card with 128 KB, one that starts from a
- * disk keeps its drives, a 128 that starts from a .d71 or .g71 keeps the 1571 that reads it, Level I, which has no
+ * disk keeps its drives, a 128 keeps its 1571 for a disk that a 1541 cannot read, Level I, which has no
  * disks, cannot run a disk, and a BASIC file that names its dialect keeps the ROM whose BASIC that is.
  */
 export function refusal(machine: Machine, setup: Setup, option: string, value: string | number | boolean): string | undefined {
@@ -447,7 +450,7 @@ export function refusal(machine: Machine, setup: Setup, option: string, value: s
         ?? interface1Refusal(machine.label, setupConfiguration(setup), option, value);
     if (memoryOut !== undefined) return memoryOut;
     if (removesDrives(setup, option, value)) return `${machine.label} starts from a disk, so it keeps its ${choice?.label.toLowerCase() ?? option}.`;
-    if (dropsDoubleSidedDrive(setupConfiguration(setup), option, value)) return `${machine.label} starts with a double-sided disk, so it keeps its 1571.`;
+    if (drops1571(setupConfiguration(setup), option, value)) return `${machine.label} starts with a disk that a 1541 cannot read.`;
     if (choice === undefined || option !== "rom" || (setup.kind !== "disk" && setup.kind !== "basic")) return undefined;
     const changed = withSetting(setupConfiguration(setup), choice, value);
     if (setup.kind === "basic") return setup.path === undefined ? undefined : basicRomRefusal(machine.label, setup.path, changed);

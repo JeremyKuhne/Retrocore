@@ -893,6 +893,13 @@ internal static class MachineCatalog
     private static readonly MachineChoice s_c64Sound = new("sound", "Sound",
         [new("On", "speaker", "The SID's three voices, as the TV plays them"), new("Off", "off")], "speaker");
 
+    // The 128's video standard, which picks the VIC-IIe and the clock.
+    private static readonly MachineChoice s_c128Video = new("video", "Video",
+    [
+        new("NTSC", "ntsc", "The VIC-IIe 8564: 60 Hz and an 8502 at 1.02 or 2.04 MHz"),
+        new("PAL", "pal", "The VIC-IIe 8566: 50 Hz and an 8502 at 0.99 or 1.97 MHz"),
+    ], "ntsc");
+
     private static readonly MachineChoice s_c128RomYear = new("romYear", "ROMs",
     [
         new("1986", 1986, "BASIC 318018-04 and 318019-04, kernal 318020-05"),
@@ -1303,7 +1310,7 @@ internal static class MachineCatalog
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c128Sound]),
+            [s_c128Video, s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -1779,7 +1786,7 @@ internal static class MachineCatalog
         ["pet4032-business"] = new(s_petDisks, s_commodoreTapes, [], [], "cassette1"),
         ["vic20"] = new(s_commodoreDisks, s_commodoreTapes, ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"], []),
         ["c64"] = new(["d64", "g64", "d81", "nib", "nbz", "a2r", "scp", "raw"], s_commodoreTapes, ["crt", "bin"], []),
-        ["c128"] = new(s_c128Disks, s_commodoreTapes, [], []),
+        ["c128"] = new(s_c128Disks, s_commodoreTapes, ["crt", "bin"], []),
         ["bbcb"] = new(["ssd", "dsd", "hfe", "a2r", "scp", "raw"], ["uef"], [], []),
         ["bbca"] = new([], ["uef"], [], []),
         ["atari800"] = s_atariMedia,
@@ -1982,6 +1989,7 @@ internal static class MachineCatalog
             {
                 "vic20" => "Plugs it into the expansion port; one that starts itself runs at power-on",
                 "c64" => "Plugs it into the expansion port; one that starts itself runs at power-on. Cartridges with RAM or freezer state are launch-only",
+                "c128" => "Plugs it into the expansion port: the 128's own, or a 64's, which starts C64 mode. Cartridges with RAM or freezer state are launch-only",
                 "coco" or "dragon" => "Plugs it into the cartridge port at launch; a ROM pack can start itself",
                 "colecovision" => "Plugs it into the cartridge slot; OS7 starts it after its title screen, or at once",
                 "adam" => "Plugs it into the cartridge slot and starts it, as the cartridge reset switch does",
@@ -2069,7 +2077,7 @@ internal static class MachineCatalog
     /// <summary>
     ///  Gets the launch configuration that starts a machine with a file, as the extension's <c>setupConfiguration</c>
     ///  makes it: a disk goes in its <c>diskOption</c>, the first of <c>disks</c> unless a machine says otherwise,
-    ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's or 64's cartridge goes
+    ///  which a BBC Micro <c>boot</c>s; a tape goes in the machine's tape option; a VIC-20's, 64's or 128's cartridge goes
     ///  in the expansion port beside BASIC, a CoCo's or Dragon's in its cartridge port, a ColecoVision's or Adam's in
     ///  its slot, and an Atari's takes BASIC's slot (<c>basicCartridge: "none"</c>).
     /// </summary>
@@ -2135,8 +2143,8 @@ internal static class MachineCatalog
     ///  Gets why a launch configuration cannot take a setting, if it cannot, as the extension's <c>refusal</c> has it:
     ///  one that starts with disks keeps its drives, an Atari with a cartridge in BASIC's slot keeps BASIC out, a
     ///  Dragon with a cartridge in its one port takes no disk controller, a TI-99/4A with the P-Code card keeps its
-    ///  memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, and a 128 that starts with a .d71 or .g71, or has one in a drive now, keeps the 1571 that
-    ///  reads it.
+    ///  memory expansion, a first Tandy 1000 has no hard disk card with 128 KB, and a 128 that starts with a disk that a
+    ///  1541 cannot read, or has one in a drive now, keeps its 1571.
     /// </summary>
     /// <param name="name">The machine's name, for the message.</param>
     /// <param name="configuration">The configuration.</param>
@@ -2272,16 +2280,16 @@ internal static class MachineCatalog
             return $"{name} has a line's cable on its serial port, and a printer needs a printer's cable.";
         }
 
-        if (choice.Option == "diskModel" && Equals(value, objB: "1541") && StartsWithDoubleSidedDisk(configuration))
+        if (choice.Option == "diskModel" && Equals(value, objB: "1541") && Starts1571Disk(configuration))
         {
-            return $"{name} starts with a double-sided disk, so it keeps its 1571.";
+            return $"{name} starts with a disk that a 1541 cannot read.";
         }
 
         if (choice.Option == "diskModel"
             && Equals(value, objB: "1541")
-            && mediaFormats?.Any(format => format.ToUpperInvariant() is "D71" or "G71") == true)
+            && mediaFormats?.Any(Is1571Format) == true)
         {
-            return $"{name} has a double-sided disk in a drive, so it keeps its 1571.";
+            return $"{name} has a disk in a drive that a 1541 cannot read.";
         }
 
         return null;
@@ -2521,16 +2529,21 @@ internal static class MachineCatalog
     }
 
     /// <summary>
-    ///  Gets whether a launch configuration starts with a double-sided 1571 disk, a .d71 or .g71, in a drive.
+    ///  Gets whether a launch configuration starts with a disk in a drive that a 1541 cannot read and a 1571 can.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it names one.</returns>
-    internal static bool StartsWithDoubleSidedDisk(JsonObject configuration)
+    internal static bool Starts1571Disk(JsonObject configuration)
     {
         if (configuration["disks"] is not JsonArray disks) { return false; }
 
-        return disks.Select(Text).Any(path => path is not null && StartFile.Extension(PackedImage.PlainPath(path)) is "d71" or "g71");
+        return disks.Select(Text).Any(path => path is not null && Is1571Format(StartFile.Extension(PackedImage.PlainPath(path)) ?? ""));
     }
+
+    // Whether an image, by its extension or its format's name, is of a disk that a 1541 cannot read: one with two
+    // sides, or an MFM one.
+    private static bool Is1571Format(string format) => format.ToUpperInvariant() is
+        "D71" or "G71" or "IMD" or "DMK" or "TD0" or "IMG" or "IMA" or "PC" or "HFE";
 
     /// <summary>
     ///  Gets whether a launch configuration starts with disks in its drives.

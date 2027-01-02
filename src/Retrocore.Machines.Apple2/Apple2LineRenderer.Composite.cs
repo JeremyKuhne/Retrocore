@@ -89,7 +89,7 @@ internal sealed partial class Apple2LineRenderer
         ReadOnlySpan<Apple2Switches> switches,
         ReadOnlySpan<bool> flash)
     {
-        Apple2CompositeSignal signal = _signal ??= new([.. Enumerable.Range(0, 16).Select(HiresColor)], _palette, s_text[0], s_text[1]);
+        Apple2CompositeSignal signal = _signal ??= new([.. Enumerable.Range(0, 16).Select(HiresColor)], _palette, _palette[RgbBlack], _palette[RgbWhite]);
 
         // The burst comes before the line's first dot. Double hi-res and 80 columns start a dot, a quarter of a cycle,
         // off the others.

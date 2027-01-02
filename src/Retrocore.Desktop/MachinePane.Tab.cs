@@ -535,7 +535,7 @@ internal sealed partial class MachinePane
         {
             Id = "cartridge",
             Label = name ?? "No cartridge",
-            Detail = _session.Host.KeyMapName is "vic20" or "c64" ? "Expansion port" : "Cartridge port",
+            Detail = _session.Host.KeyMapName is "vic20" or "c64" or "c128" ? "Expansion port" : "Cartridge port",
             Dim = name is null,
             Icon = "cartridge",
             IconColour = name is null ? Palette.Disabled : Palette.Icon,

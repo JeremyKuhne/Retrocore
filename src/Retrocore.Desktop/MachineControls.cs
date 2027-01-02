@@ -585,6 +585,15 @@ internal sealed class MachineControls : StackPanel
             panel.Children.Add(Row("Screen", screen, ScreenTip(tips[Math.Max(0, screen.SelectedIndex)])));
         }
 
+        if (host.HiresColors is { } colors)
+        {
+            ComboBox hires = Options.Choice(["Apple IIgs", "Apple IIe"], colors == IHiresColorsTarget.IIe ? 1 : 0);
+            hires.SelectionChanged += (_, _) =>
+                _session.Host.HiresColors = hires.SelectedIndex == 1 ? IHiresColorsTarget.IIe : IHiresColorsTarget.IIgs;
+
+            panel.Children.Add(Row("Hi-res colors", hires, "The IIgs's own hi-res colors, or a IIe's brighter ones, whose blue and orange are lighter."));
+        }
+
         _displayPanel.SetContent(panel);
     }
 

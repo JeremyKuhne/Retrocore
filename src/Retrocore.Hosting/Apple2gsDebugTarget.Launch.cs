@@ -98,6 +98,7 @@ internal sealed partial class Apple2gsDebugTarget
         clock.Seconds = unchecked((uint)(long)(time - s_clockStart).TotalSeconds);
         target.SetSound(args.String("sound") ?? "speaker");
         if (args.String("screen") is { } screen) { target.Screen = screen; }
+        if (args.String("hiresColors") is { } colors) { target.HiresColors = colors; }
         for (int i = 0; i < ResetClocks && !machine.Processor.IsInstructionBoundary; i++) { machine.StepCycle(); }
         target.Stepper.Forget();
         if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }

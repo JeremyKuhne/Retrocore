@@ -108,7 +108,7 @@ internal static class LaunchSetup
         if (Text(options["cartridge"]) is { } cartridge)
         {
             options.Remove("cartridge");
-            if (family is not ("vic20" or "c64") && Text(options["basicCartridge"]) == "none")
+            if (family is not ("vic20" or "c64" or "c128") && Text(options["basicCartridge"]) == "none")
             {
                 options.Remove("basicCartridge");
             }

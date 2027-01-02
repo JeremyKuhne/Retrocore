@@ -45,7 +45,7 @@ internal sealed partial class C64DebugTarget
     /// <summary>
     ///  The key code for a freezer cartridge's button, which <see cref="C64Machine.FreezeCartridge"/> presses.
     /// </summary>
-    internal const int FreezeKey = 259;
+    internal const int FreezeKey = CommodoreCartridge.FreezeKey;
 
     private const byte JsrOpcode = 0x20;
     private const byte BrkOpcode = 0x00;
@@ -565,7 +565,7 @@ internal sealed partial class C64DebugTarget
             new(
                 "cartridge",
                 "Cartridge",
-                CartridgeText(),
+                _machine.Cartridge is { } cartridge ? CommodoreCartridge.Text(cartridge, CartridgeName) : "empty",
                 "The launch's cartridge option: a VICE .crt, or a raw 8K or 16K ROM (4K or 8K Ultimax with "
                     + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
             RamExpansionUnit.Row(_machine.RamExpansion),
@@ -616,29 +616,6 @@ internal sealed partial class C64DebugTarget
     };
 
     private static string SidText(SidModel model) => model == SidModel.Mos8580 ? "SID 8580" : "SID 6581";
-
-    // The cartridge in the expansion port: its name and hardware, and whether it freezes.
-    private string CartridgeText()
-    {
-        if (_machine.Cartridge is not { } cartridge) { return "empty"; }
-        string name = cartridge.Name.Length != 0 ? cartridge.Name : CartridgeName ?? "a cartridge";
-        string type = cartridge.Type switch
-        {
-            C64CartridgeType.Normal => "",
-            C64CartridgeType.ActionReplay => ", Action Replay",
-            C64CartridgeType.FinalCartridge => ", the Final Cartridge",
-            C64CartridgeType.FinalCartridgeIII => ", the Final Cartridge III",
-            C64CartridgeType.EasyFlash => ", EasyFlash",
-            C64CartridgeType.Ocean => ", Ocean's banks",
-            C64CartridgeType.FunPlay => ", Fun Play's banks",
-            C64CartridgeType.System3 => ", System 3's banks",
-            C64CartridgeType.Dinamic => ", Dinamic's banks",
-            C64CartridgeType.MagicDesk => ", Magic Desk's banks",
-            _ => $", {cartridge.Type}"
-        };
-
-        return name + type + (cartridge.CanFreeze ? ", which Freeze stops" : "");
-    }
 
     // What the PLA maps over RAM now.
     private string MemoryText()

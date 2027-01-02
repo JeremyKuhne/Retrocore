@@ -6,7 +6,7 @@ import * as assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
-import { catalogMachine, dropsDoubleSidedDrive, groupedMachines, holdsDoubleSidedDisk, launchConfiguration, machineById, machines, settingValue, withSetting, shownChoices, type MachineChoice } from "../machines";
+import { catalogMachine, drops1571, groupedMachines, holds1571Disk, launchConfiguration, machineById, machines, settingValue, withSetting, shownChoices, type MachineChoice } from "../machines";
 
 interface OptionSchema { type?: string; enum?: unknown[]; enumDescriptions?: string[]; default?: unknown; description?: string; anyOf?: OptionSchema[] }
 
@@ -314,10 +314,10 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(c64?.choices.map(choice => choice.default), ["ntsc", "6581", "none", ...busPrinting.map(([, value]) => value), "none", 1200, "joystick", "speaker"], "as the launch defaults them");
     const c128 = machineById("c128");
     assert.deepEqual(c128?.configuration, { machine: "c128" });
-    assert.deepEqual([c128?.diskFormats, c128?.tapeFormats], [["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"], ["tap", "wav", "prg", "t64"]]);
+    assert.deepEqual([c128?.diskFormats, c128?.tapeFormats, c128?.cartridgeFormats], [["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"], ["tap", "wav", "prg", "t64"], ["crt", "bin"]]);
     assert.deepEqual(c128?.basicDialects, ["basic7"]);
-    assert.deepEqual(c128?.choices.map(choice => choice.option), ["romYear", "display", "ramExpansion", "diskModel", ...busPrinting.map(([option]) => option), "userPort", "serialBaud", "controllerType", "sound"]);
-    assert.deepEqual(c128?.choices.map(choice => choice.default), [1986, "40", "none", "1571", ...busPrinting.map(([, value]) => value), "none", 1200, "joystick", "speaker"], "as the launch defaults them");
+    assert.deepEqual(c128?.choices.map(choice => choice.option), ["video", "romYear", "display", "ramExpansion", "diskModel", ...busPrinting.map(([option]) => option), "userPort", "serialBaud", "controllerType", "sound"]);
+    assert.deepEqual(c128?.choices.map(choice => choice.default), ["ntsc", 1986, "40", "none", "1571", ...busPrinting.map(([, value]) => value), "none", 1200, "joystick", "speaker"], "as the launch defaults them");
     assert.deepEqual(machineById("bbcb")?.configuration, { machine: "bbc", model: "bbcb" });
     assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);
@@ -786,19 +786,22 @@ test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {
     assert.deepEqual(withSetting(printing, card, false), plain);
 });
 
-test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's disks show as Start Machine's do", () => {
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["C:\\cpm.D71"] }, "diskModel", "1541"), true);
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["cpm.d71.gz"] }, "diskModel", "1541"), true);
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64", "b.g71"] }, "diskModel", "1541"), true);
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d71"] }, "diskModel", "1571"), false);
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128", disks: ["a.d64"] }, "diskModel", "1541"), false);
-    assert.equal(dropsDoubleSidedDrive({ machine: "c128" }, "diskModel", "1541"), false);
+test("a 128 that starts with a disk a 1541 cannot read keeps the 1571, which a launch's disks show as Start Machine's do", () => {
+    assert.equal(drops1571({ machine: "c128", disks: ["C:\\cpm.D71"] }, "diskModel", "1541"), true);
+    assert.equal(drops1571({ machine: "c128", disks: ["cpm.d71.gz"] }, "diskModel", "1541"), true);
+    assert.equal(drops1571({ machine: "c128", disks: ["a.d64", "b.g71"] }, "diskModel", "1541"), true);
+    assert.equal(drops1571({ machine: "c128", disks: ["a.d64", "kaypro.imd"] }, "diskModel", "1541"), true);
+    assert.equal(drops1571({ machine: "c128", disks: ["a.d71"] }, "diskModel", "1571"), false);
+    assert.equal(drops1571({ machine: "c128", disks: ["a.d64"] }, "diskModel", "1541"), false);
+    assert.equal(drops1571({ machine: "c128" }, "diskModel", "1541"), false);
 });
 
-test("a 128 whose saved drives hold a .d71 or .g71, as one put in while it ran, keeps the 1571", () => {
-    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "/disks/cpm.D71" } } }, "diskModel", "1541"), true);
-    assert.equal(holdsDoubleSidedDisk({ cards: {}, media: { disk8: null, disk9: { path: "b.g71" } } }, "diskModel", "1541"), true);
-    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "a.d71" } } }, "diskModel", "1571"), false);
-    assert.equal(holdsDoubleSidedDisk({ media: { disk8: { path: "a.d64" } } }, "diskModel", "1541"), false);
-    assert.equal(holdsDoubleSidedDisk(undefined, "diskModel", "1541"), false);
+test("a 128 whose saved drives hold a disk a 1541 cannot read, as one put in while it ran, keeps the 1571", () => {
+    assert.equal(holds1571Disk({ media: { disk8: { path: "/disks/cpm.D71" } } }, "diskModel", "1541"), true);
+    assert.equal(holds1571Disk({ cards: {}, media: { disk8: null, disk9: { path: "b.g71" } } }, "diskModel", "1541"), true);
+    assert.equal(holds1571Disk({ media: { disk8: null, disk9: { path: "kaypro.IMG" } } }, "diskModel", "1541"), true);
+    assert.equal(holds1571Disk({ cards: { 9: "1581" }, media: { disk9: { path: "files.imd" } } }, "diskModel", "1541"), false);
+    assert.equal(holds1571Disk({ media: { disk8: { path: "a.d71" } } }, "diskModel", "1571"), false);
+    assert.equal(holds1571Disk({ media: { disk8: { path: "a.d64" } } }, "diskModel", "1541"), false);
+    assert.equal(holds1571Disk(undefined, "diskModel", "1541"), false);
 });

@@ -197,6 +197,26 @@ public sealed class MediaReferencesTests
     }
 
     /// <summary>
+    ///  How the picture looks doesn't shape the machine, so a launch that gives it still keeps the file up to date.
+    /// </summary>
+    [TestMethod]
+    public void TheScreenOptionsDoNotOverrideTheMachine()
+    {
+        string image = Image(Path.Join(Software, "game.dsk"), 6);
+        string path = Machine(new JsonObject
+        {
+            ["library"] = "Software",
+            ["path"] = "game.dsk",
+            ["sha256"] = Sha256(image)
+        });
+
+        File.Move(image, Path.Join(Software, "moved.dsk"));
+        JsonObject launch = new() { ["machineFile"] = path, ["screen"] = "composite", ["hiresColors"] = "iie" };
+        MachineFileStart.From(launch, Folders).Overrides.Should().BeEmpty();
+        ((string?)MachineFile.Read(path).State?["media"]?["disk1"]?["path"]).Should().Be("moved.dsk");
+    }
+
+    /// <summary>
     ///  A relative reference is to the machine's folder, wherever it is copied; an absolute one stays as it is, and the
     ///  off machine reports it gone, keeping the drive as its launch gave it.
     /// </summary>

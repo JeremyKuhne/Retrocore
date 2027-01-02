@@ -6,17 +6,19 @@ using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Commodore.C64;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Media.Commodore;
+using System.IO.Compression;
 
 namespace Retrocore.Tests;
 
 /// <summary>
 ///  A sample of MAME's <c>c64_flop</c> and <c>c64_cart</c> lists, which <see cref="C64DiskTests"/> and
 ///  <see cref="C64CartridgeTests"/> run on the 64, run in the 128's C64 mode: plain loads, a fast loader that times
-///  its own transfers over the serial bus, and a cartridge of each of several boards.
+///  its own transfers over the serial bus, and a cartridge of each of several boards; and of the 128's own
+///  <c>c128_cart</c> and <c>c128_rom</c> lists in C128 mode.
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The lists come from the plans repository's <c>c64-media</c> folder (<see cref="TestMedia"/>);
+///   The lists come from the plans repository's <c>c64-media</c> and <c>c128-media</c> folders (<see cref="TestMedia"/>);
 ///   without them the tests are inconclusive. The disk tests start C64 mode by writing the MCR on the 64's ROMs (<see
 ///   cref="C128MachineTests.SixtyFourRoms"/>), the dumps or the SDK's build; the cartridges start it as the 128's
 ///   kernal does, from the cartridge's GAME and EXROM at reset, so they run on the 128's ROMs, the dumps or the SDK's
@@ -99,6 +101,53 @@ public class C128MameMediaTests
         }
 
         Assert.IsTrue(machine.Mmu.C64Mode, "the cartridge's lines start C64 mode");
+        Assert.IsTrue(Shows(machine, text), C128TapeTests.Screen(machine));
+    }
+
+    /// <summary>
+    ///  A cartridge of MAME's <c>c128_cart</c> list, or a function ROM of its <c>c128_rom</c> list in the socket inside,
+    ///  starts in C128 mode and shows its screen.
+    /// </summary>
+    /// <param name="list">The list.</param>
+    /// <param name="software">The list's name for the software.</param>
+    /// <param name="file">The chip's file.</param>
+    /// <param name="text">Text the screen shows.</param>
+    [TestMethod]
+    [DataRow("c128_cart", "c128diag", "c128diag.bin", "C-128 DIAGNOSTIC REV 1.1")]
+    [DataRow("c128_cart", "c128dg40", "c128diag_588121.bin", "C-128/40 DIAGNOSTIC REV 588121")]
+    [DataRow("c128_cart", "mach128", "mach_128_v1a.bin", "MACH-128 V.1A WITH WARP DRIVE!")]
+    [DataRow("c128_rom", "keydos", "keydos.bin", "TO ACTIVATE KEYDOS ROM.")]
+    [DataRow("c128_rom", "servant", "servant.bin", "The Servant V4.84")]
+    public void A128CartridgeStarts(string list, string software, string file, string text)
+    {
+        string zip = TestMedia.PathOf("c128-media", "extract", list, list, software + ".zip");
+        if (!File.Exists(zip))
+        {
+            Assert.Inconclusive($"MAME's {list} list is missing; see c128-media's README.");
+        }
+
+        using ZipArchive archive = ZipFile.OpenRead(zip);
+        using Stream entry = (archive.GetEntry(file) ?? throw new InvalidDataException($"No {file}.")).Open();
+        using MemoryStream bytes = new();
+        entry.CopyTo(bytes);
+
+        C128Machine machine = C128MachineTests.Machine();
+        if (list == "c128_rom")
+        {
+            machine.Bus.InsertFunctionRom(bytes.ToArray());
+        }
+        else
+        {
+            Assert.IsTrue(C128Cartridge.IsCartridge(bytes.ToArray()));
+            machine.Bus.InsertFunctionCartridge(C128Cartridge.Load(bytes.ToArray()));
+        }
+
+        for (int tenth = 0; tenth < 80 && !Shows(machine, text); tenth++)
+        {
+            machine.RunUntil(static _ => false, Second / 10);
+        }
+
+        Assert.IsFalse(machine.Mmu.C64Mode);
         Assert.IsTrue(Shows(machine, text), C128TapeTests.Screen(machine));
     }
 

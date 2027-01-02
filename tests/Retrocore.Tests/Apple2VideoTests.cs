@@ -130,11 +130,11 @@ public class Apple2VideoTests
         bus.Read(0xC050);
         bus.Read(0xC053);
         bus.SetRam(auxiliary: false, address: 0x650, value: 0x41);
-        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(182, 243, 182, 255);
+        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(255, 255, 255, 255);
         Advance(bus, 65 * 4203);
-        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(16, 21, 16, 255);
+        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(0, 0, 0, 255);
         bus.Write(0xC00F, value: 0);
-        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(16, 21, 16, 255);
+        Pixel(bus.Video.RenderBitmap(), x: 0, y: 160).Should().Equal(0, 0, 0, 255);
     }
 
     /// <summary>
@@ -286,14 +286,14 @@ public class Apple2VideoTests
         bus.SetRam(auxiliary: false, address: 0x480, value: 0x41);
         bus.SetRam(auxiliary: false, address: 0x481, value: 0x41);
         Advance(bus, 65 * 4203 + 25);
-        Pixel(bus.Video.RenderScannedBitmap(), x: 0, y: 11).Should().Equal(182, 243, 182, 255);
+        Pixel(bus.Video.RenderScannedBitmap(), x: 0, y: 11).Should().Equal(255, 255, 255, 255);
         bus.Video.ScanCycle();
         byte[] pixels = bus.Video.RenderScannedBitmap();
-        Pixel(pixels, x: 0, y: 11).Should().Equal(16, 21, 16, 255);
-        Pixel(pixels, x: 14, y: 11).Should().Equal(182, 243, 182, 255);
+        Pixel(pixels, x: 0, y: 11).Should().Equal(0, 0, 0, 255);
+        Pixel(pixels, x: 14, y: 11).Should().Equal(255, 255, 255, 255);
         bus.Tick();
         bus.Video.ScanCycle();
-        Pixel(bus.Video.RenderScannedBitmap(), x: 14, y: 11).Should().Equal(16, 21, 16, 255);
+        Pixel(bus.Video.RenderScannedBitmap(), x: 14, y: 11).Should().Equal(0, 0, 0, 255);
     }
 
     /// <summary>

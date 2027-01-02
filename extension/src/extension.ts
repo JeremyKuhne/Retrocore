@@ -324,7 +324,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     : machine === "pet" ? petTitle(model)
                     : machine === "vic20" ? (standard === "pal" ? "Commodore VIC-20 (PAL)" : "Commodore VIC-20")
                     : machine === "c64" ? (standard === "pal" ? "Commodore 64 (PAL)" : "Commodore 64")
-                    : machine === "c128" ? "Commodore 128"
+                    : machine === "c128" ? (standard === "pal" ? "Commodore 128 (PAL)" : "Commodore 128")
                         : machine === "bbc" ? `BBC Micro ${model ?? "Model B"}`
                             : machine === "atari800" ? model ?? "Atari 800"
                                 : machine === "atarist" ? model ?? "Atari ST"
@@ -443,6 +443,11 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
                     && "screen" in input && (input.screen === "color" || input.screen === "composite" || input.screen === "tv" || input.screen === "rgb" || input.screen === "white" || input.screen === "green" || input.screen === "amber")) {
                     if (displaySession !== undefined) {
                         void displaySession.customRequest("retro/screen", { screen: input.screen }).then(undefined, showError);
+                    }
+                } else if (typeof input === "object" && input !== null && "command" in input && input.command === "hiresColors"
+                    && "hiresColors" in input && (input.hiresColors === "iigs" || input.hiresColors === "iie")) {
+                    if (displaySession !== undefined) {
+                        void displaySession.customRequest("retro/hiresColors", { hiresColors: input.hiresColors }).then(undefined, showError);
                     }
                 } else if (typeof input === "object" && input !== null && "command" in input && input.command === "paste") {
                     // Ctrl+V sends no text, and the clipboard is read here; a paste event sends its own.

@@ -9,6 +9,7 @@ using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -289,8 +290,8 @@ internal sealed partial class Vic20DebugTarget
 
     /// <summary>
     ///  Puts a disk in a serial-bus drive, a G64 or D64 image (a D81 in a 1581), which saves back to its file, or a NIB or
-    ///  NBZ or flux captures, which save only as another. The image is read before the disk in the drive comes out, so a file that cannot be read
-    ///  leaves it in.
+    ///  NBZ or flux captures, which save only as another; or in a 1571 an MFM disk's image, such as a CP/M disk of another
+    ///  machine's. The image is read before the disk in the drive comes out, so a file that cannot be read leaves it in.
     /// </summary>
     /// <param name="drive">The drive.</param>
     /// <param name="path">The image's path.</param>
@@ -309,7 +310,29 @@ internal sealed partial class Vic20DebugTarget
 
         string full = Path.GetFullPath(path);
         byte[] bytes = KryoFluxImage.ReadFile(full, out byte[] own);
-        (CommodoreDisk disk, CommodoreDiskCodec? codec, string format) = CommodoreDiskCodec.LoadAny(bytes);
+        string extension = Path.GetExtension(full);
+        if (gcr.TakesFloppies && FloppyMedia.Read1571(bytes, extension) is { } mfm)
+        {
+            InsertFloppy(mfm);
+            return;
+        }
+
+        CommodoreDisk disk;
+        CommodoreDiskCodec? codec;
+        string format;
+        try
+        {
+            (disk, codec, format) = CommodoreDiskCodec.LoadAny(bytes);
+        }
+        catch (InvalidDataException) when (gcr.TakesFloppies)
+        {
+            // A flux capture with no Commodore sectors can be of an MFM disk.
+            if (FluxImage.Read(bytes, extension) is not { Disk.Cylinders: > 0 } captured) { throw; }
+            FloppyMedia.CheckReach1571(captured.Disk);
+            InsertFloppy(captured);
+            return;
+        }
+
         if (!gcr.Takes(format))
         {
             string formats = string.Join(" or ", drive.Info.Formats.Select(taken => "." + taken));
@@ -319,6 +342,13 @@ internal sealed partial class Vic20DebugTarget
         gcr.Eject();
         gcr.Insert(disk, full, format);
         MediaActions.Register(disk, full, codec, own);
+
+        void InsertFloppy((FloppyDisk Disk, string Format) read)
+        {
+            gcr.Eject();
+            gcr.Insert(read.Disk, full, read.Format);
+            MediaActions.Register(read.Disk, full, FloppyImageCodec.ForImage(read.Format, bytes), own);
+        }
     }
 
     /// <summary>

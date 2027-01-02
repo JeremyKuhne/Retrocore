@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -31,6 +33,7 @@ namespace Retrocore.Machines.Chips;
 ///   φ2 or its clock is low, runs a cycle at a time. A VIA built without a clock keeps its own, which <see cref="Tick"/> advances.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Via6522
 {
     private byte _orb;

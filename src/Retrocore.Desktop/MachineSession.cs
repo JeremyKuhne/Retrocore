@@ -365,10 +365,21 @@ internal sealed partial class MachineSession : DisposableBase
         {
             Host.Pause();
             Host.SaveRecordings();
+            KeepPlace();
         }
 
         Keep();
-        Replace(file, configuration: null, saved: null, another: true);
+        try
+        {
+            Replace(file, configuration: null, saved: null, another: true);
+        }
+        catch
+        {
+            // The machine shown runs on, past its place.
+            DropPlace();
+            throw;
+        }
+
         Shown(file, shown);
     }
 
@@ -1183,6 +1194,10 @@ internal sealed partial class MachineSession : DisposableBase
         List<string> notes = Host.PrepareClose();
         if (notes.Count != 0 && !preflightAcknowledged) { return FinalCloseNotes(notes, historyFailure: null); }
         if (preflightAcknowledged) { notes.Clear(); }
+
+        // Held still, so that its place and its journal have the same disks.
+        if (Host.Running) { Host.Pause(); }
+        KeepPlace();
         string? closeFailure = Host.CloseJournal();
         if (closeFailure is not null) { notes.Add(closeFailure); }
         notes.AddRange(Host.CommitCloseOutput());
@@ -1249,7 +1264,14 @@ internal sealed partial class MachineSession : DisposableBase
     ///  Starts the machine, if it is off, with its startup script to be run.
     /// </summary>
     /// <exception cref="ArgumentException">Its startup script cannot be understood.</exception>
-    internal void Start()
+    /// <remarks>
+    ///  <para>
+    ///   One with a kept place carries on from there instead, and types nothing.
+    ///  </para>
+    /// </remarks>
+    internal void Start() => Start(state: null);
+
+    private void Start(SavedState? state)
     {
         if (Host.Running) { return; }
         _machines?.ReadRomPlaces();
@@ -1260,8 +1282,20 @@ internal sealed partial class MachineSession : DisposableBase
             LookForRoms();
         }
 
-        StartupScript? script = StartupScript.Read(Configuration);
+        bool carriesOn = false;
+        if (state is not null)
+        {
+            Host.LoadState(state);
+            carriesOn = true;
+        }
+        else if (Host.MissingRoms is null && TakePlace() is { } place)
+        {
+            carriesOn = CarryOn(place);
+        }
+
+        StartupScript? script = carriesOn ? null : StartupScript.Read(Configuration);
         Host.Start();
+        DropPlace();
         _startup = script is null ? null : new StartupRun(script);
 
         // The machine's session has the journal now; what the last one kept is its own unsaved state.
@@ -1287,6 +1321,7 @@ internal sealed partial class MachineSession : DisposableBase
         try
         {
             running.SaveRecordings();
+            DropPlace();
             Replace(MachineFile, Configuration, running.Capture());
         }
         catch
@@ -1386,6 +1421,7 @@ internal sealed partial class MachineSession : DisposableBase
         {
             answer = RecoveryJournal.Resolve(args);
             Crashed = null;
+            DropPlace();
             return null;
         });
 
@@ -1577,6 +1613,7 @@ internal sealed partial class MachineSession : DisposableBase
     /// <param name="exception">The exception.</param>
     /// <returns>Whether it does.</returns>
     internal static bool IsRefusal(Exception exception) => exception is ArgumentException
+        or Machines.States.SaveStateException
         or InvalidOperationException
         or IOException
         or UnauthorizedAccessException
@@ -1953,6 +1990,7 @@ internal sealed partial class MachineSession : DisposableBase
     internal void ResetSaved()
     {
         if (Host.Running) { Host.SaveRecordings(); }
+        DropPlace();
         // A file of a newer format is not written; its machine is reset here and set up from it as it is next time.
         if (_start is { Writes: true } start)
         {

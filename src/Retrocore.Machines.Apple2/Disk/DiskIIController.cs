@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -17,9 +18,11 @@ namespace Retrocore.Machines.Apple2;
 ///   which the machine selects itself through <see cref="SelectDrive"/>.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class DiskIIController : IApple2SlotCard
 {
     private readonly DiskIIDrive[] _drives;
+    [NotState("ROM")]
     private DiskIIFirmware? _firmware;
     private int _selected;
     private byte _magnets;

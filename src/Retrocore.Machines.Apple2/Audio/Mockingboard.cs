@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -18,6 +19,7 @@ namespace Retrocore.Machines.Apple2;
 ///  state, not repeatedly on CPU ticks. PSGs clock at the CPU rate. Left PSG channels mix
 ///  to the left output, right PSG channels to the right output.
 /// </remarks>
+[Stateful]
 public sealed partial class Mockingboard : IApple2SlotCard
 {
     // The VIAs keep time against the card's clock, which Tick advances, and the card keeps their interrupt from one

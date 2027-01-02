@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -9,6 +10,7 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  Circular bitstream, quarter-track head and deterministic MC3470 weak-bit window.
 /// </summary>
+[Stateful]
 internal sealed partial class DiskIIDrive
 {
     private const ulong HalfClock = 1_000_000_000;
@@ -28,12 +30,14 @@ internal sealed partial class DiskIIDrive
     /// <summary>
     ///  Gets caller-owned media.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     internal WozDisk? Media { get; private set; }
 
     /// <summary>
     ///  Gets a number that changes each time media goes in or comes out, however it does, and that no other mount in
     ///  the process has had.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     internal int MountGeneration { get; private set; }
 
     /// <summary>

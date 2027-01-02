@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -22,7 +23,8 @@ namespace Retrocore.Machines.Apple2;
 ///   SERVEMOUSE acknowledges it.
 ///  </para>
 /// </remarks>
-public sealed class Apple2MouseCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2MouseCard : IApple2SlotCard
 {
     // The commands the firmware writes to the command port (Mouse.rom.asm numbers them the same).
     private const int SetMouse = 1;
@@ -59,6 +61,7 @@ public sealed class Apple2MouseCard : IApple2SlotCard
 
     private const int DefaultMaximum = 1023;
 
+    [NotState("Set as the machine is built")]
     private readonly Apple2Bus _bus;
     private int _minimumX;
     private int _maximumX = DefaultMaximum;

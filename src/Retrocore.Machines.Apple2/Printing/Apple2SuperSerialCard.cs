@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -31,7 +32,8 @@ namespace Retrocore.Machines.Apple2;
 ///   saved without. With no printer, those lines and Clear To Send are true, as the card's own resistors hold them.
 ///  </para>
 /// </remarks>
-public sealed class Apple2SuperSerialCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2SuperSerialCard : IApple2SlotCard
 {
     /// <summary>
     ///  The size of the card's ROM.
@@ -50,6 +52,7 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
     private static readonly int[] s_baudRates =
         [0, 50, 75, 110, 135, 150, 300, 600, 1200, 1800, 2400, 3600, 4800, 7200, 9600, 19200];
 
+    [NotState("ROM")]
     private readonly byte[] _rom;
     private readonly SerialSender? _sender;
 
@@ -126,11 +129,13 @@ public sealed class Apple2SuperSerialCard : IApple2SlotCard
     /// <summary>
     ///  Gets the ImageWriter on the card's cable, or null when what the card sends goes straight to the host's file.
     /// </summary>
+    [NotStateYet]
     public ImageWriter? ImageWriter { get; }
 
     /// <summary>
     ///  Gets what the card sends to: the ImageWriter, or a serial port, which also takes characters from the host.
     /// </summary>
+    [NotState("What was sent stays sent")]
     public OutputDevice Device { get; }
 
     /// <summary>

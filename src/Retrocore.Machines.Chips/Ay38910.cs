@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -23,6 +25,7 @@ namespace Retrocore.Machines.Chips;
 ///   says nothing of it. Its clock is taken with SEL high, undivided.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Ay38910
 {
     // The noise register's turn: a 17-bit shift register whose feedback taps bits 0 and 3 runs through all 2^17 - 1
@@ -38,7 +41,9 @@ public sealed partial class Ay38910
     private readonly bool[] _tones = new bool[3];
 
     // The amplitudes of the fixed levels and of the envelope's steps, and the envelope's highest step.
+    [NotState("The chip's")]
     private readonly float[] _fixedLevels;
+    [NotState("The chip's")]
     private readonly float[] _envelopeLevels;
     private readonly int _envelopeTop;
 

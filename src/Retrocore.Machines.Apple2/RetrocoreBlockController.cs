@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -19,6 +20,7 @@ namespace Retrocore.Machines.Apple2;
 ///   as it starts, and does not use its write bit.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlot, IApple2SlotCard
 {
     // A block command shows as reading or writing for a thirtieth of a second, so a view can see it.
@@ -27,8 +29,11 @@ public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlo
     // The capability byte's offset in the ROM page.
     private const int CapabilityByte = BlockControllerRom.DeviceInfo - BlockControllerRom.Origin;
 
+    [NotState("Set as the machine is built")]
     private readonly IApple2SlotHost _host;
+    [NotState("ROM")]
     private readonly byte[] _rom = new byte[256];
+    [NotState("The disk, which the state keeps itself")]
     private IBlockDevice? _disk;
     private byte _error;
     private uint? _lastBlock;
@@ -71,11 +76,13 @@ public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlo
     /// <summary>
     ///  Gets or sets what the host calls the device's image, such as its path.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     public string Label { get; set; } = "";
 
     /// <summary>
     ///  Gets or sets the image's format, such as <c>PO</c>.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     public string Format { get; set; } = "PO";
 
     /// <inheritdoc/>
@@ -85,6 +92,7 @@ public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlo
     public DeviceKind Kind => DeviceKind.BlockStorage;
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public DeviceInfo Info { get; }
 
     /// <inheritdoc/>
@@ -96,6 +104,7 @@ public sealed partial class RetrocoreBlockController : IBlockStorage, IMediumSlo
     public IMedium? Medium => _disk as IMedium;
 
     /// <inheritdoc/>
+    [NotState("The disk, which the state keeps itself")]
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <summary>

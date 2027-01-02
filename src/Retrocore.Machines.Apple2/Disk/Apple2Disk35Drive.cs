@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -11,14 +12,20 @@ namespace Retrocore.Machines.Apple2;
 ///  A 3.5-inch drive that moves whole blocks: one of the 3.5 controller's two, an Apple SuperDrive, which takes 400K and
 ///  800K Apple disks and 720K and 1440K MFM disks, or a UniDisk 3.5 (<see cref="UniDisk35Drive"/>).
 /// </summary>
-public abstract class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
+[Stateful]
+public abstract partial class Apple2Disk35Drive : IDiskDrive, IEjectingSlot
 {
     // The disks a program ejected, until the host takes them.
+    [NotState("The disk, which the state keeps itself")]
     private readonly List<EjectedMedium> _ejected = [];
+    [NotState("The disk, which the state keeps itself")]
     private string _label = "";
+    [NotState("The disk, which the state keeps itself")]
     private string _format = "";
+    [NotState("The disk, which the state keeps itself")]
     private int _generation = MountGenerations.Next();
     private bool _isEjectedByProgram;
+    [NotState("Set as the machine is built")]
     private DeviceInfo _info;
 
     /// <summary>

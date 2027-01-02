@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -10,12 +11,15 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  A drive of the 3.5 controller that answers calls itself (<see cref="Apple2Disk35Card"/>), whose blocks move at once.
 /// </summary>
-public sealed class Apple2SimpleDisk35Drive : Apple2Disk35Drive
+[Stateful]
+public sealed partial class Apple2SimpleDisk35Drive : Apple2Disk35Drive
 {
     // A block shows as read or written for a thirtieth of a second, so a view can see it.
     private const ulong ActivityCycles = 1_020_484 / 30;
 
+    [NotState("Set as the machine is built")]
     private readonly Apple2Disk35Card _card;
+    [NotState("The disk, which the state keeps itself")]
     private Disk35Disk? _disk;
     private uint? _lastBlock;
     private bool _lastWrite;

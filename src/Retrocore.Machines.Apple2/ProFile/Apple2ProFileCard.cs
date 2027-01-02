@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips.ProFile;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -20,7 +21,8 @@ namespace Retrocore.Machines.Apple2;
 ///   <c>+9</c> read the ProFile's size in blocks, at most 65535, for the firmware's STATUS.
 ///  </para>
 /// </remarks>
-public sealed class Apple2ProFileCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2ProFileCard : IApple2SlotCard
 {
     // A block shows as moving for a thirtieth of a second.
     private const long ActivityCycles = 1_020_484 / 30;

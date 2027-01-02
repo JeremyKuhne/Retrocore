@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips.Scsi;
 
 /// <summary>
@@ -16,8 +18,10 @@ namespace Retrocore.Machines.Chips.Scsi;
 ///   any sees the answers to them.
 ///  </para>
 /// </remarks>
-public sealed class ScsiBus
+[Stateful]
+public sealed partial class ScsiBus
 {
+    [NotState("Set as the machine is built")]
     private readonly List<IScsiDevice> _devices = [];
     private bool _isSettling;
     private bool _isStale;

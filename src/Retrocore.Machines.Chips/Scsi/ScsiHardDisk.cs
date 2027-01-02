@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Buffers.Binary;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Chips.Scsi;
@@ -37,7 +38,8 @@ namespace Retrocore.Machines.Chips.Scsi;
 ///   Development Package</em>, version 1.0 (Apple, 1986); [3] ANSI X3.131-1986.
 ///  </para>
 /// </remarks>
-public sealed class ScsiHardDisk : ScsiTarget
+[Stateful]
+public sealed partial class ScsiHardDisk : ScsiTarget
 {
     private const int BlockSize = 512;
     private const int Heads = 4;
@@ -90,11 +92,13 @@ public sealed class ScsiHardDisk : ScsiTarget
     /// <summary>
     ///  Gets or sets the blocks, or null for a disk that isn't there.
     /// </summary>
+    [NotState("The disk, which the state keeps itself")]
     public IBlockDevice? Blocks { get; set; }
 
     /// <summary>
     ///  Gets what is told of each block that a read or write command moves, and whether it writes it, or null.
     /// </summary>
+    [NotState("Set as the machine is built")]
     public Action<uint, bool>? BlockMoved { get; init; }
 
     /// <inheritdoc/>

@@ -155,6 +155,23 @@ public sealed class Apple2Audio
     }
 
     /// <summary>
+    ///  Discards pending PCM and goes on from the speaker and Mockingboard as they are, without the step from silence
+    ///  that is heard as a pop.
+    /// </summary>
+    /// <param name="speaker">The speaker's level.</param>
+    /// <param name="mockingboard">The Mockingboard, or null when it is not there.</param>
+    internal void GoOn(bool speaker, Mockingboard? mockingboard)
+    {
+        Reset();
+        float level = speaker ? 0.5f : -0.5f;
+        (float left, float right) = MixMockingboard && mockingboard is not null
+            ? (mockingboard.Left, mockingboard.Right)
+            : (0, 0);
+
+        _pcm.Reset(level + (left * 0.5f), level + (right * 0.5f));
+    }
+
+    /// <summary>
     ///  Discards pending PCM and resets sample phase and filters, preserving the sink.
     /// </summary>
     public void Reset()

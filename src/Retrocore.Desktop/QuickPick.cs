@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Retrocore.Hosting;
 
@@ -415,6 +416,21 @@ internal static class QuickPick
 
     private static async void Fill(TextBlock text, Task<string> later) => text.Text = await later;
 
+    // A state file's picture can be damaged; the row is then without it.
+    private static Bitmap? PictureOf(ReadOnlyMemory<byte> picture)
+    {
+        if (picture.IsEmpty) { return null; }
+        try
+        {
+            using MemoryStream png = new(picture.ToArray());
+            return new Bitmap(png);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     // A row: the icon, label and description on one line, with text at its right end, and the detail under them, or a separator's line and label.
     private static Border Row<T>(QuickPickItem<T> item, string label, bool first)
     {
@@ -514,14 +530,29 @@ internal static class QuickPick
             });
         }
 
+        Control body = content;
+        if (PictureOf(item.Picture) is { } drawn)
+        {
+            Border picture = new()
+            {
+                Width = 72,
+                Height = 54,
+                Margin = new Thickness(0, 0, 10, 0),
+                Child = new Image { Source = drawn, Stretch = Stretch.Fill },
+            };
+
+            DockPanel.SetDock(picture, Dock.Left);
+            body = new DockPanel { Children = { picture, content } };
+        }
+
         Border row = new()
         {
-            Height = item.Wraps ? double.NaN : string.IsNullOrEmpty(item.Detail) ? 22 : 44,
+            Height = body != content ? 62 : item.Wraps ? double.NaN : string.IsNullOrEmpty(item.Detail) ? 22 : 44,
             Padding = new Thickness(11, item.Wraps ? 4 : 0),
             Margin = new Thickness(6, 0),
             CornerRadius = new CornerRadius(3),
             Background = Brushes.Transparent,
-            Child = content,
+            Child = body,
         };
 
         AutomationProperties.SetName(row, label);

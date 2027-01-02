@@ -35,7 +35,15 @@ internal static class MacMenu
         NativeMenuItem reset = Ask("Reset", window.ResetMachine);
         NativeMenuItem paper = Ask("Show the Paper", () => window.ShowPaper());
         NativeMenuItem basic = Ask("BASIC Program", () => window.ShowBasic());
-        NativeMenu machine = [start, restart, pause, reset, new NativeMenuItemSeparator(), paper, basic];
+        NativeMenuItem saveState = Ask("Save State", window.Pane.SaveState);
+        NativeMenuItem loadState = Ask("Load State…", () => _ = window.Pane.LoadState());
+        NativeMenu machine =
+        [
+            start, restart, pause, reset, new NativeMenuItemSeparator(),
+            saveState, loadState, new NativeMenuItemSeparator(),
+            paper, basic
+        ];
+
 
         void Update()
         {

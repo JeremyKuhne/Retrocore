@@ -42,6 +42,11 @@ internal sealed class QuickPickItem<T>
     internal string? Image { get; init; }
 
     /// <summary>
+    ///  Gets a picture of it, as a PNG, shown before its label; or nothing.
+    /// </summary>
+    internal ReadOnlyMemory<byte> Picture { get; init; }
+
+    /// <summary>
     ///  Gets a Codicon shown where the description starts, as <c>$(check)</c> in one, or null.
     /// </summary>
     internal string? DescriptionIcon { get; init; }

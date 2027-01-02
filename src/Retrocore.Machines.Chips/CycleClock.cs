@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -13,7 +15,8 @@ namespace Retrocore.Machines.Chips;
 ///   only when something reads or changes them, or when an event of theirs is due.
 ///  </para>
 /// </remarks>
-public sealed class CycleClock
+[Stateful]
+public sealed partial class CycleClock
 {
     /// <summary>
     ///  Gets the cycles run.

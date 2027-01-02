@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Numerics;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Chips.Scsi;
 
@@ -36,7 +37,8 @@ namespace Retrocore.Machines.Chips.Scsi;
 ///   Reference: [1] <em>NCR 5380-53C80 SCSI Interface Chip Design Manual</em> (NCR, March 1986).
 ///  </para>
 /// </remarks>
-public sealed class Ncr5380 : IScsiDevice
+[Stateful]
+public sealed partial class Ncr5380 : IScsiDevice
 {
     // The initiator command register, and its two bits that read as the arbitration's state.
     private const byte AssertReset = 0x80;

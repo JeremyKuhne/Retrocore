@@ -6,6 +6,7 @@ using Retrocore.Cpu;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Chips.Scsi;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -24,9 +25,11 @@ namespace Retrocore.Machines.Apple2;
 ///   $C100-$CFFF, and <see cref="Ports"/> in place of the slots.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
 {
     private const byte ControlC = 3;
+    [NotState("ROM")]
     private readonly Apple2Roms _roms;
     private readonly bool _iie;
 
@@ -34,6 +37,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private ushort _ramTop = 0xC000;
 
     // The slot 0 firmware card's 12 KiB for $D000-$FFFF, and whether it answers there instead of the board's ROM.
+    [NotState("ROM")]
     private byte[]? _firmwareCard;
     private bool _firmwareCardActive;
     private readonly byte[] _main = new byte[65536];
@@ -77,9 +81,11 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private readonly Apple2ScsiCard?[] _scsiCards = new Apple2ScsiCard?[8];
 
     // The cards with a port to something outside the machine, which run every cycle and can interrupt.
+    [NotState("The cards of its other fields")]
     private IApple2SlotCard[] _portCards = [];
 
     // The 3.5 controller that runs Apple's own firmware, in any free slot.
+    [NotStateYet]
     private Apple2SuperDriveCard? _superDrive;
 
     /// <summary>
@@ -168,6 +174,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <summary>
     ///  Gets what an Apple IIc has built in in place of slots, or null on the other models.
     /// </summary>
+    [NotStateYet]
     public Apple2cPorts? Ports { get; }
 
     /// <summary>
@@ -253,6 +260,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     }
 
     // Whether anything but the drive controller in slot 6 and the speaker runs with the clock or can interrupt.
+    [NotState("Worked out from the cards")]
     private bool _hasClockedCards;
 
     /// <summary>
@@ -883,7 +891,13 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     /// <summary>
     ///  Gets cycle-stamped stereo speaker/Mockingboard resampling. A caller-owned sink enables output.
     /// </summary>
+    [NotState("The host's sound")]
     public Apple2Audio Audio { get; } = new();
+
+    /// <summary>
+    ///  Has the host's sound go on from the speaker and Mockingboard as they are, as after a save state is put in.
+    /// </summary>
+    public void GoOnWithSound() => Audio.GoOn(Speaker, MockingboardInstalled ? Mockingboard : null);
 
     /// <summary>
     ///  Gets whether the language card's 16 KiB is there: built into the IIe, a card in slot 0 of the II Plus.

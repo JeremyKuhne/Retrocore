@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
 ///  The seven slots of an Apple II or an Apple IIgs, and the cards in them.
 /// </summary>
-internal sealed class Apple2Slots
+[Stateful]
+internal sealed partial class Apple2Slots
 {
     /// <summary>
     ///  The number of the last slot.
@@ -15,9 +18,11 @@ internal sealed class Apple2Slots
     internal const int Last = 7;
 
     // By slot number; slot 0 never has one of these cards.
+    [NotState("The bus saves its cards")]
     private readonly IApple2SlotCard?[] _cards = new IApple2SlotCard?[Last + 1];
 
     // Those that use the expansion space, usually none, so an access to a card's page need not ask.
+    [NotState("Worked out from the cards")]
     private IApple2SlotCard[] _expansionCards = [];
 
     /// <summary>

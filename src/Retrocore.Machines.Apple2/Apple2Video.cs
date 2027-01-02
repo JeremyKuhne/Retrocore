@@ -4,6 +4,8 @@
 
 using ScanPosition = (ushort HiresOffset, short Cell, bool MixedText);
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -32,6 +34,7 @@ namespace Retrocore.Machines.Apple2;
 ///   picks.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Apple2Video : IVideoSource, ICharacterSet
 {
     /// <summary>
@@ -56,8 +59,11 @@ public sealed partial class Apple2Video : IVideoSource, ICharacterSet
 
     private static readonly ScanPosition[] s_scanPositions = CreateScanPositions();
 
+    [NotState("Set as the machine is built")]
     private readonly Apple2Bus _bus;
+    [NotState("ROM")]
     private readonly Apple2Roms _roms;
+    [NotState("Draws the picture, and keeps nothing")]
     private readonly Apple2LineRenderer _lines;
     private readonly byte[] _main = new byte[40 * Height];
     private readonly byte[] _auxiliary = new byte[40 * Height];

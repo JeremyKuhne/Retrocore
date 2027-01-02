@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Chips.Scsi;
@@ -9,7 +10,8 @@ namespace Retrocore.Machines.Chips.Scsi;
 /// <summary>
 ///  A machine's place for a SCSI hard disk. A write to a locked one fails with the Data Protect sense key.
 /// </summary>
-public sealed class ScsiHardDiskSlot : HardDiskSlot
+[Stateful]
+public sealed partial class ScsiHardDiskSlot : HardDiskSlot
 {
     /// <summary>
     ///  Creates the place, with no disk.

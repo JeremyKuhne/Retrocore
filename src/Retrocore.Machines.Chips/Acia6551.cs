@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -53,7 +55,8 @@ namespace Retrocore.Machines.Chips;
 ///   they stay clear. A break is not sent.
 ///  </para>
 /// </remarks>
-public sealed class Acia6551 : ISerialLine
+[Stateful]
+public sealed partial class Acia6551 : ISerialLine
 {
     /// <summary>
     ///  The crystal's frequency, which the baud rate generator divides.
@@ -268,6 +271,7 @@ public sealed class Acia6551 : ISerialLine
     public bool Shifting => _shifting;
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public Action<byte>? Transmitted { get; set; }
 
     /// <summary>

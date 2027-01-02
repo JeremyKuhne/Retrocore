@@ -470,10 +470,10 @@ public class SidTests
     [DataRow(SidModel.Mos6581, 100, 241)]
     [DataRow(SidModel.Mos6581, 800, 278)]
     [DataRow(SidModel.Mos6581, 1216, 578)]
-    [DataRow(SidModel.Mos6581, 1500, 1617)]
+    [DataRow(SidModel.Mos6581, 1500, 1613)]
     public void TheCutoffFollowsTheModelsCurve(SidModel model, int cutoff, int hertz)
     {
-        // The quietest sustain keeps the 6581's cutoff from rising with the signal.
+        // At the quietest sustain the 6581's cutoff rises little with the signal.
         float below = Filtered(model, cutoff, 0x10, hertz * 0.8, 0x10) / Filtered(model, cutoff, 0x40, hertz * 0.8, 0x10);
         float above = Filtered(model, cutoff, 0x10, hertz * 1.2, 0x10) / Filtered(model, cutoff, 0x40, hertz * 1.2, 0x10);
         below.Should().BeGreaterThan(1.1f);

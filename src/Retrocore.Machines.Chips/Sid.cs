@@ -47,8 +47,8 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   Each model's cutoff curve and resonance were fitted to recordings of tunes on real chips, an 8580R5 and a 6581R4
 ///   (the Stone Oakvalley SOASC collection), by running the same tunes here. The 8580's cutoff is a straight line from
-///   90 Hz, 6.3 Hz a step, and its damping (1/Q) halves every 10 steps of the resonance, from 1.2. The 6581's stays
-///   near 240 Hz for the first half of the range, then the rise over that doubles every 130 steps, levelling off at
+///   90 Hz, 6.3 Hz a step, and its damping (1/Q) halves every 10 steps of the resonance, from 1.2. The 6581's starts
+///   at 240 Hz and stays under 300 Hz up to step 880; its rise over 240 Hz doubles every 130 steps, levelling off at
 ///   10 kHz. It also rises with the signal, a full voice across an integrator counting as 400 steps more, which is how
 ///   that filter distorts: its resistors are transistors. Its damping falls evenly with the resonance, from 1.3 to
 ///   0.66. Other 6581s differ a lot: a 6581R2 in the same collection reaches the same cutoffs several hundred steps
@@ -68,14 +68,13 @@ public sealed class Sid
     private const int BusValueCycles6581 = 0x2000;
     private const int BusValueCycles8580 = 0xA2000;
 
-    // A voice's DC level at rest, in units of a full voice, half its waveform's swing. C=Hacking 20's 6581 stands at
-    // 5.43 V with no voice and 0.26 V higher with one at rest, and a full pulse swings 1.05 V, high when it is $000.
+    // A voice's DC level at rest, in units of a full voice's amplitude. C=Hacking 20's 6581 stands at 5.43 V with no
+    // voice and 0.26 V higher with one at rest, and a full pulse swings 0.525 V either way, highest when it is $000.
     private const float RestLevel6581 = -0.5f;
-    // Both are sums of powers of two, so the filter's input with every voice at rest is exactly the levels' sum.
-    private const float RestLevel8580 = -1f / 128;
+    private const float RestLevel8580 = -0.007f;
 
-    // The waveform level that the envelope doesn't move. That 6581's pulse swings about 0.385 V over no voice at a full
-    // envelope, so the envelope also takes the DC level a quarter of a full voice further.
+    // The waveform level that the envelope doesn't move. The middle of that 6581's full pulse is 0.385 V above no
+    // voice, so the envelope takes the DC level a quarter of a full voice's amplitude further.
     private const int WaveformCentre6581 = 0x800 + 0x1EC;
     private const int WaveformCentre8580 = 0x800;
 
@@ -117,11 +116,16 @@ public sealed class Sid
     private int _heldVoices;
     private byte _potX = 0xFF;
     private byte _potY = 0xFF;
+    // The DC level at rest of the voices that go through the filter, and of those that go past it and are heard.
+    private float _filterRest;
+    private float _directRest;
+
+    // The integrators' levels, the low-pass one over the DC level it rests at, so both fade to 0 after a sound.
     private float _lowPass;
     private float _bandPass;
 
     // What each integrator takes of its input a cycle. The 6581's follow the signal, looked up every eighth cycle the
-    // filter runs, often enough for any pitch.
+    // filter runs, 125,000 times a second.
     private float _bandPassGain;
     private float _lowPassGain;
     private int _gainCycle;
@@ -159,6 +163,7 @@ public sealed class Sid
 
         _pcm = new(sampleRate, ClockRate.FromHertz((int)Math.Round(cpuHertz)));
         UpdateFilter();
+        UpdateRest();
     }
 
     /// <summary>
@@ -368,9 +373,11 @@ public sealed class Sid
             case 23:
                 _resonanceRouting = value;
                 UpdateFilter();
+                UpdateRest();
                 break;
             case 24:
                 _modeVolume = value;
+                UpdateRest();
                 break;
         }
     }
@@ -453,8 +460,7 @@ public sealed class Sid
         SidVoice one = _voice1;
         SidVoice two = _voice2;
         SidVoice three = _voice3;
-        float filterRest = BitOperations.PopCount((uint)_resonanceRouting & 7) * _restLevel;
-        bool silent = (one.Envelope | two.Envelope | three.Envelope) == 0 && _bandPass == 0f && _lowPass == filterRest;
+        bool silent = (one.Envelope | two.Envelope | three.Envelope) == 0 && _lowPass == 0f && _bandPass == 0f;
         if (!_pcm.Listening || silent)
         {
             one.AdvanceOscillator(cycles);
@@ -602,9 +608,10 @@ public sealed class Sid
         _pendingValue = 0;
         _syncVoices = _writingVoices = _heldVoices = 0;
         _potX = _potY = 0xFF;
+        UpdateFilter();
+        UpdateRest();
         _lowPass = _bandPass = 0;
         _gainCycle = 0;
-        UpdateFilter();
     }
 
     // One cycle's level: each voice's waveform times its envelope, over its DC level; the filtered ones through the
@@ -612,51 +619,62 @@ public sealed class Sid
     private float Mix()
     {
         float filterInput = 0;
-        float direct = 0;
+        float direct = _directRest;
         byte routing = _resonanceRouting;
         byte modeVolume = _modeVolume;
-        float rest = _restLevel;
         int centre = _waveformCentre;
 
         int env1 = _voice1.Envelope;
-        float level1 = env1 == 0 ? rest : rest + ((_voice1.Waveform(_voice3) - centre) * env1 * VoiceScale);
-        if ((routing & 1) != 0) { filterInput += level1; }
-        else { direct += level1; }
-
-        int env2 = _voice2.Envelope;
-        float level2 = env2 == 0 ? rest : rest + ((_voice2.Waveform(_voice1) - centre) * env2 * VoiceScale);
-        if ((routing & 2) != 0) { filterInput += level2; }
-        else { direct += level2; }
-
-        if ((routing & 4) != 0 || (modeVolume & 0x80) == 0)
+        if (env1 != 0)
         {
-            int env3 = _voice3.Envelope;
-            float level3 = env3 == 0 ? rest : rest + ((_voice3.Waveform(_voice2) - centre) * env3 * VoiceScale);
-            if ((routing & 4) != 0) { filterInput += level3; }
-            else { direct += level3; }
+            float level1 = (_voice1.Waveform(_voice3) - centre) * env1 * VoiceScale;
+            if ((routing & 1) != 0) { filterInput += level1; }
+            else { direct += level1; }
         }
 
-        // At rest, the low-pass output holds the input's DC level and the others are 0.
+        int env2 = _voice2.Envelope;
+        if (env2 != 0)
+        {
+            float level2 = (_voice2.Waveform(_voice1) - centre) * env2 * VoiceScale;
+            if ((routing & 2) != 0) { filterInput += level2; }
+            else { direct += level2; }
+        }
+
+        int env3 = _voice3.Envelope;
+        if (env3 != 0)
+        {
+            if ((routing & 4) != 0)
+            {
+                filterInput += (_voice3.Waveform(_voice2) - centre) * env3 * VoiceScale;
+            }
+            else if ((modeVolume & 0x80) == 0)
+            {
+                direct += (_voice3.Waveform(_voice2) - centre) * env3 * VoiceScale;
+            }
+        }
+
         float filtered = 0;
-        if (_bandPass != 0f || _lowPass != filterInput)
+        if (filterInput != 0f || _lowPass != 0f || _bandPass != 0f)
         {
             float highPass = filterInput - _lowPass - (_damping * _bandPass);
-            if (MathF.Abs(highPass) < 1e-6f && MathF.Abs(_bandPass) < 1e-6f)
+            if (_cutoffGains is { } gains && (++_gainCycle & 7) == 0)
             {
-                // What is left after a sound would fade into rounding errors and never settle; it is silence.
-                _bandPass = 0;
-                _lowPass = filterInput;
+                _bandPassGain = GainAt(gains, highPass);
+                _lowPassGain = GainAt(gains, _bandPass);
             }
-            else
-            {
-                if (_cutoffGains is { } gains && (++_gainCycle & 7) == 0)
-                {
-                    _bandPassGain = GainAt(gains, highPass);
-                    _lowPassGain = GainAt(gains, _bandPass);
-                }
 
-                _bandPass += _bandPassGain * highPass;
-                _lowPass += _lowPassGain * _bandPass;
+            _bandPass += _bandPassGain * highPass;
+            _lowPass += _lowPassGain * _bandPass;
+
+            // States decaying after a sound would sink into subnormals, slow to compute with; they are silence.
+            if (MathF.Abs(_bandPass) < 1e-20f)
+            {
+                _bandPass = 0;
+            }
+
+            if (MathF.Abs(_lowPass) < 1e-20f)
+            {
+                _lowPass = 0;
             }
 
             if ((modeVolume & 0x20) != 0)
@@ -672,7 +690,7 @@ public sealed class Sid
 
         if ((modeVolume & 0x10) != 0)
         {
-            filtered -= _lowPass;
+            filtered -= _lowPass + _filterRest;
         }
 
         return (direct + filtered) * (modeVolume & 15) * VolumeScale;
@@ -695,6 +713,17 @@ public sealed class Sid
         1 => _voice1,
         _ => _voice2
     };
+
+    // Finds the DC levels after a write of the routing or of voice 3's OFF bit. The low-pass integrator keeps its level,
+    // so a voice's DC level moves to and from the filter with a sound.
+    private void UpdateRest()
+    {
+        float filterRest = BitOperations.PopCount((uint)_resonanceRouting & 7) * _restLevel;
+        _lowPass += _filterRest - filterRest;
+        _filterRest = filterRest;
+        int muted = (_modeVolume & 0x80) != 0 ? 4 : 0;
+        _directRest = BitOperations.PopCount((uint)~(_resonanceRouting | muted) & 7) * _restLevel;
+    }
 
     private float IntegratorGain(double cutoff) => (float)(2 * Math.Sin(Math.PI * cutoff / _cpuHertz));
 

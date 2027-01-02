@@ -48,12 +48,6 @@ public sealed partial class Apple2gsVideo
     // that start a dot off the others, and Super Hi-Res's.
     private CompositeTelevision[]? _televisions;
 
-    /// <summary>
-    ///  Gets or sets whether the video is shown on a color television, from the composite output, rather than on the
-    ///  RGB monitor.
-    /// </summary>
-    public bool IsTelevision { get; set; }
-
     // Whether the composite output has no color now.
     private bool IsGray => _megaII.Vgc.Monochrome
         || ((_megaII.NewVideo & SuperHiRes) == 0 && (_megaII.Switches & Apple2Switches.Text) != 0);

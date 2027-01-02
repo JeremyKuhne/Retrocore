@@ -58,7 +58,8 @@ MAME's sets, unzipped, in the folder `romDirectory` names, else `RETROCORE_IIGS_
 | `controllers` | Whether game controllers drive the game port, as on the [Apple II](Apple2.md); on by default. |
 | `controllerType` | `joystick` (the default), or `koalaPad` for a [KoalaPad](KoalaPad.md) in the game port, which the pointer over the picture touches. |
 | `bootSeconds` | How long the firmware runs before a program loads, 2 seconds by default. |
-| `screen` | The monitor: `color` (the default), which is the RGB monitor and **Color RGB** in the **Screen** menu, `tv`, a color television on the composite output ([below](#the-composite-output)), or a monochrome `white`, `green` or `amber` one. |
+| `screen` | The monitor: `color` (the default), which is the RGB monitor and **Color RGB** in the **Screen** menu, `composite`, the same with Super Hi-Res's fine stripes blended, `tv`, a color television on the composite output ([below](#the-composite-output)), or a monochrome `white`, `green` or `amber` one. |
+| `hiresColors` | Whose colors hi-res has: `iigs` (the default), or `iie`, a IIe's on a composite monitor ([below](#hi-res-colors)) |
 
 The Control Panel's Startup slot decides where the machine starts from, and by default it scans from slot 7 down.
 System 6.0.1 takes about 80 seconds of the machine's time to reach the Finder.
@@ -76,9 +77,18 @@ their neighbors, and fine detail in the brightness turns to false colors.
 - Super Hi-Res pictures with 640 pixels across that mix two colors pixel by pixel, as the Finder's desktop does, show
   the color between them. Double hi-res's wider pixels blend in hue, and keep stripes of brightness.
 
-There is no **Color composite** as on [the IIe](Apple2.md), whose video is dots that a monitor makes color of. The IIgs
-turns hi-res dots into colors first and makes its composite signal from those, so what a set shows starts from the
-RGB monitor's colors ([why](AppleIIgsHardware.md#the-composite-output)).
+**Color composite** (`"screen": "composite"`) is between them, and is a view of the emulator's own rather than what the
+composite output gives. It is **Color RGB**, with text as sharp, but where a Super Hi-Res picture mixes two colors pixel
+by pixel over an area wider or taller than a word, it shows the color between them, up to the edge of any icon or text
+on it. The other modes are as on **Color RGB**. [The IIe](Apple2.md)'s
+**Color composite** works otherwise: its video is dots that a monitor makes color of, where the IIgs turns them into
+colors first ([more](AppleIIgsHardware.md#the-composite-output)).
+
+## Hi-res colors
+
+The IIgs shows hi-res in its own green, purple, orange and blue, which are darker than a IIe's on a composite monitor,
+the blue most of all. **Hi-res colors** beside the **Screen** menu, or `"hiresColors": "iie"` in a launch, shows hi-res
+in the IIe's colors on every screen. Lo-res, double hi-res and Super Hi-Res keep theirs.
 
 ## Cards
 

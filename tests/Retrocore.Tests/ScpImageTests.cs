@@ -337,6 +337,14 @@ public class ScpImageTests
     private static (List<byte> Cells, int Ticks) Mfm(byte track, byte side) =>
         (MfmTrack(Enumerable.Range(1, 18).Select(number => Filled(track, side, (byte)number))), MfmCellTicks);
 
+    /// <summary>
+    ///  Makes an image of MFM tracks of 18 sectors on side 0.
+    /// </summary>
+    /// <param name="cylinders">The tracks.</param>
+    /// <returns>The image.</returns>
+    internal static byte[] MfmImage(params int[] cylinders) =>
+        Scp(revolutions: 2, [.. cylinders.Select(cylinder => (cylinder * 2, Mfm((byte)cylinder, 0)))]);
+
     // An image of tracks at their entries, each the same in every revolution, which starts at the index.
     private static byte[] Scp(int revolutions, params (int Entry, (List<byte> Cells, int Ticks) Track)[] tracks) =>
         Image(

@@ -52,7 +52,7 @@ public sealed partial class Cbm1571
 
     private int CyclesPerMicrosecond => FastMode ? 2 : 1;
 
-    private bool SensesWriteProtect => _gateArray.WriteProtect || Floppy is { IsWriteProtected: true };
+    private bool SensesWriteProtect => _gateArray.WriteProtect || Drive.Floppy is { IsWriteProtected: true };
 
     private void UpdateIdleState()
     {

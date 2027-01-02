@@ -138,6 +138,23 @@ public sealed partial class Apple2gsVideo : IVideoSource
     }
 
     /// <summary>
+    ///  Gets or sets the monitor the video is shown on.
+    /// </summary>
+    public Apple2gsMonitor Monitor { get; set; }
+
+    /// <summary>
+    ///  Gets or sets whether hi-res has the brighter colors of a IIe on a composite monitor rather than the IIgs's own.
+    /// </summary>
+    public bool HasIIeHiresColors
+    {
+        get => _lines[0].HasCompositeHiresColors;
+        set
+        {
+            foreach (Apple2LineRenderer lines in _lines) { lines.HasCompositeHiresColors = value; }
+        }
+    }
+
+    /// <summary>
     ///  Gets whether the Super Hi-Res screen is shown with 640 dots across, as its middle line's control byte says,
     ///  whose pointer moves by a dot of the frame rather than by two.
     /// </summary>
@@ -246,7 +263,15 @@ public sealed partial class Apple2gsVideo : IVideoSource
                 newVideo);
         }
 
-        if (IsTelevision) { ShowOnTelevision(pixels, scanned); }
+        switch (Monitor)
+        {
+            case Apple2gsMonitor.Blended:
+                Blend(pixels, scanned);
+                break;
+            case Apple2gsMonitor.Television:
+                ShowOnTelevision(pixels, scanned);
+                break;
+        }
     }
 
     // A cycle of one of the 200 lines, whose control byte, palette and pixels are at $E1/9D00, $E1/9E00 and $E1/2000

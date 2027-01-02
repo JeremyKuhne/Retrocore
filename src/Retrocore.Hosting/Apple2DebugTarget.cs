@@ -67,6 +67,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         _model = model;
         _calls = new(machine.Bus);
         _appleSoft = new(this);
+        Screen = Screens[0];
         _requests = new()
         {
             ["apple2/text"] = _ => TextFrame(),
@@ -604,7 +605,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     ///   expansion connector.
     ///  </para>
     /// </remarks>
-    public override IReadOnlyList<string> Screens => _model.HasIIeFeatures() ? DebugScreens.WithRgb : DebugScreens.WithComposite;
+    public override IReadOnlyList<string> Screens => _model.HasIIeFeatures() ? DebugScreens.Apple2Rgb : DebugScreens.Apple2;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     /// <remarks>

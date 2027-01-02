@@ -334,7 +334,7 @@ public class PackedImageTests
         AltairDebugTarget.ImpliedController([Gzip("mini.dsk.gz", new byte[76_800])])?.ToString().Should().Be(AltairDebugTarget.Minidisk);
         AltairDebugTarget.ImpliedController([Zip("mini.zip", ("mini.dsk", new byte[76_800]))]).Should().BeNull();
         AltairDebugTarget.ImpliedController(["cpm.nsi.gz"])?.ToString().Should().Be(AltairDebugTarget.NorthStar);
-        MachineCatalog.StartsWithDoubleSidedDisk(new() { ["disks"] = new JsonArray("cpm.d71.gz") }).Should().BeTrue();
+        MachineCatalog.Starts1571Disk(new() { ["disks"] = new JsonArray("cpm.d71.gz") }).Should().BeTrue();
 
         // Its drive is left for the disk that the recovery journal kept of it.
         string packed = Gzip("games.dsk.gz", MediaVolumeTests.Dos());

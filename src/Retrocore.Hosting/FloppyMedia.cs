@@ -52,6 +52,57 @@ internal static class FloppyMedia
     }
 
     /// <summary>
+    ///  Reads an MFM disk's image for a Commodore 1571: IMD, Teledisk, DMK, HFE, or an IBM PC's or a Kaypro's sectors.
+    /// </summary>
+    /// <param name="bytes">The image.</param>
+    /// <param name="extension">The file's extension, with its dot.</param>
+    /// <returns>
+    ///  The disk and its format, or null for another image: a GCR disk's, or a flux capture, which can be of either kind.
+    /// </returns>
+    /// <exception cref="InvalidDataException">
+    ///  The image is damaged, or its disk has more tracks than the 1571's head reaches.
+    /// </exception>
+    internal static (FloppyDisk Disk, string Format)? Read1571(byte[] bytes, string extension)
+    {
+        (FloppyDisk Disk, string Format)? read = FluxImage.Find(bytes, extension) switch
+        {
+            null => ReadSectors(bytes, extension),
+            HfeFormat.Name => FluxImage.Read(bytes, extension),
+            _ => null
+        };
+
+        if (read is { } found) { CheckReach1571(found.Disk); }
+        return read;
+
+        static (FloppyDisk Disk, string Format)? ReadSectors(byte[] bytes, string extension) =>
+            extension.ToLowerInvariant() switch
+            {
+                ".d64" or ".d67" or ".d71" or ".g64" or ".g71" or ".nib" or ".nbz" => null,
+                ".dmk" => (DmkFormat.Read(bytes), "DMK"),
+                ".imd" => (ImdFormat.Read(bytes), "IMD"),
+                _ when ImdFormat.IsImd(bytes) => (ImdFormat.Read(bytes), "IMD"),
+                ".td0" => (TelediskFormat.Read(bytes), "TD0"),
+                ".img" or ".ima" when PcDiskFormat.IsImage(bytes) => (PcDiskFormat.Read(bytes), PcDiskFormat.Name),
+                ".img" or ".ima" when KayproFormat.IsImage(bytes.Length) => (KayproFormat.Read(bytes), "IMG"),
+                _ => null
+            };
+    }
+
+    /// <summary>
+    ///  Refuses a disk with more tracks than a Commodore 1571's head reaches.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <exception cref="InvalidDataException">It has more.</exception>
+    internal static void CheckReach1571(FloppyDisk disk)
+    {
+        const int Reached = 42;
+        if (disk.Cylinders > Reached)
+        {
+            throw new InvalidDataException($"The disk has {disk.Cylinders} tracks on a side, and a 1571's head reaches {Reached}.");
+        }
+    }
+
+    /// <summary>
     ///  Gets whether a disk image is of a 3½-inch diskette of 720 KB or 1.44 MB: of 80 tracks, and not of the 15 sectors
     ///  that a 5¼-inch one of 1.2 MB has on each.
     /// </summary>

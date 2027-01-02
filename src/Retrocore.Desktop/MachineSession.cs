@@ -1429,7 +1429,7 @@ internal sealed partial class MachineSession : DisposableBase
     /// <param name="value">Its new value.</param>
     /// <exception cref="InvalidOperationException">
     ///  The machine runs, or cannot drop what its disks need, or would put BASIC in the slot its cartridge has, or would
-    ///  put a 1541 under a double-sided disk.
+    ///  put a 1541 under a disk that it cannot read.
     /// </exception>
     internal void SetSetting(MachineChoice choice, object value)
     {
@@ -1438,14 +1438,19 @@ internal sealed partial class MachineSession : DisposableBase
             throw new InvalidOperationException("Stop the machine before changing hardware settings.");
         }
 
-        IEnumerable<string> formats = Host.DeviceStates().Select(device => device.Media?.Format ?? "");
-        if (MachineCatalog.Refusal(Name, Configuration, choice, value, formats) is { } refusal)
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value, HeldFormats(Host.DeviceStates())) is { } refusal)
         {
             throw new InvalidOperationException(refusal);
         }
 
         Reconfigure(MachineCatalog.WithSetting(Configuration, choice, value), choice.Option);
     }
+
+    // The formats of the disks in the drives, without those of 1581s, which are cards that stay whatever the disk drives'
+    // model is.
+    private static IEnumerable<string> HeldFormats(IEnumerable<DeviceState> devices) => devices
+        .Where(device => !device.Info.Formats.Contains("d81"))
+        .Select(device => device.Media?.Format ?? "");
 
     /// <summary>
     ///  Gets the drives that a changed setting would take away with something in them, or with a changed disk the
@@ -1461,7 +1466,7 @@ internal sealed partial class MachineSession : DisposableBase
     internal IReadOnlyList<DeviceState> DrivesLost(MachineChoice choice, object value)
     {
         IReadOnlyList<DeviceState> devices = Host.DeviceStates();
-        if (MachineCatalog.Refusal(Name, Configuration, choice, value, devices.Select(device => device.Media?.Format ?? "")) is { } refusal)
+        if (MachineCatalog.Refusal(Name, Configuration, choice, value, HeldFormats(devices)) is { } refusal)
         {
             throw new InvalidOperationException(refusal);
         }
@@ -2382,6 +2387,8 @@ internal sealed partial class MachineSession : DisposableBase
         {
             after.Screen = before.Screen;
         }
+
+        if (!another) { after.HiresColors = before.HiresColors; }
 
         // The display shown stays, unless the change was the one the machine starts on.
         if (!another && changed != "display" && after.Displays.SequenceEqual(before.Displays))

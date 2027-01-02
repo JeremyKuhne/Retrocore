@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Media;
 using Retrocore.Media.Commodore;
@@ -14,6 +15,13 @@ namespace Retrocore.Machines.Commodore;
 ///  with a 1571's two heads, with a stepper that moves the head a half track at a step, and its disk turning at 300
 ///  rpm while its motor runs.
 /// </summary>
+/// <remarks>
+///  <para>
+///   The disk is a GCR one (<see cref="Disk"/>), or in a 1571 perhaps an MFM one, such as a CP/M disk of another
+///   machine's (<see cref="Floppy"/>), which its WD1770 holds. The slot has one disk, whichever kind it is, so taking it
+///   out or putting another in gives that one back.
+///  </para>
+/// </remarks>
 public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
 {
     /// <summary>
@@ -25,6 +33,8 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     private string _label = "";
     private string _format = "";
     private readonly int _track1Phase;
+    private readonly DeviceInfo _info;
+    private readonly DeviceInfo _floppyInfo;
 
     /// <summary>
     ///  Builds a mechanism.
@@ -69,6 +79,7 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <param name="drive">Its number in its unit, 0 for a single drive.</param>
     /// <param name="formats">The formats it takes, those of a 1541 unless given.</param>
     /// <param name="sides">Its heads: 1, or 2 for a 1571's.</param>
+    /// <param name="floppySaveFormats">The formats an MFM disk in it saves as; none when it takes no MFM disk.</param>
     internal CommodoreFloppyDrive(
         string id,
         string name,
@@ -78,11 +89,12 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
         string[] saveFormats,
         int drive,
         string[]? formats = null,
-        int sides = 1)
+        int sides = 1,
+        string[]? floppySaveFormats = null)
     {
         Drive = drive;
         Id = id;
-        Info = new()
+        _info = new()
         {
             Name = name,
             ShortName = shortName,
@@ -95,6 +107,8 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
             Tracks = 35,
             Sides = sides
         };
+
+        _floppyInfo = floppySaveFormats is null ? _info : _info with { SaveFormats = floppySaveFormats };
     }
 
     /// <summary>
@@ -109,12 +123,38 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     public DeviceKind Kind => DeviceKind.FloppyDrive;
 
     /// <inheritdoc/>
-    public DeviceInfo Info { get; }
+    /// <remarks>
+    ///  <para>
+    ///   The formats it saves are those of the kind of disk in it, a GCR disk's when it is empty.
+    ///  </para>
+    /// </remarks>
+    public DeviceInfo Info => Floppy is null ? _info : _floppyInfo;
 
     /// <summary>
-    ///  Gets the disk in the drive, or null.
+    ///  Gets the GCR disk in the drive, or null.
     /// </summary>
     public CommodoreDisk? Disk => _disk;
+
+    /// <summary>
+    ///  Gets the MFM disk in the drive, which a 1571's WD1770 reads and writes, or null.
+    /// </summary>
+    public FloppyDisk? Floppy => Controller?.Disk(0);
+
+    /// <summary>
+    ///  Gets whether the drive takes MFM disks, as a 1571 does.
+    /// </summary>
+    public bool TakesFloppies => Controller is not null;
+
+    /// <summary>
+    ///  Gets or sets the controller that reads and writes MFM disks, a 1571's WD1770, whose drive 0 this is; null in
+    ///  the other drives.
+    /// </summary>
+    internal WesternDigitalFloppyDiskController? Controller { get; set; }
+
+    /// <summary>
+    ///  Gets or sets what runs before an MFM disk goes in or comes out.
+    /// </summary>
+    internal Action? FloppyChanging { get; set; }
 
     /// <summary>
     ///  Gets the head's half-track position, 0 (track 1) to 83. Set, it puts the head where an earlier session left
@@ -141,12 +181,19 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     public DiskHead Head => new(Motor, Selected, (Position / 2.0) + 1, Side, Sector: null);
 
     /// <inheritdoc/>
-    public MediaState? Media => _disk is null ? null : new(_label, _format, _disk.IsWriteProtected, _disk.IsDirty);
+    public MediaState? Media => (_disk, Floppy) switch
+    {
+        ({ } disk, _) => new(_label, _format, disk.IsWriteProtected, disk.IsDirty),
+        (_, { } floppy) => new(_label, _format, floppy.IsWriteProtected, floppy.IsDirty),
+        _ => null
+    };
 
     /// <inheritdoc/>
-    public DeviceActivity Activity => !Motor || _disk is null
-        ? DeviceActivity.Idle
-        : Writing ? DeviceActivity.Writing : DeviceActivity.Reading;
+    public DeviceActivity Activity => _disk is null && Controller is { } controller
+        ? controller.Activity(0)
+        : !Motor || _disk is null
+            ? DeviceActivity.Idle
+            : Writing ? DeviceActivity.Writing : DeviceActivity.Reading;
 
     /// <summary>
     ///  Gets whether the controller has this mechanism selected with write select active, so its head writes.
@@ -154,13 +201,13 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     internal bool Writing { get; set; }
 
     /// <inheritdoc/>
-    IMedium? IMediumSlot.Medium => _disk;
+    IMedium? IMediumSlot.Medium => (IMedium?)_disk ?? Floppy;
 
     /// <inheritdoc/>
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <summary>
-    ///  Puts a disk in.
+    ///  Puts a GCR disk in.
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <param name="label">Its name, for display.</param>
@@ -173,16 +220,35 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
         Load(disk, label, format);
     }
 
+    /// <summary>
+    ///  Puts an MFM disk in a drive that takes one (<see cref="TakesFloppies"/>).
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="label">Its name, for display.</param>
+    /// <param name="format">Its image format, such as <c>IMD</c>.</param>
+    /// <exception cref="ArgumentException">The drive takes no MFM disk.</exception>
+    public void Insert(FloppyDisk disk, string label, string format)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        if (!TakesFloppies) { throw new ArgumentException($"{Info.Name} takes no MFM disk.", nameof(disk)); }
+        Load(disk, label, format);
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
     ///   The disk keeps its changes, as a disk put back for Undo has them.
     ///  </para>
     /// </remarks>
-    public void Mount(IMedium medium, string label, string format) => Load(
-        medium as CommodoreDisk ?? throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium)),
-        label,
-        format);
+    public void Mount(IMedium medium, string label, string format)
+    {
+        if (medium is not CommodoreDisk && !(medium is FloppyDisk && TakesFloppies))
+        {
+            throw new ArgumentException($"{Info.Name} does not take a {medium?.GetType().Name}.", nameof(medium));
+        }
+
+        Load(medium, label, format);
+    }
 
     /// <inheritdoc/>
     public IMedium? Unmount() => Eject();
@@ -190,11 +256,11 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     /// <summary>
     ///  Takes the disk out.
     /// </summary>
-    /// <returns>The disk, or null.</returns>
-    public CommodoreDisk? Eject()
+    /// <returns>The disk, GCR or MFM, or null.</returns>
+    public IMedium? Eject()
     {
-        CommodoreDisk? disk = _disk;
-        _disk = null;
+        IMedium? disk = (IMedium?)_disk ?? Floppy;
+        SetDisk(medium: null);
         _label = "";
         _format = "";
         MountGeneration = MountGenerations.Next();
@@ -208,20 +274,45 @@ public sealed class CommodoreFloppyDrive : IDiskDrive, IMediumSlot
     public void SetWriteProtected(bool writeProtected)
     {
         _disk?.IsWriteProtected = writeProtected;
+        Floppy?.IsWriteProtected = writeProtected;
     }
 
     /// <inheritdoc/>
     public void Saved(string label, string format, bool whole)
     {
-        if (_disk is null) { throw new InvalidOperationException($"{Info.Name} is empty."); }
+        if (_disk is not null)
+        {
+            if (whole) { _disk.MarkSaved(); } else { _disk.MarkChanged(); }
+        }
+        else if (Floppy is { } floppy)
+        {
+            if (whole) { floppy.MarkSaved(); } else { floppy.MarkChanged(); }
+        }
+        else
+        {
+            throw new InvalidOperationException($"{Info.Name} is empty.");
+        }
+
         _label = label;
         _format = format;
-        if (whole) { _disk.MarkSaved(); } else { _disk.MarkChanged(); }
     }
 
-    private void Load(CommodoreDisk disk, string label, string format)
+    // Puts a disk, or none, in the place of whichever kind is there.
+    private void SetDisk(IMedium? medium)
     {
-        _disk = disk;
+        FloppyDisk? floppy = medium as FloppyDisk;
+        if (Controller is { } controller && (floppy is not null || Floppy is not null))
+        {
+            FloppyChanging?.Invoke();
+            controller.Insert(0, floppy);
+        }
+
+        _disk = medium as CommodoreDisk;
+    }
+
+    private void Load(IMedium disk, string label, string format)
+    {
+        SetDisk(disk);
         _label = label;
         _format = format;
         MountGeneration = MountGenerations.Next();

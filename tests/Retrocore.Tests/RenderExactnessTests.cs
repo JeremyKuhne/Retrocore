@@ -28,7 +28,7 @@ public sealed class RenderExactnessTests
     /// <param name="monitor">The monitor.</param>
     /// <param name="expected">The hash the old renderer gave, or a monochrome monitor's since.</param>
     [TestMethod]
-    [DataRow(Apple2Monitor.Color, 4238252736353218927UL)]
+    [DataRow(Apple2Monitor.Color, 3626293255074378552UL)]
     [DataRow(Apple2Monitor.ColorRgb, 8898084935647124212UL)]
     [DataRow(Apple2Monitor.Green, 2599622036878164425UL)]
     [DataRow(Apple2Monitor.Amber, 3946682042266894094UL)]

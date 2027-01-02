@@ -307,7 +307,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      from the moment it was saved;
    - on the Atari, an executable (`.xex`), booted from the first drive on a disk built
      for it, or a cartridge (`.rom` or `.car`), in BASIC's slot or over an XL's or XE's built-in BASIC; on
-     the VIC-20 and the 64, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
+     the VIC-20, the 64 and the 128, a cartridge in the expansion port; on the CoCo, a `.ccc` or `.rom` ROM pack in its
      cartridge port, and on the Dragon a `.dgn` or `.rom` one; on the ColecoVision and Adam, a cartridge in its slot; on the MSX, a `.rom` or
      `.bin`, banked when over 64 KB, which the BIOS starts; on the ZX Spectrum, one of 16 KB or 8 KB, in place of its ROM, but on the +2A and +3;
      on the IBM PCjr, a `.rom` or `.bin` in its left slot;
@@ -331,7 +331,7 @@ the Command Palette and on the **Machine** view's **...** menu. It asks three th
      and II Plus's memory and slot 0 card, the Mockingboard, the Model I's ROM, memory,
      Expansion Interface and lowercase, the Model III's ROM and memory, the Apple-1's memory and cassette interface,
 the PET's memory, sound and snow, the VIC-20's video standard, memory expansion and sound, the 64's video standard,
-SID and sound, the Apple IIc's ROM and the IIc Plus's accelerator, and both's memory expansion card, UniDisk 3.5 drives and what is on their mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse and a RAM expansion unit on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
+SID and sound, the 128's video standard, ROMs, screen and sound, the Apple IIc's ROM and the IIc Plus's accelerator, and both's memory expansion card, UniDisk 3.5 drives and what is on their mouse and joystick port, a KoalaPad on the Apple II, the Apple IIgs, the VIC-20, the 64, the 128 and the Color Computers, a 1351 mouse and a RAM expansion unit on the 64 and the 128, the Atari's BASIC revision, video standard, disk drives, controllers and sound, the Atari ST's TOS,
 memory, monitor and sound, the MSX's video standard, disk drives and sound, the MSX2's sound, the MSX2+'s and MSX turbo R's program switch and sound, the ZX Spectrum's joystick interface, ZX Interface 1, sound and printer, the ZX81's, ZX80's and TS1000's memory and the ZX81's and Timex Sinclairs' printer, the Jupiter Ace's memory and sound, the Amstrad CPC 464's disk drives and each CPC's sound and printer, the IBM PC's, PC XT's and PC AT's memory, display adapter, diskette drives, printer and sound, the PC XT's hard disk card, the PC AT's clock, the PCjr's memory, diskette drive, printer and sound, the Tandy 1000s' memory, disk drives, hard disk card and sound, the 1000 SX's display adapter and its VGA's monitor, the Apple IIgs's memory, UniDisk 3.5 drives and sound, the Kaypros' and the Lisa's sound, the Macintosh's
 external drive, printer and sound, the Plus's and the SE's memory, the SE's second internal drive, the ColecoVision's video
 standard, Super Game Module and sound, and the Adam's memory expander and sound. Each shows its current value; Esc
@@ -1174,9 +1174,9 @@ multiples on the Model I, allowing for Windows display scaling. **Scale: fit** f
 the panel's width instead; sharp falls back to it when the panel is too small for 1x.
 The panel remembers the choice.
 
-**Screen** picks the machine's monitor: **Color** on the Apple II family, but for the
-IIgs, and the Apple III, **Color composite** and **Color TV** where the machine's NTSC composite video can be
-decoded (below), **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
+**Screen** picks the machine's monitor: **Color composite** (the default on the Apple II family but for the IIgs) and
+**Color TV** on machines with NTSC composite video (below), **Color** on the Apple III and those machines other than the IIgs,
+**Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,
 **Green** or **Amber**, on any machine but the Model 100 and the STacy with its own panel, which have no menu. The
@@ -1184,11 +1184,13 @@ menu's tooltips say how each looks on the machine shown. On an Apple II, a monoc
 own, so double hi-res text and the mouse desktops are sharp instead of smeared into
 color; on the others it lights the picture in the phosphor's color. The `screen` launch
 option sets where a session starts; once you pick one in the panel, the panel keeps it
-for later sessions on machines that have it.
+for later sessions on machines that have it. On an Apple IIgs **Hi-res colors** beside it shows hi-res in the
+machine's own colors or a IIe's (`hiresColors` in a launch), and is kept likewise.
 
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
 sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
-the IBM PC's CGA, the PCjr and the Tandy 1000.
+the IBM PC's CGA, the PCjr and the Tandy 1000. On the Apple IIgs it is **Color RGB** with Super Hi-Res's fine stripes
+blended into solid colors, which no output of the machine gives.
 **Color TV** shows those machines, the Apple IIgs, and the NTSC VIC-20, 64, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,
 as a television of the time did: text is softer, and color runs into its neighbors or fringes them. A machine without them, such as a PAL one, refuses them as
 a `screen` option and doesn't list them. The machines' own pages in `docs` say what each shows.
@@ -1905,6 +1907,8 @@ Debugging steps into the ROMs' sources in `C128` (BASIC 7.0, the monitor, the sc
 the kernal and the Z80 BIOS) while each is mapped, and in C64 mode the 64's. The machine is
 configured by:
 
+- `video`: `ntsc` (the default: the VIC-IIe 8564 and a 1.02 MHz clock) or `pal` (the 8566 and
+  0.99 MHz), on the same ROMs, which find out which they run on; the television choice is NTSC's;
 - `romYear`: `1986` (the default: BASIC 318018-04 and 318019-04, the kernal 318020-05) or
   `1985` (-02, -02 and -03);
 - `display`: `40` (the default) or `80`, which starts with the 40/80 DISPLAY key down, so the
@@ -1913,12 +1917,16 @@ configured by:
   over the picture, or `mouse1351` for Commodore's mouse there (`mouse1351Joystick` in its joystick
   mode);
 - `ramExpansion`: a RAM expansion unit, as on the 64;
+- `cartridge`: in place of one, a cartridge: a `.crt` signed for the 128 (normal, Warp Speed 128, Partner 128 or
+  Magic Desk 128), a raw 8K or 16K ROM with the 128's header or any of 32K, or a 64's, which starts C64
+  mode, with `cartridgeUltimax` as on the 64;
+- `functionRom`: a 32K ROM for the function ROM socket inside the 128;
 - `userPort`: an RS-232 interface, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's
   `c1571` or `c1541` set from `driveRomDirectory`, else beside the 128's dumps, else the SDK's
-  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, and runs MAME's `c1581` set or the SDK's build likewise;
+  build of their DOS; a `.d81` puts a 1581 at its device whatever `diskModel` says, and a 1581 takes `.imd`, `.dmk` and `.hfe` too, as a 1571 takes [other machines' MFM disks](C128.md#debugging), and runs MAME's `c1581` set or the SDK's build likewise;
 - `printer`: one of Commodore's printers, as on the VIC-20;
 - `cassette`: a `.tap`, `.wav`, `.prg` or `.t64` tape in the Datasette, with PLAY down;
 - `screen`: `color` (the default), `tv` (a color television, the 40 columns), `white`, `green` or `amber`.
@@ -1945,10 +1953,10 @@ monitor applies to both. Text reads and screen snapshots look at the screen the 
 The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**, **Restore**,
 **Stop+Restore**, the 128's **ESC**, **ALT**, **HELP**, **Line Feed** and **No Scroll**, **Caps
 Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,
-**f1** to **f8** and **Reset**.
+**f1** to **f8**, **Freeze** (a 64 freezer cartridge's button) and **Reset**.
 
-The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
-a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
+The Machine view lists the Datasette, the cartridge, the function ROM and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
+a free device, 8 to 11. **Start Machine** takes a tape, a cartridge or a disk for the 128 too.
 
 ## Debugging on the Atari 400, 800, XL and XE
 

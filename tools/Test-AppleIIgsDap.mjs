@@ -121,6 +121,10 @@ try {
     assert.equal(frame.model, "Apple IIgs, ROM 01");
     assert.deepEqual([frame.video.width, frame.video.height], [704, 240]);
 
+    assert.deepEqual([frame.screen, frame.hiresColors], ["color", "iigs"]);
+    assert.equal((await request("retro/screen", { screen: "composite" })).screen, "composite");
+    assert.equal((await request("retro/hiresColors", { hiresColors: "iie" })).hiresColors, "iie");
+    await assert.rejects(request("retro/hiresColors", { hiresColors: "iic" }), /hiresColors must be iigs or iie/);
     await request("disconnect", {});
     console.log("Apple IIgs DAP integration passed.");
 } finally {

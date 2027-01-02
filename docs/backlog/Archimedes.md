@@ -67,9 +67,9 @@ the same C gets on the host. On a shared 2.1 GHz Xeon in the cloud, under the JI
 | With an ARM3's 4K cache as well | 105 to 140 | 7 to 10 ns |
 
 An ARM can't do more than one instruction a clock. So at the lowest of these, 105, an 8 MHz ARM2 runs at 13 times the
-most it can do, and a 25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at 4 times. The trial left out aborts,
-protection, the flags in R15, banked registers, interrupts, and all drawing and sound, so the machine will be slower.
-The goals are 10 times real time for the A310 and 3 for the A5000.
+most it can do, and a 25 MHz ARM3 (the A5000's, from a 50 MHz oscillator halved [9 1-5]) at 4 times. The trial left
+out aborts, protection, the flags in R15, banked registers, interrupts, and all drawing and sound, so the machine will
+be slower. The goals are 10 times real time for the A310 and 3 for the A5000.
 
 **What the 68030 and the ST teach here:**
 

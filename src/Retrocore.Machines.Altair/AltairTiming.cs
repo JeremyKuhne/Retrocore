@@ -20,10 +20,10 @@ public static class AltairTiming
     public const int CyclesPerFrame = ClockHertz / 60;
 
     /// <summary>
-    ///  Gets the CPU cycles one serial character takes at a baud rate: ten bits, a start bit, eight data bits and a
-    ///  stop bit.
+    ///  Gets the CPU cycles one serial character takes at a baud rate: a start bit, eight data bits and a stop bit, and at
+    ///  110 baud, a Teletype's, a second stop bit, which makes it 10 characters a second.
     /// </summary>
     /// <param name="baud">The baud rate.</param>
     /// <returns>The cycles.</returns>
-    public static int CyclesPerCharacter(int baud) => ClockHertz * 10 / baud;
+    public static int CyclesPerCharacter(int baud) => ClockHertz * (baud == 110 ? 11 : 10) / baud;
 }

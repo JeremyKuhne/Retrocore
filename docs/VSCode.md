@@ -1435,7 +1435,7 @@ conditional calls, `RST` and interrupts. The machine is configured by:
 - `ramKilobytes`: 1 to 64 from `$0000` (64 by default);
 - `switches`: the front panel's 16 switches, whose high 8 are the sense switches
   `IN $FF` reads;
-- `baudRate`: the terminal's, on the 88-2SIO and the 88-SIO, 9600 by default;
+- `baudRate`: the terminal's, on the 88-2SIO and the 88-SIO, 9600 by default, or 110 with `"terminal": "teletype"`;
 - `console`: the board the terminal is on, `2sio` (ports `$10` and `$11`, the default)
   or `sio` (the 88-SIO, ports `$00` and `$01`);
 - `upperCase`: caps lock, so letters type as capitals, as Altair BASIC needs;

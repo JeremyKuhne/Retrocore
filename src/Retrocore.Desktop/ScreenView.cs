@@ -370,7 +370,7 @@ internal sealed class ScreenView : Control
 
         _stepped = time;
 
-        // A new frame with the same pixels as the last is drawn too: the low-latency swap chain keeps the display's pace
+        // A new frame with the same pixels as the last is drawn too: the low-latency swap chain, when it is on, keeps the display's pace
         // only while it is drawn to.
         if (_frameSeen != seen) { InvalidateVisual(); }
         _topLevel?.RequestAnimationFrame(_onFrame);

@@ -374,6 +374,28 @@ test("on the Macintosh, the mouse moves in dots, and the keys are held, with Ctr
     }
 });
 
+test("a Teletype's paper keeps its shape and its dots, and the wheel looks back along it", () => {
+    const { posted, screen, window, byId, sharpSize } = loadPanel();
+    const show = (width: number, height: number, paper?: boolean): void => {
+        window.dispatch("message", { data: {
+            machine: "altair", rows: [], cycles: 1, running: true, paper,
+            video: { width, height, pixelFormat: "rgba", pixels: Buffer.alloc(width * height * 4, 255).toString("base64") }
+        } });
+        posted.splice(0);
+    };
+
+    show(640, 240);
+    screen.dispatch("wheel", { deltaY: -100 });
+    assert.deepEqual(posted, [], "the glass terminal has nothing to look back at");
+
+    show(1275, 960, true);
+    assert.equal((byId.get("display") as Element).style.aspectRatio, "1275/960");
+    assert.deepEqual(JSON.parse(JSON.stringify(sharpSize("altair", 1300, 1000, 1))), { width: 1275, height: 960, scale: 1 });
+    screen.dispatch("wheel", { deltaY: -100 });
+    screen.dispatch("wheel", { deltaY: 100 });
+    assert.deepEqual(posted, [{ lookBack: 3 }, { lookBack: -3 }]);
+});
+
 test("the Atari ST holds its keys by their scan codes, and its mouse has two buttons and moves in its frame's dots", () => {
     const { posted, screen, window, document, frames, byId, sharpSize } = loadPanel();
     const show = (width: number, height: number): void => {

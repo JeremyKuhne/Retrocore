@@ -111,17 +111,18 @@ closing or dragging it never moves or resizes the machine's picture.
   50, 75, 100, 125, 150, 175, 200, 250 or 300%:
   - Ctrl+= (or Ctrl++) zooms in, Ctrl+- zooms out and Ctrl+0 goes back to 100%, whenever the screen does not have the
     keyboard: while it does, those keys go to the machine;
-  - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard, as no
-    machine takes the wheel;
+  - Ctrl with the mouse wheel always zooms, anywhere in the window and even while the screen has the keyboard. The
+    wheel alone looks back along a Teletype's paper;
   - **Settings → Appearance → Zoom** is a drop-down of those sizes, which also takes any other from 50 to 300%
     typed in it. The keys and the wheel go from a typed one to the next of the list.
   - Menus, tooltips and drop-down lists are as large as what they open from. On Windows 11 the system rounds
-    their corners, as the low-latency swap chain has no transparency for them to draw their own.
+    their corners, as with low-latency drawing on they have no transparency to draw their own.
   - The media library and the image explorer have the same zoom, with their dialogs and notifications; the keys and the
     wheel in any of the windows change all.
 - **Settings** are a view of their own: the gear at the bottom of the activity bar switches the side pane to them, as VS
-  Code's activity bar switches views. Appearance has the theme, the zoom and a **Pane opacity** slider (50% to 100%) for
-  how much of the machine shows through the pane. Others have the volume, whether game controllers are read, the media
+  Code's activity bar switches views. Appearance has the theme, the zoom, a **Pane opacity** slider (50% to 100%) for
+  how much of the machine shows through the pane and, on Windows, **Low-latency drawing**, off by default, which sends
+  pictures to the display more directly but can make a variable refresh display, such as a G-Sync one, flicker. Others have the volume, whether game controllers are read, the media
   speeds, whether to keep a history and its size, the libraries, and the ROM library. They are kept in
   Retrocore's roaming `settings.json` ([machine files](MachineFiles.md#settings-and-locations)) under `desktop`, apart from
   VS Code's own theme and zoom, but for the history, which the hosts share under `media`, and the folders, which are local

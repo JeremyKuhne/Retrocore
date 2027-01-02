@@ -106,7 +106,7 @@ internal static class S100PanelLayouts
             new(Path($"M{Column(2) - 22} {DataLine}H{step}l7 -8H{step + 87}"), Print, Line),
             new(Path($"M{Column(2) - 22} {AddressLine}H{step + 2.8}l7 -8H{step + 87}"), Print, Line),
 
-            // The sense switches' line starts at their name, and has a tick between each four of them.
+            // The sense switches' line starts at their name, and has a tick where each octal digit of the high byte ends.
             new(
                 Path($"M{Column(15) - 76} {SwitchRow - 25}H{Column(15) - 52}L{Column(15) - 22} {DataLine}H{Column(8) + 25}v-25")
                     + Path($"M{(Column(14) + Column(13)) / 2} {DataLine}v-25M{(Column(11) + Column(10)) / 2} {DataLine}v-25"),

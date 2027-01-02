@@ -51,6 +51,7 @@ internal sealed partial class DebugSession
         "altair/clearScreen",
         "imsai/clearScreen",
         "osi400/clearScreen",
+        "retro/paper",
         "trs80m2/key",
         "sol/key",
         "lisa/mouse",

@@ -4,6 +4,7 @@
 
 using System.Text.Json.Nodes;
 using Retrocore.Hosting;
+using Retrocore.Machines.Altair;
 using Retrocore.Machines.Chips.Teletype;
 
 namespace Retrocore.Tests;
@@ -92,6 +93,7 @@ public class Teletype33Tests
 
         teletype.TearOff();
         teletype.Lines.Should().Be(1);
+        teletype.Carriage.Should().Be(0);
         teletype.Look(10);
         teletype.Back.Should().Be(0, "there is no paper to look back at");
     }
@@ -107,6 +109,7 @@ public class Teletype33Tests
 
         glass.Devices.Requests.Should().NotContainKey("retro/paper");
         paper.Devices.Requests.Should().ContainKey("retro/paper");
+        AltairTiming.CyclesPerCharacter(paper.Machine.Configuration.BaudRate).Should().Be(AltairTiming.ClockHertz / 10, "it prints 10 characters a second");
         paper.RenderVideo().Length.Should().Be(Teletype33.Width * Teletype33.Height * 4);
 
         Action unknown = () => AltairDebugTarget.Launch(new JsonObject { ["terminal"] = "asr33" });

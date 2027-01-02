@@ -118,13 +118,14 @@ public sealed class Teletype33
     }
 
     /// <summary>
-    ///  Tears off the paper above the line being printed.
+    ///  Tears off the paper, and returns the carriage.
     /// </summary>
     public void TearOff()
     {
         _lines.Clear();
         _lines.Add([]);
         _back = 0;
+        Carriage = 0;
         _stale = true;
     }
 

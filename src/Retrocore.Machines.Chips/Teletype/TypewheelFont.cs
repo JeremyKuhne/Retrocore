@@ -11,7 +11,7 @@ namespace Retrocore.Machines.Chips.Teletype;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The font is TTY33MA-Book, Michael Barnes's drawing of the MA typewheel's characters (see THIRD-PARTY-NOTICES.txt). It is
+///   The font is TTY33MA-Book, Michael Barnes's drawing of the MA typewheel's characters (see THIRD-PARTY-NOTICES). It is
 ///   the project's file, unchanged, and has an up arrow at $5E and a left arrow at $5F, as the typewheel does.
 ///  </para>
 ///  <para>

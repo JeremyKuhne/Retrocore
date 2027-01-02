@@ -292,6 +292,27 @@ try {
     assert.equal((await request("stackTrace", { threadId: 1 })).stackFrames[0].line, after);
     assert.equal((await request("evaluate", { expression: "B" })).result, "$4B (75)", "the handler read the key");
 
+    // A Teletype in the glass terminal's place prints on paper, which retro/paper looks back along, and a stopped machine
+    // sends a frame of.
+    phase("printing on a Teletype");
+    writeFileSync(source, program.join("\n"));
+    events.length = 0;
+    await request("launch", { machine: "altair", source, terminal: "teletype", stopOnEntry: true, speed: "max" });
+    await request("setExceptionBreakpoints", { filters: [] });
+    await request("configurationDone");
+    assert.equal((await event("stopped")).reason, "entry");
+    const printer = Object.fromEntries((await request("retro/devices")).hardware.map(row => [row.id, row]));
+    assert.equal(printer.terminal.value, "Teletype Model 33");
+    assert.equal(printer.serial.value, "Two MC6850 ACIAs at ports $10 and $12, 110 baud");
+    await request("continue", { threadId: 1 });
+    await screen(screen => screen.includes("ALTAIR 8800"), "the greeting on paper");
+    await request("pause", { threadId: 1 });
+    await event("stopped");
+    assert.equal((await stoppedFrame()).paper, true);
+    assert.equal((await request("retro/paper", { back: 3 })).back, 0, "a few lines all show at once");
+    const paper = await stoppedFrame();
+    assert.deepEqual([paper.video.width, paper.video.height], [1275, 960]);
+
     // The 88-ACR records onto a tape whose file is written blank as the recording starts. The recording is a changed
     // tape, which an eject holds back until it is saved.
     phase("recording a tape");

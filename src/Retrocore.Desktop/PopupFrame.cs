@@ -16,8 +16,8 @@ namespace Retrocore.Desktop;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The low-latency swap chain the window is drawn through on Windows has no transparency, so a rounded corner a popup
-///   draws for itself has the window's own black behind it. Windows 11 rounds and edges the popup's window instead, and
+///   The swap chain the windows are drawn through on Windows with low-latency drawing on has no transparency, so a rounded
+///   corner a popup draws for itself has the window's own black behind it. With it on or off, Windows 11 rounds and edges the popup's window instead, and
 ///   on Windows 10, which has no rounded windows, the corners are square.
 ///  </para>
 /// </remarks>

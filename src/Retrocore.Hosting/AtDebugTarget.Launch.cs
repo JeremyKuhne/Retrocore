@@ -48,7 +48,8 @@ internal sealed partial class AtDebugTarget
     ///  <c>auto</c> (the default), one of each, the diskettes in <c>disks</c>, the fixed disks' images in
     ///  <c>hardDisks</c>, up to two, and <c>fastDisk</c> false to run them all at their own speed. For the <c>model</c>
     ///  <c>clone286</c> it builds a clone of the AT, whose <c>processorMegahertz</c> is <c>12</c>, <c>16</c> (the default),
-    ///  <c>20</c> or <c>25</c>.
+    ///  <c>20</c> or <c>25</c>, and whose <c>floppyDrives</c> can be <c>1440</c> and <c>720</c> too. With
+    ///  Retrocore's own BIOS <c>auto</c> gives it a 1.44 MB drive for a 3½-inch diskette.
     /// </summary>
     /// <remarks>
     ///  <para>
@@ -59,7 +60,9 @@ internal sealed partial class AtDebugTarget
     ///  </para>
     ///  <para>
     ///   A clone always runs the SDK's build. Its <c>bios</c> is <c>retrocore</c> (the default), Retrocore's own, or
-    ///   <c>ibm</c>, IBM's changed to take any speed. Or it is the one in the 64 KB file <c>biosImage</c>.
+    ///   <c>ibm</c>, IBM's changed to take any speed. Or it is the one in the 64 KB file <c>biosImage</c>. With
+    ///   Retrocore's own, a hard disk has its image's cylinders, heads and sectors. IBM's knows no 3½-inch drives, and no
+    ///   hard disks but those of its table, which another BIOS's is taken to be like.
     ///  </para>
     /// </remarks>
     /// <param name="args">The launch's arguments.</param>
@@ -75,7 +78,8 @@ internal sealed partial class AtDebugTarget
             ChannelClockHertz = IsClone(args) ? CloneChannelHertz : null,
             RamKilobytes = RamOf(args),
             ExtendedKilobytes = ExtendedOf(args),
-            Drives = DrivesOf(args.String("floppyDrives")),
+            Drives = DrivesOf(args, disks),
+            HasFixedDisksOfAnySize = IsClone(args) && HasOwnBios(args),
             Adapter = PcLaunch.AdapterOf(args),
             HasPrinterAdapter = PcLaunch.AdapterOf(args) != PcAdapter.Mda,
             HasGameAdapter = true,
@@ -170,6 +174,10 @@ internal sealed partial class AtDebugTarget
 
     private static bool IsClone(JsonObject args) => args.String("model") == CloneModel;
 
+    // Whether a clone has Retrocore's own BIOS.
+    private static bool HasOwnBios(JsonObject args) =>
+        args.FullPath("biosImage") is null && args.String("bios") is null or "retrocore";
+
     private static int MegahertzOf(JsonObject args)
     {
         if (IsClone(args))
@@ -203,17 +211,36 @@ internal sealed partial class AtDebugTarget
                 $"extendedKilobytes is 0 to {AtOptions.MostExtendedKilobytes} in steps of 512, not {kilobytes}.");
     }
 
-    private static AtDriveKind[] DrivesOf(string? given)
+    private static AtDriveKind[] DrivesOf(JsonObject args, string?[] disks)
     {
-        if (given is null or "" or "auto") { return [AtDriveKind.HighCapacity, AtDriveKind.DoubleSided]; }
+        string? given = args.String("floppyDrives");
+        bool isClone = IsClone(args);
+        if (given is null or "" or "auto")
+        {
+            bool knowsInch35 = isClone && HasOwnBios(args);
+            return [For(0, AtDriveKind.HighCapacity), For(1, AtDriveKind.DoubleSided)];
+
+            AtDriveKind For(int drive, AtDriveKind usual) =>
+                knowsInch35 && disks.ElementAtOrDefault(drive) is { } disk && FloppyMedia.IsInch35(disk, FloppyFamily.Pc)
+                    ? AtDriveKind.Inch35HighDensity
+                    : usual;
+        }
+
         string[] names = given.Split(',', StringSplitOptions.TrimEntries);
         return names.Length > 2
             ? throw new ArgumentException($"There are one or two floppy drives, not {names.Length}.")
-            : [.. names.Select(static name => name switch
+            : [.. names.Select(name => name switch
             {
                 "1200" => AtDriveKind.HighCapacity,
                 "360" => AtDriveKind.DoubleSided,
-                _ => throw new ArgumentException($"A floppy drive is 1200 or 360, not \"{name}\".")
+                "720" or "1440" when isClone && args.String("bios") == "ibm" =>
+                    throw new ArgumentException("IBM's BIOS of 1985 knows no 3.5-inch drive. Leave bios out for Retrocore's, which does."),
+                "720" when isClone => AtDriveKind.Inch35,
+                "1440" when isClone => AtDriveKind.Inch35HighDensity,
+                _ => throw new ArgumentException(
+                    isClone
+                        ? $"A floppy drive is 1440, 1200, 720 or 360, not \"{name}\"."
+                        : $"A floppy drive is 1200 or 360, not \"{name}\".")
             })];
     }
 

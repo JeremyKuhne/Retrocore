@@ -103,6 +103,9 @@ WaitFlag = $98
 WaitCount = $9C
 ;; Bit 0 is on while a wait runs, and bit 7 at the end of one of the BIOS's own.
 WaitActive = $A0
+;; The tables of fixed disks with shapes of their own, 16 bytes for each drive, where the document has only reserved
+;; bytes.
+FixedDiskTables = $D0
 ;; The state of the screen's printing, which is 50:0.
 PrintScreenState = $100
 
@@ -154,6 +157,12 @@ CMOS_FIXED_DISKS = $12
 CMOS_EQUIPMENT = $14
 ;; The kilobytes of memory below the display adapter, a word.
 CMOS_MEMORY = $15
+;; The first fixed disk's type when <CMOS_FIXED_DISKS> has 15 for it. The second one's is the next byte.
+CMOS_FIXED_TYPES = $19
+;; The shape of a first fixed disk of <OWN_FIXED_TYPE>, 9 bytes, and then the second one's: the cylinders, the heads,
+;; the cylinder from which writes are compensated, the byte for <FIXED_CONTROL>, where the heads are parked, and the
+;; sectors.
+CMOS_FIXED_SHAPES = $1B
 ;; The kilobytes of memory above the first megabyte, a word.
 CMOS_EXTENDED = $30
 ;; The century, in BCD.

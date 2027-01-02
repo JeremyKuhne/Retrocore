@@ -47,6 +47,17 @@ TABLE_CONTROL = 8
 ;; The sectors of a track.
 TABLE_SECTORS = 14
 
+;; The type of a drive that is of no type in the table, and whose shape is in the battery's memory. Other makers' BIOSes
+;; came to use 47 for that.
+OWN_FIXED_TYPE = 47
+;; The bytes of such a shape.
+SHAPE_BYTES = 9
+;; The most heads that the drive and head register can name.
+MOST_HEADS = 16
+;; The bit of that register for a drive that takes a sector's number in the whole disk, which the four registers hold.
+;; Retrocore's drives of any shape do.
+LINEAR_BIT = $40
+
 ; What a fixed disk call returns in AH, beside the diskettes' errors.
 
 ;; The drive didn't take its parameters.
@@ -177,10 +188,14 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     jz Done
     cmp al,15
     jne Type
-    mov al,$19
+    mov al,CMOS_FIXED_TYPES
     add al,[FixedDiskCount]
     out CMOS_ADDRESS,al
     in al,CMOS_DATA
+    cmp al,OWN_FIXED_TYPE
+    jne Type
+    call SetFixedTable
+    jmps Count
     Type:
     sub al,1
     jc Done
@@ -195,11 +210,63 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     mov ax,cs
     stosw
     pop ax
+    Count:
     inc byte [FixedDiskCount]
     clc
     Done:
     pop es
     ret
+.endproc
+
+;; Makes a drive's table of its shape in the battery's memory, and points its vector there.
+;; In: ES:DI = the vector
+;;     <FixedDiskCount> = the drives before it
+;; Keeps: AH
+.proc SetFixedTable
+    push ax
+    mov al,[FixedDiskCount]
+    mov ah,SHAPE_BYTES
+    mul ah
+    add al,CMOS_FIXED_SHAPES
+    mov dl,al
+    mov bl,[FixedDiskCount]
+    sub bh,bh
+    shl bx,4
+    add bx,FixedDiskTables
+    mov ax,bx
+    stosw
+    mov ax,ds
+    stosw
+
+    ; The bytes that the shape doesn't have are 0.
+    push ds
+    pop es
+    mov di,bx
+    sub ax,ax
+    mov cx,8
+    rep
+    stosw
+    mov si,ShapePlaces - ROM_BASE
+    sub ah,ah
+    Next:
+    cs
+    lodsb
+    mov di,ax
+    mov al,dl
+    out CMOS_ADDRESS,al
+    in al,CMOS_DATA
+    mov [bx+di],al
+    inc dl
+    cmp si,ShapePlacesEnd - ROM_BASE
+    jb Next
+    pop ax
+    ret
+
+    ;; Where the shape's bytes go in the table.
+    ShapePlaces:
+    .byte 0, 1, TABLE_HEADS, 5, 6, TABLE_CONTROL, 12, 13, TABLE_SECTORS
+    ;; The end of the list.
+    ShapePlacesEnd:
 .endproc
 
 ;; The fixed disks' services. Other drives go on to INT 40h.
@@ -454,6 +521,9 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     inc dx
     mov al,ch
     out dx,al
+    es
+    cmp byte [di+TABLE_HEADS],MOST_HEADS
+    ja Linear
 
     ; The sector, and the cylinder, whose high bits come with the sector.
     inc dx
@@ -468,12 +538,13 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     mov al,cl
     shr al,6
     out dx,al
+    mov ah,[bp+Caller::DH_BYTE]
+    and ah,$0F
+    Drive:
     inc dx
     mov al,[bp+Caller::DL_BYTE]
     and al,1
     shl al,4
-    mov ah,[bp+Caller::DH_BYTE]
-    and ah,$0F
     or al,ah
     or al,$A0
     out dx,al
@@ -483,6 +554,84 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
     mov ah,0
     clc
     Done:
+    ret
+
+    ; The sector's number in the whole disk, for more heads than the register has.
+    Linear:
+    pop ax
+    push ax
+    call LinearSector
+    mov cx,dx
+    mov dx,FIXED_COUNT + 1
+    out dx,al
+    inc dx
+    mov al,ah
+    out dx,al
+    inc dx
+    mov al,cl
+    out dx,al
+    mov ah,ch
+    and ah,$0F
+    or ah,LINEAR_BIT
+    jmps Drive
+.endproc
+
+;; Counts the sectors before the caller's.
+;; In: AL = the adapter's command
+;;     ES:DI = the drive's table
+;; Out: DX:AX = the sectors, or all ones when the drive has no such head or sector
+;; Keeps: BX, SI, DI
+.proc LinearSector
+    push bx
+
+    ; A format or a seek is of a whole track, and its caller need not say a sector.
+    mov bx,[bp+Caller::CL_BYTE]
+    mov cl,bl
+    and cl,$3F
+    cmp al,FIXED_FORMAT
+    jb Check
+    mov cl,1
+    Check:
+    dec cl
+    es
+    cmp cl,[di+TABLE_SECTORS]
+    jae Missing
+    mov ch,[bp+Caller::DH_BYTE]
+    es
+    cmp ch,[di+TABLE_HEADS]
+    jae Missing
+
+    ; The tracks: the cylinder by the heads, and the head.
+    mov al,bh
+    mov ah,bl
+    shr ah,6
+    es
+    mov bl,[di+TABLE_HEADS]
+    sub bh,bh
+    mul bx
+    add al,ch
+    adc ah,0
+    adc dx,0
+
+    ; The sectors: those by a track's, and the sector.
+    es
+    mov bl,[di+TABLE_SECTORS]
+    push ax
+    mov ax,dx
+    mul bx
+    mov ch,al
+    pop ax
+    mul bx
+    add dl,ch
+    add al,cl
+    adc ah,0
+    adc dx,0
+    pop bx
+    ret
+    Missing:
+    mov ax,$FFFF
+    mov dx,ax
+    pop bx
     ret
 .endproc
 
@@ -665,6 +814,11 @@ LAST_FIXED_TYPE = (* - FixedDiskTypes) / 16
 
 ;; Gives the adapter a drive's heads and sectors: AH 9.
 .proc SetFixedParameters
+    ; It doesn't need them to count the sectors of a drive with more heads than it can take.
+    mov ah,0
+    es
+    cmp byte [di+TABLE_HEADS],MOST_HEADS
+    ja Done
     push word [bp+Caller::DL_BYTE]
     es
     mov al,[di+TABLE_HEADS]

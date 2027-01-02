@@ -975,6 +975,73 @@ public sealed class PartitionedDiskTests
         }
     }
 
+    /// <summary>
+    ///  A disk's own cylinders, heads and sectors are those that its partitions were made for, and without any those of an
+    ///  AT's drive of its size or else as many as all of it needs.
+    /// </summary>
+    [TestMethod]
+    public void PcDisksHaveTheirOwnGeometry()
+    {
+        // No table, or one that is no PC's.
+        byte[] none = new byte[BlockSize];
+        foreach ((long Blocks, PcDiskGeometry Geometry) size in ((long, PcDiskGeometry)[])
+            [
+                (615 * 4 * 17, new(615, 4, 17)),
+                ((615 * 4 * 17) + 1, new(41, 16, 63)),
+                (64, new(2, 16, 63)),
+                (1024 * 16 * 63, new(1024, 16, 63)),
+                ((1024 * 16 * 63) + 1, new(512, 32, 63)),
+                (1024L * 128 * 63, new(1024, 128, 63)),
+                (1024L * 200 * 63, new(803, 255, 63)),
+                (1024L * 255 * 63 * 2, new(1024, 255, 63))
+            ])
+        {
+            PcDiskGeometry.Find(none, size.Blocks).Should().Be(size.Geometry, $"{size.Blocks} blocks");
+        }
+
+        // Retrocore's own tables name the machine, whatever partitions are in them.
+        byte[] blank = new byte[612 * 4 * 17 * BlockSize];
+        PcDiskGeometry Made(PcDriveTable drives)
+        {
+            byte[] image = PartitionedDisk.CreateOn(blank, "img", PartitionScheme.Pc, drives: drives);
+            image = Open(image).Add(5 * Megabyte);
+            return PcDiskGeometry.Find(image.AsSpan(0, BlockSize), image.Length / BlockSize);
+        }
+
+        Made(PcDriveTable.Tandy1000).Should().Be(new PcDiskGeometry(612, 4, 17));
+        Made(PcDriveTable.At).Should().Be(new PcDiskGeometry(306, 8, 17));
+        Made(PcDriveTable.Any).Should().Be(new PcDiskGeometry(306, 8, 17), "the size is that of an AT's drive");
+
+        // FDISK's say the heads and sectors by where a partition ends. A wrong place says nothing.
+        byte[] master = PcDisk(615, 4, 200)[..BlockSize];
+        PcDiskGeometry.Find(master, 615 * 4 * 17).Should().Be(new PcDiskGeometry(615, 4, 17));
+        PcDiskGeometry.Find(master, 2 * 615 * 4 * 17).Should().Be(new PcDiskGeometry(615, 4, 17), "the largest drive of 4 heads");
+        master[0x1BE + 12]++;
+        PcDiskGeometry.Find(master, (615 * 4 * 17) + 1).Should().Be(new PcDiskGeometry(41, 16, 63));
+    }
+
+    /// <summary>
+    ///  The partitions of a new disk for a 286 clone are made on cylinders of 16 heads and 63 sectors, and fill a larger
+    ///  disk than the AT's BIOS has.
+    /// </summary>
+    [TestMethod]
+    public void NewPcDisksPassTheAtsDrives()
+    {
+        byte[] made = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-hd"), ".hda", kilobytes: 150_000);
+        PartitionedDisk disk = Open(made);
+        disk.Partitions.Should().HaveCount(5);
+        disk.Partitions[0].Blocks.Start.Should().Be(63);
+        made[0x1BE + 5].Should().Be(15);
+        (made[0x1BE + 6] & 0x3F).Should().Be(63);
+        foreach (Partition partition in disk.Partitions)
+        {
+            (partition.Blocks.End % (16 * 63)).Should().Be(0);
+            VolumeCheck.Check(Volume(disk, partition.Number)).Should().BeEmpty();
+        }
+
+        PcDiskGeometry.Find(made.AsSpan(0, BlockSize), 300_000).Should().Be(new PcDiskGeometry(297, 16, 63));
+    }
+
     // An IBM PC's fixed disk of 17 sectors a track, as FDISK and FORMAT from DOS 3.30 make it: a primary DOS partition
     // that starts the machine, and an extended one with logical drives, of the cylinders given. A partition of fewer than
     // 20,740 sectors has a 12-bit table and clusters of 8 sectors, and a larger one a 16-bit table and clusters of 4.

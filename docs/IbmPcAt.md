@@ -68,6 +68,8 @@ but its processor's speed and what this section says. Its options are the AT's, 
 | `bootSeconds` | With Retrocore's own BIOS 1 second, 2 with an EGA and 2.25 with a VGA, however much memory there is, and else the AT's |
 | `processorMegahertz` | 12, 16 (the default), 20 or 25 |
 | `bios` | `retrocore` (the default), Retrocore's own, or `ibm`, IBM's changed to take any speed |
+| `floppyDrives` | `1440` and `720` too, which are 3½-inch drives, such as `1200,1440`. They need Retrocore's own BIOS, or a `biosImage` that knows them. With Retrocore's, `auto` makes a drive whose disk in `disks` is of 720 KB or 1.44 MB a 1.44 MB one |
+| `hardDisks` | [Of any size](#disks) with Retrocore's own BIOS |
 | `fastDisk` | As the AT's, and with Retrocore's own BIOS the disks take almost no time of the machine's either; `false` switches both off |
 | `biosImage` | A 64 KB file with another BIOS for the board, in place of `bios` |
 | `roms` | `auto` or `sdk`, which are the same, as there are no dumps |
@@ -92,6 +94,7 @@ IBM's takes 20 to 32. Its waits are timed by the board's refresh, its timer, its
 instructions, so they last as long at any speed.
 It has the services of IBM's, down to the enhanced keyboard's codes, with these differences:
 
+- 3½-inch diskette drives of 720 KB and 1.44 MB, and [fixed disks of any size](#disks), not only those in IBM's table.
 - No Cassette BASIC. Without a disk to start, it says so and waits for a key.
 - `POST`'s beeps, error numbers and count of the memory as it is tested are gone. Ctrl+Alt+Del restarts as fast as the power does.
 - Registers that IBM's documents give no value after a call can differ.
@@ -131,12 +134,26 @@ cylinders and heads, always with 17 sectors a track. An image is of the type who
 BIOS's types 1 to 14 that it has the sectors for. One that is connected while the machine runs is there for the BIOS
 after the next start.
 
-A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, has nothing on it. DOS's `FDISK` and `FORMAT C:
+The 286 clone's 1.44 MB drive takes 720 KB diskettes too. PC DOS and MS-DOS know those from 3.20 on and 1.44 MB from 3.30 on. `media
+new` makes them as `msdos-720` and `msdos-1440`.
+
+**With Retrocore's BIOS a fixed disk has its image's own cylinders, heads and sectors**, and no type. They are those that its
+partition table was made for. A disk without one that has just the size of an AT's drive gets that drive's, and any other 63
+sectors a track, up to 1,024 whole cylinders, and 16 heads, or the first of 32, 64, 128 and 255 that reach all of it. That is as
+much as `INT 13h` can name, about 8 GB, but Retrocore holds the whole image in memory, so an image has at most 2 GB. The launch writes them in the
+battery's memory, as type 47, where BIOSes of the time had such a type for a drive that wasn't in their tables. IBM's
+adapter has room for 16 heads. For more, the BIOS gives it a sector's number in the whole disk, as later drives
+took it. DOS 3.30 makes partitions of up to 32 MB, and DOS 4 and later larger ones. The BIOS has no services but these, so
+nothing reaches past the first 1,024 cylinders, and the adapter doesn't tell a program what drive it has (`IDENTIFY
+DEVICE`). With `"bios": "ibm"` or a `biosImage`, a disk is of one of IBM's types, as on the AT.
+
+A new disk, which the drive's menu makes with 10, 20, 30, 44 or 117 MB, or on a 286 clone with Retrocore's BIOS with any from 1 to 504, has nothing on it. DOS's `FDISK` and `FORMAT C:
 /S` make it one that starts the machine. `FORMAT` reads all of it, which takes three minutes of the machine's time for
 20 MB. The image explorer and `media ls` then read its [partitions](DiskImages.md#a-hard-disks-partitions): the primary DOS
 partition, `C`, and the logical drives of an extended one, each a volume whose files can be copied in and out.
 `retrocore media new disk.hda msdos-hd`, or New Image's MS-DOS (hard), makes one that is partitioned and formatted
-already, as DOS 3.30's FDISK and FORMAT would, and DOS's `SYS C:` then makes it start the machine.
+already, as DOS 3.30's FDISK and FORMAT would, and DOS's `SYS C:` then makes it start the machine. One larger than 114,750K is
+for the 286 clone alone.
 
 ## The keyboard
 
@@ -205,6 +222,8 @@ In the plans repository, `RetroCore/assets/docs`:
 
 - `ibmpc`: *IBM Personal Computer AT Technical Reference*, March 1984 (1502494) and March 1986 (6183355), *IBM Options
   and Adapters Technical Reference*, volumes 1 and 2, and Intel's 80286 *Programmer's Reference* (210498-005) and
-  *Hardware Reference* (210760-002)
+  *Hardware Reference* (210760-002), and for the clone's BIOS and 3½-inch drives IBM's *Personal System/2 and Personal
+  Computer BIOS Interface Technical Reference*, April 1987, and *Personal System/2 Hardware Interface Technical
+  Reference*, May 1988
 - `pc-chips`: Motorola's MC146818 data sheet and Intel's 8237A, and for the clone Chips and Technologies' *CS8221 New
   Enhanced AT (NEAT) Data Book*, October 1987

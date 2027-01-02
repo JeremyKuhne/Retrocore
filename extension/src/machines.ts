@@ -1657,6 +1657,25 @@ const atDrives: MachineChoice = {
     default: "auto"
 };
 
+const cloneDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "1.2 MB and 360K", detail: "A High Capacity Diskette Drive, and a PC's; or a 3.5-inch 1.44 MB one for a disk that needs it", value: "auto" },
+        { label: "1.2 MB and 1.44 MB", detail: "A is 5.25-inch and B 3.5-inch, which needs Retrocore's BIOS", value: "1200,1440" },
+        { label: "1.44 MB and 1.2 MB", detail: "A is 3.5-inch and B 5.25-inch", value: "1440,1200" },
+        { label: "One 1.44 MB", detail: "3.5-inch, for 720K disks too", value: "1440" },
+        { label: "Two 1.44 MB", value: "1440,1440" },
+        { label: "One 720K", detail: "3.5-inch", value: "720" },
+        { label: "Two 720K", value: "720,720" },
+        { label: "One 1.2 MB", value: "1200" },
+        { label: "Two 1.2 MB", value: "1200,1200" },
+        { label: "One 360K", value: "360" },
+        { label: "Two 360K", value: "360,360" }
+    ],
+    default: "auto"
+};
+
 // The PCjr's memory, diskette drive and sound.
 const pcjrRam: MachineChoice = {
     option: "ramKilobytes",
@@ -3750,14 +3769,14 @@ export const machines: readonly Machine[] = [
     {
         id: "clone286",
         label: "286 clone",
-        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz, 3.5-inch diskettes and hard disks of any size",
         configuration: { machine: "ibmpc", model: "clone286" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: [],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, cloneDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.

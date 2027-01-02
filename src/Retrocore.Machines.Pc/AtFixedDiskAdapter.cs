@@ -19,6 +19,13 @@ namespace Retrocore.Machines.Pc;
 ///   example of a format table is of 2, and gives no other.
 ///  </para>
 ///  <para>
+///   A drive with its image's own shape also takes a sector's number in the whole disk, as the drives with a controller of
+///   their own that followed IBM's came to: with bit 6 of the drive and head register on, the sector, cylinder and head
+///   registers hold its 28 bits, the lowest first. Retrocore's BIOS names sectors so on a disk of more heads than the
+///   register's 16. IBM's controller wants a 0 in that bit. Such a drive has
+///   the same times, as if of 17 sectors a track.
+///  </para>
+///  <para>
 ///   Known limits: an image holds the sectors' data alone. So no sector is bad, a format only clears a track, and a
 ///   long write drops the ECC bytes it is given. A write to a locked image is a write fault.
 ///  </para>
@@ -41,6 +48,7 @@ public sealed class AtFixedDiskAdapter
     private const byte ResetFunction = 0x04;
     private const byte InterruptDisable = 0x02;
 
+    private const byte LinearBit = 0x40;
     private const byte LongBit = 0x02;
     private const int SectorSize = 512;
 
@@ -59,6 +67,9 @@ public sealed class AtFixedDiskAdapter
     private AtFixedDiskWork _work;
     private AtFixedDiskWork _command;
     private bool _isLong;
+
+    // Whether the command went on past cylinder 1,023, the last that the registers can name.
+    private bool _isPastEnd;
     private int _place;
     private int _length;
     private byte _control;
@@ -75,10 +86,11 @@ public sealed class AtFixedDiskAdapter
     ///  Creates the adapter, with no drives.
     /// </summary>
     /// <param name="connected">What to do when a drive is connected or taken away.</param>
-    internal AtFixedDiskAdapter(Action connected)
+    /// <param name="hasOwnShapes">Whether its drives have their images' own shapes, not those of IBM's table.</param>
+    internal AtFixedDiskAdapter(Action connected, bool hasOwnShapes = false)
     {
         _connected = connected;
-        _drives = [new(0, () => _time, Connect), new(1, () => _time, Connect)];
+        _drives = [new(0, () => _time, Connect, hasOwnShapes), new(1, () => _time, Connect, hasOwnShapes)];
     }
 
     /// <summary>
@@ -123,7 +135,24 @@ public sealed class AtFixedDiskAdapter
     // Heads 8 to 15 take a bit of the fixed disk register too.
     private int Head => _driveHead & ((_control & HeadSelect3) != 0 ? 0x0F : 0x07);
 
-    private int Cylinder => ((_cylinderHigh & 3) << 8) | _cylinderLow;
+    private int Cylinder => IsLinear
+        ? Math.Min(Linear / (Drive.Heads * Drive.Sectors), Drive.Cylinders)
+        : ((_cylinderHigh & 3) << 8) | _cylinderLow;
+
+    // Whether the registers hold a sector's number in the whole disk, and that number.
+    private bool IsLinear => (_driveHead & LinearBit) != 0 && Drive is { HasOwnShape: true, IsConnected: true };
+
+    private int Linear
+    {
+        get => ((_driveHead & 0x0F) << 24) | (_cylinderHigh << 16) | (_cylinderLow << 8) | _sector;
+        set
+        {
+            _sector = (byte)value;
+            _cylinderLow = (byte)(value >> 8);
+            _cylinderHigh = (byte)(value >> 16);
+            _driveHead = (byte)((_driveHead & 0xF0) | ((value >> 24) & 0x0F));
+        }
+    }
 
     /// <summary>
     ///  Runs the adapter.
@@ -316,6 +345,7 @@ public sealed class AtFixedDiskAdapter
     {
         Stop();
         _error = 0;
+        _isPastEnd = false;
         if (value == 0x90)
         {
             _command = AtFixedDiskWork.SelfTest;
@@ -382,7 +412,8 @@ public sealed class AtFixedDiskAdapter
     private void StartSector(AtFixedDiskWork work)
     {
         int seek = Cylinder == Drive.Cylinder ? 0 : SeekTo(Cylinder);
-        int sector = work == AtFixedDiskWork.Format ? 0 : _sector + AtFixedDisk.SectorsPerTrack - 1;
+        int number = IsLinear ? (Linear % Drive.Sectors) + 1 : _sector;
+        int sector = work == AtFixedDiskWork.Format ? 0 : number + AtFixedDisk.SectorsPerTrack - 1;
         int latency = s_timing.Latency(_time + (uint)seek, sector);
         Start(work, seek + latency + (work == AtFixedDiskWork.Format ? s_timing.Turn : s_timing.Sector));
     }
@@ -420,7 +451,7 @@ public sealed class AtFixedDiskAdapter
 
     private void ContinueSector(AtFixedDiskWork work)
     {
-        if (Drive.Find(Cylinder, Head, _sector) is not { } block)
+        if (FindSector() is not { } block)
         {
             Fail(IdNotFound);
             return;
@@ -460,12 +491,20 @@ public sealed class AtFixedDiskAdapter
         }
 
         byte[] empty = new byte[SectorSize];
-        for (int sector = 1; sector <= AtFixedDisk.SectorsPerTrack; sector++)
+        int head = IsLinear ? Linear / Drive.Sectors % Drive.Heads : Head;
+        for (int sector = 1; sector <= Drive.Sectors; sector++)
         {
-            if (Drive.Find(Cylinder, Head, sector) is { } block) { Drive.Write(block, empty); }
+            if (Drive.Find(Cylinder, head, sector) is { } block) { Drive.Write(block, empty); }
         }
 
         _interrupt = true;
+    }
+
+    private uint? FindSector()
+    {
+        if (!IsLinear) { return _isPastEnd ? null : Drive.Find(Cylinder, Head, _sector); }
+        long most = Math.Min(Drive.BlockCount, (long)Drive.Cylinders * Drive.Heads * Drive.Sectors);
+        return Linear < most ? (uint)Linear : null;
     }
 
     // Counts a sector and goes on to the next, across tracks and cylinders as the drive's parameters have them. The
@@ -474,6 +513,12 @@ public sealed class AtFixedDiskAdapter
     {
         _count--;
         if (_count == 0) { return false; }
+        if (IsLinear)
+        {
+            Linear++;
+            return true;
+        }
+
         (int heads, int sectors) = _parameters[(_driveHead >> 4) & 1];
         if (_sector != sectors)
         {
@@ -489,6 +534,7 @@ public sealed class AtFixedDiskAdapter
             int cylinder = Cylinder + 1;
             _cylinderLow = (byte)cylinder;
             _cylinderHigh = (byte)(cylinder >> 8);
+            _isPastEnd = cylinder > 1023;
         }
 
         _driveHead = (byte)((_driveHead & 0xF0) | head);

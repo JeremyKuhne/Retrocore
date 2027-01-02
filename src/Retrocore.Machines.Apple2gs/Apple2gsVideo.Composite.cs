@@ -12,22 +12,21 @@ namespace Retrocore.Machines.Apple2gs;
 ///  <para>
 ///   The IIe's video is a train of dots that a set makes color of. The IIgs's is not: its composite output is the RGB
 ///   picture, which a Motorola MC1377 encodes [1 ch. 4, "Video from the Mega II IC"; 6, <c>schematic</c> part 3]. So
-///   this starts from the RGB picture, whose colors a set runs into their neighbors, and no pattern of dots makes a
-///   color that the RGB monitor doesn't show. The MC1377 is given the brightness through a delay line alone, whose
-///   parts pass the color subcarrier's frequency whole, so fine detail in it does make false colors.
+///   this starts from the RGB picture, whose colors a set runs into their neighbors. The MC1377 is given
+///   the brightness through a delay line alone, whose parts pass the color subcarrier's frequency whole, so fine detail
+///   in it does make false colors.
 ///  </para>
 ///  <para>
 ///   The VGC turns the MC1377's color off, and the burst with it, where the screen is text and where bit 7 of
 ///   <c>$C021</c> is set [1 ch. 4, "Monochrome/Color register"; 3 ch. 2, "Text with color"]: text, its background and
 ///   the border are then grays. Mixed mode's four lines of text keep the color, and so have fringes. The signal that
-///   does it has a capacitor (C17) that takes about a line to charge, so it can't change within one; here each line is
-///   wholly gray or not, by its state as its pixels start.
+///   does it has a capacitor (C17) that takes about a line to charge before the color goes; here each line is wholly
+///   gray or not, by its state as its pixels start.
 ///  </para>
 ///  <para>
 ///   The dots and the subcarrier come from one clock, and a line is 228 cycles of it, so the false colors stand still.
-///   Their hues are this model's reading: those of the IIe's dots, as the subcarrier is the Mega II's color reference
-///   in both, inverted once on the way to the MC1377 and once more as it makes the burst. The chips' own delays, which
-///   would turn them, aren't in the documents.
+///   Their hues are assumed to be those that the same dots have on the IIe: they depend on how long the VGC holds a
+///   dot, which the documents don't give.
 ///  </para>
 /// </remarks>
 public sealed partial class Apple2gsVideo

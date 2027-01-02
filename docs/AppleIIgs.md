@@ -73,12 +73,12 @@ their neighbors, and fine detail in the brightness turns to false colors.
   no fringes. Mixed mode's four lines of text stay in color, and have them.
 - Bit 7 of `$C021`, which the Control Panel's Monochrome setting sets, makes the whole picture gray. The RGB monitor
   takes no notice of it.
-- Double hi-res pictures, and Super Hi-Res ones with 640 pixels across, that mix two colors dot by dot show the color
-  between them.
+- Super Hi-Res pictures with 640 pixels across that mix two colors pixel by pixel, as the Finder's desktop does, show
+  the color between them. Double hi-res's wider pixels blend in hue, and keep stripes of brightness.
 
 There is no **Color composite** as on [the IIe](Apple2.md), whose video is dots that a monitor makes color of. The IIgs
-turns hi-res dots into colors first and makes its composite signal from those, so its dots make no colors there that the
-RGB monitor doesn't show ([why](AppleIIgsHardware.md#the-composite-output)).
+turns hi-res dots into colors first and makes its composite signal from those, so what a set shows starts from the
+RGB monitor's colors ([why](AppleIIgsHardware.md#the-composite-output)).
 
 ## Cards
 

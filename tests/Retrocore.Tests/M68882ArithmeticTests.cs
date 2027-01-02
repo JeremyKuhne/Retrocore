@@ -258,12 +258,13 @@ public sealed class M68882ArithmeticTests
     [DataRow("FMOVE", "1E-50", "0", "0", "Underflow, Inexact", "Nearest", "Single")]
     [DataRow("FDIV", "4", "00000000000000000001", "00000000000000000001", "Underflow, Inexact", "Plus", "SingleMantissa")]
     [DataRow("FDIV", "3", SmallestNormal, "00002AAAAAAAAAAAAAAB", "Underflow, Inexact", "Nearest", "SingleMantissa")]
+    [DataRow("FSCALE", "-16384", "1E30", "0", "Underflow, Inexact", "Nearest", "Extended")]
+    [DataRow("FSCALE", "-16384", "-1", "-0", "Underflow, Inexact", "Nearest", "Extended")]
+    [DataRow("FSCALE", "16384", "-0", "-0", "None", "Nearest", "Extended")]
 
     // FSGLMUL and FSGLDIV drop the operands' lower bits, without a word about it.
     [DataRow("FMUL", "3FFF8000008000000001", "1", "1", "None", "Nearest", "SingleMantissa")]
     [DataRow("FDIV", "1", "3FFF800001FFFFFFFFFF", "3FFF8000010000000000", "None", "Plus", "SingleMantissa")]
-    [DataRow("FSCALE", "-16384", "1E30", "0", "Underflow, Inexact", "Nearest", "Extended")]
-    [DataRow("FSCALE", "-16384", "-1", "-0", "Underflow, Inexact", "Nearest", "Extended")]
     public void ResultsAreRounded(
         string operation,
         string source,

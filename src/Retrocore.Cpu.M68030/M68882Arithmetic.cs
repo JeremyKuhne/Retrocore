@@ -391,7 +391,8 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
         if (source.IsInfinity) { return OperandError(); }
         if (destination.IsInfinity) { return M68882Extended.Infinity(destination.IsNegative); }
 
-        // The manual says that 2^14 or more always overflows or underflows, also where the exponent has room for it.
+        // The manual says that 2^14 or more always overflows or underflows (4-90), also where the exponent has room for
+        // it. A zero stays one.
         M68882Wide power = M68882Wide.From(source);
         int count = power.IsZero || power.Exponent < 0
             ? 0

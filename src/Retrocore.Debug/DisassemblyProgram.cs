@@ -124,7 +124,7 @@ internal sealed record DisassemblyProgram(byte[] Image, int Origin, string What,
         }
     }
 
-    // Hints read addresses of up to 24 bits; each must fit the program's CPU, a data range's end too.
+    // Hints read addresses below $80000000; each must fit the program's CPU, a data range's end too.
     private void CheckWidth()
     {
         List<uint> addresses = [.. Hints.Entries, .. Hints.Names.Keys, .. Hints.Calls.Keys, .. Hints.Comments.Keys, .. Hints.Modes.Keys];

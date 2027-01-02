@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
+using static Retrocore.Cpu.M68000.M68000OperandText;
 
 namespace Retrocore.Cpu.M68000;
 
@@ -334,38 +335,6 @@ public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
             || (extension[0] & IgnoredIndexBits) == 0;
     }
 
-    // A big-endian word, and two.
-    private static ushort Word(ReadOnlySpan<byte> extension) => (ushort)((extension[0] << 8) | extension[1]);
-
-    private static uint Long(ReadOnlySpan<byte> extension) =>
-        ((uint)Word(extension) << 16) | (uint)((extension[2] << 8) | extension[3]);
-
-    // A byte immediate is the low byte of its word.
-    private static uint ImmediateValue(int operandSize, ReadOnlySpan<byte> extension) => operandSize switch
-    {
-        1 => extension[1],
-        2 => Word(extension),
-        _ => Long(extension)
-    };
-
-    // An immediate at its operation's size; a byte immediate whose word's high byte the 68000 ignores but is set
-    // shows the whole word, so the text loses no byte.
-    private static void AppendImmediate(
-        Span<char> buffer,
-        ref int length,
-        int operandSize,
-        uint value,
-        ReadOnlySpan<byte> extension)
-    {
-        if (operandSize == 1 && extension[0] != 0)
-        {
-            AppendHex(buffer, ref length, Word(extension), 4);
-            return;
-        }
-
-        AppendHex(buffer, ref length, value, operandSize == 1 ? 2 : operandSize == 2 ? 4 : 8);
-    }
-
     // A brief extension word's index register and size, and the closing bracket: ,D1.W] or ,A2.L].
     private static void AppendIndex(Span<char> buffer, ref int length, byte high)
     {
@@ -374,76 +343,6 @@ public sealed partial class M68000ExtensionCodec : ExtensionWordCodec
         buffer[length++] = '.';
         buffer[length++] = (high & 8) != 0 ? 'L' : 'W';
         buffer[length++] = ']';
-    }
-
-    // D0-D7 for 0-7, A0-A7 for 8-15.
-    private static void AppendRegister(Span<char> buffer, ref int length, int register)
-    {
-        buffer[length++] = register < 8 ? 'D' : 'A';
-        buffer[length++] = (char)('0' + (register & 7));
-    }
-
-    // Runs of registers as D0-D3, separated by slashes; a run never crosses from the data to the address registers.
-    private static void AppendList(Span<char> buffer, ref int length, uint mask)
-    {
-        if (mask == 0)
-        {
-            buffer[length++] = '#';
-            AppendHex(buffer, ref length, 0, 4);
-            return;
-        }
-
-        bool first = true;
-        int register = 0;
-        while (register < 16)
-        {
-            if ((mask & (1u << register)) == 0)
-            {
-                register++;
-                continue;
-            }
-
-            int last = register;
-            while (last + 1 < 16 && (last + 1) % 8 != 0 && (mask & (1u << (last + 1))) != 0) { last++; }
-            if (!first) { buffer[length++] = '/'; }
-            AppendRegister(buffer, ref length, register);
-            if (last != register)
-            {
-                buffer[length++] = '-';
-                AppendRegister(buffer, ref length, last);
-            }
-
-            first = false;
-            register = last + 1;
-        }
-    }
-
-    // A predecrement list's word, A7 in bit 0 to D0 in bit 15, in the usual order, D0 in bit 0.
-    private static uint Reverse(uint mask)
-    {
-        uint result = 0;
-        for (int bit = 0; bit < 16; bit++)
-        {
-            if ((mask & (1u << bit)) != 0) { result |= 1u << (15 - bit); }
-        }
-
-        return result;
-    }
-
-    private static void AppendSigned(Span<char> buffer, ref int length, int value, int digits)
-    {
-        if (value < 0) { buffer[length++] = '-'; }
-        AppendHex(buffer, ref length, (uint)Math.Abs(value), digits);
-    }
-
-    private static void AppendHex(Span<char> buffer, ref int length, uint value, int digits)
-    {
-        const string HexDigits = "0123456789ABCDEF";
-        buffer[length++] = '$';
-        for (int shift = (digits - 1) * 4; shift >= 0; shift -= 4)
-        {
-            buffer[length++] = HexDigits[(int)((value >> shift) & 15)];
-        }
     }
 
     // The mode's bit in a category's mask; 0 for mode 7's registers 5-7, which no category allows.

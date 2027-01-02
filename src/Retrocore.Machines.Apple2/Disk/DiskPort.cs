@@ -455,6 +455,16 @@ public sealed class DiskPort : IIwmDrives
         return !_iwm.IsWriting && Enabled is { } drive && drive.TurnTo(sector);
     }
 
+    /// <summary>
+    ///  Brings the disks to the present, and gets the 3.5-inch drive that is on.
+    /// </summary>
+    /// <returns>The drive, or null for none, or while the IWM writes.</returns>
+    internal SonyDrive? Running35()
+    {
+        _iwm.Run(_now());
+        return _iwm.IsWriting ? null : Enabled35;
+    }
+
     private DiskIIDrive GetDrive(int drive)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(drive, 1);

@@ -474,7 +474,7 @@ const grammar = {
                     end: "$",
                     patterns: [
                         { include: "#comments" },
-                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "R800", "M6800", "M6801", "HD6301", "M6809", "HD6309", "M50740", "M68000", "TMS9900", "GPL", "I8080", "I8085", "I8086", "I80186", "I80286", "V30"])}\\b`, name: "constant.language.processor.retrocore" },
+                        { match: `\\b${alternatives([...variants.keys(), "65SC02", "Z80", "R800", "M6800", "M6801", "HD6301", "M6809", "HD6309", "M50740", "M68000", "M68030", "TMS9900", "GPL", "I8080", "I8085", "I8086", "I80186", "I80286", "V30"])}\\b`, name: "constant.language.processor.retrocore" },
                         ...operands
                     ]
                 },

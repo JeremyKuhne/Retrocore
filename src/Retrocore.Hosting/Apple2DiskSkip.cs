@@ -11,7 +11,7 @@ namespace Retrocore.Hosting;
 ///  Takes the waits out of an Apple II's 5.25-inch disk transfers: for a sector to come around, for the head to step and
 ///  settle, and for the motor to come up to speed.
 /// </summary>
-/// <param name="target">The machine.</param>
+/// <param name="host">The machine's side.</param>
 /// <remarks>
 ///  <para>
 ///   DOS 3.3's RWTS (<c>Dos/*.asm</c> is its source), the Disk II boot ROM (<c>DiskII/Boot.asm</c>) and ProDOS 8's Disk II
@@ -28,7 +28,7 @@ namespace Retrocore.Hosting;
 ///   about. A program that reads with code of its own, such as a game's fast loader, runs as in Fast.
 ///  </para>
 /// </remarks>
-internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
+internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
 {
     private const int StackPage = 0x0100;
 
@@ -102,7 +102,6 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     // ProDOS's: LDA #1, JSR its delay, LDA the count's high byte, BMI.
     private static ReadOnlySpan<short> ProDosMotor => [0xA9, 0x01, 0x20, Any, Any, 0xAD, Any, Any, 0x30, 0xF6];
 
-    private readonly Apple2Machine _machine = target.Machine;
     private IDevice? _shortened;
     private ulong _shortenedUntil;
     private (IDevice Drive, double Track, byte Sector)? _sought;
@@ -115,9 +114,9 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         get
         {
             bool idle = true;
-            IReadOnlyList<IDevice> devices = target.Devices.Installed;
+            IReadOnlyList<IDevice> devices = host.Devices;
             for (int i = 0; i < devices.Count; i++) { idle &= !Turns(devices[i]); }
-            if (idle) { _idleAt = target.MachineTicks; }
+            if (idle) { _idleAt = host.Ticks; }
             return !idle;
         }
     }
@@ -126,15 +125,15 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     public bool TryComplete(out IDevice? device)
     {
         device = null;
-        if (!target.IsInstructionBoundary || target.IsHeld) { return false; }
-        ushort at = _machine.Processor.Registers.ProgramCounter;
+        if (!host.IsAtInstruction) { return false; }
+        ushort at = host.ProgramCounter;
         if (!Shorten(at) || Turning() is not { } drive) { return false; }
 
         // One report does for a run of transfers: until the drive has had time to stop.
-        ulong now = target.MachineTicks;
+        ulong now = host.Ticks;
         if (!ReferenceEquals(_shortened, drive) || now >= _shortenedUntil) { device = drive; }
         _shortened = drive;
-        _shortenedUntil = now + (ulong)(target.MachineHertz * 2);
+        _shortenedUntil = now + (ulong)(host.Hertz * 2);
         return false;
     }
 
@@ -145,8 +144,8 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     ///  </para>
     /// </remarks>
     public bool IsPending(IDevice device) =>
-        (ReferenceEquals(_shortened, device) && target.MachineTicks < _shortenedUntil)
-            || (Turns(device) && target.MachineTicks - _idleAt < (ulong)(target.MachineHertz / 10));
+        (ReferenceEquals(_shortened, device) && host.Ticks < _shortenedUntil)
+            || (Turns(device) && host.Ticks - _idleAt < (ulong)(host.Hertz / 10));
 
     // Each of the patterns starts with an opcode of its own, or nearly, so most instructions cost one look.
     private bool Shorten(ushort at) => Peek(at) switch
@@ -156,7 +155,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         0xA6 => Matches(at, ProDosSearch) && ProDosWanted(at) is { } sector && Seek(sector),
         0xA2 => (Matches(at, DosWait) && Wait(Peek(at + 6), Peek(at + 10)))
             || (Matches(at, ProDosWait) && Wait(Word(at + 6), Word(at + 11)))
-            || (Matches(at, LoaderWait) && Wait(last: HasCarry ? (byte)1 : (byte)2)),
+            || (Matches(at, LoaderWait) && Wait(last: host.HasCarry ? (byte)1 : (byte)2)),
         0x38 => Matches(at, MonitorWait) && Matches(Caller() - 5, BootStep) && Wait(),
         0xEA => Matches(at, PlusWait) && Matches(Caller() - 5, BootStep) && Wait(),
         0xA0 => Matches(at, DosMotor) && FinishCount(Peek(at + 6), Peek(at + 10)),
@@ -184,10 +183,10 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     {
         if (Turning() is not { } drive) { return false; }
         (IDevice, double, byte) sought = (drive, drive.Head.Track, sector);
-        ulong now = target.MachineTicks;
+        ulong now = host.Ticks;
         if (_sought == sought && now < _soughtUntil) { return false; }
         _sought = sought;
-        _soughtUntil = now + (ulong)(target.MachineHertz / 4);
+        _soughtUntil = now + (ulong)(host.Hertz / 4);
         return drive switch
         {
             Apple2FloppyDrive card => card.TurnTo(sector),
@@ -196,22 +195,19 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         };
     }
 
-    private bool HasCarry => (_machine.Processor.Registers.Status & StatusRegister.Carry) != 0;
-
     // Leaves one turn of a delay that counts A down, and adds those left out to a count, if it keeps one.
     private bool Wait(int countLow = -1, int countHigh = -1, byte last = 1)
     {
-        ProcessorRegisters registers = _machine.Processor.Registers;
-        if (registers.Accumulator == last || Turning() is null) { return false; }
+        byte turns = host.Accumulator;
+        if (turns == last || Turning() is null) { return false; }
         if (countLow >= 0)
         {
-            int count = Peek(countLow) + (Peek(countHigh) << 8) + (byte)(registers.Accumulator - 1);
+            int count = Peek(countLow) + (Peek(countHigh) << 8) + (byte)(turns - 1);
             Write(countLow, (byte)count);
             Write(countHigh, (byte)(count >> 8));
         }
 
-        registers.Accumulator = last;
-        _machine.Processor.Registers = registers;
+        host.Accumulator = last;
         return true;
     }
 
@@ -228,7 +224,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     private IDiskDrive? Turning()
     {
         IDiskDrive? turning = null;
-        IReadOnlyList<IDevice> devices = target.Devices.Installed;
+        IReadOnlyList<IDevice> devices = host.Devices;
         for (int i = 0; i < devices.Count; i++)
         {
             if (!Turns(devices[i])) { continue; }
@@ -245,7 +241,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     // The address after the JSR that came here.
     private int Caller()
     {
-        byte stack = _machine.Processor.Registers.StackPointer;
+        byte stack = host.StackPointer;
         return Peek(StackPage + (byte)(stack + 1)) + (Peek(StackPage + (byte)(stack + 2)) << 8) + 1;
     }
 
@@ -261,9 +257,9 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
         return true;
     }
 
-    private byte Peek(int address) => _machine.Bus.Peek((ushort)address);
+    private byte Peek(int address) => host.Peek((ushort)address);
 
     private int Word(int address) => Peek(address) | (Peek(address + 1) << 8);
 
-    private void Write(int address, byte value) => _machine.Bus.Write((ushort)address, value);
+    private void Write(int address, byte value) => host.Write((ushort)address, value);
 }

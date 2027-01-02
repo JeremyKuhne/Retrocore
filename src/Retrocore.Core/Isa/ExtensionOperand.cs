@@ -36,4 +36,10 @@ public readonly struct ExtensionOperand
     ///  <see cref="ExtensionWordCodec.TryResolve"/> makes it a number.
     /// </summary>
     public ReadOnlyMemory<char> Index { get; init; }
+
+    /// <summary>
+    ///  Gets the text of what an address is qualified by, such as a 68030 bit field's <c>offset:width</c>, that may
+    ///  name constants, or empty when there is none. <see cref="ExtensionWordCodec.TryResolve"/> makes them numbers.
+    /// </summary>
+    public ReadOnlyMemory<char> Qualifier { get; init; }
 }

@@ -7,8 +7,9 @@ using System.Numerics;
 namespace Retrocore.Machines;
 
 /// <summary>
-///  Decodes a machine's NTSC composite video as a period color television does: brightness that alternates as fast as
-///  the color subcarrier is taken for color, so fine patterns and the edges of letters pick up false colors.
+///  Decodes a machine's composite video, NTSC unless told otherwise, as a period color television does: brightness
+///  that alternates as fast as the color subcarrier is taken for color, so fine patterns and the edges of letters pick up
+///  false colors.
 /// </summary>
 /// <remarks>
 ///  <para>
@@ -23,7 +24,7 @@ namespace Retrocore.Machines;
 ///   not softened by the video path, only by losing its color band, but where a machine's dots are too fine for the path
 ///   to carry one by one. The dots the machine colors itself leave nothing of
 ///   their subcarrier in the brightness (the manual calls that crosstalk the least desirable). And no filter rings for
-///   more than three cycles of the subcarrier.
+///   more than three cycles of NTSC's subcarrier with its band for color, and a wider band's rings for less.
 ///  </para>
 ///  <para>
 ///   <see cref="DecodeAdaptive"/> separates the two as later sets' adaptive filters do, by looking at the picture: only
@@ -64,7 +65,8 @@ public sealed class CompositeDecoder
     private const double VideoHertz = 4_200_000;
     private const int VideoOrder = 3;
 
-    // How far a dot reaches, in cycles of the subcarrier: where the raised cosine band's response has its first zero.
+    // How far a dot reaches, in cycles of NTSC's subcarrier and for NTSC's color band: where the raised cosine band's
+    // response has its first zero. In time, it is as much longer as another band is narrower.
     private const double Reach = 3;
 
     private readonly int _radius;
@@ -101,13 +103,36 @@ public sealed class CompositeDecoder
     ///  black to white, to bring the machine's burst to its standard size.
     /// </param>
     public CompositeDecoder(double dotHertz, double phase, double gain)
+        : this(dotHertz, phase, gain, SubcarrierHertz, VideoHertz, ChromaHertz)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(dotHertz, SubcarrierHertz);
+    }
 
-        _dotsPerCycle = dotHertz / SubcarrierHertz;
+    /// <summary>
+    ///  Constructs a decoder for a signal of any standard.
+    /// </summary>
+    /// <param name="dotHertz">The dot clock in hertz: more than the subcarrier's frequency.</param>
+    /// <param name="phase">The angle of the false color of brightness that peaks at dot 0, in degrees.</param>
+    /// <param name="gain">The strength of a false color.</param>
+    /// <param name="subcarrierHertz">The color subcarrier's frequency in hertz.</param>
+    /// <param name="videoHertz">Where the video path is down 3 dB, in hertz.</param>
+    /// <param name="chromaHertz">
+    ///  Where the band taken as color is down to half, either side of the subcarrier, in hertz.
+    /// </param>
+    internal CompositeDecoder(
+        double dotHertz,
+        double phase,
+        double gain,
+        double subcarrierHertz,
+        double videoHertz,
+        double chromaHertz)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(dotHertz, subcarrierHertz);
+
+        _dotsPerCycle = dotHertz / subcarrierHertz;
         _phase = phase * Math.PI / 180;
         Gain = gain;
-        _radius = (int)Math.Ceiling(Reach * _dotsPerCycle) - 1;
+        double reach = Reach * (ChromaHertz / chromaHertz) * (subcarrierHertz / SubcarrierHertz);
+        _radius = (int)Math.Ceiling(reach * _dotsPerCycle) - 1;
         int taps = (2 * _radius) + 1;
         _brightness = new float[taps];
         _falseReal = new float[taps];
@@ -116,21 +141,21 @@ public sealed class CompositeDecoder
 
         double dot = 1 / dotHertz;
         double nyquist = dotHertz / 2;
-        _softens = nyquist > VideoHertz;
+        _softens = nyquist > videoHertz;
         double[] band = new double[taps];
         double[] color = new double[taps];
         double[] real = new double[taps];
         double[] imaginary = new double[taps];
         const int steps = 2_000;
-        const double step = 4 * ChromaHertz / steps;
+        double step = 4 * chromaHertz / steps;
         for (int index = 0; index < steps; index++)
         {
             // Across the band, each frequency's offset from the subcarrier.
-            double offset = (-2 * ChromaHertz) + ((index + 0.5) * step);
-            double hertz = SubcarrierHertz + offset;
-            double raised = Math.Cos(Math.PI / 4 * offset / ChromaHertz);
+            double offset = (-2 * chromaHertz) + ((index + 0.5) * step);
+            double hertz = subcarrierHertz + offset;
+            double raised = Math.Cos(Math.PI / 4 * offset / chromaHertz);
             double chroma = raised * raised;
-            double video = Video(hertz) / Video(SubcarrierHertz);
+            double video = Video(hertz) / Video(subcarrierHertz);
             for (int tap = 0; tap < taps; tap++)
             {
                 double time = (tap - _radius) * dot;
@@ -181,7 +206,7 @@ public sealed class CompositeDecoder
 
         static double Pulse(double x) => x == 0 ? 1 : Math.Sin(Math.PI * x) / (Math.PI * x);
 
-        static double Video(double hertz) => 1 / Math.Sqrt(1 + Math.Pow(hertz / VideoHertz, 2 * VideoOrder));
+        double Video(double hertz) => 1 / Math.Sqrt(1 + Math.Pow(hertz / videoHertz, 2 * VideoOrder));
     }
 
     /// <summary>
@@ -466,8 +491,17 @@ public sealed class CompositeDecoder
         static bool Same(float first, float second) => Math.Abs(first - second) <= Difference;
     }
 
-    // Shows a dot, its color held to what a set lets through, or to its own where that is stronger.
-    private static void Show(Span<byte> rgba, int dot, float y, float u, float v, float ownU, float ownV)
+    /// <summary>
+    ///  Shows a dot, its color held to what a set lets through, or to its own where that is stronger.
+    /// </summary>
+    /// <param name="rgba">The line's pixels, four bytes a dot.</param>
+    /// <param name="dot">The dot.</param>
+    /// <param name="y">Its decoded luminance.</param>
+    /// <param name="u">Its decoded U.</param>
+    /// <param name="v">Its decoded V.</param>
+    /// <param name="ownU">The U the machine gave it.</param>
+    /// <param name="ownV">The V the machine gave it.</param>
+    internal static void Show(Span<byte> rgba, int dot, float y, float u, float v, float ownU, float ownV)
     {
         float most = MathF.Max(MostChroma, MathF.Sqrt((ownU * ownU) + (ownV * ownV)));
         float strength = MathF.Sqrt((u * u) + (v * v));

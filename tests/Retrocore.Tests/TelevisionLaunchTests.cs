@@ -58,7 +58,7 @@ public class TelevisionLaunchTests
     }
 
     /// <summary>
-    ///  PAL machines and an RGB monitor refuse a television, and say what they have.
+    ///  PAL machines but the 64, and an RGB monitor, refuse a television, and say what they have.
     /// </summary>
     /// <param name="machine">The machine.</param>
     /// <param name="option">The option that leaves it without one.</param>
@@ -66,7 +66,6 @@ public class TelevisionLaunchTests
     [TestMethod]
     [DataRow("atari800", "video", "pal")]
     [DataRow("vic20", "video", "pal")]
-    [DataRow("c64", "video", "pal")]
     [DataRow("ti99-4a", "video", "pal")]
     [DataRow("colecovision", "video", "pal")]
     [DataRow("msx", "video", "pal")]
@@ -78,6 +77,32 @@ public class TelevisionLaunchTests
         configuration[option] = value;
         Action launch = () => (OffMachine.Build(configuration) as IDisposable)?.Dispose();
         launch.Should().Throw<ArgumentException>().WithMessage("screen must be color, white, green or amber*");
+    }
+
+    /// <summary>
+    ///  A PAL 64 starts on its composite monitor, and shows a television's picture and the plain one too.
+    /// </summary>
+    [TestMethod]
+    public void Pal64StartsOnComposite()
+    {
+        JsonObject configuration = new() { ["machine"] = "c64", ["video"] = "pal", ["sound"] = "off" };
+        IDebugTarget target = OffMachine.Build(configuration);
+        using (target as IDisposable)
+        {
+            IDisplay display = target.MainDisplay;
+            display.Monitor.Should().Be("composite");
+            display.Monitors.Should().Equal("composite", "color", "tv", "white", "green", "amber");
+            target.RunCycles(3_000_000);
+            byte[] composite = display.Render().ToArray();
+            display.Monitor = "tv";
+            byte[] television = display.Render().ToArray();
+            display.Monitor = "color";
+            byte[] plain = display.Render().ToArray();
+            composite.Should().NotEqual(plain);
+            television.Should().NotEqual(plain).And.NotEqual(composite);
+            display.Monitor = "composite";
+            display.Render().ToArray().Should().Equal(composite);
+        }
     }
 
     /// <summary>

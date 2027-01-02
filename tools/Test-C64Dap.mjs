@@ -331,9 +331,11 @@ try {
 
     // PAL: the 6569, its thread, and the same BASIC.
     await launch({ video: "pal" });
-    await screen(screen => screen.includes("38911 BASIC BYTES FREE") && ready(screen), "PAL's READY.");
+    const pal = await screen(screen => screen.includes("38911 BASIC BYTES FREE") && ready(screen), "PAL's READY.");
     assert.equal((await request("threads")).threads[0].name, "C64 (PAL) 6510");
     assert.equal((await rows()).video.value, "PAL, the 6569");
+    assert.equal(pal.screen, "composite");
+    assert.deepEqual(pal.screens, ["composite", "color", "tv", "white", "green", "amber"]);
 
     // A 1541 on device 8: a blank disk formatted, a program saved on it, the disk saved as a D64 image and listed. The
     // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.

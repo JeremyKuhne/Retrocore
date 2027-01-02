@@ -97,6 +97,7 @@ internal sealed partial class Apple2gsDebugTarget
         MacRealTimeClock clock = machine.Bus.MegaII.Vgc.RealTimeClock;
         clock.Seconds = unchecked((uint)(long)(time - s_clockStart).TotalSeconds);
         target.SetSound(args.String("sound") ?? "speaker");
+        if (args.String("screen") is { } screen) { target.Screen = screen; }
         for (int i = 0; i < ResetClocks && !machine.Processor.IsInstructionBoundary; i++) { machine.StepCycle(); }
         target.Stepper.Forget();
         if (KoalaPad.IsLaunched(args)) { target.ConnectPad(); }

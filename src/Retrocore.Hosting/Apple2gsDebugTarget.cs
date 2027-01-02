@@ -372,13 +372,17 @@ internal sealed partial class Apple2gsDebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
-        set => _screen = DebugScreens.Require(value, Screens);
+        set
+        {
+            _screen = DebugScreens.Require(value, Screens);
+            _machine.Bus.Video.IsTelevision = _screen == DebugScreens.Television;
+        }
     }
 
     /// <inheritdoc cref="IDisplay.Render"/>

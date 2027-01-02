@@ -13,7 +13,7 @@ export interface HardwareRow {
     value: string;
     description: string;
     devices: string[];
-    /** What retro/hardware can do to the row: addCard for a free slot, removeCard for a card that can come out. */
+    /** What retro/hardware can do to the row: addCard for a free slot, setPrinter for a card that takes a printer, removeCard for a card that can come out. */
     actions?: string[];
     /** The switches on it, such as a card's DIP switches, which retro/hardware's setSetting changes. */
     settings?: HardwareSetting[];

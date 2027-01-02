@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 
@@ -181,6 +182,36 @@ internal sealed record Card(
     internal static IEnumerable<Card> For(string slot, string machine) => All.Where(card =>
         (card.Machines ?? ["apple2"]).Contains(machine)
             && (card.Slots is null ? slot != "slot0" : card.Slots.Contains(slot)));
+
+    /// <summary>
+    ///  Gets the card with a printer on it that is in a slot.
+    /// </summary>
+    /// <param name="row">The slot's row.</param>
+    /// <returns>The card, or null when the slot has none with a printer.</returns>
+    internal static Card? WithPrinter(HardwareRow row) => All
+        .Where(card => card.Printer is not null && row.Value.StartsWith(card.Label, StringComparison.Ordinal))
+        .MaxBy(card => card.Label.Length);
+
+    /// <summary>
+    ///  Gets whether a slot has this card without its printer, and the card isn't set for a modem or a terminal.
+    /// </summary>
+    /// <param name="row">The slot's row.</param>
+    /// <returns>Whether the printer can go on it.</returns>
+    internal bool IsAlone(HardwareRow row) => row.Actions?.Contains(LaunchPrinter.Set) == true
+        && row.Value.StartsWith(Alone, StringComparison.Ordinal)
+        && WithPrinter(row) is null
+        && row.Settings?.Any(setting => setting is { Id: "communications", Value: true }) != true;
+
+    /// <summary>
+    ///  Gets the <c>retro/hardware</c> arguments that put a printer on a card that is in a slot, or take it off.
+    /// </summary>
+    /// <param name="printer">The printer's id, or <c>none</c>.</param>
+    /// <returns>The arguments, with the action.</returns>
+    internal static JsonObject PrinterArgs(string printer) => new()
+    {
+        ["action"] = LaunchPrinter.Set,
+        ["printer"] = printer,
+    };
 
     /// <summary>
     ///  Gets the <c>retro/hardware</c> arguments that add the card.

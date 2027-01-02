@@ -409,7 +409,7 @@ internal static partial class MediaActions
     /// </remarks>
     internal static JsonObject? Hardware(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action, JsonObject args)
     {
-        if (action != "removeCard" || ids is null) { return null; }
+        if (action is not ("removeCard" or LaunchPrinter.Set) || ids is null) { return null; }
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
 
         return Detach(card, args) ?? HoldEjected(card, args);
@@ -427,7 +427,7 @@ internal static partial class MediaActions
     /// <returns>What to run after the removal, or null when there is nothing to keep or close.</returns>
     internal static Action? Removed(IReadOnlyCollection<string>? ids, IEnumerable<IDevice> devices, string action, Action<string> say)
     {
-        if (action != "removeCard" || ids is null) { return null; }
+        if (action is not ("removeCard" or LaunchPrinter.Set) || ids is null) { return null; }
         List<IDevice> card = [.. devices.Where(device => ids.Contains(device.Id))];
         List<OutputDevice> outputs = [.. card.OfType<OutputDevice>()];
         List<(HistoryKeeper Keeper, IDevice Device, IMedium Disk, string Label)> leaving = [];

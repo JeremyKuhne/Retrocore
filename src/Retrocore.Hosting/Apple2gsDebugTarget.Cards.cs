@@ -88,6 +88,15 @@ internal sealed partial class Apple2gsDebugTarget
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2SuperSerialCard serial:
                 SuperSerialCards.Set(serial, args);
                 return;
+            case LaunchPrinter.Set when slot != 0 && Slots.CardIn(slot) is Apple2SuperSerialCard serial:
+                _superSerialRom ??= SdkModules.AssembleSuperSerial().Sections[0].Bytes.ToArray();
+                SuperSerialCards.SetPrinter(serial, args, (kept, imageWriter) =>
+                {
+                    Slots.Remove(slot);
+                    Slots.InstallSuperSerial(slot, _superSerialRom, kept, imageWriter);
+                });
+
+                return;
             case GrapplerCards.Add when Slots.IsFree(slot):
                 GrapplerPrinter printer = GrapplerCards.Printer(args);
                 Action<ParallelPort>? connect = GrapplerCards.Connector(args);
@@ -98,6 +107,14 @@ internal sealed partial class Apple2gsDebugTarget
                 break;
             case "setSetting" when slot != 0 && Slots.CardIn(slot) is Apple2GrapplerCard grappler:
                 GrapplerCards.Set(grappler, args);
+                return;
+            case LaunchPrinter.Set when slot != 0 && Slots.CardIn(slot) is Apple2GrapplerCard grappler:
+                GrapplerCards.SetPrinter(grappler, args, (kept, kind, connected) =>
+                {
+                    Slots.Remove(slot);
+                    return Slots.InstallGrappler(slot, kept, kind, connected);
+                });
+
                 return;
             case ScsiCards.Add when Slots.IsFree(slot):
                 byte[] scsiRom = ScsiCards.Dump(args) ?? (_scsiRom ??= SdkModules.ScsiRom(SdkModules.AssembleScsi()));

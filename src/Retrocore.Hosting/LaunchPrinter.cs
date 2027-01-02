@@ -20,6 +20,12 @@ namespace Retrocore.Hosting;
 internal static class LaunchPrinter
 {
     /// <summary>
+    ///  The hardware action that connects the printer of its <c>printer</c> argument to the card in a slot, or takes off
+    ///  the one it has for <c>none</c>. The card keeps its switches.
+    /// </summary>
+    internal const string Set = "setPrinter";
+
+    /// <summary>
     ///  What a row says of a connected printer's pages.
     /// </summary>
     internal const string PagesHeld =

@@ -231,13 +231,11 @@ internal sealed partial class MachinePane
             });
         }
 
-        Card? alone = Card.All.FirstOrDefault(card =>
-            card.Printer is null && row.Value.StartsWith($"{card.Label} and ", StringComparison.Ordinal));
-
+        Card? withPrinter = Card.WithPrinter(row);
         List<TreeNode> children = [];
         foreach (DeviceState device in devices.Where(IsOutput))
         {
-            TreeAction? remove = alone is null ? null : new("trash", "Remove", () => _ = RemoveCard(row, devices, alone))
+            TreeAction? remove = withPrinter is null ? null : new("trash", "Remove", () => _ = RemoveCard(row, devices, withPrinter))
             {
                 Blocked = OffTo($"remove its {device.Info.Name}"),
             };
@@ -249,7 +247,7 @@ internal sealed partial class MachinePane
         return new TreeNode
         {
             Id = $"hardware/{row.Id}",
-            Label = alone?.Label ?? row.Value,
+            Label = withPrinter is null ? row.Value : withPrinter.Alone + row.Value[withPrinter.Label.Length..],
             Description = ExpansionCatalog.PlaceOf(row),
             Tooltip = HardwareTooltip(row),
             Icon = "circuit-board",
@@ -644,7 +642,8 @@ internal sealed partial class MachinePane
 
             if ((place.Card ?? expansion.Card) is { } card && place.Row is { } row)
             {
-                _ = Send(args => _session.Hardware(row, args), card.Args());
+                JsonObject added = place.HasCard && card.PrinterId is { } printer ? Card.PrinterArgs(printer) : card.Args();
+                _ = Send(args => _session.Hardware(row, args), added);
             }
             else if ((place.Choice ?? expansion.Choice) is { } choice && place.Value is { } value)
             {

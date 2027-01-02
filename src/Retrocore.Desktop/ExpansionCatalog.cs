@@ -198,21 +198,22 @@ internal static partial class ExpansionCatalog
     {
         List<Expansion> found = [];
         HardwareRow[] places = [.. hardware.Where(row => IsPlace(row.Id))];
-        List<(Card Card, HardwareRow Row)> printers = [];
+        List<(Card Card, HardwareRow[] Free, HardwareRow? Alone)> printers = [];
         foreach (Card card in Card.All)
         {
             HardwareRow[] fits = [.. places.Where(row => Card.For(row.Id, machine).Contains(card))];
             HardwareRow[] free = [.. fits.Where(row => row.Actions?.Contains("addCard") == true)];
+            if (card.Printer is not null)
+            {
+                HardwareRow? alone = fits.FirstOrDefault(card.IsAlone);
+                if (free.Length != 0 || alone is not null) { printers.Add((card, free, alone)); }
+                continue;
+            }
+
             if (free.Length == 0) { continue; }
             bool slots = free[0].Id.StartsWith("slot", StringComparison.Ordinal);
             string usual = machine == "apple3" ? "slot4" : s_usual.GetValueOrDefault(card.Action, "");
             HardwareRow suggested = free.FirstOrDefault(row => row.Id == usual) ?? (slots ? free[^1] : free[0]);
-            if (card.Printer is not null)
-            {
-                printers.Add((card, suggested));
-                continue;
-            }
-
             found.Add(new(
                 slots ? "Slots" : free[0].Id.StartsWith("ieee", StringComparison.Ordinal) ? "IEEE-488 bus" : "Serial bus",
                 card.Label,
@@ -277,31 +278,44 @@ internal static partial class ExpansionCatalog
                 other.Option.Connector == PrinterPort && !IsNone(MachineCatalog.Value(other.Choice, configuration)));
     }
 
-    // The one entry for the printers that come on a card, each in the slot that its card usually goes in. Where the
-    // machine has a port for them too, each asks which.
+    // The one entry for the printers that come on a card: each goes on a card of its kind that has none, or comes with one
+    // in the slot that is usual for it. Where the machine has a port for them too, each asks which.
     private static Expansion Printer(
         string machine,
         IReadOnlyList<MachineChoice> choices,
         JsonObject configuration,
-        List<(Card Card, HardwareRow Row)> cards)
+        List<(Card Card, HardwareRow[] Free, HardwareRow? Alone)> cards)
     {
         (ExpansionOption? port, MachineChoice? choice) = Options(machine, choices).FirstOrDefault(entry => entry.Option.Option == "printer");
         object? current = choice is null ? null : MachineCatalog.Value(choice, configuration);
         ChoiceValue? fitted = choice?.Values.FirstOrDefault(value => !IsNone(value.Value) && Equals(value.Value, current));
         List<ExpansionPlace> places = [];
-        foreach ((Card card, HardwareRow row) in cards)
+        foreach ((Card card, HardwareRow[] free, HardwareRow? alone) in cards)
         {
+            // A card in an Apple IIgs's slot 1 takes the place of its printer port, which has a printer already.
+            HardwareRow row = alone
+                ?? (fitted is null ? free.FirstOrDefault(row => row.Id == s_usual.GetValueOrDefault(card.Action)) : null)
+                ?? free[^1];
+
             string name = card.Printer ?? card.Label;
-            ExpansionPlace onCard = new(name, card.Detail) { Group = $"On a {card.Alone}", Card = card, Row = row.Id };
+            string slot = row.Name.ToLowerInvariant();
+            ExpansionPlace onCard = new(name, card.Detail)
+            {
+                Group = alone is null ? $"On a {card.Alone}, in {slot}" : $"On the {card.Alone} in {slot}",
+                Card = card,
+                Row = row.Id,
+                HasCard = alone is not null,
+            };
+
             if (port is null || choice?.Values.FirstOrDefault(value => Equals(value.Value, card.PrinterId)) is not { } value)
             {
                 places.Add(onCard);
                 continue;
             }
 
-            string? onPort = null;
+            string? onPort = value.Detail;
             if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
-            places.Add(new(name, card.Detail)
+            places.Add(new(name, Detail: null)
             {
                 Places =
                 [
@@ -314,8 +328,7 @@ internal static partial class ExpansionCatalog
                     },
                     onCard with
                     {
-                        Label = card.Alone,
-                        Detail = $"In {row.Name.ToLowerInvariant()}",
+                        Label = alone is null ? $"{card.Alone}, in {slot}" : $"The {card.Alone} in {slot}",
                         Group = null,
                         Suggested = fitted is not null,
                     },

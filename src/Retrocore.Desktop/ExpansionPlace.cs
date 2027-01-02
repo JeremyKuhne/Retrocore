@@ -45,6 +45,11 @@ internal sealed record ExpansionPlace(string Label, string? Detail)
     internal Card? Card { get; init; }
 
     /// <summary>
+    ///  Gets whether the card is there already, and only its printer is added.
+    /// </summary>
+    internal bool HasCard { get; init; }
+
+    /// <summary>
     ///  Gets the setting it changes, or null for the expansion's own.
     /// </summary>
     internal MachineChoice? Choice { get; init; }

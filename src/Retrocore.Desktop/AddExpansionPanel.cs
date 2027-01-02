@@ -159,21 +159,6 @@ internal sealed class AddExpansionPanel : Popup
         ShowPlaces(expansion);
     }
 
-    /// <summary>
-    ///  Picks a place in the list a device opened, as a click on it does: one that has places of its own, as a printer
-    ///  that fits a port and a card, asks which.
-    /// </summary>
-    /// <param name="label">The place's name.</param>
-    internal void PickPlace(string label)
-    {
-        if (_shown is not { } expansion) { return; }
-        IReadOnlyList<ExpansionPlace> places = _asked?.Places ?? expansion.Places;
-        if (places.FirstOrDefault(place => place.Label == label && !place.Taken) is { } place)
-        {
-            Pick(expansion, place);
-        }
-    }
-
     private void Pick(Expansion expansion, ExpansionPlace place)
     {
         if (place.Places.Count == 0)
@@ -266,7 +251,11 @@ internal sealed class AddExpansionPanel : Popup
         }
 
         Select(start >= 0 ? start : _rows.FindIndex(row => row.Press is not null));
-        if (from is not null && _at >= 0) { _rows[_at].Row.BringIntoView(); }
+        if (from is null || _at < 0) { return; }
+
+        // A row just listed has no place to scroll to before it is laid out.
+        _frame.UpdateLayout();
+        _rows[_at].Row.BringIntoView();
     }
 
     private void AddHeading(string text) => _list.Children.Add(new TextBlock

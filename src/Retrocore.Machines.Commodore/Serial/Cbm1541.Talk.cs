@@ -3,7 +3,6 @@
 // See LICENSE file in the project root for full license information
 
 using System.Security.Cryptography;
-using Retrocore.Media.Commodore;
 
 namespace Retrocore.Machines.Commodore.Serial;
 
@@ -138,54 +137,13 @@ public sealed partial class Cbm1541
         int buffer = ActiveBuffer;
         if (buffer >= DataBuffers) { return null; }
 
-        // The buffer must be a block of this disk, as it is now: one the DOS or a program made itself is not.
-        Dictionary<int, byte[]?[]> tracks = [];
-        ReadOnlySpan<byte> block = _ram.AsSpan(Buffers + (buffer * SectorSize), SectorSize);
-        int position = _ram[BufferPositions + (buffer * 2)];
-        byte ready = _ram[ChannelByte + channel];
-        if (position < 3
-            || block[position - 1] != ready
-            || Sector(_ram[JobHeaders + (buffer * 2)], _ram[JobHeaders + (buffer * 2) + 1]) is not { } original
-            || !block.SequenceEqual(original))
-        {
-            return null;
-        }
-
-        // Each block starts with the track and sector of the next, or 0 and the place of its last byte.
-        List<byte> rest = [ready];
-        HashSet<(int, int)> seen = [];
-        while (true)
-        {
-            int next = block[0];
-            int last = next == 0 ? block[1] : SectorSize - 1;
-            if (last < position) { return null; }
-            rest.AddRange(block[position..(last + 1)]);
-            if (next == 0) { return [.. rest]; }
-            if (!seen.Add((next, block[1])) || Sector(next, block[1]) is not { } following) { return null; }
-            block = following;
-            position = 2;
-        }
-
-        byte[]? Sector(int track, int sector)
-        {
-            if (track is < 1 or > GcrLayout.Tracks || sector >= GcrLayout.SectorsOn(track)) { return null; }
-            int place = (track - 1) * 2;
-
-            // The DOS sets the density by the track's number, so it can't read one written at another.
-            if (disk.Zone(place) != GcrLayout.Zone(track)) { return null; }
-            if (!tracks.TryGetValue(track, out byte[]?[]? sectors))
-            {
-                sectors = GcrLayout.ReadSectors(
-                    disk.Track(place),
-                    disk.BitCount(place),
-                    track,
-                    GcrLayout.SectorsOn(track),
-                    _ram.AsSpan(DiskId, 2));
-
-                tracks[track] = sectors;
-            }
-
-            return sectors[sector];
-        }
+        return DiskFileChain.Rest(
+            disk,
+            _ram.AsSpan(DiskId, 2),
+            _ram.AsSpan(Buffers + (buffer * SectorSize), SectorSize),
+            track: _ram[JobHeaders + (buffer * 2)],
+            sector: _ram[JobHeaders + (buffer * 2) + 1],
+            position: _ram[BufferPositions + (buffer * 2)],
+            ready: _ram[ChannelByte + channel]);
     }
 }

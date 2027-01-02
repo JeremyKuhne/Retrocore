@@ -87,6 +87,9 @@ internal static class PictureShape
             // Four dots a cycle, which is the crystal over 14, or the PAL color subcarrier over 4.
             "vic20" => Television(fiftyHertz ? 4_433_618 : NtscCrystalHertz / 14 * 4),
 
+            // The Videoterm has a clock of its own, and lines and pictures as long as a television's.
+            "apple2" when frame.Width == 720 => Television(17_430_000),
+
             // 560 dots at the crystal's rate, or 280 at half of it, by 192 lines (Apple IIe Technical Reference Manual,
             // chapter 7, "The Video Counters": 40 of a line's 65 cycles, and 192 of 262 lines, are displayed). The Apple-1
             // and the Apple III keep the same time; the III Plus's frame has two rows to a line.

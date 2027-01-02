@@ -351,6 +351,21 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
             target.HardwareAction($"slot{slot}", action, card);
         }
 
+        if (args.Bool("videoterm") ?? false)
+        {
+            if (model.IsIIe())
+            {
+                throw new ArgumentException("videoterm needs an Apple II or II Plus: a IIe has 80 columns of its own.");
+            }
+
+            if (!machine.Bus.IsSlotFree(3))
+            {
+                throw new ArgumentException("videoterm needs slot 3, which has another card.");
+            }
+
+            target.HardwareAction("slot3", VideotermCards.Add, []);
+        }
+
         foreach ((int slot, JsonObject card) in GrapplerCards.LaunchCards(args, takesPrinter: true))
         {
             if (!machine.Bus.IsSlotFree(slot))
@@ -1278,7 +1293,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
         }
 
         // Each slot whose card has a ROM page: a Disk II's boot ROM, the mouse, ProFile, 3.5 controller, serial, printer
-        // or SCSI card's firmware, or slot seven's Retrocore Block Controller.
+        // or SCSI card's firmware, the Videoterm's, or slot seven's Retrocore Block Controller.
         for (int slot = 1; slot <= 7; slot++)
         {
             Apple2MemoryArea area = Apple2MemoryArea.Slot1Rom + (slot - 1);
@@ -1294,11 +1309,13 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
                             ? "Grappler+"
                             : _machine.Bus.ScsiIn(slot) is not null
                                 ? "SCSI card"
-                                : _machine.Bus.DiskIIIn(slot) is not null
-                                    ? "Disk II boot"
-                                    : slot == _machine.Bus.Disk35ControllerSlot
-                                        ? "3.5 controller"
-                                        : "Retrocore Block Controller";
+                                : slot == 3 && _machine.Bus.Videoterm is not null
+                                    ? "Videoterm"
+                                    : _machine.Bus.DiskIIIn(slot) is not null
+                                        ? "Disk II boot"
+                                        : slot == _machine.Bus.Disk35ControllerSlot
+                                            ? "3.5 controller"
+                                            : "Retrocore Block Controller";
 
             banks.Add(Bank($"slot{slot}", $"Slot {slot} ROM ({card})", [(page, 0x100)], area));
         }
@@ -1413,8 +1430,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     /// <inheritdoc cref="IProgramService.AddLoadedModules"/>
     /// <remarks>
     ///  <para>
-    ///   The 3.5 controller's firmware, the Super Serial Card's, the Grappler+'s and the SCSI card's have their source from
-    ///   when the card that runs it first goes in.
+    ///   The 3.5 controller's firmware, the Super Serial Card's, the Grappler+'s, the SCSI card's and the Videoterm's have
+    ///   their source from when the card that runs it first goes in.
     ///  </para>
     /// </remarks>
     public override bool AddLoadedModules(DebugInfo debug)
@@ -1444,6 +1461,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
             SdkModules.AddScsi(debug, scsi);
         }
 
+        if (!_hasVideotermModules && _videotermRoms is { } videoterm)
+        {
+            _hasVideotermModules = added = true;
+            SdkModules.AddVideoterm(debug, videoterm.Firmware);
+        }
+
         return added;
     }
 
@@ -1458,6 +1481,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     // The same for the SCSI card's firmware, bank by bank.
     private IReadOnlyList<Assembler.AssemblyResult>? _scsiFirmware;
     private bool _hasScsiModules;
+
+    // The same for the Videoterm's firmware, with its character generator.
+    private (Assembler.AssemblyResult Firmware, Assembler.AssemblyResult Characters)? _videotermRoms;
+    private bool _hasVideotermModules;
 
     // The firmware of the 3.5 controller that runs Apple's, once one has been put in, and whether the session has its
     // source.
@@ -1743,11 +1770,14 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     /// <inheritdoc cref="IDisplay.State"/>
     public override JsonObject ScreenState()
     {
-        int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
-        string[] rows = new string[24];
-        for (int row = 0; row < rows.Length; row++)
+        int columns = ShownVideoterm?.Columns ?? ((_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40);
+        string[] rows = ShownVideoterm is { } videoterm ? VideotermRows(videoterm) : new string[24];
+        if (ShownVideoterm is null)
         {
-            rows[row] = TextRow(row, columns);
+            for (int row = 0; row < rows.Length; row++)
+            {
+                rows[row] = TextRow(row, columns);
+            }
         }
 
         return new JsonObject
@@ -1779,6 +1809,12 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
+        if (surface == "visibleText" && ShownVideoterm is { } videoterm)
+        {
+            string[] shown = VideotermRows(videoterm);
+            return new(DebugMachines.Apple2, _model.DisplayName(), "text", videoterm.Columns, shown.Length, 0, shown, "videoterm");
+        }
+
         Apple2Switches switches = _machine.Bus.Switches;
         int columns = (switches & Apple2Switches.Column80) != 0 ? 80 : 40;
         string mode = (switches & Apple2Switches.Text) != 0 ? "text"
@@ -1790,6 +1826,28 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
             ? "apple2AlternateGlyphs" : "apple2PrimaryGlyphs";
 
         return new(DebugMachines.Apple2, _model.DisplayName(), mode, columns, 24, first, TextRows(first, count, columns), decoding);
+    }
+
+    // The Videoterm while the monitor shows its picture, or null.
+    private Apple2VideotermCard? ShownVideoterm => _machine.Bus.ShowsVideoterm ? _machine.Bus.Videoterm : null;
+
+    // The Videoterm's characters are ASCII's, in inverse too, but for the graphics ones below the space, which have none.
+    private static string[] VideotermRows(Apple2VideotermCard card)
+    {
+        string[] rows = new string[card.Rows];
+        for (int row = 0; row < rows.Length; row++)
+        {
+            rows[row] = string.Create(card.Columns, (card, row), static (line, at) =>
+            {
+                for (int column = 0; column < line.Length; column++)
+                {
+                    int code = at.card.CodeAt(at.row, column) & 127;
+                    line[column] = code is < 32 or 127 ? '\uFFFD' : (char)code;
+                }
+            });
+        }
+
+        return rows;
     }
 
     private string[] TextRows(int first, int count, int columns)
@@ -2075,6 +2133,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
         if (_machine.Bus.SuperSerialIn(slot) is { } serial) { return SuperSerialCards.Row(serial); }
         if (_machine.Bus.GrapplerIn(slot) is { } grappler) { return GrapplerCards.Row(grappler); }
         if (_machine.Bus.ScsiIn(slot) is { } scsi) { return ScsiCards.Row(scsi); }
+        if (slot == 3 && _machine.Bus.Videoterm is not null) { return VideotermCards.Row(); }
         if (slot == _machine.Bus.MouseSlot)
         {
             return new(
@@ -2138,6 +2197,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
                 + "floppy diskImage.",
             7 => " A launch with no dos installs the Retrocore Block Controller here with diskController "
                 + "blockController, or, with no diskController or diskBootRom, a .po, .hdv, .2mg or .chd diskImage.",
+            3 => " Videx's Videoterm, an 80-column card, goes here too; a launch installs it with videoterm true.",
             _ => ""
         };
 
@@ -2280,6 +2340,16 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
             case "removeCard" when slot > 0 && _machine.Bus.ScsiIn(slot) is not null:
                 _machine.Bus.RemoveScsi(slot);
                 break;
+            case VideotermCards.Add when slot == 3 && _machine.Bus.IsSlotFree(3):
+                _videotermRoms ??= SdkModules.AssembleVideoterm(SdkRoms);
+                _machine.Bus.InstallVideoterm(
+                    _videotermRoms.Value.Firmware.Sections[0].Bytes.Span,
+                    _videotermRoms.Value.Characters.Sections[0].Bytes.Span);
+
+                break;
+            case "removeCard" when slot == 3 && _machine.Bus.Videoterm is not null:
+                _machine.Bus.RemoveVideoterm();
+                break;
             case "addMockingboard" when slot == 4 && _machine.Bus.IsSlotFree(4):
                 _machine.Bus.InstallMockingboard();
                 break;
@@ -2405,6 +2475,9 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
                     case not null when GrapplerCards.Restored(card) is { } grappler:
                         HardwareAction(id, GrapplerCards.Add, grappler);
                         break;
+                    case VideotermCards.Saved:
+                        HardwareAction(id, VideotermCards.Add, []);
+                        break;
                     case ScsiCards.Saved:
                         HardwareAction(id, ScsiCards.Add, []);
                         break;
@@ -2480,7 +2553,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
 
     // A slot's card, as Cards saves it: languageCard or firmwareCard (slot 0 of the II and II Plus), mockingboard,
     // softCard, mouse, disk35 or superDrive, proFile, superSerial, superSerialImageWriter or superSerialImageWriter2,
-    // grappler or, with a printer on it, such as grapplerMx80, scsi, diskII16 or diskII13 for a Disk II built from the SDK's
+    // grappler or, with a printer on it, such as grapplerMx80, scsi, videoterm, diskII16 or diskII13 for a Disk II built from the SDK's
     // ROMs, diskII for one with the launch's ROM dumps, blockController, or empty.
     private string CardIn(int slot)
     {
@@ -2499,6 +2572,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
         if (_machine.Bus.SuperSerialIn(slot) is { } serial) { return SuperSerialCards.SavedName(serial); }
         if (_machine.Bus.GrapplerIn(slot) is { } grappler) { return GrapplerCards.SavedName(grappler); }
         if (_machine.Bus.ScsiIn(slot) is not null) { return ScsiCards.Saved; }
+        if (slot == 3 && _machine.Bus.Videoterm is not null) { return VideotermCards.Saved; }
         if (_machine.Bus.DiskIIIn(slot) is not null)
         {
             return _diskSectors.TryGetValue(slot, out int sectors) ? $"diskII{sectors}" : "diskII";
@@ -2510,18 +2584,57 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     /// <inheritdoc cref="IDisplay.Render"/>
     public override ReadOnlySpan<byte> RenderVideo()
     {
-        _machine.Bus.Video.RenderScannedBitmap(_pixels);
-        return _pixels;
+        if (ShownVideoterm is not { } videoterm)
+        {
+            _machine.Bus.Video.RenderScannedBitmap(_pixels);
+            return _pixels;
+        }
+
+        int size = videoterm.Width * videoterm.Height * 4;
+        if (_videotermPixels.Length != size) { _videotermPixels = new byte[size]; }
+        RenderVideoterm(videoterm, _videotermPixels, scanned: true);
+        return _videotermPixels;
     }
 
     /// <inheritdoc cref="IDisplay.Size"/>
-    public override (int Width, int Height) VideoSize => (Apple2Video.Width, Apple2Video.Height);
+    public override (int Width, int Height) VideoSize => ShownVideoterm is { } videoterm
+        ? (videoterm.Width, videoterm.Height)
+        : (Apple2Video.Width, Apple2Video.Height);
 
-    // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video.
+    private byte[] _videotermPixels = [];
+
+    // The card's picture has no color, so every color monitor shows it alike.
+    private void RenderVideoterm(Apple2VideotermCard card, Span<byte> pixels, bool scanned)
+    {
+        card.Render(pixels, scanned);
+        DebugScreens.Show(pixels, Screen);
+    }
+
+    private byte[] RenderFrame(bool scanned)
+    {
+        if (ShownVideoterm is not { } videoterm)
+        {
+            return scanned ? _machine.Bus.Video.RenderScannedBitmap() : _machine.Bus.Video.RenderBitmap();
+        }
+
+        byte[] pixels = new byte[videoterm.Width * videoterm.Height * 4];
+        RenderVideoterm(videoterm, pixels, scanned);
+        return pixels;
+    }
+
+    // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video. Its text is the
+    // Apple's too, also while the monitor shows a Videoterm.
     private JsonObject TextFrame()
     {
         JsonObject frame = DisplayFrame(running: false);
-        frame["width"] = (frame.Int("columns") ?? 0) * 7;
+        int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
+        if (ShownVideoterm is not null)
+        {
+            frame["columns"] = columns;
+            frame["rows"] = new JsonArray([.. TextRows(0, 24, columns).Select(row => (JsonNode)row)]);
+        }
+
+        frame["width"] = columns * 7;
         frame["height"] = 192;
         frame["pixels"] = Convert.ToBase64String(_machine.Bus.RenderTextBitmap());
         return frame;
@@ -2530,8 +2643,8 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
     /// <inheritdoc cref="IDisplay.Video"/>
     public override JsonObject VideoState() => new JsonObject
     {
-        ["width"] = Apple2Video.Width,
-        ["height"] = Apple2Video.Height,
+        ["width"] = VideoSize.Width,
+        ["height"] = VideoSize.Height,
         ["pixelFormat"] = "rgba",
         ["beam"] = Beam(),
         ["cycles"] = _machine.Bus.CycleCount
@@ -2539,10 +2652,10 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost,
 
     private JsonObject VideoFrame(bool scanned) => new JsonObject
     {
-        ["width"] = Apple2Video.Width,
-        ["height"] = Apple2Video.Height,
+        ["width"] = VideoSize.Width,
+        ["height"] = VideoSize.Height,
         ["pixelFormat"] = "rgba",
-        ["pixels"] = Convert.ToBase64String(scanned ? _machine.Bus.Video.RenderScannedBitmap() : _machine.Bus.Video.RenderBitmap()),
+        ["pixels"] = Convert.ToBase64String(RenderFrame(scanned)),
         ["beam"] = Beam(),
         ["cycles"] = _machine.Bus.CycleCount
     };

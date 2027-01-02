@@ -53,7 +53,7 @@ internal sealed partial class AltairDebugTarget
     internal const string GlassTerminal = "glass";
 
     /// <summary>
-    ///  The launch's <c>terminal</c> for a Teletype at its own 110 baud.
+    ///  The launch's <c>terminal</c> for a Teletype, at its own 110 baud unless the launch gives another.
     /// </summary>
     internal const string Teletype = "teletype";
 
@@ -700,7 +700,7 @@ internal sealed partial class AltairDebugTarget
                     ? "Teletype Model 33"
                     : configuration.UpperCase ? "80x24, ADM-3A controls, caps lock" : "80x24, ADM-3A controls",
                 configuration.Teletype
-                    ? "72 capitals a line on paper, 10 a second at 110 baud. The launch's terminal option."
+                    ? "72 capitals a line on paper, as fast as the serial board sends them. The launch's terminal option."
                     : "A glass teletype: ^H ^J ^K ^L move the cursor, ^Z clears, ESC = row column places it."),
             new(
                 "panel",

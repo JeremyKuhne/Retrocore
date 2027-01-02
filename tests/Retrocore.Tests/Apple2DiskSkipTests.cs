@@ -82,7 +82,7 @@ public class Apple2DiskSkipTests
         string[] screens = [.. new[] { MediaSpeed.Fast, MediaSpeed.Skip }.Select(speed =>
         {
             WozDisk disk = Disk(Program(), year: 1983);
-            Damage(disk.Track(ProgramTrack * 4)!, field);
+            Damage(Track(disk, ProgramTrack), field);
             Apple2DebugTarget target = Machine("IIeEnhanced", disk);
             Until(target, speed);
             Type(target, speed, "BLOAD PROG\r");
@@ -173,7 +173,7 @@ public class Apple2DiskSkipTests
         machine.Bus.DiskII.State(drive: 1).BitPosition.Should().Be(there);
 
         drive.TurnTo(6).Should().BeTrue();
-        Damage(disk.Track(quarterTrack: 0)!, "address");
+        Damage(Track(disk, 0), "address");
         drive.TurnTo(5).Should().BeFalse("no address field is good");
     }
 
@@ -221,9 +221,11 @@ public class Apple2DiskSkipTests
                 Evaluate("PC").Should().StartWith($"${TryAddress}");
 
                 // BOOT 2 reads a page at a time, downwards, so each stop is for another sector.
-                byte page = Convert.FromBase64String(client.Request(
+                string? data = client.Request(
                     "readMemory",
-                    new JsonObject { ["memoryReference"] = "0xB7F1", ["count"] = 1 }).String("data")!)[0];
+                    new JsonObject { ["memoryReference"] = "0xB7F1", ["count"] = 1 }).String("data");
+
+                byte page = Convert.FromBase64String(data ?? "")[0];
 
                 page.Should().NotBe(before);
                 before = page;
@@ -266,7 +268,11 @@ public class Apple2DiskSkipTests
             model,
             name.StartsWith("apple2c", StringComparison.Ordinal) ? Apple2cRoms.Build(name) : SdkModules.BuildRoms(model, s_inputs));
 
-        if (machine.Bus.Ports is null) { machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(sectors: 16, s_inputs)); }
+        if (machine.Bus.Ports is null)
+        {
+            machine.Bus.DiskII.SetFirmware(SdkModules.BuildDiskII(sectors: 16, s_inputs));
+        }
+
         ((IMediumSlot)machine.Devices.First(Is525)).Mount(disk, "DISK", "DSK");
         machine.Reset();
         return new(machine, model);
@@ -275,7 +281,10 @@ public class Apple2DiskSkipTests
     private static bool Is525(IDevice device) => device is Apple2FloppyDrive or DiskPort525Drive;
 
     private static WozDisk Drive(Apple2DebugTarget target) =>
-        (WozDisk)((IMediumSlot)target.Machine.Devices.First(Is525)).Medium!;
+        ((IMediumSlot)target.Machine.Devices.First(Is525)).Medium as WozDisk ?? throw new AssertFailedException("No disk.");
+
+    private static DiskTrack Track(WozDisk disk, int track) =>
+        disk.Track(track * 4) ?? throw new AssertFailedException($"No track {track}.");
 
     // Makes one cell of each field of a kind wrong, just after its mark.
     private static void Damage(DiskTrack track, string field)

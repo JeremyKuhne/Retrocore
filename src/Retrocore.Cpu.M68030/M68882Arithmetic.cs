@@ -391,11 +391,11 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
         if (source.IsInfinity) { return OperandError(); }
         if (destination.IsInfinity) { return M68882Extended.Infinity(destination.IsNegative); }
 
-        // A power of more than 16 bits is out of every range.
+        // The manual says that 2^14 or more always overflows or underflows, also where the exponent has room for it.
         M68882Wide power = M68882Wide.From(source);
         int count = power.IsZero || power.Exponent < 0
             ? 0
-            : power.Exponent > 16 ? 1 << 17 : (int)(power.Mantissa >> (MantissaBits - 1 - power.Exponent));
+            : power.Exponent >= 14 ? 1 << 17 : (int)(power.Mantissa >> (MantissaBits - 1 - power.Exponent));
 
         return Round(M68882Wide.From(destination).Scale(power.IsNegative ? -count : count));
     }

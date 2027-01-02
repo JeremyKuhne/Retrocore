@@ -236,14 +236,14 @@ internal partial struct M68882Arithmetic
     internal (uint High, ulong Fraction) ToPacked(M68882Extended source, int factor)
     {
         uint sign = source.IsNegative ? 1u << 31 : 0;
-        if (source.IsNaN) { return (sign | (SpecialDecimal << 16), Quiet(source).Mantissa); }
-        if (source.IsInfinity) { return (sign | (SpecialDecimal << 16), 0); }
         if (factor > DecimalDigits)
         {
             Exceptions |= M68882Exceptions.OperandError;
             factor = DecimalDigits;
         }
 
+        if (source.IsNaN) { return (sign | (SpecialDecimal << 16), Quiet(source).Mantissa); }
+        if (source.IsInfinity) { return (sign | (SpecialDecimal << 16), 0); }
         if (source.IsZero) { return (sign, 0); }
 
         // The estimate of the decimal exponent can be one too large or too small.

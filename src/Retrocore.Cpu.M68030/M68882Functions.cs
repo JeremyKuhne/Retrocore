@@ -10,8 +10,9 @@ namespace Retrocore.Cpu.M68030;
 /// <remarks>
 ///  <para>
 ///   Each brings its operand near zero, where a few terms of the function's Taylor series are enough, and is in error by
-///   about the last ten of its 128 bits. The chip's are worse: typically by 64 units of extended precision's last place
-///   (4.3.2). Its manual doesn't say how it calculates them, so the last bits of its results can't be had from there.
+///   at most the last sixteen or so of its 128 bits. The chip's are worse: typically by 64 units of extended
+///   precision's last place (4.3.2). Its manual doesn't say how it calculates them, so the last bits of its results can't be
+///   had from there.
 ///  </para>
 /// </remarks>
 internal static class M68882Functions

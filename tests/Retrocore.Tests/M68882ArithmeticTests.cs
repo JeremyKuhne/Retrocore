@@ -12,8 +12,8 @@ namespace Retrocore.Tests;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Numbers are written as decimal ones, <c>inf</c>, <c>nan</c> (the one the chip makes), <c>snan</c> (a signaling
-///   one), or the twenty digits of a register: the sign and exponent, and the mantissa.
+///   Numbers are written as decimal ones, <c>inf</c> or the twenty digits of a register: the sign and
+///   exponent, and the mantissa.
 ///  </para>
 /// </remarks>
 [TestClass]
@@ -243,6 +243,8 @@ public sealed class M68882ArithmeticTests
     [DataRow("FMUL", "1E30", "1E30", "40C69F4F2726179A240E", "Inexact", "Nearest", "Extended")]
     [DataRow("FMUL", "1E30", "1E30", "40C69F4F260000000000", "Inexact", "Nearest", "SingleMantissa")]
     [DataRow("FMUL", "2", "7FFEFFFFFF0000000000", Largest, "Overflow", "Zero", "SingleMantissa")]
+    [DataRow("FSCALE", "16384", "1E-30", "inf", "Overflow", "Nearest", "Extended")]
+    [DataRow("FSCALE", "16383", "0.5", "7FFD8000000000000000", "None", "Nearest", "Extended")]
     [DataRow("FSCALE", "16384", "1", "inf", "Overflow", "Nearest", "Extended")]
 
     // Underflow, which is reported for an exact result too. Extended precision's lowest exponent is still a normal one.
@@ -260,7 +262,8 @@ public sealed class M68882ArithmeticTests
     // FSGLMUL and FSGLDIV drop the operands' lower bits, without a word about it.
     [DataRow("FMUL", "3FFF8000008000000001", "1", "1", "None", "Nearest", "SingleMantissa")]
     [DataRow("FDIV", "1", "3FFF800001FFFFFFFFFF", "3FFF8000010000000000", "None", "Plus", "SingleMantissa")]
-    [DataRow("FSCALE", "-16384", "-1", "80004000000000000000", "Underflow", "Nearest", "Extended")]
+    [DataRow("FSCALE", "-16384", "1E30", "0", "Underflow, Inexact", "Nearest", "Extended")]
+    [DataRow("FSCALE", "-16384", "-1", "-0", "Underflow, Inexact", "Nearest", "Extended")]
     public void ResultsAreRounded(
         string operation,
         string source,
@@ -449,6 +452,24 @@ public sealed class M68882ArithmeticTests
     {
         M68882Arithmetic arithmetic = new(M68882Rounding.Nearest, M68882Precision.Extended);
         Format(arithmetic.Constant(offset)).Should().Be(expected);
+        arithmetic.Exceptions.Should().Be(
+            (M68882Constants.FromRom(offset).Mantissa & ulong.MaxValue) == 0
+                ? M68882Exceptions.None
+                : M68882Exceptions.Inexact);
+    }
+
+    /// <summary>
+    ///  A constant is rounded to the precision, and is an infinity out of its range (6.1.7).
+    /// </summary>
+    [TestMethod]
+    public void ConstantsHaveThePrecision()
+    {
+        M68882Arithmetic arithmetic = new(M68882Rounding.Nearest, M68882Precision.Single);
+        Format(arithmetic.Constant(0x00)).Should().Be("4000C90FDB0000000000");
+        arithmetic.Exceptions.Should().Be(M68882Exceptions.Inexact);
+        arithmetic = new(M68882Rounding.Nearest, M68882Precision.Single);
+        Format(arithmetic.Constant(0x39)).Should().Be(Format(Parse("inf")));
+        arithmetic.Exceptions.Should().HaveFlag(M68882Exceptions.Overflow);
     }
 
     /// <summary>
@@ -560,6 +581,7 @@ public sealed class M68882ArithmeticTests
     [DataRow("9.96", -1, "000100010000000000000000", "Inexact")]
     [DataRow("0.001", 0, "400300010000000000000000", "Inexact")]
     [DataRow("-0", 5, "800000000000000000000000", "None")]
+    [DataRow("-inf", 18, "FFFF00000000000000000000", "OperandError")]
     [DataRow("-inf", 5, "FFFF00000000000000000000", "None")]
     [DataRow(NaN, 5, "7FFF0000FFFFFFFFFFFFFFFF", "None")]
     [DataRow(SignalingNaN, 5, "FFFF0000E000000000000001", "SignalingNaN")]

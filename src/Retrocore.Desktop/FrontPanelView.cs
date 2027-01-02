@@ -120,6 +120,11 @@ internal sealed class FrontPanelView : Canvas
         _face.InvalidateVisual();
     }
 
+    /// <summary>
+    ///  Draws the panel again as it is.
+    /// </summary>
+    internal void Redraw() => _face.InvalidateVisual();
+
     private void Draw(DrawingContext context)
     {
         context.FillRectangle(_background, new Rect(0, 0, _layout.Width, _layout.Height));

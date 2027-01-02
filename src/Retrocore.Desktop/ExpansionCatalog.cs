@@ -198,10 +198,20 @@ internal static partial class ExpansionCatalog
     {
         List<Expansion> found = [];
         HardwareRow[] places = [.. hardware.Where(row => IsPlace(row.Id))];
+        List<(Card Card, HardwareRow[] Free, HardwareRow? Alone)> printers = [];
+        bool printerPort = Options(machine, choices).Any(entry => entry.Option.Option == "printer");
         foreach (Card card in Card.All)
         {
             HardwareRow[] fits = [.. places.Where(row => Card.For(row.Id, machine).Contains(card))];
             HardwareRow[] free = [.. fits.Where(row => row.Actions?.Contains("addCard") == true)];
+            if (card.Printer is not null)
+            {
+                HardwareRow? alone = fits.FirstOrDefault(card.IsAlone);
+                bool goes = free.Length != 0 || alone is not null || (printerPort && fits.Length != 0);
+                if (goes) { printers.Add((card, free, alone)); }
+                continue;
+            }
+
             if (free.Length == 0) { continue; }
             bool slots = free[0].Id.StartsWith("slot", StringComparison.Ordinal);
             string usual = machine == "apple3" ? "slot4" : s_usual.GetValueOrDefault(card.Action, "");
@@ -230,6 +240,8 @@ internal static partial class ExpansionCatalog
 
         foreach ((ExpansionOption option, MachineChoice choice) in Options(machine, choices))
         {
+            // The printers of cards and those of the machine's own port are one list.
+            if (option.Option == "printer" && printers.Count != 0) { continue; }
             object current = MachineCatalog.Value(choice, configuration);
             ChoiceValue[] kinds = [.. choice.Values.Where(value => !IsNone(value.Value))];
             ChoiceValue? fitted = kinds.FirstOrDefault(value => Equals(value.Value, current));
@@ -257,6 +269,8 @@ internal static partial class ExpansionCatalog
             });
         }
 
+        if (printers.Count != 0) { found.Insert(0, Printer(machine, choices, configuration, printers)); }
+
         // Those that plug into one thing are together, in the order the first of each came.
         return [.. found.GroupBy(expansion => expansion.Group).SelectMany(group => group)];
 
@@ -264,6 +278,102 @@ internal static partial class ExpansionCatalog
         bool PrinterPortIsUsed(ExpansionOption option) => option.Connector == PrinterPort
             && Options(machine, choices).Any(other =>
                 other.Option.Connector == PrinterPort && !IsNone(MachineCatalog.Value(other.Choice, configuration)));
+    }
+
+    // The one entry for the printers that come on a card: each goes on a card of its kind that has none, or comes with one
+    // in a free slot. Where the machine has a port for them too, each asks which, or goes there when no slot is free.
+    private static Expansion Printer(
+        string machine,
+        IReadOnlyList<MachineChoice> choices,
+        JsonObject configuration,
+        List<(Card Card, HardwareRow[] Free, HardwareRow? Alone)> cards)
+    {
+        (ExpansionOption? port, MachineChoice? choice) = Options(machine, choices).FirstOrDefault(entry => entry.Option.Option == "printer");
+        object? current = choice is null ? null : MachineCatalog.Value(choice, configuration);
+        ChoiceValue? fitted = choice?.Values.FirstOrDefault(value => !IsNone(value.Value) && Equals(value.Value, current));
+        List<ExpansionPlace> places = [];
+        foreach ((Card card, HardwareRow[] free, HardwareRow? alone) in cards)
+        {
+            string name = card.Printer ?? card.Label;
+            ChoiceValue? value = choice?.Values.FirstOrDefault(value => Equals(value.Value, card.PrinterId));
+            string? onPort = value?.Detail;
+            if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
+
+            // A card in an Apple IIgs's slot 1, the usual one, takes the place of its printer port, so it goes in another
+            // free one while the port has a printer.
+            HardwareRow? row = alone
+                ?? (fitted is null ? free.FirstOrDefault(row => row.Id == s_usual.GetValueOrDefault(card.Action)) : null)
+                ?? free.LastOrDefault();
+
+            if (row is null)
+            {
+                if (port is null || value is null) { continue; }
+                places.Add(new(name, fitted is null ? $"On the {port.Connector.ToLowerInvariant()}" : onPort)
+                {
+                    Choice = choice,
+                    Value = value,
+                    Taken = value == fitted,
+                });
+
+                continue;
+            }
+
+            string slot = row.Name.ToLowerInvariant();
+            ExpansionPlace onCard = new(name, card.Detail)
+            {
+                Group = alone is null ? $"On a {card.Alone}, in {slot}" : $"On the {card.Alone} in {slot}",
+                Card = card,
+                Row = row.Id,
+                HasCard = alone is not null,
+            };
+
+            if (port is null || value is null)
+            {
+                places.Add(onCard);
+                continue;
+            }
+
+            // A card comes first when one without a printer waits for it, when slot 1's card has taken the port's place, or
+            // when the port has a printer and the card leaves it in use.
+            bool cardFirst = alone is not null
+                || !free.Any(other => other.Id == "slot1")
+                || (fitted is not null && row.Id != "slot1");
+
+            places.Add(new(name, Detail: null)
+            {
+                Places =
+                [
+                    new(port.Connector, onPort)
+                    {
+                        Choice = choice,
+                        Value = value,
+                        Suggested = !cardFirst && value != fitted,
+                        Taken = value == fitted,
+                    },
+                    onCard with
+                    {
+                        Label = alone is null ? $"{card.Alone}, in {slot}" : $"The {card.Alone} in {slot}",
+                        Group = null,
+                        Suggested = cardFirst,
+                    },
+                ],
+            });
+        }
+
+        string where = "its card comes with it";
+        if (port is not null)
+        {
+            where = places.Any(place => place.Places.Count != 0) ? "on the printer port or a card" : "on the printer port";
+        }
+
+        return new(
+            "Printers",
+            "Printer",
+            $"{places.Count} to choose from; {where}",
+            places)
+        {
+            OffOnly = true,
+        };
     }
 
     [GeneratedRegex(@"^(slot|ieee|serial)\d+$")]

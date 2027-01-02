@@ -78,6 +78,11 @@ public sealed partial class Apple2GrapplerCard : IApple2SlotCard
     public int Slot { get; }
 
     /// <summary>
+    ///  Gets the card's 4K ROM.
+    /// </summary>
+    public ReadOnlySpan<byte> Rom => _rom;
+
+    /// <summary>
     ///  Gets or sets what switches 2 to 4 choose. The firmware reads them for every picture, and at PR# to know
     ///  whether to pass everything on.
     /// </summary>

@@ -4,7 +4,7 @@
 
 import * as assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardsFor, changesFrom, fingerprint, fitting, group, restorable, type HardwareRow } from "../hardware";
+import { cardsFor, changesFrom, fingerprint, firstCards, fitting, group, printersByCard, restorable, type HardwareRow } from "../hardware";
 
 const row = (id: string, devices: string[] = []): HardwareRow => ({ id, name: id, value: "", description: "", devices });
 
@@ -54,6 +54,23 @@ test("the Apple IIgs's slots are offered Disk II, Mockingboard, ProFile, SCSI, 3
             "Apple II SCSI Card", "3.5 disk controller, Apple's firmware", "Super Serial Card", "Super Serial Card and ImageWriter", "Super Serial Card and ImageWriter II", "Grappler+", ...grapplers
         ]);
     }
+});
+
+test("Add Card lists the printers as one entry, which opens them by the card each comes on", () => {
+    const first = firstCards(cardsFor("slot1"));
+    assert.deepEqual(first.map(entry => entry.label), [
+        "Printer", "Disk II controller", "Disk II controller, 13-sector", "Mouse card", "ProFile interface card", "Apple II SCSI Card",
+        "3.5 disk controller", "3.5 disk controller, Apple's firmware", "Super Serial Card", "Grappler+", "Z80 SoftCard"
+    ]);
+    const printer = first[0];
+    assert.ok("printers" in printer);
+    assert.equal(printer.detail, "12 to choose from; its card comes with it");
+    const groups = printersByCard(printer.printers);
+    assert.deepEqual(groups.map(group => [group.on, group.cards.length]), [["Super Serial Card", 2], ["Grappler+", 10]]);
+    for (const { on, cards } of groups) {
+        for (const card of cards) assert.equal(card.label, `${on} and ${card.printer?.name}`);
+    }
+    assert.deepEqual(firstCards(cardsFor("slot0")), cardsFor("slot0"), "a slot that takes no printer has no such entry");
 });
 
 test("the Apple III's slots are offered the ProFile card and the SoftCard ///", () => {

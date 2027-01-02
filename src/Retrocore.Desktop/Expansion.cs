@@ -26,12 +26,12 @@ internal sealed record Expansion(string Group, string Label, string Detail, IRea
     internal string? Unavailable { get; init; }
 
     /// <summary>
-    ///  Gets the card it adds, or null for a setting.
+    ///  Gets the card it adds, or null for a setting, or for printers, whose places have their own.
     /// </summary>
     internal Card? Card { get; init; }
 
     /// <summary>
-    ///  Gets the setting it changes, or null for a card.
+    ///  Gets the setting it changes, or null for a card, or for printers, whose places have their own.
     /// </summary>
     internal MachineChoice? Choice { get; init; }
 

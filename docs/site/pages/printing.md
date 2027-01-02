@@ -26,7 +26,7 @@ This is also a way to rescue an old word processor's file that nothing opens tod
 
 ## In Retrocore Desktop
 
-1. With the machine off, open its pane, select **+** beside **Expansions**, and choose a printer. On an Apple II the printers are listed with the card that they need.
+1. With the machine off, open its pane, select **+** beside **Expansions**, select **Printer**, and choose one. On an Apple II the card that it needs comes with it.
 2. Print from the program, or [from BASIC](#print-from-basic).
 3. Select the printer at the left edge of the window to see the paper as it prints.
 4. Select the disk icon above the paper, **Save pages as**, and choose the kind of file. Do it again for each other kind you want.
@@ -54,7 +54,7 @@ The printer takes as long as the real one did. To speed it up while the machine 
 
 ## In VS Code
 
-In **Retrocore: Start Machine...**, choose **Options...** and then a printer, or change it under **Settings** in the **Machine** view while the machine is off. On an Apple II, add the card with **Add Card**. **Record to...** on the printer, in the **Drives** view, saves the pages in the same four kinds of file.
+In **Retrocore: Start Machine...**, choose **Options...** and then a printer, or change it under **Settings** in the **Machine** view while the machine is off. On an Apple II, select **Add Card** on a free slot, and then **Printer**. **Record to...** on the printer, in the **Drives** view, saves the pages in the same four kinds of file.
 
 ## On the command line
 

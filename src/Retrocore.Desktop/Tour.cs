@@ -301,6 +301,9 @@ internal static class Tour
                 ExpectScale(adding.Child, window.ChromeScale, "the list of expansions");
                 Expect(!adding.ShowsAlert, "an off machine's list of expansions has no alert");
                 SavePopup(adding, Path.Join(folder, "05-add-panel.png"));
+                adding.Pick("Printer");
+                SavePopup(adding, Path.Join(folder, "05-add-printer-panel.png"));
+                Press(adding.Child, Key.Back);
                 adding.Pick("Disk II controller");
                 SavePopup(adding, Path.Join(folder, "05-add-where-panel.png"));
                 Press(adding.Child, Key.Escape);

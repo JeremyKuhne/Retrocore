@@ -181,6 +181,147 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  An Apple IIe's printers are one entry, under the card each comes on, which goes in the slot it is usually in. One
+    ///  taken off leaves its card as it is set, and the next goes on that card.
+    /// </summary>
+    [TestMethod]
+    public void AnApplesPrintersAreOneEntry()
+    {
+        using MachineSession session = Session("apple2-iie");
+        IReadOnlyList<Expansion> expansions = For(session);
+        expansions.Any(expansion => expansion.Card?.Printer is not null).Should().BeFalse();
+        Expansion printer = expansions.Single(expansion => expansion.Label == "Printer");
+        printer.OffOnly.Should().BeTrue();
+        printer.OnlyPlace.Should().BeNull();
+        printer.Places.Select(place => place.Card).Should().Equal(Card.For("slot1", "apple2").Where(card => card.Printer is not null));
+        printer.Places.Select(place => place.Group).Distinct().Should().Equal("On a Super Serial Card, in slot 1", "On a Grappler+, in slot 1");
+        printer.Places.Should().OnlyContain(place => place.Row == "slot1" && place.Places.Count == 0);
+        foreach (ExpansionPlace place in printer.Places)
+        {
+            Card card = place.Card ?? throw new InvalidOperationException("No card.");
+            Card.All.Count(other => other.Label == card.Alone && other.Printer is null).Should().Be(1);
+            session.Hardware("slot1", card.Args());
+            session.Host.PagePrinters.Should().ContainSingle();
+            HardwareRow row = session.Host.Hardware().Single(row => row.Id == "slot1");
+            row.Value.Should().StartWith($"{card.Alone} and {place.Label}");
+            For(session)[0].Places.Should().OnlyContain(other => other.Row != "slot1");
+
+            string changed = card.Alone == "Grappler+" ? "switch1" : "interrupts";
+            session.Hardware("slot1", new() { ["action"] = "setSetting", ["setting"] = changed, ["value"] = true });
+            session.Hardware("slot1", Card.PrinterArgs("none"));
+            session.Host.PagePrinters.Should().BeEmpty();
+            row = session.Host.Hardware().Single(row => row.Id == "slot1");
+            row.Value.Should().StartWith(card.Alone).And.NotContain(" and ");
+            row.Settings.Should().Contain(setting => setting.Id == changed && setting.Value);
+            ExpansionPlace again = For(session)[0].Places.Single(other => other.Label == place.Label);
+            again.HasCard.Should().BeTrue();
+            again.Row.Should().Be("slot1");
+            again.Group.Should().Be($"On the {card.Alone} in slot 1");
+            session.Hardware("slot1", Card.PrinterArgs(card.PrinterId ?? ""));
+            session.Host.PagePrinters.Should().ContainSingle().Which.Info.Name.Should().StartWith(place.Label);
+            session.Host.Hardware().Single(row => row.Id == "slot1")
+                .Settings.Should().Contain(setting => setting.Id == changed && setting.Value);
+
+            session.Hardware("slot1", new JsonObject { ["action"] = "removeCard" });
+        }
+    }
+
+    /// <summary>
+    ///  A Super Serial Card in slot 2 stays set for a printer when its ImageWriter comes off, and the list leaves one
+    ///  set for a modem to it, though an ImageWriter connected there sets it for a printer.
+    /// </summary>
+    /// <param name="id">The machine's id in the catalog.</param>
+    [TestMethod]
+    [DataRow("apple2-iie")]
+    [DataRow("apple2gs")]
+    public void ASerialCardKeepsItsUse(string id)
+    {
+        using MachineSession session = Session(id);
+        session.Hardware("slot2", new() { ["action"] = "addSuperSerialImageWriter", ["baud"] = 1200 });
+        session.Hardware("slot2", Card.PrinterArgs("none"));
+        Row().Value.Should().Be("Super Serial Card, 1200 baud");
+        Communicates().Should().BeFalse();
+        ImageWriter().HasCard.Should().BeTrue();
+
+        session.Hardware("slot2", new()
+        {
+            ["action"] = "setSetting",
+            ["setting"] = "communications",
+            ["value"] = true,
+        });
+
+        ImageWriter().HasCard.Should().BeFalse();
+        session.Hardware("slot2", Card.PrinterArgs("imagewriter2"));
+        Row().Value.Should().Be("Super Serial Card and ImageWriter II, 1200 baud");
+        Communicates().Should().BeFalse();
+        Action wrong = () => session.Hardware("slot2", Card.PrinterArgs("mx80"));
+        wrong.Should().Throw<ArgumentException>();
+        session.Host.PagePrinters.Should().ContainSingle();
+
+        HardwareRow Row() => session.Host.Hardware().Single(row => row.Id == "slot2");
+
+        bool Communicates() => Row().Settings?.Single(setting => setting.Id == "communications").Value ?? false;
+
+        ExpansionPlace ImageWriter()
+        {
+            ExpansionPlace place = For(session)[0].Places.Single(place => place.Label == "ImageWriter");
+            return place.Places.Count == 0 ? place : place.Places[1];
+        }
+    }
+
+    /// <summary>
+    ///  An Apple IIgs asks whether a printer goes on its printer port or a card: the port while it is free, and a card
+    ///  that has none once one waits, or once the port has a printer, which another there takes the place of. With every
+    ///  slot full, the port is the only place.
+    /// </summary>
+    [TestMethod]
+    public void AnAppleIIgsPrinterGoesOnItsPortOrACard()
+    {
+        using MachineSession session = Session("apple2gs");
+        For(session).Any(expansion => expansion.Choice?.Option == "printer").Should().BeFalse();
+        foreach (ExpansionPlace printer in For(session)[0].Places)
+        {
+            printer.Places.Should().HaveCount(2);
+            printer.Places[0].Value?.Value.Should().Be(printer.Places[1].Card?.PrinterId);
+            printer.Places[0].Suggested.Should().BeTrue();
+            printer.Places[1].Suggested.Should().BeFalse();
+        }
+
+        // A Grappler+ without a printer is used first, and with every slot full the others still go on the port.
+        session.Hardware("slot1", new JsonObject { ["action"] = "addGrappler" });
+        Place("Epson MX-80").Places[1].Suggested.Should().BeTrue();
+        Place("Epson MX-80").Places[1].HasCard.Should().BeTrue();
+        for (int slot = 2; slot <= 7; slot++)
+        {
+            session.Hardware($"slot{slot}", new JsonObject { ["action"] = "addMockingboard" });
+        }
+
+        For(session)[0].Places.Should().HaveCount(12);
+        Place("Epson MX-80").Places.Should().HaveCount(2);
+        Place("ImageWriter").Places.Should().BeEmpty();
+        Place("ImageWriter").Value?.Value.Should().Be("imagewriter");
+        Place("ImageWriter").Choice?.Option.Should().Be("printer");
+        for (int slot = 1; slot <= 7; slot++)
+        {
+            session.Hardware($"slot{slot}", new JsonObject { ["action"] = "removeCard" });
+        }
+
+        ExpansionPlace port = Place("Epson MX-80").Places[0];
+        session.SetSetting(
+            port.Choice ?? throw new InvalidOperationException("No setting."),
+            port.Value?.Value ?? throw new InvalidOperationException("No value."));
+
+        session.Host.PagePrinters.Should().ContainSingle();
+        Place("Epson MX-80").Places[0].Taken.Should().BeTrue();
+        Place("Epson MX-80").Places[1].Suggested.Should().BeTrue();
+        Place("Epson MX-80").Places[1].Row.Should().NotBe("slot1", "a card there takes the port's place");
+        Place("ImageWriter").Places[0].Taken.Should().BeFalse();
+        Place("ImageWriter").Places[0].Detail.Should().Be("In place of the Epson MX-80");
+
+        ExpansionPlace Place(string label) => For(session)[0].Places.Single(place => place.Label == label);
+    }
+
+    /// <summary>
     ///  A cartridge goes in and comes out of a machine that is off, and its machine file keeps it.
     /// </summary>
     /// <param name="id">The machine.</param>

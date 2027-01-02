@@ -15,8 +15,8 @@ namespace Retrocore.Hosting;
 /// <param name="Description">What it does, and which launch option installs or changes it.</param>
 /// <param name="Devices">The ids of the devices on it, such as its drives, listed under it.</param>
 /// <param name="Actions">
-///  What <c>retro/hardware</c> can do to it: <c>addCard</c> for a free slot, <c>removeCard</c> for a card that can
-///  come out.
+///  What <c>retro/hardware</c> can do to it: <c>addCard</c> for a free slot, <c>setPrinter</c> for a card that
+///  takes a printer, <c>removeCard</c> for a card that can come out.
 /// </param>
 /// <param name="Settings">The switches on it, which <c>setSetting</c> changes.</param>
 internal sealed record HardwareRow(

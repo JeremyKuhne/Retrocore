@@ -154,6 +154,29 @@ internal static class GrapplerCards
     }
 
     /// <summary>
+    ///  Connects a printer to a card, or takes off the one it has. The card keeps its ROM and its seven-bit switch, and
+    ///  the others unless a printer is connected, which sets them for its kind.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <param name="args">The arguments of <see cref="LaunchPrinter.Set"/>.</param>
+    /// <param name="replace">Puts a card with a ROM, a kind of printer and a printer in the card's place.</param>
+    /// <exception cref="ArgumentException">There is no such printer.</exception>
+    internal static void SetPrinter(
+        Apple2GrapplerCard card,
+        JsonObject args,
+        Func<byte[], GrapplerPrinter, Action<ParallelPort>?, Apple2GrapplerCard> replace)
+    {
+        bool none = args.String("printer") == "none";
+        Action<ParallelPort>? connect = Connector(args);
+        if (!none && connect is null)
+        {
+            throw new ArgumentException($"printer must be none, {LaunchPrinter.ParallelIds}.");
+        }
+
+        replace(card.Rom.ToArray(), none ? card.Printer : Printer(args), connect).SevenBits = card.SevenBits;
+    }
+
+    /// <summary>
     ///  Gets the name a saved machine keeps a card by.
     /// </summary>
     /// <param name="card">The card.</param>
@@ -218,7 +241,7 @@ internal static class GrapplerCards
                 + $"PR#{card.Slot} prints on it, and Control-I starts its commands, such as G for the hi-res screen. The "
                 + $"launch's grapplerCards installs it; Remove Card takes it out.{(note.Length == 0 ? "" : " ")}{note}",
             [card.Port.Device.Id],
-            ["removeCard"],
+            ["removeCard", LaunchPrinter.Set],
             [
                 new(
                     "switch1",

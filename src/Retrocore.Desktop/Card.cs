@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting;
 using Retrocore.Hosting.Catalog;
 using System.Text.Json.Nodes;
 
@@ -25,6 +26,21 @@ internal sealed record Card(
     IReadOnlyList<string>? Slots = null,
     IReadOnlyList<string>? Machines = null)
 {
+    /// <summary>
+    ///  Gets the name of the printer that comes on the card, or null for a card alone.
+    /// </summary>
+    internal string? Printer { get; init; }
+
+    /// <summary>
+    ///  Gets the printer's value of a launch's <c>printer</c> option, or null for a card alone.
+    /// </summary>
+    internal string? PrinterId { get; init; }
+
+    /// <summary>
+    ///  Gets the name of the card alone, without the printer on it.
+    /// </summary>
+    internal string Alone => Printer is null ? Label : Label[..^$" and {Printer}".Length];
+
     /// <summary>
     ///  The cards, as the extension's Add Card offers them (<c>hardware.ts</c>).
     /// </summary>
@@ -64,14 +80,22 @@ internal sealed record Card(
             Machines: ["apple2", "apple2gs"]),
         new(
             "Super Serial Card and ImageWriter",
-            "Apple's dot matrix printer on its serial card; PR# prints, and its pages can be saved as a PDF, Word or text file",
+            "Apple's dot matrix printer; PR# prints, and its pages can be saved: PDF, Word or text",
             "addSuperSerialImageWriter",
-            Machines: ["apple2", "apple2gs"]),
+            Machines: ["apple2", "apple2gs"])
+        {
+            Printer = "ImageWriter",
+            PrinterId = "imagewriter",
+        },
         new(
             "Super Serial Card and ImageWriter II",
             "Also with near letter quality, MouseText and a four-color ribbon",
             "addSuperSerialImageWriter2",
-            Machines: ["apple2", "apple2gs"]),
+            Machines: ["apple2", "apple2gs"])
+        {
+            Printer = "ImageWriter II",
+            PrinterId = "imagewriter2",
+        },
         new(
             "Grappler+",
             "Orange Micro's parallel printer card; PR# prints, and its commands print the screen",
@@ -142,7 +166,11 @@ internal sealed record Card(
         {
             ["printer"] = id
         },
-        Machines: ["apple2", "apple2gs"]);
+        Machines: ["apple2", "apple2gs"])
+    {
+        Printer = printer,
+        PrinterId = id,
+    };
 
     /// <summary>
     ///  Gets the cards a machine's slot takes: on the Apple II, slot 0 the language or firmware card, slots 1 to 7 the
@@ -154,6 +182,36 @@ internal sealed record Card(
     internal static IEnumerable<Card> For(string slot, string machine) => All.Where(card =>
         (card.Machines ?? ["apple2"]).Contains(machine)
             && (card.Slots is null ? slot != "slot0" : card.Slots.Contains(slot)));
+
+    /// <summary>
+    ///  Gets the card with a printer on it that is in a slot.
+    /// </summary>
+    /// <param name="row">The slot's row.</param>
+    /// <returns>The card, or null when the slot has none with a printer.</returns>
+    internal static Card? WithPrinter(HardwareRow row) => All
+        .Where(card => card.Printer is not null && row.Value.StartsWith(card.Label, StringComparison.Ordinal))
+        .MaxBy(card => card.Label.Length);
+
+    /// <summary>
+    ///  Gets whether a slot has this card without its printer, and the card isn't set for a modem or a terminal.
+    /// </summary>
+    /// <param name="row">The slot's row.</param>
+    /// <returns>Whether the printer can go on it.</returns>
+    internal bool IsAlone(HardwareRow row) => row.Actions?.Contains(LaunchPrinter.Set) == true
+        && row.Value.StartsWith(Alone, StringComparison.Ordinal)
+        && WithPrinter(row) is null
+        && row.Settings?.Any(setting => setting is { Id: "communications", Value: true }) != true;
+
+    /// <summary>
+    ///  Gets the <c>retro/hardware</c> arguments that put a printer on a card that is in a slot, or take it off.
+    /// </summary>
+    /// <param name="printer">The printer's id, or <c>none</c>.</param>
+    /// <returns>The arguments, with the action.</returns>
+    internal static JsonObject PrinterArgs(string printer) => new()
+    {
+        ["action"] = LaunchPrinter.Set,
+        ["printer"] = printer,
+    };
 
     /// <summary>
     ///  Gets the <c>retro/hardware</c> arguments that add the card.

@@ -1779,13 +1779,18 @@ internal sealed partial class MachinePane : ScrollViewer
         if (answer == "Reset") { await Release("resetting the machine", _session.ResetSaved); }
     }
 
-    // Taking out a card with disks in it ejects them, so it asks first.
-    private async Task RemoveCard(HardwareRow row, List<DeviceState> devices)
+    // Taking out a card with disks in it ejects them, so it asks first. Given the card with its printer, only the printer
+    // comes off, and the card stays as it is set.
+    private async Task RemoveCard(HardwareRow row, List<DeviceState> devices, Card? printerOf = null)
     {
         MachineHost host = _session.Host;
         if (HoldAnything(host, devices))
         {
-            string? answer = await _window.Ask($"Remove {row.Value} from {row.Name}? Mounted media will be ejected.", ["Remove"]);
+            string question = printerOf is null
+                ? $"Remove {row.Value} from {row.Name}? Mounted media will be ejected."
+                : $"Remove the {printerOf.Printer} from the {printerOf.Alone} in {row.Name.ToLowerInvariant()}? Its file is closed.";
+
+            string? answer = await _window.Ask(question, ["Remove"]);
             if (answer != "Remove") { return; }
         }
 
@@ -1796,7 +1801,8 @@ internal sealed partial class MachinePane : ScrollViewer
             return;
         }
 
-        _ = Send(args => _session.Hardware(row.Id, args), new JsonObject { ["action"] = "removeCard" });
+        JsonObject remove = printerOf is null ? new() { ["action"] = "removeCard" } : Card.PrinterArgs("none");
+        _ = Send(args => _session.Hardware(row.Id, args), remove);
     }
 
     // The files Insert offers: the drive's formats, and for a Datasette, a .prg too, which goes in as the tape SAVE

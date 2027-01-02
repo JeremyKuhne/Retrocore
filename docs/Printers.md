@@ -2,8 +2,8 @@
 
 The `printer` option of a launch, or **Printer** among the machine's choices, connects a printer to a computer's
 parallel port, to its serial port, to Commodore's serial bus or to Sinclair's expansion port, and what it prints comes out as pages. An Apple II, II
-Plus or IIe has its printer on a [Grappler+](Apple2.md) card, which **Add Card** has with each but Apple's,
-Commodore's and Sinclair's.
+Plus or IIe has its printer on a [Grappler+](Apple2.md) card, which comes with each that **Printer** in **Add Card**
+or **Add an Expansion** lists on it. Apple's come on a Super Serial Card.
 
 | Printer | Option |
 | --- | --- |

@@ -123,6 +123,31 @@ internal static class SuperSerialCards
     }
 
     /// <summary>
+    ///  Connects an ImageWriter to a card, or takes off the one it has. The card keeps its switches, but one set for
+    ///  communications is set for the printer, at the rate it had.
+    /// </summary>
+    /// <param name="card">The card.</param>
+    /// <param name="args">The arguments of <see cref="LaunchPrinter.Set"/>.</param>
+    /// <param name="replace">Puts a card with switches and a printer in the card's place.</param>
+    /// <exception cref="ArgumentException">There is no such printer.</exception>
+    internal static void SetPrinter(
+        Apple2SuperSerialCard card,
+        JsonObject args,
+        Action<SuperSerialSwitches, ImageWriterModel?> replace)
+    {
+        ImageWriterModel? printer = args.String("printer") switch
+        {
+            "none" => null,
+            "imagewriter" => ImageWriterModel.ImageWriter,
+            "imagewriter2" => ImageWriterModel.ImageWriter2,
+            _ => throw new ArgumentException("printer must be none, imagewriter or imagewriter2.")
+        };
+
+        bool changes = printer is not null && IsOn(card, SuperSerialSwitches.Communications);
+        replace(changes ? Apple2SuperSerialCard.SwitchesFor(communications: false, card.SwitchBaudRate) : card.Switches, printer);
+    }
+
+    /// <summary>
     ///  Gets the name a saved machine keeps a card by.
     /// </summary>
     /// <param name="card">The card.</param>
@@ -160,7 +185,7 @@ internal static class SuperSerialCards
                 : $"Super Serial Card and {AppleImageWriter.Name(card.ImageWriter.Model)}, {card.SwitchBaudRate} baud",
             $"{use}{how}The launch's superSerialCards installs it; Remove Card takes it out.{(note.Length == 0 ? "" : " ")}{note}",
             [card.Device.Id],
-            ["removeCard"],
+            ["removeCard", LaunchPrinter.Set],
             [
                 new(
                     "communications",

@@ -54,6 +54,9 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     private static ReadOnlySpan<short> LoaderSearch =>
         [0x18, 0x08, 0x88, 0xF0, Any, 0xBD, 0x8C, 0xC0, 0x10, 0xFB, 0x49, 0xD5, 0xD0];
 
+    // The IIc's (System/Apple2cFirmware/DiskBoot.asm, FindAddress): CLC, PHP, PLP, LDX SlotTimes16, DEC Retries, BNE.
+    private static ReadOnlySpan<short> PortSearch => [0x18, 0x08, 0x28, 0xA6, 0x2B, 0xC6, Any, 0xD0];
+
     // Dos/Rwts2.asm, TryAddress: LDX SlotTimes16, JSR ReadAddressField, BCC CheckTrack, DEC RetriesLeft, BPL TryAddress.
     private static ReadOnlySpan<short> DosSearch =>
         [0xAE, 0xF8, 0x05, 0x20, Any, Any, 0x90, 0x24, 0xCE, 0x78, 0x05, 0x10, 0xF3];
@@ -149,7 +152,7 @@ internal sealed class Apple2DiskSkip(Apple2DebugTarget target) : IDiskSkip
     // Each of the patterns starts with an opcode of its own, or nearly, so most instructions cost one look.
     private bool Shorten(ushort at) => Peek(at) switch
     {
-        0x18 => (Matches(at, BootSearch) || Matches(at, LoaderSearch)) && Seek(Peek(BootSector)),
+        0x18 => (Matches(at, BootSearch) || Matches(at, PortSearch) || Matches(at, LoaderSearch)) && Seek(Peek(BootSector)),
         0xAE => Matches(at, DosSearch) && Matches(at + DosLookup, DosWanted) && Seek(DosSector(at)),
         0xA6 => Matches(at, ProDosSearch) && ProDosWanted(at) is { } sector && Seek(sector),
         0xA2 => (Matches(at, DosWait) && Wait(Peek(at + 6), Peek(at + 10)))

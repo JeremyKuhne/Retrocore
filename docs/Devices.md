@@ -217,7 +217,8 @@ than 18.1, and a ProDOS boot keeps the drive busy for 3.6 seconds rather than 9.
 - a project's boot from the disk it builds;
 - 3.5-inch disks, hard disks, and every drive of an Apple IIgs or Apple III.
 
-A run of transfers is reported once. A breakpoint in a delay loop stops once rather than at each turn.
+A run of transfers is reported once. A breakpoint in a delay loop, or in the search for a sector,
+stops fewer times.
 
 Use `tapeSpeed` and `diskSpeed` in a debug launch, with lower-case values. Existing `fastCassette` and `fastDisk`
 booleans are still accepted (`false` selects Normal; `true` selects Fast), including for project boots and Desktop.

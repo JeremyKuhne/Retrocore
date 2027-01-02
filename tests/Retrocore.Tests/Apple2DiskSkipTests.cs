@@ -130,18 +130,20 @@ public class Apple2DiskSkipTests
     }
 
     /// <summary>
-    ///  A 5.25-inch drive that has just started isn't reported before the code that reads it has run; one of another kind
-    ///  always is.
+    ///  A 5.25-inch drive that has just started may still skip, and for a tenth of a second isn't reported as falling back;
+    ///  a drive of another kind never skips.
     /// </summary>
     [TestMethod]
     public void OnlyTheseDrivesArePending()
     {
         Apple2DebugTarget target = Machine("IIeEnhanced", Disk(Program(), year: 1983));
         Apple2DiskSkip skip = new(target);
-        target.RunCycles(200_000);
+        skip.MaySkip.Should().BeFalse();
         target.Machine.Bus.Read(0xC0E9);
         skip.MaySkip.Should().BeTrue();
-        skip.IsPending(target.Machine.Drives[0]).Should().BeFalse("it has turned since the last look");
+        skip.IsPending(target.Machine.Drives[0]).Should().BeTrue();
+        target.RunCycles(200_000);
+        skip.IsPending(target.Machine.Drives[0]).Should().BeFalse();
 
         target = Machine("apple2cp", Disk(Program(), year: 1983));
         skip = new(target);

@@ -32,18 +32,10 @@ internal sealed class CommodoreRomLibrary
     /// <returns>
     ///  It, or null when the launch names its ROMs the old way, by <c>roms</c> as text or a <c>romDirectory</c>.
     /// </returns>
-    internal static CommodoreRomLibrary? For(JsonObject args, CommodoreSources sources)
-    {
-        bool isOld = args["roms"] is not (null or JsonObject) || !string.IsNullOrWhiteSpace(args.String("romDirectory"));
-        if (isOld) { return null; }
-        bool isOwn = args.FullPath("sdkRoms") is not null || SdkModules.DefaultDirectory is not null;
-        Func<string, byte[]> build = CommodoreSdkRoms.Builder(sources);
-        return new(args, new(LaunchRoms.Catalog(args), args.Object("roms"), [.. LaunchRoms.Places(args).Select(Source)]));
-
-        IRomSource Source(RomPlace place) => place.Path is { } path
-            ? new RomFolderSource(path, RomScanner.BuiltIn)
-            : new RomSdkSource(build, isOwn, name => CommodoreSdkRoms.HasSources(name, sources));
-    }
+    internal static CommodoreRomLibrary? For(JsonObject args, CommodoreSources sources) =>
+        LibraryRoms.SelectorFor(args, CommodoreSdkRoms.Builder(sources), name => CommodoreSdkRoms.Has(name) && CommodoreSdkRoms.HasSources(name, sources)) is { } selector
+            ? new(args, selector)
+            : null;
 
     /// <summary>
     ///  Gets the known ROMs and sets.
@@ -122,19 +114,6 @@ internal sealed class CommodoreRomLibrary
 
         return mayMiss ? null : _drives.GetValueOrDefault(address)?.Missing();
     }
-
-    /// <summary>
-    ///  Says what is in the machine's sockets, for its hardware's list.
-    /// </summary>
-    /// <param name="roms">Its ROMs.</param>
-    /// <returns>The set's name and each chip's.</returns>
-    internal static string Describe(RomSelection roms) =>
-        $"{roms.Set.Name}: {string.Join(", ", roms.Chips.Select(chip => chip.Name ?? "empty"))}";
-
-    /// <summary>
-    ///  Says where they come from, for the same row.
-    /// </summary>
-    internal const string Origin = "The set the machine has from the ROM library; the launch's roms option chooses it and each chip.";
 
     private static string IdOf(string model) => $"c{model}";
 }

@@ -67,7 +67,12 @@ internal static class RomFolderModules
             if (chip.Socket.Every != 1) { return isOwn; }
             ReadOnlySpan<byte> bytes = roms.Read(chip.Socket.Id).AsSpan(part.Offset, part.Size);
             (int same, int different) = RomParts.Agreement(built, bytes, part.Start);
-            return same != 0 && (isOwn || different == 0);
+            if (same == 0 || (!isOwn && different != 0)) { return false; }
+
+            // A chip with two banks at the same addresses has the source in the one that is most like it.
+            return !partsOf(chip).Any(other => other.Start == part.Start
+                && other.Offset != part.Offset
+                && RomParts.Agreement(built, roms.Read(chip.Socket.Id).AsSpan(other.Offset, other.Size), other.Start).Same > same);
         }
 
         static bool IsSame(AssemblyResult one, AssemblyResult other) => one.Sections.Count == other.Sections.Count

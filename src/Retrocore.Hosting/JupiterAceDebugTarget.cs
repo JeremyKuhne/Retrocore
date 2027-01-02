@@ -186,8 +186,14 @@ internal sealed partial class JupiterAceDebugTarget : MachineDebugTarget<Z80Step
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
-        AddForth(debug, JupiterAceSdkModules.Names(directory, _machine), JupiterAceSdkModules.Module(directory, _machine, debug));
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        DebugInfo folder = new();
+        AddFolderModules(folder, static (_, socket) =>
+            [new(JupiterAceMemoryArea.Rom, socket == "low" ? 0 : JupiterAceRoms.ChipSize, JupiterAceRoms.ChipSize)]);
+
+        AddForth(debug, RomNames(directory), [.. folder.Modules, JupiterAceSdkModules.Module(directory, _machine, debug)]);
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

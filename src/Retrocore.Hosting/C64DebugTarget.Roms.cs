@@ -8,7 +8,7 @@ using Retrocore.Machines.Commodore.Serial;
 
 namespace Retrocore.Hosting;
 
-internal sealed partial class C64DebugTarget : IRomHost
+internal sealed partial class C64DebugTarget
 {
     private const string BoardRoms = "c64";
 
@@ -19,10 +19,10 @@ internal sealed partial class C64DebugTarget : IRomHost
     private CommodoreRomLibrary? _library;
 
     /// <inheritdoc/>
-    public RomCatalog? RomCatalog => _library?.Catalog;
+    public override RomCatalog? RomCatalog => _library?.Catalog;
 
     /// <inheritdoc/>
-    public IReadOnlyList<RomSelection> RomSelections => _library?.Selections(_machine.Disks) ?? [];
+    public override IReadOnlyList<RomSelection> RomSelections => _library?.Selections(_machine.Disks) ?? [];
 
     private static CommodoreSources SourcesBeside(string sdk) => CommodoreSources.DrivesBeside(sdk) is { } drives
         ? new() { C64 = sdk, Drives = drives }

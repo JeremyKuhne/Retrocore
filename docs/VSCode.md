@@ -97,8 +97,8 @@ a separate VS Code window running the in-repo extension, on
 `sample\trs80\hello.asm` or the files given with `-File`. That window has its own
 profile under `artifacts\self-host`, so your VS Code profile is unchanged.
 Highlighting and IntelliSense need no ROMs. The IIe, the Model I, every Color Computer and the PET can also launch
-without dumps, from the SDK's ROM sources; the Lisa, the ColecoVision (NTSC or PAL) and the Adam can also launch without dumps
-from theirs. An IIe, a VIC-20, a Commodore 64 or 128 or an IBM PC, PC XT or PC AT uses your own ROM files when their folder is in [the ROM library](Roms.md)'s places.
+without dumps, from the SDK's ROM sources, as can the Lisa. A machine of [the ROM library](Roms.md#in-a-launch), such as an
+IIe, uses your own ROM files when their folder is in the library's places.
 `-SkipBuild` relaunches without building. After a change, rebuild and run
 **Developer: Reload Window** in the development window.
 
@@ -126,12 +126,9 @@ every chip from its source when no folder of MAME's dumps is named and the cache
 SE FDHD and Classic run their ROMs from their sources in the same way, the Classic without the disk in its ROM
 ([the Macintosh guide](Macintosh.md)), the Atari ST MAME's `st` for TOS, `ste` for the STE or `megaste` for the Mega STE (without them each starts with the SDK's build of its TOS) ([its guide](AtariST.md)). The Dragons run
 their BASIC, DragonDOS and SuperDOS from their sources when no folder of MAME's dumps is named and the cache has none
-([their guide](Dragon.md)). The ColecoVision, NTSC or PAL, runs OS7
-from its source when no folder of MAME's `coleco` (`colecop` for PAL) dump is named and the cache has none. The
-Coleco Adam runs MAME's `adam` and `adam_kb` sets there, with `adam_ddp` for its Digital Data Pack drive, `adam_fdc`
-for its disk drives and `adam_prn` for its printer, and without a folder or a whole set in the cache (or with
-`roms: sdk`) builds every chip from its source, with the printer and all its drives;
-the debugger shows OS7, EOS and SmartWriter sources. The Apple IIgs runs ROM 00, 01 or 03 from
+([their guide](Dragon.md)). The ColecoVision, NTSC or PAL, the
+Coleco Adam, with its printer and all its drives, the ZX Spectrum, the ZX81 and ZX80, the Jupiter Ace and the Amstrad
+CPC run [the ROM library](Roms.md)'s ROMs, which the SDK builds unless you have others. The Apple IIgs runs ROM 00, 01 or 03 from
 the SDK's source too, with its keyboard microcontroller and character generator, when neither `romDirectory` nor
 `RETROCORE_IIGS_ROMS` is set and the cache has no dumps ([its guide](AppleIIgs.md)). A [project](#projects) targets it as `apple2gs` or `apple2gs-rom03`, in the `bare` environment. The Xerox Alto II ([its guide](XeroxAlto.md)) needs no dumps: its microcode is built from
 the SDK's source, ROM1's Mesa emulator included, and so is the Alto I's (`model: alto1`), which has its own ROM, 64K words
@@ -168,18 +165,14 @@ With `fsa1wx` it is the Panasonic FS-A1WX, an MSX2+ from Japan with one drive bu
 SDK's build. It takes the same options; `programSwitch` `true` starts its own programs in place of BASIC, for which it needs the dumps. With `fsa1st` it is the Panasonic
 FS-A1ST, an MSX turbo R, with an R800 beside its Z80, on MAME's `fsa1st` set or the SDK's build, and takes the FS-A1WX's options but for
 `cassette`.
-The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, takes MAME's `spectrum`, `spec128`, `specpls2`, `specpl2a` or `specpls3` set, from `romDirectory`,
-`RETROCORE_SPECTRUM_ROMS` or the cache's `spectrum-roms/extract`. Without it the SDK's build runs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
+The ZX Spectrum, 48K or by `model` `16k`, `128k`, `plus2`, `plus2a` or `plus3`, runs on [the ROM library](Roms.md)'s ROMs. It takes a `.tzx`, `.tap` or `.wav` `cassette`, a `.z80`
 or `.sna` snapshot as its `executable`, a `cartridge` on any but the +2A and +3, up to two `disks` on the +3, up to eight `.mdr` cartridges in `microdrives` for the ZX Interface 1 (`interface1`, with `serialBaud` for its serial port) on any but the +2A and +3, a `printer` (on the +2A and +3's port, or on the others' ZX Interface 1, or Sinclair's `zxprinter`), game controllers as the joysticks of its `joystickInterface`, and a
 program or source file, at `$8000`, or `$6000` on the 16K, unless it says otherwise ([the guide](Spectrum.md)).
-The ZX81, or by `model` `zx80`, `ts1000` or `ts1500`, takes MAME's `zx81`, `zx80`, `ts1000` or `ts1500` set, from `romDirectory`, `RETROCORE_ZX81_ROMS`
-or the cache's `zx81-roms/extract`. Without it the SDK's build runs. It has 16 KB, with a RAM pack, or what is inside with `ramKilobytes`, and takes a
+The ZX81, or by `model` `zx80`, `ts1000` or `ts1500`, runs on [the ROM library](Roms.md)'s ROMs. It has 16 KB, with a RAM pack, or what is inside with `ramKilobytes`, and takes a
 `.tzx`, `.p`, `.p81` or `.wav` `cassette` (with the ZX80, `.tzx`, `.o` or `.wav`), a program's file as the `executable`, Sinclair's ZX Printer (`printer` `zxprinter`), and a program or source file, at `$6000`, or `$4200` with less than 16 KB, unless it says otherwise ([the guide](Zx81.md)).
-The Jupiter Ace takes MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`, from `romDirectory`, `RETROCORE_JUPITER_ACE_ROMS` or the cache's
-`jupiter-ace-roms/extract`. Without it the SDK's build runs. It has 19 KB, with a RAM pack, or 3, 35 or 51 with `ramKilobytes`, and takes a `.tap`, `.tzx` or `.wav` `cassette`, an `.ace` snapshot as
+The Jupiter Ace runs on [the ROM library](Roms.md)'s ROMs. It has 19 KB, with a RAM pack, or 3, 35 or 51 with `ramKilobytes`, and takes a `.tap`, `.tzx` or `.wav` `cassette`, an `.ace` snapshot as
 the `executable`, and a program or source file, at `$6000`, or `$3E00` with 3 KB, unless it says otherwise. `forth` names a FORTH source file to compile, start and debug by its lines ([the guide](JupiterAce.md)).
-The Amstrad CPC, a 6128 or by `model` `664` or `464`, takes MAME's `cpc6128`, `cpc664` or `cpc464` set, from `romDirectory`, `RETROCORE_CPC_ROMS` or the cache's
-`cpc-roms/extract`. Without it the SDK's build runs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
+The Amstrad CPC, a 6128 or by `model` `664` or `464`, runs on [the ROM library](Roms.md)'s ROMs. It takes up to two `disks`, for which a 464 gets the DDI-1 that `diskInterface` `true` fits empty, a `.cdt`, `.tzx` or `.wav` `cassette`, a `printer`, game
 controllers as its two joysticks, and a program or source file, at `$4000` unless it says otherwise ([the guide](AmstradCpc.md)).
 The IBM PC runs on [the ROM library](Roms.md)'s ROMs, or with `roms` as text or a `romDirectory` on MAME's `ibm5150` set and `cga`'s, `ega`'s or
 `ibm_vga`'s from `romDirectory`, `RETROCORE_IBMPC_ROMS` or the cache's `ibmpc-roms/extract`, or without them on the SDK's build. `displayAdapter` picks the CGA, the EGA, the VGA or the monochrome adapter (`mda`), `cgaVersion` the CGA's version, for the EGA `monitor` and

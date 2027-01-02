@@ -297,7 +297,8 @@ folder moves only while it is off. An image that is not where the file says is n
 Saving one there that a drive holds says that the drive still has it as it was, with **Read It Again**.
 
 **ROM files.** The **ROM Library** window, which **Settings → ROMs** opens, lists the places ROMs come from, in the order
-they are looked in. An Apple IIe, a VIC-20, a Commodore 64 or 128 and their disk drives, and an IBM PC, PC XT or PC AT get each ROM from [the library](Roms.md). Another machine uses the
+they are looked in. The machines in [the library's table](Roms.md#in-a-launch), such as the Apple IIe, and their cards and drives get each
+ROM from it. Another machine uses the
 first folder that has its own ROMs in place of the SDK's build, unless its configuration asks for that build (`roms:
 sdk`) or names a folder (`romDirectory`). Its drives and cards look in the folder it uses, then in the others in order,
 unless it names one. Chips in these folders that can't be read are passed over, unless the machine's variable names the

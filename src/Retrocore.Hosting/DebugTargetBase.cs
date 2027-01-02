@@ -4,6 +4,7 @@
 
 using Retrocore.Assembler;
 using Retrocore.Basic;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines;
 using Retrocore.Machines.Devices;
 using System.Text.Json.Nodes;
@@ -16,8 +17,44 @@ namespace Retrocore.Hosting;
 ///  members for what each target must give and virtual members holding the defaults, so a target overrides them and
 ///  the compiler checks every override's name and signature.
 /// </summary>
-internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget
+internal abstract class DebugTargetBase : DebugProcessorBase, IDebugTarget, IRomHost
 {
+    /// <summary>
+    ///  Gets the ROMs that the machine and what is in it have from the ROM library, or null when the launch names its ROMs
+    ///  the old way.
+    /// </summary>
+    internal LibraryRoms? Library { get; init; }
+
+    /// <inheritdoc/>
+    public virtual RomCatalog? RomCatalog => Library?.Catalog;
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<RomSelection> RomSelections => Library?.Selections ?? [];
+
+    /// <summary>
+    ///  Gets the Machine view's row for the machine's own ROMs.
+    /// </summary>
+    /// <param name="text">What they are, when they don't come from the library.</param>
+    /// <param name="origin">Where they come from, when they don't come from the library.</param>
+    /// <returns>The row.</returns>
+    protected HardwareRow RomRow(string text, string origin) => RomSelections is [RomSelection board, ..]
+        ? new("rom", "ROM", LibraryRoms.Describe(board), LibraryRoms.Origin)
+        : new("rom", "ROM", text, origin);
+
+    /// <summary>
+    ///  Adds the sources of the ROMs that SDK folders built to a session's debug information, which are to be ahead of the
+    ///  SDK's own.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="partsOf">Gets where the debugger sees a chip, by its hardware's id and its socket's.</param>
+    private protected void AddFolderModules(DebugInfo debug, Func<string, string, IEnumerable<RomChipPart>> partsOf)
+    {
+        foreach (RomSelection roms in RomSelections)
+        {
+            RomFolderModules.Add(debug, roms, chip => partsOf(roms.Hardware.Id, chip.Socket.Id));
+        }
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>

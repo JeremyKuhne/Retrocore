@@ -27,9 +27,7 @@ internal sealed partial class Zx81DebugTarget
                     Zx81Model.Ts1500 => "Timex's TS1000 with 16 KB (1983), for 60 Hz television.",
                     _ => "Sinclair's ZX81 (1981), for 50 Hz television."
                 }),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 HasZx80Rom ? "ZX80 BASIC (4K)" : "ZX81 BASIC (8K)",
                 $"MAME's {RomFiles(_machine.Model).Set} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder, "
                     + "or the SDK's build of it."),

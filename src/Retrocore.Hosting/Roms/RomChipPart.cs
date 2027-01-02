@@ -11,4 +11,4 @@ namespace Retrocore.Hosting.Roms;
 /// <param name="Start">The address of its first byte.</param>
 /// <param name="Size">How many addresses it has.</param>
 /// <param name="Offset">Where it starts in the chip.</param>
-internal readonly record struct RomChipPart(Enum Area, int Start, int Size, int Offset = 0);
+internal readonly record struct RomChipPart(Enum? Area, int Start, int Size, int Offset = 0);

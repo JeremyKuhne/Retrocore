@@ -34,9 +34,7 @@ internal sealed partial class SpectrumDebugTarget
                     SpectrumModel.Plus3 => "Amstrad's ZX Spectrum +3 (1987), a PAL machine.",
                     _ => "Sinclair's ZX Spectrum (1982), a PAL machine."
                 }),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 !bus.TakesCartridges
                     ? "+3 BASIC, +3DOS and 48 BASIC (64K)"
                     : bus.Is128 ? "128 BASIC and 48 BASIC (32K)" : "Sinclair BASIC (16K)",

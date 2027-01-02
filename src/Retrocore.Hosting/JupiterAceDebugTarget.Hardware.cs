@@ -13,9 +13,7 @@ internal sealed partial class JupiterAceDebugTarget
         return
         [
             new("model", ModelName, "Z80A at 3.25 MHz", "Jupiter Cantab's Jupiter Ace (1982), for 50 Hz television."),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 "FORTH (8K)",
                 $"MAME's {RomSet} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder, or the SDK's build of it."),
             new(

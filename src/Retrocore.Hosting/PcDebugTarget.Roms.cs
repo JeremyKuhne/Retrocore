@@ -8,7 +8,7 @@ using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
 
-internal sealed partial class PcDebugTarget : IRomHost
+internal sealed partial class PcDebugTarget
 {
     private const string BoardRoms = "ibm-pc";
 
@@ -22,10 +22,12 @@ internal sealed partial class PcDebugTarget : IRomHost
     private RomSelector? _romSelector;
 
     /// <inheritdoc/>
-    public RomCatalog? RomCatalog => _romSelector?.Catalog;
+    public override RomCatalog? RomCatalog => _romSelector?.Catalog;
 
     /// <inheritdoc/>
-    public IReadOnlyList<RomSelection> RomSelections { get; private init; } = [];
+    public override IReadOnlyList<RomSelection> RomSelections => Chosen;
+
+    private IReadOnlyList<RomSelection> Chosen { get; init; } = [];
 
     // The board's, the display adapter's, and the fixed disk adapter's when there is one.
     private static RomSelection[] Select(RomSelector selector, JsonObject args, PcModel model, bool is1986, PcAdapter adapter) =>

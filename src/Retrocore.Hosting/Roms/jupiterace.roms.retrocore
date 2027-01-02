@@ -1,0 +1,23 @@
+{
+  "hardware": {
+    "jupiter-ace": {
+      "name": "Jupiter Ace",
+      "defaultSet": "jupiter-ace",
+      "sockets": {
+        "low": { "name": "Z1", "size": 4096, "description": "$0000-$0FFF: the first half of FORTH, with the routines that work the keyboard and the screen." },
+        "high": { "name": "Z2", "size": 4096, "address": "$1000", "description": "$1000-$1FFF: the rest of FORTH, the tape's routines and the shapes of the characters." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "jupiter-ace-a", "title": "Jupiter Ace ROM at $0000", "size": 4096, "sha256": "35EF047CD68031DC55127D5A719123F9F742BB83B2A84A27195D6672CAD86D98", "fits": ["jupiter-ace/low"], "names": ["rom-a.z1"], "sdk": "jupiter-ace/low" },
+    { "id": "jupiter-ace-b", "title": "Jupiter Ace ROM at $1000", "size": 4096, "sha256": "F8A83CE9D9BDCA6D47C71F228801D8201E975B319DFA0228ABE1871991ED35AE", "fits": ["jupiter-ace/high"], "names": ["rom-b.z2"], "sdk": "jupiter-ace/high" }
+  ],
+  "sets": {
+    "jupiter-ace": {
+      "name": "Ace FORTH",
+      "hardware": ["jupiter-ace"],
+      "roms": { "low": "jupiter-ace-a", "high": "jupiter-ace-b" }
+    }
+  }
+}

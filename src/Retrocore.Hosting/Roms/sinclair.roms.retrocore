@@ -1,0 +1,150 @@
+{
+  "hardware": {
+    "zx81": {
+      "name": "ZX81",
+      "defaultSet": "zx81-3",
+      "sockets": {
+        "basic": { "name": "BASIC", "size": 8192, "description": "$0000-$1FFF: BASIC, and the routines that make the picture and work the keyboard, the tape and the printer." }
+      }
+    },
+    "ts1000": {
+      "name": "Timex Sinclair 1000",
+      "board": "zx81",
+      "defaultSet": "ts1000"
+    },
+    "ts1500": {
+      "name": "Timex Sinclair 1500",
+      "board": "zx81",
+      "defaultSet": "ts1500"
+    },
+    "zx80": {
+      "name": "ZX80",
+      "defaultSet": "zx80",
+      "sockets": {
+        "basic": { "name": "BASIC", "size": 4096, "description": "$0000-$0FFF: BASIC with whole numbers, and the routines that make the picture and work the keyboard and the tape." }
+      }
+    },
+    "spectrum": {
+      "name": "ZX Spectrum",
+      "defaultSet": "spectrum-48",
+      "sockets": {
+        "rom": { "name": "ROM", "size": 16384, "description": "$0000-$3FFF: Sinclair BASIC, and the routines that work the screen, the keyboard, the tape and the ZX Printer." }
+      }
+    },
+    "spectrum-128": {
+      "name": "ZX Spectrum 128",
+      "defaultSet": "spectrum-128",
+      "sockets": {
+        "rom-0": { "name": "ROM 0", "size": 16384, "description": "$0000-$3FFF: the menu, the editor and 128 BASIC." },
+        "rom-1": { "name": "ROM 1", "size": 16384, "description": "$0000-$3FFF, when the machine switches to it: 48 BASIC, which 128 BASIC uses too." }
+      }
+    },
+    "spectrum-plus2": {
+      "name": "ZX Spectrum +2",
+      "board": "spectrum-128",
+      "defaultSet": "spectrum-plus2"
+    },
+    "spectrum-plus3": {
+      "name": "ZX Spectrum +3",
+      "defaultSet": "spectrum-plus3",
+      "sockets": {
+        "rom-01": { "name": "ROMs 0 and 1", "size": 32768, "description": "The menu and the editor, and then +3 BASIC. Each is at $0000-$3FFF when the machine switches to it." },
+        "rom-23": { "name": "ROMs 2 and 3", "size": 32768, "description": "+3DOS, and then 48 BASIC. Each is at $0000-$3FFF when the machine switches to it." }
+      }
+    },
+    "spectrum-plus2a": {
+      "name": "ZX Spectrum +2A",
+      "board": "spectrum-plus3",
+      "defaultSet": "spectrum-plus3"
+    },
+    "zx-interface1": {
+      "name": "ZX Interface 1",
+      "defaultSet": "zx-interface1-2",
+      "sockets": {
+        "rom": { "name": "ROM", "size": 8192, "description": "$0000-$1FFF, in place of the Spectrum's ROM while it runs: the Microdrives, the network and the serial port." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "zx81-1", "title": "ZX81 ROM, first version", "size": 8192, "sha256": "DAE1906D2EF01ACB3FFFD0994B0CD5D551B5B354AE6BEDE0F16C6FB4EE2A2177", "fits": ["zx81/basic"], "names": ["zx81.rom"], "sdk": "zx81/1" },
+    { "id": "zx81-2", "title": "ZX81 ROM, second version", "description": "Repairs INPUT and a sum with a much smaller number. The Timex Sinclair 1000 has it too.", "size": 8192, "sha256": "14AD84F4243EFCD41587FF46AB932D11087043E8D455A1ED2A227B9657828DFA", "fits": ["zx81/basic"], "names": ["zx81a.rom"], "sdk": "zx81/2" },
+    { "id": "zx81-3", "title": "ZX81 ROM, third version", "description": "The last. Only PAUSE is changed.", "size": 8192, "sha256": "EADCBFF4479CD88013286EF3111312333112FCD8895C23138BC2D1CA495269F8", "fits": ["zx81/basic"], "names": ["zx81b.rom"], "sdk": "zx81/3" },
+    { "id": "ts1500-rom", "title": "Timex Sinclair 1500 ROM", "description": "The second version, which starts a ROM at $2000 too, and divides more exactly.", "size": 8192, "sha256": "427A70CD996262AF5AABC24AFE0DE75B89237BF561364387CA8FE2D7F4828156", "fits": ["zx81/basic"], "names": ["d2364c_649.u2"], "sdk": "zx81/4" },
+    { "id": "zx80-rom", "title": "ZX80 ROM", "size": 4096, "sha256": "9374711CB6A5FD53C1C98D1D20ECB444D01D621A322F3D066EF216D515AC5161", "fits": ["zx80/basic"], "names": ["zx80.rom"], "sdk": "zx80" },
+    { "id": "spectrum-48-rom", "title": "ZX Spectrum ROM", "size": 16384, "sha256": "D55DAA439B673B0E3F5897F99AC37ECB45F974D1862B4DADB85DEC34AF99CB42", "fits": ["spectrum/rom"], "names": ["spectrum.rom"], "sdk": "spectrum/48" },
+    { "id": "spectrum-128-rom-0", "title": "ZX Spectrum 128 ROM 0", "size": 16384, "sha256": "3BA308F23B9471D13D9BA30C23030059A9CE5D4B317B85B86274B132651D1425", "fits": ["spectrum-128/rom-0"], "names": ["zx128_0.rom"], "sdk": "spectrum/128-0" },
+    { "id": "spectrum-128-rom-1", "title": "ZX Spectrum 128 ROM 1", "size": 16384, "sha256": "8D93C3342321E9D1E51D60AFCD7D15F6A7AFD978C231B43435A7C0757C60B9A3", "fits": ["spectrum-128/rom-1"], "names": ["zx128_1.rom"], "sdk": "spectrum/128-1" },
+    { "id": "spectrum-plus2-rom-0", "title": "ZX Spectrum +2 ROM 0", "size": 16384, "sha256": "51DC881D1D3E8242972390224E7CFD8650987D9A620E086ACA9DFDF6988FCBF1", "fits": ["spectrum-128/rom-0"], "names": ["zxp2_0.rom"], "sdk": "spectrum/plus2-0" },
+    { "id": "spectrum-plus2-rom-1", "title": "ZX Spectrum +2 ROM 1", "size": 16384, "sha256": "AE6D95F1E6D16C3D1C947B77E6087952F3204B7930C6CADAE3769289A1F5A1B9", "fits": ["spectrum-128/rom-1"], "names": ["zxp2_1.rom"], "sdk": "spectrum/plus2-1" },
+    { "id": "40092", "title": "ZX Spectrum +3 ROMs 0 and 1", "size": 32768, "sha256": "84312A4AF891800245D457838A2DD5C9449E34BCC0C23F6FDDA417A86181CAF7", "fits": ["spectrum-plus3/rom-01"], "names": ["40092.ic7"], "sdk": "spectrum/plus3-01" },
+    { "id": "40093", "title": "ZX Spectrum +3 ROMs 2 and 3", "size": 32768, "sha256": "5964B5D775BBBC5DCC9188DAD0B365A40E7BCC8BA9AB0DCC61FA61C146967A23", "fits": ["spectrum-plus3/rom-23"], "names": ["40093.ic8"], "sdk": "spectrum/plus3-23" },
+    { "id": "zx-interface1-rom-1", "title": "ZX Interface 1 ROM, first version", "size": 8192, "sha256": "6BB2EB282723E539F627A33002C2C31B633B4D3B712755F28696F0C4E49470F2", "fits": ["zx-interface1/rom"], "names": ["if1-1.rom"], "sdk": "interface1/1" },
+    { "id": "zx-interface1-rom-2", "title": "ZX Interface 1 ROM, second version", "description": "Gives the t channel columns, commas and TAB, looks after its own memory, and repairs the network and the Microdrives.", "size": 8192, "sha256": "AD392DF2BD366A3412F186240A40DD6FD2750C96A1779FFAE77CF10AA1FAF7EE", "fits": ["zx-interface1/rom"], "names": ["if1-2.rom"], "sdk": "interface1/2" }
+  ],
+  "sets": {
+    "zx81-3": {
+      "name": "Third version",
+      "description": "The last, with a repair to PAUSE.",
+      "hardware": ["zx81"],
+      "roms": { "basic": "zx81-3" }
+    },
+    "zx81-2": {
+      "name": "Second version",
+      "description": "With repairs to INPUT and to sums.",
+      "hardware": ["zx81"],
+      "roms": { "basic": "zx81-2" }
+    },
+    "zx81-1": {
+      "name": "First version",
+      "description": "The first ZX81s' ROM.",
+      "hardware": ["zx81"],
+      "roms": { "basic": "zx81-1" }
+    },
+    "ts1000": {
+      "name": "Timex Sinclair 1000",
+      "description": "The ZX81's second version.",
+      "hardware": ["ts1000"],
+      "roms": { "basic": "zx81-2" }
+    },
+    "ts1500": {
+      "name": "Timex Sinclair 1500",
+      "hardware": ["ts1500"],
+      "roms": { "basic": "ts1500-rom" }
+    },
+    "zx80": {
+      "name": "ZX80 BASIC",
+      "hardware": ["zx80"],
+      "roms": { "basic": "zx80-rom" }
+    },
+    "spectrum-48": {
+      "name": "48 BASIC",
+      "hardware": ["spectrum"],
+      "roms": { "rom": "spectrum-48-rom" }
+    },
+    "spectrum-128": {
+      "name": "128 BASIC",
+      "hardware": ["spectrum-128"],
+      "roms": { "rom-0": "spectrum-128-rom-0", "rom-1": "spectrum-128-rom-1" }
+    },
+    "spectrum-plus2": {
+      "name": "+2 BASIC",
+      "hardware": ["spectrum-plus2"],
+      "roms": { "rom-0": "spectrum-plus2-rom-0", "rom-1": "spectrum-plus2-rom-1" }
+    },
+    "spectrum-plus3": {
+      "name": "+3 BASIC",
+      "hardware": ["spectrum-plus3", "spectrum-plus2a"],
+      "roms": { "rom-01": "40092", "rom-23": "40093" }
+    },
+    "zx-interface1-2": {
+      "name": "Second version",
+      "hardware": ["zx-interface1"],
+      "roms": { "rom": "zx-interface1-rom-2" }
+    },
+    "zx-interface1-1": {
+      "name": "First version",
+      "hardware": ["zx-interface1"],
+      "roms": { "rom": "zx-interface1-rom-1" }
+    }
+  }
+}

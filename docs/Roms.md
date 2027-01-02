@@ -4,9 +4,7 @@ The ROM library knows ROMs by their bytes: a file's size and SHA-256 say which R
 ROM to the chip sockets it fits, groups ROMs into sets, and finds them in folders of ROM files, in SDK folders and in
 Retrocore's own SDK. Retrocore Desktop and VS Code share one library.
 
-The Apple IIe, original and enhanced, and its Disk II cards get their ROMs from it, as do the VIC-20, the Commodore 64,
-the Commodore 128 and their drives, and the IBM PC, PC XT and PC AT with their display adapters and the XT's fixed disk adapter. The other
-machines still follow
+The machines in [this table](#in-a-launch) get their ROMs from it, as do the cards and drives there. The others still follow
 [the older rule](Development.md#roms-dumps-or-the-sdks-build).
 
 ## Where ROMs come from
@@ -55,9 +53,13 @@ A set has a ROM for each socket of a piece of hardware. Retrocore has:
 - **BIOS 11/08/82** and **BIOS 08/16/82** for a PC XT, **BIOS 05/09/86** and **BIOS 01/10/86** for the XT of 1986, and the
   ROM of each one's fixed disk adapter;
 - **BIOS 06/10/85** and **BIOS 01/10/84** for a PC AT at 6 MHz and **BIOS 11/15/85** for one at 8, and the ROM of each
-  display adapter.
+  display adapter;
+- the **first**, **second** and **third version** of the ZX81's ROM, the **first** and **second version** of the ZX
+  Interface 1's, and the one set of the ZX80, the Timex Sinclair 1000 and 1500, each ZX Spectrum, the Jupiter Ace, each
+  Amstrad CPC and its disk interface, the ColecoVision, NTSC or PAL, and the Coleco Adam.
 
-The last revision is the default of the 64, the 128 and the drives, the VIC-20's is for its television standard, and the last BIOS is the PC's, each XT's and, for its speed, the AT's. Hardware with no
+The last revision or version is the default of each, and the last BIOS of a PC, an XT and an AT. A VIC-20's kernal is for its
+television standard, and an AT's BIOS for its speed. Hardware with no
 set of its own has its default one, which **Make Default** in the library window changes. A Disk II card for disks of the
 other kind than the default **16-sector** or **13-sector** set, or than the one yours is based on, has the set for its own.
 
@@ -113,13 +115,24 @@ A launch or a machine file chooses ROMs with `roms`. Without it, each piece of h
 | IBM PC AT at 6 MHz, and at 8 | `ibm-at`, `ibm-at-8` | `even` (U27), `odd` (U47) |
 | CGA and MDA | `ibm-cga`, `ibm-mda` | `characters` |
 | EGA and VGA | `ibm-ega`, `ibm-vga` | `bios` |
+| ZX81, Timex Sinclair 1000 and 1500 | `zx81`, `ts1000`, `ts1500` | `basic` |
+| ZX80 | `zx80` | `basic` |
+| ZX Spectrum, 48K or 16K | `spectrum` | `rom` |
+| ZX Spectrum 128 and +2 | `spectrum-128`, `spectrum-plus2` | `rom-0`, `rom-1` |
+| ZX Spectrum +2A and +3 | `spectrum-plus2a`, `spectrum-plus3` | `rom-01`, `rom-23`, with two ROMs each |
+| ZX Interface 1 | `zx-interface1` | `rom` |
+| Jupiter Ace | `jupiter-ace` | `low` (Z1), `high` (Z2) |
+| Amstrad CPC 464, 664 and 6128 | `cpc464`, `cpc664`, `cpc6128` | `system` (the firmware and BASIC) |
+| The CPC's disk interface | `cpc-disk-interface` | `amsdos` |
+| ColecoVision, NTSC and PAL | `colecovision`, `colecovision-pal` | `os7` |
+| Coleco Adam | `adam` | `smartwriter-1` (U8), `smartwriter-2` (U20), `smartwriter-3` (U21), `eos` (U22, SmartWriter's end too), `os7`, and the 6801s' `master`, `keyboard`, `printer`, `data-pack` and `disk` |
 
 A chip is the id of a ROM in the library, such as `"342-0303-A"`, a `file`, whose bytes only have to be the socket's
 size, or an SDK folder's ROM as `sdk`, by the project's name and the target's.
 
 A launch whose `roms` is `auto`, `sdk` or `dumps`, or that has a `romDirectory`, doesn't use the library. On a VIC-20, a Commodore 64 or a 128, the
 drives alone take their ROMs from a `driveRomDirectory`.
-[Apple2.md](Apple2.md#roms), [Vic20.md](Vic20.md#roms), [C64.md](C64.md#roms) and [C128.md](C128.md#roms) have those options.
+[Apple2.md](Apple2.md#roms), [Vic20.md](Vic20.md#roms), [C64.md](C64.md#roms) and [C128.md](C128.md#roms) have those options, as has each other machine's guide.
 
 ## Building a ROM
 
@@ -185,6 +198,16 @@ when that isn't the address it runs at:
 
 `REVISION` is `5` for 1986's kernal and `3` for 1985's. BASIC 7.0's source, `Basic7.asm` at `$4000`, is in two chips,
 with `REVISION` `4` or `2`. `c128/basic-high` has the monitor after it, `MachineLanguageMonitor.asm` at `$B000`.
+
+Most Z80 machines' ROMs are one source with no address, such as `<Roms/Zx81/Zx81.asm>` with `"cpu": "z80"` and the
+`VERSION` that it has. These have two sources in a chip:
+
+| Chip | Sources | `defines` |
+| --- | --- | --- |
+| `spectrum-plus3/rom-01` | `<Roms/Spectrum/Plus3Editor.asm>`, and `<Roms/Spectrum/Plus3Syntax.asm>` with `"place": "$4000"` | `"MODEL": 3` |
+| `spectrum-plus3/rom-23` | `<Roms/Spectrum/Plus3Dos.asm>`, and `<Roms/Spectrum/Spectrum.asm>` with `"place": "$4000"` | `"MODEL": 3` |
+| `cpc6128/system` | `<Roms/Cpc/Firmware/Firmware.asm>`, and `<Roms/Cpc/Basic/Basic.asm>` at `$C000` | `"MODEL": 6128`, `664` or `464` |
+| `adam/eos` | `<Roms/Coleco/SmartWriter.asm>` with `"place": "$A000"`, and then `<Roms/Coleco/Eos.asm>` at `$E000` | |
 
 An IBM PC AT's BIOS and its Cassette BASIC are in two chips, one with the even addresses and one with the odd. Each is a
 target, with the same sources:

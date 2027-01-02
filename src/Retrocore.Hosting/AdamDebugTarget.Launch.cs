@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Coleco;
 using System.Text.Json.Nodes;
 
@@ -27,7 +28,8 @@ internal sealed partial class AdamDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
+    ///   The ROMs are the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then they are MAME's dumps, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder (see <see cref="AdamRoms.Load"/>), with SmartWriter's revision 57. With
     ///   MAME's <c>adam_ddp</c> set too, the Adam has its Digital Data Pack drive; without it a pack is refused. With
     ///   <c>adam_fdc</c>, it has both disk drives (as MAME's Adam does); without it a disk is refused. With
@@ -43,13 +45,16 @@ internal sealed partial class AdamDebugTarget
     /// <exception cref="ArgumentException">An argument is wrong or a dump is missing.</exception>
     internal static AdamDebugTarget Launch(JsonObject args)
     {
-        (AdamRoms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            directory => LaunchRoms.Load(() => AdamRoms.Load(directory), RomsNeeded),
-            () => ColecoSdkModules.BuildAdamRoms(args.FullPath("sdkRoms")),
-            holds: dumps => !dumps.DataPack.IsEmpty && !dumps.Disk.IsEmpty && !dumps.Printer.IsEmpty);
+        LibraryRoms? library = LibraryRoms.For(args);
+        (AdamRoms roms, string? directory) = library is not null
+            ? (FromLibrary(args, library), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable,
+                RomFolder,
+                directory => LaunchRoms.Load(() => AdamRoms.Load(directory), RomsNeeded),
+                () => ColecoSdkModules.BuildAdamRoms(args.FullPath("sdkRoms")),
+                holds: dumps => !dumps.DataPack.IsEmpty && !dumps.Disk.IsEmpty && !dumps.Printer.IsEmpty);
 
         for (int number = 1; number <= 2; number++)
         {
@@ -71,7 +76,7 @@ internal sealed partial class AdamDebugTarget
         }
 
         AdamMachine machine = new(roms, args.Bool("memoryExpander") ?? true);
-        AdamDebugTarget target = new(machine) { SdkRoms = directory is null };
+        AdamDebugTarget target = new(machine) { Library = library, SdkRoms = directory is null };
         if (ColecoDebugTarget.LoadCartridge(args) is { } cartridge)
         {
             machine.Bus.Cartridge = cartridge.Cartridge;
@@ -108,5 +113,19 @@ internal sealed partial class AdamDebugTarget
         target.SetSound(args.String("sound") ?? "speaker");
         target._input.Start(args);
         return target;
+    }
+
+    private static AdamRoms FromLibrary(JsonObject args, LibraryRoms library)
+    {
+        RomSelection chosen = library.Choose(args, "adam");
+        return new(
+            chosen.Read("os7"),
+            [.. chosen.Read("smartwriter-1"), .. chosen.Read("smartwriter-2"), .. chosen.Read("smartwriter-3")],
+            chosen.Read("eos"),
+            chosen.Read("master"),
+            chosen.Read("keyboard"),
+            chosen.Read("data-pack"),
+            chosen.Read("disk"),
+            chosen.Read("printer"));
     }
 }

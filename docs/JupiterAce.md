@@ -10,11 +10,14 @@ was found, so it isn't here.
 
 ## The ROM
 
-The machine runs a dump of its ROM: MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`. It is found in `romDirectory`, else
-`RETROCORE_JUPITER_ACE_ROMS`, else the cache's `jupiter-ace-roms/extract`, there or in a folder named `jupace`. Without a
-dump, or with `"roms": "sdk"`, it runs the SDK's build of the same ROM, from
+The machine's ROM, in two chips, comes from [the ROM library](Roms.md): from your own places, or the SDK's build of
 [`JupiterAce.asm`](../src/Retrocore.Machines.JupiterAce/Roms/JupiterAce.asm)
 ([conversion log](conversions/JupiterAce.md)). The debugger shows that source in the ROM either way.
+
+With a launch's `roms` as `auto`, `sdk` or `dumps`, or a `romDirectory`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds it instead: MAME's `jupace` set, `rom-a.z1` and `rom-b.z2`, in
+`romDirectory`, else `RETROCORE_JUPITER_ACE_ROMS`, else the cache's `jupiter-ace-roms/extract`, there or in a folder named
+`jupace`, or without them the SDK's build.
 
 ### The ROM with symbols and no source
 

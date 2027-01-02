@@ -128,7 +128,7 @@ internal sealed partial class PcDebugTarget
         PcDebugTarget target = new(machine)
         {
             _romSelector = selector,
-            RomSelections = chosen,
+            Chosen = chosen,
             FastDisk = args.Bool("fastDisk") ?? true,
             FastCassette = args.Bool("fastCassette") ?? true
         };

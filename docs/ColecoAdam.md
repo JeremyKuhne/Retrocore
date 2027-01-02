@@ -63,9 +63,13 @@ line from detent to detent of the platen. CP/M 2.2 v1.50's list device is I/O po
 
 ## ROMs
 
-The machine runs MAME's dumps from `romDirectory`, `RETROCORE_COLECO_ROMS` or the cache's `coleco-roms/extract` folder,
-each in its set's folder there. With no folder named and no whole set in the cache, or with `roms` `sdk`, it runs the
-SDK's build of every chip, which is byte-identical. `roms` `dumps` refuses the launch without the dumps.
+The machine's ROMs, and the ColecoVision's, come from [the ROM library](Roms.md): from your own places, or the SDK's build,
+which is byte-identical.
+
+With a launch's `roms` as `auto`, `sdk` or `dumps`, or a `romDirectory`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds them instead: MAME's dumps in `romDirectory`, else
+`RETROCORE_COLECO_ROMS`, else the cache's `coleco-roms/extract`, each in its set's folder there, or without a whole set the
+SDK's build.
 
 | ROM | MAME's set | Source |
 | --- | --- | --- |
@@ -118,8 +122,8 @@ SmartBASIC file. A launch configuration has `"machine": "adam"` and:
 - `sound`: `speaker` (the default) or `off`; `controllers`: `false` leaves game controllers out;
 - `basic`: a SmartBASIC file, with SmartBASIC's tape in `dataPack1`.
 
-With dumps, the Data Pack drives, the disk drives and the printer are there when their sets are; the SDK's build has
-them all. Packs and disks are changed media like any other machine's ([Devices](Devices.md)), and the printer's
+The Data Pack drives, the disk drives and the printer are there. Where the older rule finds dumps, each
+needs its set among them. Packs and disks are changed media like any other machine's ([Devices](Devices.md)), and the printer's
 **Record** names the file its page goes to.
 
 **Keys.** Typed characters go to the keyboard, one change at a time as its firmware takes them. The other keys are on

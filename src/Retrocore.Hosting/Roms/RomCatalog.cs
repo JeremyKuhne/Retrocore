@@ -134,6 +134,17 @@ internal sealed class RomCatalog
         _roms.Values.Where(rom => rom.Fits.Contains($"{hardware.Board}/{socket.Id}"));
 
     /// <summary>
+    ///  Gets a socket's name as a ROM's <c>fits</c> has it, by the hardware whose board a model has: <c>cpc464/system</c>
+    ///  for <c>cpc6128/system</c>.
+    /// </summary>
+    /// <param name="fit">The hardware's id and the socket's.</param>
+    /// <returns>The name, or what was given for hardware that isn't known.</returns>
+    internal string OnBoard(string fit) =>
+        fit.Split('/') is [string id, string socket] && _hardware.TryGetValue(id, out RomHardware? hardware)
+            ? $"{hardware.Board}/{socket}"
+            : fit;
+
+    /// <summary>
     ///  Gets the socket a ROM says it fits.
     /// </summary>
     /// <param name="fit">The board's id, a slash and the socket's id, such as <c>apple2-iie/ef</c>.</param>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.JupiterAce;
 using Retrocore.Media;
@@ -50,7 +51,8 @@ internal sealed partial class JupiterAceDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is a dump, in <c>romDirectory</c>, <c>RETROCORE_JUPITER_ACE_ROMS</c> or the cache's
+    ///   The ROM is the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then it is a dump, in <c>romDirectory</c>, <c>RETROCORE_JUPITER_ACE_ROMS</c> or the cache's
     ///   <c>jupiter-ace-roms/extract</c> folder: MAME's <c>jupace</c> set's <c>rom-a.z1</c> and <c>rom-b.z2</c>, there
     ///   or in its folder. Without it, or with <c>roms: sdk</c>, it is the SDK's build of the same ROM, from
     ///   <c>JupiterAce.asm</c> in <c>sdkRoms</c>, else beside the host.
@@ -85,8 +87,10 @@ internal sealed partial class JupiterAceDebugTarget
             throw new ArgumentException($"The snapshot needs {needed} KB: launch it with ramKilobytes {needed}.");
         }
 
-        JupiterAceDebugTarget target = new(new(Roms(args), ram - InternalRam))
+        (JupiterAceRoms roms, LibraryRoms? library) = Roms(args);
+        JupiterAceDebugTarget target = new(new(roms, ram - InternalRam))
         {
+            Library = library,
             FastCassette = args.Bool("fastCassette") ?? true
         };
 
@@ -232,12 +236,23 @@ internal sealed partial class JupiterAceDebugTarget
         MediaActions.Register(tape, full, codec, bytes);
     }
 
-    private static JupiterAceRoms Roms(JsonObject args) => LaunchRoms.Choose(
-        args,
-        RomVariable,
-        RomFolder,
-        LoadRoms,
-        () => JupiterAceSdkModules.Build(args.FullPath("sdkRoms"))).Roms;
+    private static (JupiterAceRoms Roms, LibraryRoms? Library) Roms(JsonObject args)
+    {
+        if (LibraryRoms.For(args) is { } library)
+        {
+            RomSelection chosen = library.Choose(args, "jupiter-ace");
+            return (new([.. chosen.Read("low"), .. chosen.Read("high")]), library);
+        }
+
+        JupiterAceRoms roms = LaunchRoms.Choose(
+            args,
+            RomVariable,
+            RomFolder,
+            LoadRoms,
+            () => JupiterAceSdkModules.Build(args.FullPath("sdkRoms"))).Roms;
+
+        return (roms, null);
+    }
 
     private static string Needs => $"MAME's {RomSet} set unzipped, in its folder or alone";
 

@@ -534,10 +534,10 @@ internal sealed partial class C64DebugTarget
                 "rom",
                 "ROM",
                 _library?.Board is { } board
-                    ? CommodoreRomLibrary.Describe(board)
+                    ? LibraryRoms.Describe(board)
                     : $"BASIC 2 901226-01 and kernal 901227-0{KernalRevision}" + (SdkRoms ? ", from the SDK's sources" : ""),
                 _library is not null
-                    ? CommodoreRomLibrary.Origin
+                    ? LibraryRoms.Origin
                     : "MAME's dumps, from romDirectory, RETROCORE_C64_ROMS or the cache's c64-roms folder, or the SDK's "
                         + "build of the same chips; the launch's roms option chooses, and its kernal option the revision."),
             new(

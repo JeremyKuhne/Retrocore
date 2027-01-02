@@ -467,7 +467,7 @@ internal sealed partial class Vic20DebugTarget
                 "Processor",
                 ntsc ? "6502 at 1.02 MHz" : "6502 at 1.11 MHz",
                 "The board's processor, clocked from the VIC's crystal: NTSC's 14.318 MHz divided by 14, PAL's 4.434 MHz divided by 4."),
-            new("rom", "ROM", RomText(), _library is not null ? CommodoreRomLibrary.Origin : "MAME's dumps, from romDirectory, RETROCORE_VIC20_ROMS or the cache's vic20-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
+            new("rom", "ROM", RomText(), _library is not null ? LibraryRoms.Origin : "MAME's dumps, from romDirectory, RETROCORE_VIC20_ROMS or the cache's vic20-roms folder, or the SDK's build of the same chips; the launch's roms option chooses."),
             new("memory", "Memory", MemoryText(machine.Bus.Expansion), "The launch's ramExpansion option: none, 3k, 8k, 16k, 24k or 32k."),
             new("sound", "Sound", SoundMode == "off" ? "off" : "the VIC's four voices", "The launch's sound option: speaker plays the VIC's three tones and noise, as the TV does; off is silent."),
             new("cassette", "Cassette", "C2N Datasette", "The Datasette on the cassette port.", [machine.Cassette.Id]),
@@ -540,7 +540,7 @@ internal sealed partial class Vic20DebugTarget
 
     private string RomText()
     {
-        if (_library?.Board is { } board) { return CommodoreRomLibrary.Describe(board); }
+        if (_library?.Board is { } board) { return LibraryRoms.Describe(board); }
         string kernal = KernalStandard == VicVideoStandard.Ntsc ? "901486-06" : "901486-07";
         return $"BASIC 2 and kernal {kernal}" + (SdkRoms ? ", from the SDK's sources" : "");
     }

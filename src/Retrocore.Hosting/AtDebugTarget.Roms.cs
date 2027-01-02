@@ -9,7 +9,7 @@ using Retrocore.Machines.Pc;
 
 namespace Retrocore.Hosting;
 
-internal sealed partial class AtDebugTarget : IRomHost
+internal sealed partial class AtDebugTarget
 {
     // The board, and the same one with the faster clock, whose usual BIOS is another.
     private const string BoardRoms = "ibm-at";
@@ -25,10 +25,11 @@ internal sealed partial class AtDebugTarget : IRomHost
     private RomSelection? _adapterRoms;
 
     /// <inheritdoc/>
-    public RomCatalog? RomCatalog => _romSelector?.Catalog;
+    public override RomCatalog? RomCatalog => _romSelector?.Catalog;
 
     /// <inheritdoc/>
-    public IReadOnlyList<RomSelection> RomSelections => [.. new[] { _boardRoms, _adapterRoms }.OfType<RomSelection>()];
+    public override IReadOnlyList<RomSelection> RomSelections =>
+        [.. ((RomSelection?[])[_boardRoms, _adapterRoms]).OfType<RomSelection>()];
 
     private static RomSelection SelectBoard(RomSelector selector, JsonObject args) =>
         selector.Select(MegahertzOf(args) == 8 ? FastBoardRoms : BoardRoms);

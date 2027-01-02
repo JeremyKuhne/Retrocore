@@ -714,12 +714,14 @@ window.addEventListener('message',event=>{
 // whose machine has that monitor. The menu offers the machine's own monitors, so no color on a monochrome machine.
 const screenSelect=document.getElementById('screenType');
 const screenNames={color:'Color',composite:'Color composite',tv:'Color TV',rgb:'Color RGB',white:'Black and white',green:'Green',amber:'Amber'};
+// An Apple IIgs's color monitor is its RGB one. Retrocore Desktop gives the same names (DebugScreens.DisplayName), which a test checks.
+const screenName=(machine,name)=>machine==='apple2gs'&&name==='color'?screenNames.rgb:screenNames[name];
 // How the machine's picture looks on a monitor, as Retrocore Desktop says it (DebugScreens.Describe), which a test checks.
 function screenDetail(machine,name,screens){
     const apple2=machine==='apple2',color=screens.includes('color'),composite=screens.includes('composite');
     switch(name){
         case 'color':return apple2?'Each hi-res dot in its own color. Sharp, but filled areas look striped.'
-            :machine==='ibmpc'||machine==='pcjr'||machine==='tandy1000'?'An RGB monitor: each pixel in its own color, with sharp edges.'
+            :machine==='apple2gs'||machine==='ibmpc'||machine==='pcjr'||machine==='tandy1000'?'An RGB monitor: each pixel in its own color, with sharp edges.'
             :machine==='coco'&&composite?'Sharp, with fine patterns colored a pair of dots at a time.'
             :'Each pixel in its own color, with sharp edges.';
         case 'composite':return apple2?'Filled areas are solid colors, and text stays sharp.'
@@ -760,7 +762,7 @@ function syncScreen(frame){
         offeredScreens=screens.join();
         offeredTo=machine;
         screenSelect.replaceChildren(...screens.map(name=>{
-            const option=new Option(screenNames[name],name);
+            const option=new Option(screenName(machine,name),name);
             option.title=screenDetail(machine,name,screens);
             return option;
         }));

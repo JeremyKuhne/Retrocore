@@ -71,7 +71,7 @@ public sealed class DebugScreensTests
     public void EveryMonitorIsDescribedAsTheExtensionDescribesIt()
     {
         string panel = File.ReadAllText(Path.Join(RepositoryRoot(), "extension", "src", "display.ts"));
-        foreach (string machine in (string[])["apple2", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
+        foreach (string machine in (string[])["apple2", "apple2gs", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
         {
             foreach (IReadOnlyList<string> screens in (IReadOnlyList<string>[])
                 [DebugScreens.WithRgb, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])
@@ -84,6 +84,24 @@ public sealed class DebugScreensTests
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///  An Apple IIgs's color monitor is named as the RGB one it is, and the extension's display panel has the same names.
+    /// </summary>
+    [TestMethod]
+    public void MonitorsAreNamedAsTheExtensionNamesThem()
+    {
+        string panel = File.ReadAllText(Path.Join(RepositoryRoot(), "extension", "src", "display.ts"));
+        foreach (string screen in DebugScreens.WithRgb)
+        {
+            string name = DebugScreens.DisplayName("apple2", screen);
+            StringAssert.Contains(panel, $"{screen}:'{name}'", screen);
+            Assert.AreEqual(screen == DebugScreens.Color ? "Color RGB" : name, DebugScreens.DisplayName("apple2gs", screen));
+        }
+
+        StringAssert.Contains(panel, "machine==='apple2gs'&&name==='color'?screenNames.rgb:screenNames[name]");
+        Assert.AreEqual("lcd", DebugScreens.DisplayName("trs80-model100", "lcd"));
     }
 
     private static string RepositoryRoot()

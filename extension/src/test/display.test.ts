@@ -650,6 +650,22 @@ test("Screen names a IIe's RGB monitor Color RGB, after Color", () => {
     assert.equal(select.value, "rgb");
 });
 
+test("Screen names an Apple IIgs's color monitor Color RGB, and another machine's Color", () => {
+    const panel = loadPanel();
+    const select = panel.byId.get("screenType") as Element;
+    const names = (machine: string): string[] => {
+        panel.window.dispatch("message", { data: {
+            machine, rows: [""], cycles: 1, running: true, screen: "color", screens: ["color", "white", "green", "amber"],
+            video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
+        } });
+        return (select.children as unknown as { text: string }[]).map(option => option.text);
+    };
+    assert.deepEqual(names("apple2gs"), ["Color RGB", "Black and white", "Green", "Amber"]);
+    assert.equal(select.value, "color", "a launch still calls it color");
+    assert.match((select.children as unknown as { title: string }[])[0].title, /^An RGB monitor/);
+    assert.deepEqual(names("apple3"), ["Color", "Black and white", "Green", "Amber"]);
+});
+
 test("the panel sends control characters, the Apple keys and CONTROL-RESET", () => {
     const { posted, screen, byId, buttons } = loadPanel();
     const key = (key: string, extra: Record<string, unknown> = {}): void =>

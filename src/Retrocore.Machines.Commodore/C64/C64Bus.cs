@@ -41,8 +41,8 @@ namespace Retrocore.Machines.Commodore.C64;
 ///   the cycle it goes down or the CIA's port changes; FLAG is the cassette's read line, which the Datasette drives.
 ///   CIA 2 (<c>$DD00</c>), whose interrupt is the NMI with RESTORE: PA0 and PA1 choose the VIC-II's bank
 ///   (inverted, so <c>%11</c> is <c>$0000</c>), PA3-PA5 drive the serial bus's ATN, CLK and DATA through inverters, and
-///   PA6 and PA7 read CLK and DATA. Both CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL
-///   one.
+///   PA6 and PA7 read CLK and DATA; the user port has PA2, port B and FLAG, where <see cref="Rs232"/> can be. Both
+///   CIAs' TOD inputs take the mains: 60 Hz with an NTSC VIC-II, 50 Hz with the PAL one.
 ///  </para>
 ///  <para>
 ///   While BA is low, a read the held processor makes at the I/O gets the RAM under it, as the PLA selects RAM for a
@@ -185,6 +185,11 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
     ///  Gets CIA 2, at <c>$DD00</c>: the VIC-II's bank, the serial bus and the user port.
     /// </summary>
     public Cia6526 Cia2 { get; }
+
+    /// <summary>
+    ///  Gets the RS-232 interface on the user port, or null: CIA 2's port B, PA2 and FLAG.
+    /// </summary>
+    internal UserPortRs232? Rs232 { get; set; }
 
     /// <summary>
     ///  Gets the keyboard.
@@ -554,6 +559,8 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
             Cia1.Flag = Cassette.Read;
         }
 
+        if (Rs232 is { } rs232) { TickRs232(rs232); }
+
         // A key or a stick that changes moves CIA 1's ports, and so the light pen's pin, at once.
         // The last values seen are kept here only, so a debugger's peek, which reads the sticks too, cannot hide a
         // change from the light pen.
@@ -611,6 +618,13 @@ internal sealed class C64Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionBu
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+    }
+
+    // Received data is CIA 2's FLAG as well as its PB0, so that a start bit's fall interrupts.
+    private void TickRs232(UserPortRs232 rs232)
+    {
+        if (rs232.Tick((Cia2.PortAOutput & 0x04) != 0)) { Cia2.Flag = rs232.ReceivedData; }
+        Cia2.PortBInput = rs232.PortB(Cia2.PortBOutput);
     }
 
     /// <summary>

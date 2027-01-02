@@ -465,6 +465,7 @@ internal sealed partial class Vic20DebugTarget
             new("cartridge", "Cartridge", CartridgeText(), "The launch's cartridge option: a MAME chip file, a .prg or a VICE .crt, or a list of chips."),
             .. KoalaPad.Row(Pad, "Control port"),
             LaunchPrinter.Row(_machine.Printer),
+            UserPortInterface.Row(_machine.Rs232),
             .. DiskRows()
         ];
     }

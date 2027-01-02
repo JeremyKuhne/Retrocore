@@ -9,6 +9,7 @@ using Retrocore.Machines.Chips;
 using Retrocore.Machines.Pc;
 using Retrocore.Media;
 using Retrocore.Media.Floppy;
+using Retrocore.Media.Trs80;
 using Retrocore.Media.Volumes;
 
 namespace Retrocore.Tests;
@@ -318,6 +319,39 @@ public class AtMachineTests
         CheckSum(machine);
         disk.Unmount();
         Clock(machine, 0x12).Should().Be(0x00);
+    }
+
+    /// <summary>
+    ///  For Retrocore's BIOS the battery's memory has each fixed disk's own shape, and its sum with it, and the types of
+    ///  the 3½-inch drives.
+    /// </summary>
+    [TestMethod]
+    public void BatteryMemoryHasADisksOwnShape()
+    {
+        AtMachine machine = new(EmptyRoms, CloneOptions(16_000_000) with
+        {
+            HasFixedDisksOfAnySize = true,
+            Drives = [AtDriveKind.Inch35HighDensity, AtDriveKind.Inch35]
+        });
+
+        Clock(machine, 0x10).Should().Be(0x43);
+        AtFixedDisk disk = machine.Bus.FixedDisks.Drives[1];
+        disk.Mount(disk.CreateBlank("MB", size: 200), "disk", "img");
+        (disk.Type, disk.Cylinders, disk.Heads, disk.Sectors).Should().Be((47, 407, 16, 63));
+        disk.BlockCount.Should().Be(407 * 16 * 63, "a new disk has whole cylinders");
+        Clock(machine, 0x12).Should().Be(0x0F);
+        Clock(machine, 0x1A).Should().Be(47);
+        Convert.ToHexString([.. Enumerable.Range(0x24, 9).Select(address => Clock(machine, (byte)address))])
+            .Should().Be("970110FFFF0897013F");
+
+        CheckSum(machine, last: 0x2D);
+        disk.Unmount();
+        Enumerable.Range(0x1A, 0x14).Select(address => (int)Clock(machine, (byte)address)).Should().AllBeEquivalentTo(0);
+        foreach (int size in (int[])[0, 505])
+        {
+            Action blank = () => disk.CreateBlank("MB", size);
+            blank.Should().Throw<ArgumentException>().WithMessage("A blank MB disk is not of size*");
+        }
     }
 
     /// <summary>
@@ -785,14 +819,20 @@ public class AtMachineTests
     /// <param name="cylinders">The disk's cylinders.</param>
     /// <param name="sectors">Its sectors on a track.</param>
     /// <param name="size">The bytes that FORMAT says it has.</param>
+    /// <param name="drive">Drive B. A 3½-inch one is a clone's with Retrocore's BIOS.</param>
     [TestMethod]
-    [DataRow("format b:", 80, 15, "1213952")]
-    [DataRow("format b:/4", 40, 9, "362496")]
-    public void DosFormatsDiskettes(string command, int cylinders, int sectors, string size)
+    [DataRow("format b:", 80, 15, "1213952", AtDriveKind.HighCapacity)]
+    [DataRow("format b:/4", 40, 9, "362496", AtDriveKind.HighCapacity)]
+    [DataRow("format b:", 80, 9, "730112", AtDriveKind.Inch35)]
+    [DataRow("format b:", 80, 18, "1457664", AtDriveKind.Inch35HighDensity)]
+    [DataRow("format b: /n:9 /t:80", 80, 9, "730112", AtDriveKind.Inch35HighDensity)]
+    public void DosFormatsDiskettes(string command, int cylinders, int sectors, string size, AtDriveKind drive)
     {
+        AtDriveKind[] drives = [AtDriveKind.HighCapacity, drive];
+        bool isClone = drive != AtDriveKind.HighCapacity;
         AtMachine machine = new(
-            Roms("ibm5170a", "62x0820.u27", "62x0821.u47"),
-            Options with { ClockHertz = 8_000_000, Drives = [AtDriveKind.HighCapacity, AtDriveKind.HighCapacity] });
+            isClone ? CloneRoms(isOwn: true) : Roms("ibm5170a", "62x0820.u27", "62x0821.u47"),
+            (isClone ? CloneOptions(16_000_000) : Options with { ClockHertz = 8_000_000 }) with { Drives = drives });
 
         FloppyDisk disk = new();
         InsertDos(machine);
@@ -814,18 +854,24 @@ public class AtMachineTests
     }
 
     /// <summary>
-    ///  DOS's SYS and COPY put DOS on a fixed disk that Retrocore partitioned and formatted, and the machine starts from it
-    ///  with no diskette: the BIOS runs Retrocore's master boot record, which starts the primary DOS partition.
+    ///  DOS's SYS and COPY put DOS on a fixed disk that Retrocore partitioned and formatted, and the machine starts from
+    ///  it with no diskette: the BIOS runs Retrocore's master boot record, which starts the primary DOS partition.
     /// </summary>
+    /// <param name="kilobytes">The disk's size, or 0 for the usual one on an AT. Others are a clone's.</param>
     [TestMethod]
-    public void DosStartsFromANewFixedDisk()
+    [DataRow(0)]
+    [DataRow(200_000)]
+    public void DosStartsFromANewFixedDisk(int kilobytes)
     {
+        bool isClone = kilobytes != 0;
         AtMachine machine = new(
-            Roms("ibm5170a", "62x0820.u27", "62x0821.u47"),
-            Options with { ClockHertz = 8_000_000 });
+            isClone ? CloneRoms(isOwn: true) : Roms("ibm5170a", "62x0820.u27", "62x0821.u47"),
+            isClone
+                ? CloneOptions(16_000_000) with { HasFixedDisksOfAnySize = true }
+                : Options with { ClockHertz = 8_000_000 });
 
         AtFixedDisk drive = machine.Bus.FixedDisks.Drives[0];
-        byte[] blank = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-hd"), ".hda");
+        byte[] blank = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-hd"), ".hda", kilobytes: kilobytes == 0 ? null : kilobytes);
         drive.Mount(new MemoryBlockDevice(blank, isReadOnly: false), "c.hda", "hda");
         InsertDos(machine);
         RunUntil(machine, "Enter new date");
@@ -1251,6 +1297,282 @@ public class AtMachineTests
     }
 
     /// <summary>
+    ///  Retrocore's BIOS reads and writes a fixed disk of any shape, across its tracks and cylinders, and of more heads than
+    ///  the adapter's register can name by the sectors' numbers in the whole disk. It gives the disk's shape and size, and
+    ///  refuses a sector or a head that isn't there.
+    /// </summary>
+    /// <param name="cylinders">The disk's cylinders.</param>
+    /// <param name="heads">Its heads.</param>
+    /// <param name="track">Its sectors on a track.</param>
+    [TestMethod]
+    [DataRow(40, 16, 63)]
+    [DataRow(300, 7, 26)]
+    [DataRow(306, 4, 17)]
+    [DataRow(20, 32, 63)]
+    [DataRow(3, 255, 63)]
+    public void RetrocoresBiosTakesAnyFixedDisk(int cylinders, int heads, int track)
+    {
+        int blocks = cylinders * heads * track;
+        byte[] sectors = new byte[blocks * 512];
+        new Random(286).NextBytes(sectors);
+
+        // One partition of all but the first track says the shape.
+        PutPartition(sectors, heads, track, blocks - track);
+        AtOptions options = CloneOptions(16_000_000) with { HasFixedDisksOfAnySize = true };
+        AtMachine machine = new(CloneRoms(isOwn: true), options);
+
+        // At its own speed too, where a move to a cylinder that isn't there must not take too long.
+        machine.Bus.HasDiskShortcut = heads != 32;
+        AtFixedDisk drive = machine.Bus.FixedDisks.Drives[0];
+        MemoryBlockDevice disk = new([.. sectors], isReadOnly: false);
+        drive.Mount(disk, "c.img", "img");
+        (drive.Cylinders, drive.Heads, drive.Sectors).Should().Be((cylinders, heads, track));
+
+        // Three sectors from the last one of cylinder 1's last track, one written back to the disk's last, a format of
+        // cylinder 1's first track, and then what fails.
+        string last = $"${((cylinders - 1) & 0xFF) << 8 | (((cylinders - 1) >> 2) & 0xC0) | track:X}";
+        // The register of 16 heads has no place for a 17th, and takes it for the first.
+        int missing = heads == 16 ? 0 : heads;
+        StartProgram(machine, AssembleProgram($"""
+                .macro Service order
+                    int  $13
+                    mov  [$0700 + order * 8],ah
+                    mov  [$0702 + order * 8],cx
+                    mov  [$0704 + order * 8],dx
+                .endmacro
+                mov  sp,$7000
+                mov  bx,$2000
+                mov  ax,$0203
+                mov  cx,$0100 + {track}
+                mov  dx,$0080 + {(heads - 1) * 256}
+                Service 0
+                mov  ax,$0301
+                mov  cx,{last}
+                mov  dx,$0080 + {(heads - 1) * 256}
+                Service 1
+                mov  ax,$0402
+                mov  cx,1
+                mov  dx,$0180
+                Service 2
+                mov  ah,$08
+                mov  dx,$0080
+                Service 3
+                mov  ah,$15
+                mov  dx,$0080
+                Service 4
+                mov  bx,$3000
+                mov  ax,$0201
+                mov  cx,{track + 1}
+                mov  dx,$0080
+                Service 5
+                mov  ax,$0201
+                mov  cx,1
+                mov  dx,$0080 + {missing * 256}
+                Service 6
+                mov  ah,$0C
+                mov  cx,$0200
+                mov  dx,$0080
+                Service 7
+                mov  ax,$0201
+                mov  cx,0
+                mov  dx,$0080
+                Service 8
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """));
+
+        WaitFor(machine, 0xA5);
+        int start = ((((2 * heads) - 1) * track) + track - 1) * 512;
+        Enumerable.Range(0, 3 * 512).Select(offset => machine.Bus.Peek(0x2000 + (uint)offset))
+            .Should().Equal(sectors[start..(start + (3 * 512))]);
+
+        byte[] written = new byte[512];
+        disk.ReadBlock((uint)blocks - 1, written);
+        written.Should().Equal(sectors[start..(start + 512)]);
+
+        // The errors, and the answers of AH 8 and 15h, which leave the last cylinder out.
+        Enumerable.Range(0, 9).Select(call => (int)machine.Bus.Peek(0x700 + (uint)(call * 8)))
+            .Should().Equal(0, 0, 0, 0, 3, 4, heads == 16 ? 0 : 4, 0, 4);
+
+        int top = cylinders - 2;
+        Word(0x702 + (3 * 8)).Should().Be(((top & 0xFF) << 8) | ((top >> 2) & 0xC0) | track);
+        Word(0x704 + (3 * 8)).Should().Be(((heads - 1) << 8) | 1);
+        ((Word(0x702 + (4 * 8)) << 16) | Word(0x704 + (4 * 8))).Should().Be((cylinders - 1) * heads * track);
+
+        int Word(int address) => machine.Bus.Peek((uint)address) | (machine.Bus.Peek((uint)address + 1) << 8);
+    }
+
+    /// <summary>
+    ///  Retrocore's BIOS gives the 3½-inch drives' parameters, finds which diskette is in one, reads and writes it, and
+    ///  formats each kind that the drive takes.
+    /// </summary>
+    /// <param name="kind">The drive.</param>
+    /// <param name="sectors">The sectors on each of the diskette's tracks.</param>
+    /// <param name="state">What the BIOS's variables then say of the diskette.</param>
+    [TestMethod]
+    [DataRow(AtDriveKind.Inch35, 9, 0x97)]
+    [DataRow(AtDriveKind.Inch35HighDensity, 9, 0x97)]
+    [DataRow(AtDriveKind.Inch35HighDensity, 18, 0x17)]
+    public void RetrocoresBiosKnowsSmallDrives(AtDriveKind kind, int sectors, int state)
+    {
+        AtMachine machine = new(
+            CloneRoms(isOwn: true),
+            CloneOptions(16_000_000) with { Drives = [AtDriveKind.HighCapacity, kind] });
+
+        machine.Bus.HasDiskShortcut = true;
+        byte[] image = new byte[160 * sectors * 512];
+        new Random(144).NextBytes(image);
+        FloppyDisk disk = Trs80DiskImage.ReadPc(image, "img").Disk;
+        machine.Bus.Diskettes.Slots[1].Insert(disk, "b.img", "img");
+        bool isLarge = kind == AtDriveKind.Inch35HighDensity;
+        StartProgram(machine, AssembleProgram($"""
+                .macro Service order
+                    int  $13
+                    mov  [$0700 + order * 8],ah
+                    mov  [$0702 + order * 8],cx
+                    mov  [$0704 + order * 8],dx
+                    mov  [$0706 + order * 8],bx
+                .endmacro
+                mov  sp,$7000
+                mov  ah,$08
+                mov  dl,1
+                Service 0
+                es
+                mov  al,[di+4]
+                mov  [$0750],al
+                mov  ax,ds
+                mov  es,ax
+
+                ; Like DOS, have a table with the diskette's last sector. The BIOS has one of its own for 18.
+                les  si,[$1E * 4]
+                mov  di,$0760
+                mov  cx,11
+            Copy:
+                es
+                mov  al,[si]
+                mov  [di],al
+                inc  si
+                inc  di
+                loop Copy
+                mov  byte [$0764],{sectors}
+                mov  ax,ds
+                mov  es,ax
+                .if {sectors} != 18
+                mov  word [$1E * 4],$0760
+                mov  [$1E * 4 + 2],ax
+                .endif
+                mov  ah,$15
+                mov  dl,1
+                Service 1
+
+                ; A new diskette is said once, and then it's known.
+                mov  ax,$0201
+                mov  bx,$2000
+                mov  cx,$0001
+                mov  dx,$0001
+                Service 2
+                mov  ax,$0200 + {sectors}
+                mov  bx,$2000
+                mov  cx,$4F01
+                mov  dx,$0101
+                Service 3
+                mov  al,[$0491]
+                mov  [$0751],al
+                mov  ah,$16
+                mov  dl,1
+                Service 4
+                mov  ah,$18
+                mov  cx,$4F00 + {sectors}
+                mov  dl,1
+                Service 5
+                es
+                mov  al,[di+4]
+                mov  [$0752],al
+                mov  ah,$18
+                mov  cx,$4F0F
+                mov  dl,1
+                Service 6
+                mov  ax,$1704
+                mov  dl,1
+                Service 7
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """));
+
+        WaitFor(machine, 0xA5);
+        int most = isLarge ? 18 : 9;
+        (Results(0)[0] & 0xFF).Should().Be(0);
+        Results(0)[1..].Should().Equal(0x4F00 | most, 0x0102, isLarge ? 4 : 3);
+        machine.Bus.Peek(0x750).Should().Be((byte)most, "the drive's table is of its largest diskette");
+        Enumerable.Range(1, 7).Select(call => Results(call)[0] & 0xFF).Should().Equal(2, 6, 0, 0, 0, 0x0C, 0);
+        machine.Bus.Peek(0x751).Should().Be((byte)state);
+        machine.Bus.Peek(0x752).Should().Be((byte)sectors);
+        int start = ((79 * 2) + 1) * sectors * 512;
+        Enumerable.Range(0, sectors * 512).Select(offset => machine.Bus.Peek(0x2000 + (uint)offset)).Should().Equal(image[start..]);
+
+        int[] Results(int call) => [.. Enumerable.Range(0, 4).Select(word => Word((uint)(0x700 + (call * 8) + (word * 2))))];
+
+        int Word(uint address) => machine.Bus.Peek(address) | (machine.Bus.Peek(address + 1) << 8);
+    }
+
+    /// <summary>
+    ///  A write that goes on past cylinder 1,023, the last that the registers can name, fails there, and doesn't start again
+    ///  at the disk's first sector.
+    /// </summary>
+    [TestMethod]
+    public void AWriteEndsWithTheLastCylinder()
+    {
+        AtOptions options = CloneOptions(16_000_000) with { HasFixedDisksOfAnySize = true };
+        AtMachine machine = new(CloneRoms(isOwn: true), options);
+        machine.Bus.HasDiskShortcut = true;
+        AtFixedDisk drive = machine.Bus.FixedDisks.Drives[0];
+        MemoryBlockDevice disk = new(new byte[1024 * 16 * 63 * 512], isReadOnly: false);
+        drive.Mount(disk, "c.img", "img");
+        StartProgram(machine, AssembleProgram("""
+                mov  sp,$7000
+                mov  bx,$8000
+                mov  ax,$0302
+                mov  cx,$FFFF
+                mov  dx,$0F80
+                int  $13
+                mov  [$0700],ah
+                mov  byte [$0609],$A5
+            Stay:
+                jmps Stay
+            """));
+
+        WaitFor(machine, 0xA5);
+        machine.Bus.Peek(0x700).Should().Be(4);
+        byte[] sector = new byte[512];
+        disk.ReadBlock(0, sector);
+        sector.Should().AllBeEquivalentTo((byte)0);
+        disk.ReadBlock((1024 * 16 * 63) - 1, sector);
+        sector[0].Should().Be(0xBC, "the program's first byte");
+    }
+
+    // Puts an entry of one DOS partition, from the second track, in a disk's first sector.
+    private static void PutPartition(byte[] disk, int heads, int track, int length)
+    {
+        Span<byte> entry = disk.AsSpan(0x1BE, 64);
+        entry.Clear();
+        int last = track + length - 1;
+        int cylinder = last / (heads * track);
+        entry[0] = 0x80;
+        entry[1] = 1;
+        entry[2] = 1;
+        entry[4] = 6;
+        entry[5] = (byte)(heads - 1);
+        entry[6] = (byte)(((cylinder >> 2) & 0xC0) | track);
+        entry[7] = (byte)cylinder;
+        BitConverter.TryWriteBytes(entry[8..], track);
+        BitConverter.TryWriteBytes(entry[12..], length);
+        disk[510] = 0x55;
+        disk[511] = 0xAA;
+    }
+
+    /// <summary>
     ///  With the shortcut, a read from a drive with no diskette fails as it does without, and the controller doesn't look
     ///  for the sector any faster, which would only cost the host time.
     /// </summary>
@@ -1617,10 +1939,10 @@ public class AtMachineTests
                     (machine.Mda is null ? 0xB8000u : 0xB0000u) + (uint)(((row * 80) + column) * 2)))]))
     ];
 
-    private static void CheckSum(AtMachine machine)
+    private static void CheckSum(AtMachine machine, byte last = 0x20)
     {
         int sum = 0;
-        for (byte address = 0x10; address <= 0x20; address++) { sum += Clock(machine, address); }
+        for (byte address = 0x10; address <= last; address++) { sum += Clock(machine, address); }
         ((Clock(machine, 0x2E) << 8) | Clock(machine, 0x2F)).Should().Be(sum);
     }
 

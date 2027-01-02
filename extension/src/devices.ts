@@ -216,7 +216,7 @@ function pickFromLibraries(title: string, coming: Promise<LibraryPick[]>): Promi
 const hardwareIcons: Record<string, string> = {
     cpu: "chip", rom: "file-binary", memory: "server", video: "device-desktop", builtIn: "plug", gamePort: "game",
     joysticks: "game", koalaPad: "game", mouse1351: "game", auxiliary: "extensions",
-    ramExpansion: "server"
+    ramExpansion: "server", userPort: "plug"
 };
 
 /** A piece of hardware's icon: a cassette port has the tape drives' picture, and the others Codicons. */

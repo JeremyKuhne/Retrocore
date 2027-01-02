@@ -141,7 +141,7 @@ internal static class PcMasterBoot
     /// <param name="sector">The first sector.</param>
     /// <returns>The table, or null.</returns>
     internal static PcDriveTable? DrivesOf(ReadOnlySpan<byte> sector) =>
-        !sector[..ErrorAt].SequenceEqual(Code[..ErrorAt]) || !sector[TagAt..].StartsWith(Tag) || sector[TagAt + 4] > (byte)PcDriveTable.Xt
+        !sector[..ErrorAt].SequenceEqual(Code[..ErrorAt]) || !sector[TagAt..].StartsWith(Tag) || sector[TagAt + 4] > (byte)PcDriveTable.Any
             ? null
             : (PcDriveTable)sector[TagAt + 4];
 

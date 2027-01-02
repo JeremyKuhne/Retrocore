@@ -570,6 +570,7 @@ internal sealed partial class C64DebugTarget
                     + "cartridgeUltimax); the display's Freeze presses a freezer's button."),
             RamExpansionUnit.Row(_machine.RamExpansion),
             LaunchPrinter.Row(_machine.Printer),
+            UserPortInterface.Row(_machine.Rs232),
             .. DiskRows()
         ];
     }

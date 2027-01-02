@@ -29,8 +29,8 @@ export interface MachineChoice {
     values: ChoiceValue[];
     /** The value used when nothing is chosen, as the debug host defaults it. */
     default: string | number | boolean;
-    /** What the machine has to have for this one to matter, such as the printer whose speed it is. */
-    needs?: "printer";
+    /** What the machine has to have for this one to matter: the printer, or the user port's RS-232, whose speed it is. */
+    needs?: "printer" | "rs232";
     /** The printer that has it, as its value of the printer option; any unless it says. */
     onlyPrinter?: string;
     /** The display adapter that has it, as its value of the displayAdapter option; any unless it says. */
@@ -1037,6 +1037,31 @@ const c64Video: MachineChoice = {
     default: "ntsc"
 };
 
+/** What a VIC-20, 64 or 128 has on its user port. */
+const userPort: MachineChoice[] = [
+    {
+        option: "userPort",
+        label: "User port",
+        values: [
+            { label: "None", detail: "Nothing on the user port", value: "none" },
+            { label: "RS-232", detail: "An RS-232 interface, device 2; what programs send goes to a file or a terminal", value: "rs232" }
+        ],
+        default: "none"
+    },
+    {
+        option: "serialBaud",
+        label: "RS-232 speed",
+        values: [
+            { label: "300 baud", detail: "As OPEN 2,2,0,CHR$(6) has it", value: 300 },
+            { label: "600 baud", detail: "As OPEN 2,2,0,CHR$(7) has it", value: 600 },
+            { label: "1200 baud", detail: "As OPEN 2,2,0,CHR$(8) has it", value: 1200 },
+            { label: "2400 baud", detail: "As OPEN 2,2,0,CHR$(10) has it", value: 2400 }
+        ],
+        default: 1200,
+        needs: "rs232"
+    }
+];
+
 const c64Sid: MachineChoice = {
     option: "sid",
     label: "SID",
@@ -1624,6 +1649,25 @@ const atDrives: MachineChoice = {
     label: "Diskette drives",
     values: [
         { label: "1.2 MB and 360K", detail: "A High Capacity Diskette Drive, and a PC's", value: "auto" },
+        { label: "One 1.2 MB", value: "1200" },
+        { label: "Two 1.2 MB", value: "1200,1200" },
+        { label: "One 360K", value: "360" },
+        { label: "Two 360K", value: "360,360" }
+    ],
+    default: "auto"
+};
+
+const cloneDrives: MachineChoice = {
+    option: "floppyDrives",
+    label: "Diskette drives",
+    values: [
+        { label: "1.2 MB and 360K", detail: "A High Capacity Diskette Drive, and a PC's; or a 3.5-inch 1.44 MB one for a disk that needs it", value: "auto" },
+        { label: "1.2 MB and 1.44 MB", detail: "A is 5.25-inch and B 3.5-inch, which needs Retrocore's BIOS", value: "1200,1440" },
+        { label: "1.44 MB and 1.2 MB", detail: "A is 3.5-inch and B 5.25-inch", value: "1440,1200" },
+        { label: "One 1.44 MB", detail: "3.5-inch, for 720K disks too", value: "1440" },
+        { label: "Two 1.44 MB", value: "1440,1440" },
+        { label: "One 720K", detail: "3.5-inch", value: "720" },
+        { label: "Two 720K", value: "720,720" },
         { label: "One 1.2 MB", value: "1200" },
         { label: "Two 1.2 MB", value: "1200,1200" },
         { label: "One 360K", value: "360" },
@@ -2722,7 +2766,7 @@ export const machines: readonly Machine[] = [
         basicDialects: ["cbmbasic"],
         cartridgeFormats: ["a0", "b0", "20", "40", "60", "70", "prg", "crt", "bin"],
         dos: false,
-        choices: [vic20Video, vic20Ram, ...serialBusPrinting, controlPort("A joystick", "the control port"), vic20Sound]
+        choices: [vic20Video, vic20Ram, ...serialBusPrinting, ...userPort, controlPort("A joystick", "the control port"), vic20Sound]
     },
     // The 64's ROMs come from the ROM library, which has the SDK's build. A disk goes in a 1541 (a .d81 in a 1581) as device 8, a tape in the Datasette and a cartridge in the expansion port.
     {
@@ -2736,7 +2780,7 @@ export const machines: readonly Machine[] = [
         cartridgeFormats: ["crt", "bin"],
         basicDialects: ["cbmbasic"],
         dos: false,
-        choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, mousePort("Game controllers, or the numeric keypad"), c64Sound]
+        choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, ...userPort, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
     // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
     // 1571 (or 1541; a .d81 in a 1581) as device 8 and a tape in the Datasette.
@@ -2750,7 +2794,7 @@ export const machines: readonly Machine[] = [
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
+        choices: [c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, ...userPort, mousePort("A joystick in each port"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.
@@ -3725,14 +3769,14 @@ export const machines: readonly Machine[] = [
     {
         id: "clone286",
         label: "286 clone",
-        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+        detail: "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz, 3.5-inch diskettes and hard disks of any size",
         configuration: { machine: "ibmpc", model: "clone286" },
         diskFormats: ["img", "ima", "imd", "td0", "dmk", "hfe", "a2r", "scp", "raw"],
         tapeFormats: [],
         cartridgeFormats: [],
         basicDialects: [],
         dos: false,
-        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, atDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
+        choices: [cloneClock, cloneBios, atRam, atExtended, pcAdapter, pcCgaVersion, pcEgaMonitor, pcEgaMemory, pcVgaMonitor, cloneDrives, ...printing, pcSerialPort, pcSoundCard, pcMidiCard, pcMidiOut, pcSound]
     },
     // The PCjr: MAME's ibmpcjr set, or without it the SDK's build of the same ROMs. It starts a cartridge, PC DOS from a disk,
     // or Cassette BASIC.
@@ -4154,7 +4198,7 @@ export function hasPrinter(configuration: Record<string, unknown>): boolean {
 
 // Whether a choice matters with the printers that a launch connects: a printer's own only with one that has it.
 function isForPrinter(choice: MachineChoice, configuration: Record<string, unknown>): boolean {
-    return choice.needs === undefined
+    return choice.needs !== "printer"
         || printersOf(configuration).some(printer => printer === "zxprinter"
             ? choice.option === "printerSpeed" || choice.option === "printerPaper"
             : choice.onlyPrinter === undefined || choice.onlyPrinter === printer);
@@ -4175,10 +4219,11 @@ function isForAdapter(choice: MachineChoice, configuration: Record<string, unkno
 
 /**
  * A machine's choices that matter for a configuration: without a printer, its speed and its documents don't, nor do
- * another display adapter's.
+ * another display adapter's, and without RS-232 on the user port, its speed.
  */
 export function shownChoices(choices: MachineChoice[], configuration: Record<string, unknown>): MachineChoice[] {
-    return choices.filter(choice => isForPrinter(choice, configuration) && isForAdapter(choice, configuration));
+    return choices.filter(choice => isForPrinter(choice, configuration) && isForAdapter(choice, configuration)
+        && (choice.needs !== "rs232" || configuration.userPort === "rs232"));
 }
 
 /**
@@ -4261,7 +4306,8 @@ function dropImplied(configuration: Record<string, unknown>, choice: MachineChoi
  * change of ROM keeps the tape; Level I takes out the disks and their controller, as it has none, and a Model I's
  * printer, as its interface comes out, and the memory follows the new ROM's unless the launch gives its own. A Macintosh's
  * external or upper drive takes its disk with it, a Model I's Expansion Interface its printer, and an Alto's Trident
- * drives their packs. A Tandy 1000's hard disk card takes its disks, and a ZX Spectrum's Interface 1 its cartridges and its printer. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
+ * drives their packs. A Tandy 1000's hard disk card takes its disks, and a ZX Spectrum's Interface 1 its cartridges and its printer. An RS-232 interface on a
+ * user port takes its speed. A TI-99/4A given the P-Code card gets the memory expansion it needs, and one given a printer the
  * RS232 card, which takes the printer with it. A Color Computer's printer takes out a line's cable. A setting of the
  * printer's goes once no printer that has it is left, on the machine or on a Grappler+.
  */
@@ -4305,6 +4351,8 @@ export function withSetting(configuration: Record<string, unknown>, choice: Mach
         }
         // A Tandy 1000's hard disk card takes its disks with it.
         if (choice.option === "hardDiskCard" && value === false) delete changed.hardDisks;
+        // An RS-232 interface's speed leaves with it.
+        if (choice.option === "userPort" && value !== "rs232") delete changed.serialBaud;
         // So does the ZX Interface 1 its cartridges, and the printer on it.
         if (choice.option === "interface1" && value === false) {
             delete changed.microdrives;

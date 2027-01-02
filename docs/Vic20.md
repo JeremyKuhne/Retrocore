@@ -128,6 +128,8 @@ The options are:
   them, the drives run the SDK's build of their DOS);
 - `printer`: `mps801`, `mps802` or `mps803` on the serial bus, with `printerSpeed`, `printerLayout`, `printerFonts`, `printerPaper` and `printerUnit`
   ([Printers.md](Printers.md));
+- `userPort`: `none` (the default), or `rs232` for an [RS-232 interface](C64.md#debugging), whose other end runs at `serialBaud`. The VIC-20
+  sends on VIA 1's CB2 and receives on its PB0 and CB1;
 - `sdkRoms`: the folder of the ROM sources, such as the repository's, so breakpoints set there bind;
 - `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`;
 - `speed`: `1` (the default) runs at the machine's clock, `2`, `4` or `8` that many times as fast, and `"max"` as fast
@@ -171,6 +173,7 @@ X, which the kernal's errors 1 to 9 share.
 | `CommodorePrintingTests` | What its BASIC prints and lists on a printer on the serial bus, and the 64's and the 128's. |
 | `SerialDiskSkipTests` | [Skip](Devices.md#media-speed) for LOAD from a 1541 or 1540, on the C64 and the VIC-20: what it leaves against a real load's, what runs the drive instead, and the debugger's stops around it. |
 | `Vic20DiskOracleTests` (Conformance) | The 1541's and 1540's DOS against MAME's `c1541` and `c1540`. |
+| `UserPortRs232Tests` | BASIC's device 2 through the RS-232 interface, and the 64's and the 128's. |
 | `Cbm1541GateArrayTests` | The 1541's gate array on its own, with no disk and no ROMs. |
 | `Vic20RomSourceTests` | Every chip's source by digest and against the dumps, the kernal's citations, and the machine booting from the SDK's builds on both standards. `BuildLinkTests` checks the BASIC and kernal builds' links, and the DOS's (`Dos1541LinksOnlyWhatItsBuildAssembles`). |
 | `Vic20DebugTargetTests` | The debug target on the SDK's ROMs: its launch options, the keys that type nothing, its BASIC's pointers, its errors and screen, and the Machine view. |

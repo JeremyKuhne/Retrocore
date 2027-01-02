@@ -178,7 +178,7 @@ internal sealed class DisassemblyHints
     private static string Text(JsonNode? node) =>
         node?.GetValue<string>() ?? throw new InvalidDataException("A name or comment is empty.");
 
-    // An address, of up to 24 bits; the program checks the hints' addresses against its CPU's width.
+    // An address, which code can be placed at; the program checks the hints' addresses against its CPU's width.
     private static uint Address(JsonNode? node)
     {
         if (node is JsonValue value && value.TryGetValue(out int number)) { return Checked(number); }
@@ -187,7 +187,7 @@ internal sealed class DisassemblyHints
 
     private static uint Address(string text) => Checked(CommandAddress.Parse(text));
 
-    private static uint Checked(int address) => address is >= 0 and <= 0xFF_FFFF
+    private static uint Checked(int address) => address >= 0
         ? (uint)address
-        : throw new OverflowException($"${address:X} is not an address of up to 24 bits.");
+        : throw new OverflowException($"${address:X} is not an address below $80000000.");
 }

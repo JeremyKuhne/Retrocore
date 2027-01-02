@@ -138,27 +138,28 @@ public class WideAssemblyTests
     }
 
     /// <summary>
-    ///  Options refuse an image past the widest supported address space.
+    ///  Options refuse an image past the addresses code can be placed at.
     /// </summary>
     [TestMethod]
-    public void OptionsRefuseImagesPastTwentyFourBits()
+    public void OptionsRefuseImagesPastThePlaceableAddresses()
     {
-        Action origin = () => _ = new AssemblyOptions("Wide", origin: 0x1000000, imageSize: 1);
+        Action origin = () => _ = new AssemblyOptions("Wide", origin: int.MaxValue, imageSize: 1);
         origin.Should().Throw<ArgumentOutOfRangeException>();
-        Action size = () => _ = new AssemblyOptions("Wide", origin: 0xFFFFFF, imageSize: 2);
+        Action size = () => _ = new AssemblyOptions("Wide", origin: int.MaxValue - 1, imageSize: 2);
         size.Should().Throw<ArgumentOutOfRangeException>();
     }
 
     /// <summary>
-    ///  A CPU wider than the assembler supports is reported rather than laid out with truncated addresses.
+    ///  Code for a CPU with 32-bit addresses can be placed at any address below $7FFFFFFF.
     /// </summary>
     [TestMethod]
-    public void WiderCpusAreReported()
+    public void WiderCpusArePlacedBelowTwoGigabytes()
     {
         AssemblyResult result = Assembler(Set(32)).Assemble(
             new AssemblySource("nop"),
-            new("Wide", origin: 0, imageSize: 1));
+            new("Wide", origin: int.MaxValue - 1, imageSize: 1));
 
-        result.Diagnostics.Single().Message.Should().Contain("32-bit addresses");
+        result.Diagnostics.Should().BeEmpty();
+        result.Sections[0].Origin.Should().Be(int.MaxValue - 1);
     }
 }

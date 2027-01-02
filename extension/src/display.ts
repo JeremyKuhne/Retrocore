@@ -728,10 +728,13 @@ function screenDetail(machine,name,screens){
     const apple2=machine==='apple2',color=screens.includes('color'),composite=screens.includes('composite');
     switch(name){
         case 'color':return apple2?'Each hi-res dot in its own color. Sharp, but filled areas look striped.'
+            :machine==='apple3'?'As Color composite, but filled hi-res areas in Apple II emulation look striped.'
             :machine==='apple2gs'||machine==='ibmpc'||machine==='pcjr'||machine==='tandy1000'?'An RGB monitor: each pixel in its own color, with sharp edges.'
             :machine==='coco'&&composite?'Sharp, with fine patterns colored a pair of dots at a time.'
             :'Each pixel in its own color, with sharp edges.';
         case 'composite':return machine==='apple2gs'?'Color RGB, with the fine stripes of Super Hi-Res blended into solid colors. Text stays sharp.'
+            :machine==='apple3'?'Filled hi-res areas in Apple II emulation are solid colors, and text stays sharp.'
+            :machine==='c64'?'Two colors on alternate lines blend into one, as on any PAL set, and text stays sharp.'
             :apple2?'Filled areas are solid colors, and text stays sharp.'
             :'Fine patterns become solid colors, as many games expect, and text stays sharp.';
         case 'tv':return composite&&machine!=='apple2gs'?'A television of the time: softer, with colored fringes.'

@@ -32,6 +32,9 @@ public static class Mfm35Track
     // The bytes from the end of an address field to a data field that a controller will still take as its own.
     private const int DataFieldLimit = 60;
 
+    // The bits of a field's three marks.
+    private const int MarkBits = 3 * 16;
+
     /// <summary>
     ///  Gets the clock and data bits in a revolution, of a microsecond each on a 1440K disk at 300 rpm.
     /// </summary>
@@ -146,6 +149,43 @@ public static class Mfm35Track
         }
 
         return found;
+    }
+
+    /// <summary>
+    ///  Finds the next address field on a track, whatever it says.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="position">The bit to look from.</param>
+    /// <returns>How many bits on its first mark starts, or -1 if there is none.</returns>
+    internal static int FindAddress(ReadOnlySpan<byte> bits, int bitCount, int position)
+    {
+        MfmBitReader reader = new(bits, bitCount) { Position = position };
+        Span<byte> mark = stackalloc byte[1];
+        while (reader.FindSyncMarks())
+        {
+            int start = reader.Position - MarkBits - position;
+            reader.Read(mark);
+            if (mark[0] == AddressMark) { return start; }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///  Reads the data field that comes next on a track, if its clock bits and its CRC are right.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="position">The bit to look from.</param>
+    /// <param name="field">Receives the field: its mark, the 512 data bytes and the CRC.</param>
+    /// <returns>How many bits on the field ends, or -1 if none reads.</returns>
+    internal static int ReadData(ReadOnlySpan<byte> bits, int bitCount, int position, Span<byte> field)
+    {
+        MfmBitReader reader = new(bits, bitCount) { Position = position };
+        if (!reader.FindSyncMarks() || reader.Position - position > DataFieldLimit * 16) { return -1; }
+        bool isClocked = reader.Read(field);
+        return isClocked && field[0] == DataMark && Crc(field) == 0 ? reader.Position - position : -1;
     }
 
     /// <summary>

@@ -30,7 +30,7 @@ configuration names it with `"machine": "apple3"`:
 | `romDirectory` | MAME's `apple3` set (`apple3.rom`, and `341-0028-a.rom` where it is there), else `RETROCORE_APPLE3_ROMS`, else the cache's `apple3-roms/mame/apple3` when the set loads from it. Without it the ROM comes from the SDK, and the Machine view's ROM row says so. |
 | `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed). Fast is the default; Skip falls back to Fast. The older `fastDisk` boolean is still accepted. |
 | `sound` | `speaker` (the default) or `off`. |
-| `screen` | The monitor: `color` (the default), or a monochrome `white`, `green` or `amber` one, which shows each pixel in the phosphor's color by its brightness. The display panel's **Screen** changes it. |
+| `screen` | The monitor: `composite` (the default), `color` or `tv`, or a monochrome `white`, `green` or `amber` one ([below](#apple-ii-emulation)). The display panel's **Screen** changes it. |
 | `proFiles` | ProFile cards, each `{ "slot": 4, "image": "profile.po" }` with slot 1-4 and an optional image ([The ProFile](#the-profile)). |
 | `controllers` | [Game controllers](#game-controllers) on the joystick ports (`true` by default), or `false` for none. |
 | `softCard3` | Microsoft's SoftCard /// in this slot, 1-4, for CP/M ([The SoftCard ///](#the-softcard-)). |
@@ -67,6 +67,15 @@ an Apple II disk such as DOS 3.3 in the built-in drive (the **Drives** view's dr
   off leaves the mode. The **Machine** view's environment register says "Apple II mode".
 - The screen has the Apple II's modes: 40-column text, lo-res and hi-res, with or without four rows of text, on two
   pages. Text is white, and hi-res shows the Apple II's colors in the III's palette.
+- **Color composite**, the default, shows filled hi-res areas in solid colors. **Color** leaves them as stripes of
+  colored dots. **Color TV** is softer, with colored fringes on hi-res and on mixed mode's text. The Service Reference
+  Manual's video PROM (6.29) stops the color burst for a full screen of text, which stays white.
+- The III's own modes look the same on the first two, and softer on **Color TV**, but for its black and white text and
+  graphics, which have no burst. How much softer hasn't been checked against a real set.
+- A monochrome monitor shows each color as a gray in the order of the colors' numbers, as the black and white output's
+  resistors make them (6.27), and each hi-res dot as a sharp white one.
+- The III's RGB output shows emulation's hi-res in black and white only (the SOS Device Driver
+  Writer's Guide). No choice stands for that one.
 - CONTROL-RESET is an NMI there, which the emulation's ROM points at the Apple II's reset code, as RESET is on a
   II Plus.
 - The first [game controller](#game-controllers) is the Apple II's joystick, and ESCAPE at the menu opens the

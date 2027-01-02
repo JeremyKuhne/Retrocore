@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Isa;
+using static Retrocore.Cpu.M68000.M68000OperandText;
 
 namespace Retrocore.Cpu.M68000;
 
@@ -238,76 +239,6 @@ public sealed partial class M68000ExtensionCodec
         return offset > (AddressMask >> 1) ? offset - (AddressMask + 1L) : offset;
     }
 
-    private static bool TrySigned(
-        long value,
-        int bits,
-        string name,
-        Span<byte> destination,
-        [NotNullWhen(returnValue: false)] out string? error)
-    {
-        long limit = 1L << (bits - 1);
-        if (value < -limit || value >= limit)
-        {
-            error = $"The {name} is {value} bytes away; it reaches {-limit} to {limit - 1}.";
-            return false;
-        }
-
-        error = null;
-        if (bits == 8)
-        {
-            destination[0] = (byte)value;
-        }
-        else
-        {
-            PutWord(destination, (uint)value);
-        }
-
-        return true;
-    }
-
-    private static bool TryImmediate(
-        int operandSize,
-        long value,
-        Span<byte> destination,
-        [NotNullWhen(returnValue: false)] out string? error)
-    {
-        error = null;
-        switch (operandSize)
-        {
-            case 1 when value is >= sbyte.MinValue and <= byte.MaxValue:
-                PutWord(destination, (uint)value & 0xFF);
-                return true;
-            case 1 when value is > byte.MaxValue and <= ushort.MaxValue:
-            case 2 when value is >= short.MinValue and <= ushort.MaxValue:
-                PutWord(destination, (uint)value);
-                return true;
-            case 3 when value is >= int.MinValue and <= uint.MaxValue:
-                PutLong(destination, (uint)value);
-                return true;
-        }
-
-        error = operandSize switch
-        {
-            1 => "A byte immediate must be -128 to 255, or a whole word to $FFFF.",
-            2 => "The immediate must fit 16 bits.",
-            _ => "The immediate must fit 32 bits."
-        };
-
-        return false;
-    }
-
-    private static void PutWord(Span<byte> destination, uint value)
-    {
-        destination[0] = (byte)(value >> 8);
-        destination[1] = (byte)value;
-    }
-
-    private static void PutLong(Span<byte> destination, uint value)
-    {
-        PutWord(destination, value >> 16);
-        PutWord(destination[2..], value);
-    }
-
     private static bool HasExpression(in ExtensionOperand operand, [NotNullWhen(returnValue: false)] out string? error)
     {
         error = operand.Expression.IsEmpty ? "Expected an expression after '#'." : null;
@@ -425,95 +356,5 @@ public sealed partial class M68000ExtensionCodec
     {
         error = $"Malformed address '{text}'.";
         return false;
-    }
-
-    // Splits at commas outside parentheses and quotes; returns the part count, or more than the span holds.
-    private static int SplitTopLevel(ReadOnlySpan<char> text, Span<Range> parts)
-    {
-        int count = 0;
-        int start = 0;
-        int depth = 0;
-        char quote = '\0';
-        for (int index = 0; index < text.Length; index++)
-        {
-            char current = text[index];
-            if (quote != '\0')
-            {
-                if (current == quote) { quote = '\0'; }
-                continue;
-            }
-
-            switch (current)
-            {
-                case '\'' or '"':
-                    quote = current;
-                    break;
-                case '(':
-                    depth++;
-                    break;
-                case ')':
-                    depth--;
-                    break;
-                case ',' when depth == 0:
-                    if (count < parts.Length) { parts[count] = start..index; }
-                    count++;
-                    start = index + 1;
-                    break;
-            }
-        }
-
-        if (count < parts.Length) { parts[count] = start..text.Length; }
-        return count + 1;
-    }
-
-    // D0-D7 as 0-7, A0-A7 and SP as 8-15.
-    private static bool TryGetRegister(ReadOnlySpan<char> text, out int register)
-    {
-        register = 0;
-        if (text.Equals("SP", StringComparison.OrdinalIgnoreCase))
-        {
-            register = 15;
-            return true;
-        }
-
-        if (text.Length != 2 || text[1] is < '0' or > '7') { return false; }
-        int bank = text[0] switch
-        {
-            'D' or 'd' => 0,
-            'A' or 'a' => 8,
-            _ => -1
-        };
-
-        if (bank < 0) { return false; }
-        register = bank + (text[1] - '0');
-        return true;
-    }
-
-    // Registers and runs of registers separated by slashes, as D0-D3/A6, as a mask with D0 in bit 0.
-    private static bool TryParseList(ReadOnlySpan<char> text, out uint mask)
-    {
-        mask = 0;
-        while (true)
-        {
-            int slash = text.IndexOf('/');
-            ReadOnlySpan<char> item = (slash < 0 ? text : text[..slash]).Trim();
-            int dash = item.IndexOf('-');
-            if (!TryGetRegister((dash < 0 ? item : item[..dash]).Trim(), out int first)) { return false; }
-            int last = first;
-            if (dash >= 0 && (!TryGetRegister(item[(dash + 1)..].Trim(), out last) || last < first)) { return false; }
-            for (int register = first; register <= last; register++) { mask |= 1u << register; }
-            if (slash < 0) { return true; }
-            text = text[(slash + 1)..];
-        }
-    }
-
-    private static ReadOnlyMemory<char> Trim(ReadOnlyMemory<char> text)
-    {
-        ReadOnlySpan<char> span = text.Span;
-        int start = 0;
-        while (start < span.Length && char.IsWhiteSpace(span[start])) { start++; }
-        int end = span.Length;
-        while (end > start && char.IsWhiteSpace(span[end - 1])) { end--; }
-        return text[start..end];
     }
 }

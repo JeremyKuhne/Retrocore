@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Retrocore.Machines.Commodore.Serial;
 using Retrocore.Machines.Devices;
@@ -139,7 +138,7 @@ internal abstract class SerialDiskSkip<TBus>(
     }
 
     /// <inheritdoc/>
-    public bool TryComplete([NotNullWhen(returnValue: true)] out IDevice? device)
+    public bool TryComplete(out IDevice? device)
     {
         device = null;
         if (!processor.IsInstructionBoundary || processor.Registers.ProgramCounter != _ready) { return false; }

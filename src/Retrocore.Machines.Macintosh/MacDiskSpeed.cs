@@ -68,6 +68,17 @@ internal sealed class MacDiskSpeed
         Speed += (SpeedFor(StepsLeft(value) / (double)StepsPerLine) - Speed) / LinesAveraged;
 
     /// <summary>
+    ///  Goes at once to the speed that a frame's lines come to.
+    /// </summary>
+    /// <param name="sound">The sound words, each with a byte in its low half.</param>
+    internal void Settle(ReadOnlySpan<byte> sound)
+    {
+        int steps = 0;
+        for (int i = 1; i < sound.Length; i += 2) { steps += StepsLeft(sound[i]); }
+        Speed = SpeedFor(steps / (double)(sound.Length / 2 * StepsPerLine));
+    }
+
+    /// <summary>
     ///  Gets the speed the motor settles at.
     /// </summary>
     /// <param name="low">The part of the time that /PWM is low, 0-1.</param>

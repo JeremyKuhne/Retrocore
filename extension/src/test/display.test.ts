@@ -624,17 +624,17 @@ test("Screen says how each monitor looks, and is left out with only one", () => 
     assert.equal(choice.hidden, true, "the STacy's panel");
 });
 
-test("Screen offers an NTSC Atari its composite monitor, after Color", () => {
+test("Screen offers an NTSC Atari its composite monitor, its default, before Color", () => {
     const panel = loadPanel();
     const select = panel.byId.get("screenType") as Element;
     panel.window.dispatch("message", { data: {
-        machine: "atari800", model: "Atari 800", rows: [""], cycles: 1, running: true, screen: "color",
-        screens: ["color", "composite", "tv", "white", "green", "amber"],
+        machine: "atari800", model: "Atari 800", rows: [""], cycles: 1, running: true, screen: "composite",
+        screens: ["composite", "color", "tv", "white", "green", "amber"],
         video: { width: 1, height: 1, pixelFormat: "rgba", pixels: Buffer.from([0, 0, 0, 255]).toString("base64") }
     } });
     const options = select.children as unknown as { text: string; value: string }[];
-    assert.deepEqual(options.map(option => option.text), ["Color", "Color composite", "Color TV", "Black and white", "Green", "Amber"]);
-    assert.equal(select.value, "color");
+    assert.deepEqual(options.map(option => option.text), ["Color composite", "Color", "Color TV", "Black and white", "Green", "Amber"]);
+    assert.equal(select.value, "composite");
 });
 
 test("Screen names a IIe's RGB monitor Color RGB, after Color", () => {

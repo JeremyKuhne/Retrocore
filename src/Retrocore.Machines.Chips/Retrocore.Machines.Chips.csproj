@@ -13,11 +13,13 @@
     <EmbeddedResource Include="Teletype\TTY33MA-Book.ttf" LogicalName="Retrocore.Machines.Chips.TTY33MA-Book.ttf" />
     <EmbeddedResource Include="Teletype\TTY33MA-LICENSE.txt" LogicalName="Retrocore.Machines.Chips.TTY33MA-LICENSE.txt" />
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
+    <InternalsVisibleTo Include="Retrocore.Hosting" />
     <InternalsVisibleTo Include="Retrocore.Machines.Acorn" />
     <InternalsVisibleTo Include="Retrocore.Machines.Atari" />
     <InternalsVisibleTo Include="Retrocore.Machines.AtariST" />
     <InternalsVisibleTo Include="Retrocore.Machines.Pc" />
     <InternalsVisibleTo Include="Retrocore.Machines.Cpc" />
+    <InternalsVisibleTo Include="Retrocore.Machines.Macintosh" />
     <InternalsVisibleTo Include="Retrocore.Machines.Msx" />
     <InternalsVisibleTo Include="Retrocore.Tests" />
     <InternalsVisibleTo Include="Retrocore.Perf" />

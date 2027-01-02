@@ -333,6 +333,99 @@ public class Apple3VideoTests
         target.ReadTextSurface("visibleText")?.Rows[0].Should().HaveLength(40).And.StartWith("A");
     }
 
+    /// <summary>
+    ///  A filled area of emulation's hi-res is stripes on the plain color monitor, a solid color on the composite one, and
+    ///  sharp dots on a monochrome one; the television's is that color too, away from its edges.
+    /// </summary>
+    /// <param name="even">A fill's byte in even columns.</param>
+    /// <param name="odd">Its byte in odd columns.</param>
+    /// <param name="color">The color.</param>
+    [TestMethod]
+    [DataRow(0x55, 0x2A, 0xDD22DD)]
+    [DataRow(0x2A, 0x55, 0x11DD00)]
+    [DataRow(0xD5, 0xAA, 0x2222FF)]
+    [DataRow(0xAA, 0xD5, 0xFF6600)]
+    public void EmulationsFilledAreasAreSolidOnAComposite(int even, int odd, int color)
+    {
+        (Apple3Machine machine, Apple3Bus bus) = Machine(Hires);
+        EnterEmulation(bus);
+        for (int column = 0; column < 40; column++)
+        {
+            bus.Write((ushort)(0x2000 + column), (byte)(column % 2 == 0 ? even : odd));
+        }
+
+        Line(Apple3Monitor.Color).Distinct().Should().BeEquivalentTo([color, Black]);
+        Line(Apple3Monitor.Composite).Should().AllBeEquivalentTo(color);
+        Line(Apple3Monitor.Monochrome).Distinct().Should().BeEquivalentTo([0xF0F0F0, Black]);
+        foreach (int pixel in Line(Apple3Monitor.Television))
+        {
+            for (int shift = 0; shift < 24; shift += 8)
+            {
+                ((pixel >> shift) & 0xFF).Should().BeCloseTo((color >> shift) & 0xFF, 3);
+            }
+        }
+
+        // Away from the edges, where the last dots have no more after them.
+        int[] Line(Apple3Monitor monitor)
+        {
+            machine.Video.Monitor = monitor;
+            return Render(machine)[20..540];
+        }
+    }
+
+    /// <summary>
+    ///  A television shows false color only where there is a color burst: not on a full screen of text, but on mixed
+    ///  mode's, nor in the III's black and white modes.
+    /// </summary>
+    [TestMethod]
+    public void TelevisionFollowsTheColorBurst()
+    {
+        (Apple3Machine machine, Apple3Bus bus) = Machine(Hires);
+        for (int column = 0; column < 40; column++) { bus.Ram[column] = (byte)(column % 2 == 0 ? 0x55 : 0x2A); }
+        machine.Video.Monitor = Apple3Monitor.Television;
+        Render(machine)[..560].Distinct().Should().BeEquivalentTo([White, Black], "native black and white hi-res has no burst");
+
+        (machine, bus) = Machine(Gr | Hires | Mix);
+        bus.Ram.Slice(0, 40).Fill(0x33);
+        bus.Ram.Slice(0x2000, 40).Fill(0x33);
+        int[] plain = Render(machine)[..560];
+        machine.Video.Monitor = Apple3Monitor.Television;
+        Render(machine)[..560].Should().NotEqual(plain, "the edges of the III's own colors are softer");
+
+        (machine, bus) = Machine(Mix);
+        EnterEmulation(bus);
+        machine.Video.CharacterRam[0x41 * 8] = 0b0101_0101;
+        System(bus, 0x650) = 0xC1;
+        machine.Video.Monitor = Apple3Monitor.Television;
+        Render(machine).AsSpan(160 * 560, 14).ToArray().Any(pixel => !IsGray(pixel)).Should().BeTrue();
+        bus.Write(0xC051, 0);
+        Render(machine).AsSpan(160 * 560, 14).ToArray().Should().OnlyContain(pixel => pixel == White || pixel == Black);
+
+        static bool IsGray(int pixel) => (pixel & 0xFF) == ((pixel >> 8) & 0xFF) && (pixel & 0xFF) == (pixel >> 16);
+    }
+
+    /// <summary>
+    ///  The black and white output's grays rise with the colors' numbers, and the target's screens pick the monitors.
+    /// </summary>
+    [TestMethod]
+    public void MonochromeColorsAreGraysInOrder()
+    {
+        (Apple3Machine machine, Apple3Bus bus) = Machine(Gr | Hires);
+        bus.Ram.Slice(0, 40).Clear();
+        for (int column = 0; column < 16; column++) { bus.Ram[0x2000 + column] = (byte)column; }
+
+        Apple3DebugTarget target = new(machine);
+        target.Screens.Should().Equal("composite", "color", "tv", "white", "green", "amber");
+        machine.Video.Monitor.Should().Be(Apple3Monitor.Composite, "the first is the default");
+        target.Screen = DebugScreens.White;
+        machine.Video.Monitor.Should().Be(Apple3Monitor.Monochrome);
+
+        int[] frame = Render(machine);
+        int[] grays = [.. Enumerable.Range(0, 16).Select(column => frame[column * 14] & 0xFF)];
+        grays.Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+        (grays[0], grays[15]).Should().Be((0, 0xF0));
+    }
+
     // A machine on a made-up ROM, with video on, the given switches and native mode.
     private static (Apple3Machine Machine, Apple3Bus Bus) Machine(byte switches)
     {

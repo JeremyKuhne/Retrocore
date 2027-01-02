@@ -205,6 +205,11 @@ public sealed class MacVideo : IVideoSource
     internal MacDiskSpeed DiskSpeed { get; } = new();
 
     /// <summary>
+    ///  Brings <see cref="DiskSpeed"/> at once to the speed that the sound buffer asks for now.
+    /// </summary>
+    internal void SettleDiskSpeed() => DiskSpeed.Settle(_ram.AsSpan(SoundAddress, LinesPerFrame * 2));
+
+    /// <summary>
     ///  Gets whether vertical sync is high, the VIA's CA1.
     /// </summary>
     public bool VerticalSync

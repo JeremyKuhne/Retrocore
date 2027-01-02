@@ -40,7 +40,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     private readonly DebugCallStack _calls;
     private readonly byte[] _pixels;
 
-    // The monitor the video is shown on: color, or monochrome in its phosphor's color by each pixel's brightness.
+    // The monitor the video is shown on, which the video draws for; a monochrome one's phosphor is lit afterwards.
     private string _screen = DebugScreens.Color;
     private DebugAudioSink? _sound;
     private bool _resetPending;
@@ -64,6 +64,7 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
         Apple3Bus bus = machine.Bus;
         _calls = new(() => bus.StackOffset, (page, offset) => bus.Ram[page + offset]);
         _pixels = new byte[machine.Video.Width * machine.Video.Height * 4];
+        Screen = Screens[0];
         Requests = new Dictionary<string, Func<JsonObject, JsonObject>>
         {
             ["retro/video"] = args => VideoFrame(args.Bool("scanned") ?? false),
@@ -902,13 +903,23 @@ internal sealed partial class Apple3DebugTarget : DebugTargetBase, IZ80CardHost
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithColor;
+    public override IReadOnlyList<string> Screens => DebugScreens.CompositeFirst;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
     {
         get => _screen;
-        set => _screen = DebugScreens.Require(value, Screens);
+        set
+        {
+            _screen = DebugScreens.Require(value, Screens);
+            _machine.Video.Monitor = _screen switch
+            {
+                DebugScreens.Color => Apple3Monitor.Color,
+                DebugScreens.Composite => Apple3Monitor.Composite,
+                DebugScreens.Television => Apple3Monitor.Television,
+                _ => Apple3Monitor.Monochrome
+            };
+        }
     }
 
     /// <inheritdoc cref="IDisplay.Render"/>

@@ -770,6 +770,8 @@ internal static partial class AssemblyCompiler
     /// <param name="errors">Receives an error at each later conflicting section.</param>
     private static void CheckSections(List<LayoutSection> sections, int addressSpace, List<AssemblyError> errors)
     {
+        // Array.MaxLength, which the generator's .NET Standard 2.0 lacks.
+        const int MaximumArrayLength = 0x7FFFFFC7;
         for (int later = 0; later < sections.Count; later++)
         {
             LayoutSection current = sections[later];
@@ -783,6 +785,12 @@ internal static partial class AssemblyCompiler
             if (current.Ranges.Any(range => !range.Fits(addressSpace)))
             {
                 errors.Add(new(current.Line, $"Section '{current.Name}' exceeds the CPU address space."));
+                continue;
+            }
+
+            if (!current.NoOutput && current.Size > MaximumArrayLength)
+            {
+                errors.Add(new(current.Line, $"Section '{current.Name}' is too large to write."));
                 continue;
             }
 
@@ -1051,9 +1059,14 @@ internal static partial class AssemblyCompiler
 
                 // ca65 aligns the segment offset even while .org overrides the logical PC.
                 bool relativeAlignment = RelativeAlignment(in statement, in context);
-                length = relativeAlignment
-                    ? AlignAddress(offset, (int)alignment) - offset
-                    : AlignAddress(address, (int)alignment) - address;
+                int unaligned = relativeAlignment ? offset : address;
+                int aligned = AlignAddress(unaligned, (int)alignment);
+                if (alignment > 1 && aligned == InstructionEncoding.MaximumAddressSpaceSize)
+                {
+                    throw new AssemblyError(statement.Line, ".align reaches past the last address.");
+                }
+
+                length = aligned - unaligned;
 
                 if (!relativeAlignment && bankSize != 0 && alignment > bankSize && length != 0)
                 {
@@ -1800,6 +1813,7 @@ internal static partial class AssemblyCompiler
         {
             ReadOnlyMemory<char> expression = operand[ranges[field]];
             ReadOnlyMemory<char> index = default;
+            ReadOnlyMemory<char> qualifier = default;
             if (codes.HasOpcodePatterns && form.Field(field) == OperandFieldKind.Extended)
             {
                 if (!Codec(codes).TryParse(
@@ -1810,22 +1824,36 @@ internal static partial class AssemblyCompiler
 
                 expression = parsed.Expression;
                 index = parsed.Index;
+                qualifier = parsed.Qualifier;
             }
 
             int moved = field == form.AddressField ? removed : prefixLength;
             if (!TryExpressionRange(operand.Span, expression.Span, moved, out ranges[field])) { return -1; }
-            if (!index.IsEmpty)
+            if (!TryExtendRange(operand.Span, index.Span, moved, ref ranges[field])
+                || !TryExtendRange(operand.Span, qualifier.Span, moved, ref ranges[field]))
             {
-                // Only punctuation is between the address and its index, so one range has the names of both. The index is
-                // first in the 8086's $F000:$E05B.
-                if (!TryExpressionRange(operand.Span, index.Span, moved, out Range indexRange)) { return -1; }
-                ranges[field] = indexRange.Start.Value < ranges[field].Start.Value
-                    ? indexRange.Start..ranges[field].End
-                    : ranges[field].Start..indexRange.End;
+                return -1;
             }
         }
 
         return count;
+    }
+
+    // Only punctuation and registers are between an address and its index or qualifier, so one range has the names of all.
+    // The index is first in the 8086's $F000:$E05B.
+    private static bool TryExtendRange(
+        ReadOnlySpan<char> operand,
+        ReadOnlySpan<char> expression,
+        int prefix,
+        ref Range range)
+    {
+        if (expression.IsEmpty) { return true; }
+        if (!TryExpressionRange(operand, expression, prefix, out Range added)) { return false; }
+        range = range.End.Value == 0
+            ? added
+            : Math.Min(range.Start.Value, added.Start.Value)..Math.Max(range.End.Value, added.End.Value);
+
+        return true;
     }
 
     private static bool TryExpressionRange(
@@ -2181,7 +2209,7 @@ internal static partial class AssemblyCompiler
         // The generator's .NET Standard 2.0 lacks BitOperations.
         int bits = 0;
         while (bits < 31 && 1 << bits < addressSpace) { bits++; }
-        return $"{bits}-bit";
+        return addressSpace == InstructionEncoding.MaximumAddressSpaceSize ? "32-bit" : $"{bits}-bit";
     }
 
     /// <summary>

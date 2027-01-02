@@ -94,8 +94,8 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
     public ulong Clocks => (ulong)_clocks;
 
     /// <summary>
-    ///  Gets or sets what the <c>RESET</c> instruction resets: everything but the processor and the coprocessor, which
-    ///  it resets itself.
+    ///  Gets or sets what the <c>RESET</c> instruction resets: the devices. Neither the processor nor its coprocessor is one
+    ///  unless the machine wires the coprocessor so.
     /// </summary>
     public Action? DevicesReset { get; set; }
 

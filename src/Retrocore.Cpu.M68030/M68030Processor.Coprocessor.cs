@@ -27,6 +27,9 @@ public sealed partial class M68030Processor<TBus>
     // Of an extended number.
     private const int NumberLongs = 3;
 
+    // The clocks of a condition or a move of control registers that overlap the last operation (tables 8-6 and 8-7).
+    private const int InstructionOverlap = 6;
+
     private readonly M68882? _coprocessor;
 
     /// <summary>
@@ -37,7 +40,8 @@ public sealed partial class M68030Processor<TBus>
     // Whether the instruction goes on after a bus fault, so that what comes before its first operand cycle is done.
     private bool GoesOn => _replay != 0 || _progress != 0 || _partialCount != 0;
 
-    private bool IsTraced => (_tracedBy & (TraceAll | TraceFlow)) != 0;
+    // With the trace of every instruction, and not that of changes of flow (MC68030UM 10.5.2.5).
+    private bool IsTraced => (_tracedBy & TraceAll) != 0;
 
     // The instructions of coprocessors other than the memory management unit, of which only the floating-point one can
     // be there. The F-line exception is for the others.
@@ -99,24 +103,27 @@ public sealed partial class M68030Processor<TBus>
         return true;
     }
 
-    private void WaitForCoprocessor(M68882 chip)
+    // An instruction's first clocks can overlap the last operation: the second numbers in tables 8-6 to 8-8.
+    private void WaitForCoprocessor(M68882 chip, int overlap = 0)
     {
-        if (chip.FreeAt <= _clocks) { return; }
+        if (chip.FreeAt <= _clocks + overlap) { return; }
 
-        _clocks = chip.FreeAt;
+        _clocks = chip.FreeAt - overlap;
         _tail = 0;
     }
 
     // Whether a command word is that of an FMOVE that the coprocessor does beside its last operation, or would if there
-    // were one: between a data register and a number that it has no more than rounding to do with (8.5.1.3).
-    private static bool IsMove(uint command)
+    // were one: one that has nothing to round (table 5-5).
+    private static bool IsMove(M68882 chip, uint command)
     {
         M68882Format format = (M68882Format)((command >> 10) & 7);
         return (command >> 13) switch
         {
-            0 => (command & 0x7F) == 0,
-            2 => (command & 0x7F) == 0 && IsReal(format),
-            3 => IsReal(format),
+            0 => (command & 0x7F) == 0 && !chip.RoundsToLess && chip[(int)format].IsOrdinary,
+            2 => (command & 0x7F) == 0 && !chip.RoundsToLess && IsReal(format),
+            3 => IsReal(format)
+                && !(format != M68882Format.Extended && chip.TrapsInexact)
+                && chip[(int)(command >> 7) & 7].IsOrdinary,
             _ => false
         };
     }
@@ -127,7 +134,7 @@ public sealed partial class M68030Processor<TBus>
     // Whether an FMOVE doesn't have to wait for the last operation: it uses none of its results.
     private bool RunsBeside(M68882 chip, uint command)
     {
-        if (!IsMove(command)) { return false; }
+        if (!IsMove(chip, command)) { return false; }
         if (chip.FreeAt <= _clocks) { return true; }
 
         uint used = 1u << (int)((command >> 7) & 7);
@@ -186,7 +193,7 @@ public sealed partial class M68030Processor<TBus>
     // written, the instruction runs again and takes it then.
     private void TakeBeforeInstruction(uint vector)
     {
-        // Table 8-25's clocks and the start of the instruction, whose four memory cycles are the frame's.
+        // Table 8-24's clocks and the start of the instruction, whose four memory cycles are the frame's.
         const int TakeClocks = 22 + 14 - 4;
         _isTraced = false;
         _pc = _instruction;
@@ -199,7 +206,7 @@ public sealed partial class M68030Processor<TBus>
     }
 
     // The exception of an FMOVE after its store. The instruction is done but for its end, which comes with RTE. If the
-    // frame can't be written, the next floating-point instruction takes the exception.
+    // frame can't be written, the next floating-point instruction takes the exception, and RTE the instruction's trace.
     private void TakeWithinInstruction(uint vector, uint opcode, uint address)
     {
         // Seven cycles for the frame as it is written here, and the vector's.
@@ -213,11 +220,13 @@ public sealed partial class M68030Processor<TBus>
         uint status = StatusRegister;
         uint system = (_system | Supervisor) & ~(uint)(TraceAll | TraceFlow);
         uint stack = ReadStackPointer(system) - MidInstructionFrame;
+        _inTrace = (status & TraceAll) != 0;
         WriteFrame(stack, status, _pc, vector, MidInstructionFormat);
         WriteFrameLong(stack + 0x08, _instruction);
         WriteFrameLong(stack + 0x0C, opcode);
         WriteFrameLong(stack + 0x10, address);
         uint handler = ReadVector(vector);
+        _inTrace = false;
         SetSystem(system);
         _registers[A7] = stack;
         Jump(handler);
@@ -366,11 +375,14 @@ public sealed partial class M68030Processor<TBus>
         int longs = (size + 3) / 4;
         if (!HasMode(opcode, AlterableMemoryModes | (longs == 1 ? DataRegisterModes : 0))) { return false; }
 
-        if (!RunsBeside(chip, command)) { WaitForCoprocessor(chip); }
+        bool isBeside = RunsBeside(chip, command);
 
         // The k-factor's seven bits are in the command, or in the data register that it names.
         uint factor = format == M68882Format.Other ? _registers[(int)(command >> 4) & 7] : command;
         M68882Result result = chip.Convert(command, (int)(factor << 25) >> 25);
+        const M68882Exceptions OutOfRange = M68882Exceptions.Overflow | M68882Exceptions.Underflow;
+        if (!isBeside || (result.Exceptions & OutOfRange) != 0) { WaitForCoprocessor(chip); }
+
         int clocks = M68882Timing.GetStore(format);
         uint address = 0;
         if (IsRegister(opcode))
@@ -398,7 +410,7 @@ public sealed partial class M68030Processor<TBus>
     // FMOVE and FMOVEM of FPCR, FPSR and FPIAR, which are in this order in memory.
     private bool MoveControlRegisters(M68882 chip, uint opcode, uint command)
     {
-        // No register at all is the last one (table 4-17).
+        // The manual reserves a list without a register (table 4-17). Here it is the last one.
         uint list = (command >> 10) & 7;
         if (list == 0) { list = 1; }
         int count = BitOperations.PopCount(list);
@@ -409,7 +421,8 @@ public sealed partial class M68030Processor<TBus>
 
         // Table 8-6, which is for the 68881: the 68882 takes two clocks more.
         const int Further = 2;
-        WaitForCoprocessor(chip);
+        WaitForCoprocessor(chip, InstructionOverlap);
+        chip.Use();
         int direct = (int)opcode & 15;
         if ((opcode & 0x3F) < 16)
         {
@@ -519,7 +532,8 @@ public sealed partial class M68030Processor<TBus>
         }
 
         // Table 8-6, and two clocks more for the 68882. A register's clocks without its transfers are 7 or 13.
-        WaitForCoprocessor(chip);
+        WaitForCoprocessor(chip, InstructionOverlap);
+        chip.Use();
         _clocks += (stores ? 37 : 35) + (isDynamic ? 14 : 0) + 2;
         int space = _isProgramAddress ? ProgramSpace : DataSpace;
         int done = _progress;
@@ -569,7 +583,7 @@ public sealed partial class M68030Processor<TBus>
         isTrue = false;
         if (TakesPending(chip)) { return false; }
 
-        WaitForCoprocessor(chip);
+        WaitForCoprocessor(chip, InstructionOverlap);
         if (chip.TryTest(predicate, _instruction, out isTrue)) { return true; }
 
         const uint UnorderedVector = 48;
@@ -676,7 +690,7 @@ public sealed partial class M68030Processor<TBus>
 
         int longs = chip.IsNull ? 1 : M68882.FrameLongs;
         uint address = CoprocessorAddress(opcode, longs * 4);
-        WaitForCoprocessor(chip);
+        WaitForCoprocessor(chip, overlap: 1);
 
         // Table 8-8's without the transfers.
         _clocks += 10;

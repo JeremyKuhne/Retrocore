@@ -9,8 +9,9 @@ namespace Retrocore.Cpu.M68030;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   The tables are for an MC68020 whose bus cycles take three clocks, and have the instruction's words in its cache.
-///   The processor here counts the cycles of its own bus, so it takes the tables' ones out.
+///   The tables are for an MC68020 whose bus cycles take three clocks. Those with a column for it have the clocks with
+///   the instruction's words in the cache. The processor here counts the cycles of its own bus, so it takes the tables'
+///   operand cycles out.
 ///  </para>
 /// </remarks>
 internal static class M68882Timing

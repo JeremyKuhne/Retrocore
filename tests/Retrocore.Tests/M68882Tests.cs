@@ -110,7 +110,7 @@ public sealed class M68882Tests
     }
 
     /// <summary>
-    ///  FMOVEM keeps FP0 at the lowest address in every addressing mode, with a fixed list and one in a data register.
+    ///  FMOVEM keeps FP0 at the lowest address, whichever way the address goes, with a fixed list and one in a data register.
     /// </summary>
     /// <param name="store">The store.</param>
     /// <param name="load">The load.</param>
@@ -232,7 +232,7 @@ public sealed class M68882Tests
     }
 
     /// <summary>
-    ///  Instructions that the 68030 or the 68882 doesn't have take the F-line exception, and change nothing.
+    ///  Instructions that the 68030 or the 68882 doesn't have take the F-line exception, and leave A0 alone.
     /// </summary>
     /// <param name="code">The first longword of the instruction.</param>
     /// <param name="next">The one after it.</param>
@@ -360,7 +360,7 @@ public sealed class M68882Tests
         chip.Control = 0x0400;
         Run(machine, 3);
 
-        // The state frame has the operand as the exceptional one, and nothing waits any more.
+        // The state frame has the operand as the exceptional one, and the exception, which the chip itself has no more.
         uint frame = machine.Registers.A7;
         frame.Should().Be(Stack - 8 - 60);
         (machine.ReadLong(frame) >> 16).Should().Be(0x1F38);
@@ -451,15 +451,25 @@ public sealed class M68882Tests
     public void UnorderedCondition()
     {
         var machine = new M68030TestMachine("FBGT.W $00002000", "NOP");
-        machine.Load(M68030TestMachine.Handler(48), "FMOVE.L #0,FPSR", "RTE");
+        machine.Load(
+            M68030TestMachine.Handler(48),
+            "FSAVE -[A7]",
+            "BSET #3,[$38,A7]",
+            "FMOVE.L #0,FPSR",
+            "FRESTORE [A7]+",
+            "RTE");
+
+        // The division by zero of an earlier operation, which the program has cleared from the accrued ones.
         machine.Coprocessor.Control = 0x8000;
-        machine.Coprocessor.Status = 1 << 24;
+        machine.Coprocessor.Status = 0x0100_0400;
         machine.Step();
         machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(48));
         machine.ReadLong(Stack - 6).Should().Be(Program);
-        machine.Coprocessor.Status.Should().Be(0x0100_8080);
+        machine.Coprocessor.Status.Should().Be(0x0100_8480);
         machine.Coprocessor.InstructionAddress.Should().Be(Program);
-        machine.Step(3);
+        machine.Step();
+        machine.ReadWord(Stack - 8 - 4).Should().Be(0x7400, "the exception waits until the handler clears it");
+        machine.Step(5);
         machine.Registers.ProgramCounter.Should().Be(0x2000);
     }
 
@@ -484,7 +494,7 @@ public sealed class M68882Tests
     }
 
     /// <summary>
-    ///  FRESTORE refuses the frame of another chip, and RESET resets the coprocessor too.
+    ///  FRESTORE refuses the frame of another chip, RESET leaves the coprocessor alone, and a reset resets it.
     /// </summary>
     [TestMethod]
     public void WrongFrame()
@@ -498,9 +508,25 @@ public sealed class M68882Tests
         machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(14));
         machine.Registers.A0.Should().Be(Data);
         machine.ReadLong(Stack - 6).Should().Be(Program);
-        machine.Coprocessor[0].Should().Be(s_one);
         machine.Step();
+        machine.Coprocessor[0].Should().Be(s_one);
+        machine.Cpu.Reset();
         machine.Coprocessor[0].Should().Be(s_nan);
+    }
+
+    /// <summary>
+    ///  A coprocessor whose registers were only stored has been used, so its frame isn't empty.
+    /// </summary>
+    /// <param name="instruction">The store.</param>
+    [TestMethod]
+    [DataRow("FMOVEM.X FP0-FP1,[A0]")]
+    [DataRow("FMOVE.L FPCR,D0")]
+    public void StoresUseTheCoprocessor(string instruction)
+    {
+        var machine = new M68030TestMachine(instruction, "FSAVE -[A7]");
+        machine.Registers = machine.Registers with { A0 = Data };
+        machine.Step(2);
+        machine.Registers.A7.Should().Be(Stack - 60);
     }
 
     /// <summary>
@@ -547,6 +573,8 @@ public sealed class M68882Tests
             int faults = 0;
             bool hasFailed = false;
             HashSet<uint> failed = [];
+            HashSet<uint> done = [];
+            int repeated = 0;
             if (run == 1)
             {
                 machine.Bus.Respond = cycle =>
@@ -557,8 +585,11 @@ public sealed class M68882Tests
                     bool isHandler = pc is < Program or > Program + 16;
 
                     // The cycles of the exception itself are in the same step.
-                    if (isInstruction || !isOperand || isHandler || hasFailed || !failed.Add(cycle.Address))
+                    if (isInstruction || !isOperand || isHandler || hasFailed) { return null; }
+
+                    if (!failed.Add(cycle.Address))
                     {
+                        if (!done.Add(cycle.Address)) { repeated++; }
                         return null;
                     }
 
@@ -583,6 +614,7 @@ public sealed class M68882Tests
 
             machine.Registers.ProgramCounter.Should().Be(Program + 4);
             if (run == 1) { faults.Should().Be(longs); }
+            repeated.Should().Be(0);
 
             uint top = machine.Registers.A7;
             states[run] = $"{top:X} {chip.Control:X} {chip.Status:X} {chip.InstructionAddress:X} "
@@ -595,7 +627,8 @@ public sealed class M68882Tests
 
     /// <summary>
     ///  The manual's own example (table 8-5), on a bus like the one that it is for, with the instructions in the cache:
-    ///  331 clocks, less one for each of the four writes, for which the 68030 doesn't wait.
+    ///  331 clocks, less one for each of the four writes, for which the 68030 doesn't wait. FNOP waits for the last
+    ///  addition, which the manual's sum includes, and takes 18 clocks, six of them during the wait.
     /// </summary>
     [TestMethod]
     public void TimingExample()
@@ -619,9 +652,9 @@ public sealed class M68882Tests
         for (int i = 0; i < 8; i++) { machine.Coprocessor[i] = s_one; }
 
         machine.Step(example.Length + 2);
-        const int WaitClocks = 18;
+        const int NopClocks = 18 - 6;
         int clocks = machine.Step(example.Length);
-        clocks.Should().Be(331 - 4 + WaitClocks);
+        clocks.Should().Be(331 - 4 + NopClocks);
     }
 
     /// <summary>
@@ -662,7 +695,69 @@ public sealed class M68882Tests
 
         steps.Should().BeInRange(2, 12);
         (machine.Cpu.Clocks - before).Should().BeInRange(200, 400);
-        chip[2].Exponent.Should().Be(0x3FFF);
+        chip[2].Should().NotBe(s_one);
+    }
+
+    /// <summary>
+    ///  An FMOVE between registers runs beside another operation, if it has nothing to round and no special number.
+    /// </summary>
+    /// <param name="control">FPCR.</param>
+    /// <param name="isNaN">Whether it moves a NaN.</param>
+    /// <param name="waits">Whether it waits for the operation.</param>
+    [TestMethod]
+    [DataRow(0u, false, false)]
+    [DataRow(0x40u, false, true)]
+    [DataRow(0x80u, false, true)]
+    [DataRow(0u, true, true)]
+    public void MoveBesideAnOperation(uint control, bool isNaN, bool waits)
+    {
+        var machine = new M68030TestMachine("FMUL.X FP0,FP1", "FMOVE.X FP2,FP3", "NOP");
+        (machine.Coprocessor[0], machine.Coprocessor[1]) = (s_one, s_one);
+        machine.Coprocessor[2] = isNaN ? s_nan : s_one;
+        machine.Coprocessor.Control = control;
+        machine.Step();
+        int clocks = machine.Step();
+        (clocks > 50).Should().Be(waits, $"it took {clocks} clocks");
+    }
+
+    /// <summary>
+    ///  With the trace of changes of flow, the processor doesn't wait for the coprocessor.
+    /// </summary>
+    [TestMethod]
+    public void FlowTrace()
+    {
+        var machine = new M68030TestMachine("FSQRT.X FP0,FP1", "NOP");
+        machine.Coprocessor[0] = s_one;
+        machine.Registers = machine.Registers with { StatusRegister = 0x6000 };
+        machine.Step().Should().BeLessThan(50);
+        machine.Registers.ProgramCounter.Should().Be(Program + 4);
+    }
+
+    /// <summary>
+    ///  A traced store whose exception frame can't be written at first still gets its trace exception.
+    /// </summary>
+    [TestMethod]
+    public void TraceAfterFaultOfFrame()
+    {
+        var machine = new M68030TestMachine("FMOVE.W FP2,[A0]", "NOP");
+        machine.Load(M68030TestMachine.Handler(2), "RTE");
+        machine.Coprocessor[2] = new(0x4010, 1ul << 63);
+        machine.Coprocessor.Control = 0x2000;
+        machine.Registers = machine.Registers with { A0 = Data, StatusRegister = 0xA000 };
+        bool hasFailed = false;
+        machine.Bus.Respond = cycle =>
+        {
+            if (hasFailed || cycle.Address is < Stack - 20 or >= Stack) { return null; }
+
+            hasFailed = true;
+            return M68030BusResponse.BusError;
+        };
+
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(2));
+        machine.Step();
+        machine.Registers.ProgramCounter.Should().Be(M68030TestMachine.Handler(9));
+        machine.ReadLong(Stack - 4).Should().Be(Program);
     }
 
     /// <summary>

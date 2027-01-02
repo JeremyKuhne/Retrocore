@@ -204,7 +204,6 @@ public sealed partial class M68030Processor<TBus>
             case M68030Operation.ResetDevices:
                 if (!IsPrivileged()) { break; }
                 Charge(0, 0, 518);
-                _coprocessor?.Reset();
                 DevicesReset?.Invoke();
                 break;
             case M68030Operation.NoOperation:

@@ -52,6 +52,9 @@ public sealed partial class M68882
     private const uint NotANumber = 1 << 24;
     private const uint ConditionCodes = Negative | Zero | Infinite | NotANumber;
 
+    // FPSR's accrued bit of an invalid operation, IOP.
+    private const uint InvalidOperation = 1 << 7;
+
     private readonly M68882Extended[] _registers = new M68882Extended[8];
     private uint _control;
     private uint _status;
@@ -132,6 +135,16 @@ public sealed partial class M68882
     internal bool IsNull => !_isUsed;
 
     /// <summary>
+    ///  Gets whether results are rounded to single or double precision.
+    /// </summary>
+    internal bool RoundsToLess => (_control & 0xC0) != 0;
+
+    /// <summary>
+    ///  Gets whether an inexact result is an enabled exception.
+    /// </summary>
+    internal bool TrapsInexact => (Enabled & M68882Exceptions.Inexact) != 0;
+
+    /// <summary>
     ///  Gets or sets the clock at which the coprocessor is done with what it has.
     /// </summary>
     internal long FreeAt { get; set; }
@@ -162,6 +175,11 @@ public sealed partial class M68882
         FreeAt = 0;
         BusyRegisters = 0;
     }
+
+    /// <summary>
+    ///  Notes that an instruction has used the coprocessor.
+    /// </summary>
+    internal void Use() => _isUsed = true;
 
     /// <summary>
     ///  Gets a longword of the idle state frame.
@@ -269,6 +287,7 @@ public sealed partial class M68882
     {
         _isUsed = true;
         _command = predicate;
+        _isPending = false;
         bool isNegative = (_status & Negative) != 0;
         bool isZero = (_status & Zero) != 0;
         bool isUnordered = (_status & NotANumber) != 0;
@@ -295,10 +314,11 @@ public sealed partial class M68882
         const uint ExpectsNumbers = 0x10;
         if ((predicate & ExpectsNumbers) == 0 || !isUnordered) { return true; }
 
-        _status |= (uint)M68882Exceptions.UnorderedCondition << 8;
-        Accrue();
+        // This changes no other exception bit, and accrues only its own.
+        _status |= ((uint)M68882Exceptions.UnorderedCondition << 8) | InvalidOperation;
         if ((Enabled & M68882Exceptions.UnorderedCondition) == 0) { return true; }
 
+        _isPending = true;
         _instructionAddress = address;
         return false;
     }
@@ -316,7 +336,7 @@ public sealed partial class M68882
 
         const M68882Exceptions TooSmall = M68882Exceptions.Underflow | M68882Exceptions.Inexact;
         M68882Exceptions raised = Raised;
-        if ((raised & Invalid) != 0) { _status |= 1 << 7; }
+        if ((raised & Invalid) != 0) { _status |= InvalidOperation; }
         if ((raised & M68882Exceptions.Overflow) != 0) { _status |= 1 << 6; }
         if ((raised & TooSmall) == TooSmall) { _status |= 1 << 5; }
         if ((raised & M68882Exceptions.DivideByZero) != 0) { _status |= 1 << 4; }

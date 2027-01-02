@@ -8,6 +8,8 @@ reference corpora, and navigate the repository's projects and SDK system sources
 Prerequisites:
 
 - the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (pinned in [`global.json`](../global.json));
+- [PowerShell 7](https://learn.microsoft.com/powershell/), for the scripts in `tools`; the commands here are written for
+  Windows, and run from the repository root;
 - [Node.js](https://nodejs.org) with npm, for the debug-adapter scripts and the VS Code extension.
 
 [CI](../.github/workflows/ci.yml) runs on every push to `main` and every pull request, in parallel jobs:
@@ -99,7 +101,8 @@ Additional debug-adapter scripts exercise optional external media when present, 
 
 `tools\Publish-LocalFeed.ps1` packs the `retrocore` tool into a folder feed on this machine and adds it as a NuGet
 source of the user, so SDK projects in other repositories restore this build of it with a plain `dotnet tool restore`;
-`-Update <repository>` pins the packed version there, which a project made by another build of the tool needs.
+`-Extension` also installs the extension to match, and `-Update <repository>` pins the packed version there, which a
+project made by another build of the tool needs.
 
 For working on the VS Code extension itself, `tools\Install-Extension.ps1` packages and installs a VSIX, and
 `tools\Start-SelfHost.ps1` launches the in-repo extension in an isolated VS Code profile
@@ -177,9 +180,10 @@ dotnet publish src\Retrocore.Debug -c Release -r win-x64 -p:RetrocoreAot=true -o
 $env:RETROCORE_DAP_HOST = "$PWD\artifacts\aot\Retrocore.Debug.exe"; node tools/Test-Trs80Dap.mjs
 ```
 
-`Retrocore.Desktop` publishes ahead of time by default:
+`Retrocore.Desktop` runs from the repository with the JIT compiler, and publishes ahead of time by default:
 
 ```powershell
+dotnet run --project src\Retrocore.Desktop -c Release
 dotnet publish src\Retrocore.Desktop -c Release -r win-x64 -o artifacts\desktop
 ```
 
@@ -202,7 +206,8 @@ A release, step by step:
 2. `gh workflow run stores.yml -f nuget=true -f marketplace=true` sends the release's `retrocore` tool to NuGet.org, and
    its extension to the VS Code Marketplace once the tool is there. A version sent to a store can't be replaced or its
    number used again.
-3. Raise `VERSION` and what repeats it.
+3. `gh workflow run site.yml` puts the release's pages on the [web site](site/README.md).
+4. Raise `VERSION` and what repeats it.
 
 [`stores.yml`](../.github/workflows/stores.yml) keeps no password or key. Each store trusts it by a policy, made once:
 
@@ -513,6 +518,7 @@ The VICE C64 files are optional even though the checked-in C64 T64 test runs wit
 | [`tools/DosDisk`](../tools/DosDisk) | CLI tool that builds bootable DOS 3.3 and 3.2 disk images from the SDK's DOS sources and a folder of files ([Dos.md](Dos.md#building-disks)). |
 | [`tools/SdkArchiver`](../tools/SdkArchiver) | Writes the SDK's sources as the archive that Retrocore Desktop is published with, which its publish runs ([Desktop.md](Desktop.md#how-it-is-built)). |
 | [`sdk/1`](../sdk/1/README.md) | Target headers (`<cpu.inc>`, `<machine.inc>`, `<environment.inc>`), `RC_*` defines, checked memory maps, and [`templates/`](../sdk/1/templates/README.md) for multi-target `retrocore.json` projects. |
+| [`docs/site`](site/README.md) | The pages of the [web site](https://jeremykuhne.github.io/Retrocore/), and the script that builds them. |
 | [`extension`](../extension) | VS Code extension: assembly, BASIC, and Pascal language features, debugging, live machine display, and Machine and Drives views. |
 
 ## SDK system and ROM sources

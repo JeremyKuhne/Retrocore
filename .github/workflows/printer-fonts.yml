@@ -1,11 +1,11 @@
 # The virtual printers' fonts as TrueType files, released apart from the tool and the extension. Started by hand, from
-# the Actions tab or with `gh workflow run printer-fonts.yml [-f publish=true]`. A run writes every printer's fonts with
-# `retrocore --print fonts` and keeps them as an artifact; with publish, on main, it also makes the release
-# fonts-<number> with them in one zip, the number one more than the last release's, and puts the page that shows them on
-# the repository's GitHub Pages site, which has to be on, with GitHub Actions as its source. Each font has its own version
-# (PrinterFont.Version). A run stops when a font has changed since the last release without a new version, or in a way that
-# takes a new name (docs/Printers.md). The notes say which fonts can move a document's line breaks. The release is never
-# marked as the repository's latest.
+# the Actions tab or with `gh workflow run printer-fonts.yml [-f publish=true]`. A run writes every printer's fonts
+# with `retrocore --print fonts` and keeps them as an artifact; with publish, on main, it also makes the release
+# fonts-<number> with them in one zip, the number one more than the last release's, and has site.yml publish the web
+# site again, which has the page that shows them. Each font has its own version (PrinterFont.Version). A run stops
+# when a font has changed since the last release without a new version, or in a way that takes a new name
+# (docs/Printers.md). The notes say which fonts can move a document's line breaks. The release is never marked as the
+# repository's latest.
 
 name: Printer fonts
 
@@ -82,15 +82,6 @@ jobs:
           cd "$RUNNER_TEMP/fonts"
           zip -X "$RUNNER_TEMP/release/retrocore-printer-fonts-$NUMBER.zip" *
 
-      - name: Write the web site
-        env:
-          NUMBER: ${{ steps.last.outputs.number }}
-        run: |
-          zip="retrocore-printer-fonts-$NUMBER.zip"
-          dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$RUNNER_TEMP/site/printer-fonts" --download "$zip"
-          cp LICENSE "$RUNNER_TEMP/site/printer-fonts/LICENSE.txt"
-          cp "$RUNNER_TEMP/release/$zip" "$RUNNER_TEMP/site/printer-fonts/"
-
       - name: Keep the fonts
         uses: actions/upload-artifact@v7
         with:
@@ -98,12 +89,6 @@ jobs:
           path: ${{ runner.temp }}/release
           if-no-files-found: error
           overwrite: true
-
-      - name: Keep the web site for its job
-        if: ${{ inputs.publish }}
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: ${{ runner.temp }}/site
 
   release:
     needs: build
@@ -153,18 +138,11 @@ jobs:
           gh release create "fonts-$NUMBER" "retrocore-printer-fonts-$NUMBER.zip" fonts.json --target "$GITHUB_SHA" \
             --title "Printer Fonts $NUMBER" --notes-file notes.md --latest=false
 
+  # Puts the new fonts on the web site, with the site's other pages.
   site:
     needs: release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}printer-fonts/
-    steps:
-      # This replaces the whole site, which has nothing else.
-      - name: Put the page on the web site
-        id: deploy
-        uses: actions/deploy-pages@v5
+    uses: ./.github/workflows/site.yml

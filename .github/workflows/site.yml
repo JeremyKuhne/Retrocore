@@ -1,0 +1,137 @@
+# The web site, https://jeremykuhne.github.io/Retrocore/: its pages (docs/site) and the printer fonts' page. A deployment
+# replaces all of GitHub Pages, so this is the only workflow that deploys, and it always puts both there, each as its
+# latest release has it: the pages from the latest release's tag (v0.1.0...), and the fonts from the last fonts-<number>.
+# The pages then describe the app that visitors download, not main. Release 0.1.0 is the exception: its tag has no
+# pages, so main's are published until the next release.
+#
+# It deploys only when it is started by hand, from the Actions tab or with `gh workflow run site.yml`, or by
+# printer-fonts.yml after that has released fonts. On a pull request it only builds the pages, which checks their links,
+# pictures and machines. GitHub Pages has to be on, with GitHub Actions as its source.
+
+name: Web site
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: The tag or commit to take the pages from, instead of the latest release's
+        type: string
+        default: ""
+  workflow_call:
+  pull_request:
+    paths:
+      - docs/**
+      - src/Retrocore.Desktop/MachineDirectory.cs
+      - .github/workflows/site.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the pages
+        run: node docs/site/build.mjs
+
+  build:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Refuse to publish from another branch
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::The web site is published from main only. The input pages says which commit's pages to take."
+          exit 1
+
+      - name: Find the releases
+        id: find
+        env:
+          PAGES: ${{ inputs.pages }}
+        run: |
+          releases="$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[] | select((.draft or .prerelease) | not) | .tag_name')"
+          pages="${PAGES:-$(grep -E '^v[0-9]+(\.[0-9]+)+$' <<< "$releases" | sort -V | tail -1 || true)}"
+          # Release 0.1.0 came out before the pages were added, so main's stand in for it.
+          if [ "$pages" = v0.1.0 ]; then pages="$GITHUB_SHA"; fi
+          fonts="$(grep -E '^fonts-[0-9]+$' <<< "$releases" | sort -V | tail -1 || true)"
+          if [ -z "$pages$fonts" ]; then echo "::error::There is no release to publish."; exit 1; fi
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          echo "fonts=$fonts" >> "$GITHUB_OUTPUT"
+          echo "Pages from ${pages:-none}, printer fonts from ${fonts:-none}." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the pages
+        if: ${{ steps.find.outputs.pages }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.find.outputs.pages }}
+          path: pages
+
+      - uses: actions/setup-node@v7
+        if: ${{ steps.find.outputs.pages }}
+        with:
+          node-version: 24
+
+      - name: Build the pages
+        if: ${{ steps.find.outputs.pages }}
+        env:
+          REF: ${{ steps.find.outputs.pages }}
+        run: node pages/docs/site/build.mjs "$RUNNER_TEMP/site" --ref "$REF"
+
+      - name: Check out the fonts
+        if: ${{ steps.find.outputs.fonts }}
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.find.outputs.fonts }}
+          path: fonts
+
+      - uses: actions/setup-dotnet@v6
+        if: ${{ steps.find.outputs.fonts }}
+        with:
+          global-json-file: fonts/global.json
+
+      - name: Write the fonts' page
+        if: ${{ steps.find.outputs.fonts }}
+        env:
+          TAG: ${{ steps.find.outputs.fonts }}
+          DOTNET_NOLOGO: "true"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+        run: |
+          zip="retrocore-printer-$TAG.zip"
+          page="$RUNNER_TEMP/site/printer-fonts"
+          dotnet build fonts/src/Retrocore.Debug/Retrocore.Debug.csproj -c Release -p:RetrocoreSingleTargetFramework=true -o "$RUNNER_TEMP/host"
+          dotnet "$RUNNER_TEMP/host/Retrocore.Debug.dll" --print fonts "$page" --download "$zip"
+          cp fonts/LICENSE "$page/LICENSE.txt"
+          gh release download "$TAG" --pattern "$zip" --dir "$page"
+
+      - name: Keep the web site for its job
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: web-site
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Put the web site on GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5

@@ -301,7 +301,8 @@ The fonts are released apart from Retrocore, as `retrocore-printer-fonts-<number
 only keeps the zip among the run's artifacts, to try; with **publish** checked, on main, it makes the release. The numbers
 count the releases: 1, 2, 3.
 
-It also puts the page that shows every font, with the downloads, on <https://jeremykuhne.github.io/Retrocore/printer-fonts/>.
+It also puts the page that shows every font, with the downloads, on <https://jeremykuhne.github.io/Retrocore/printer-fonts/>,
+by [`site.yml`](../.github/workflows/site.yml), which publishes the whole [web site](site/README.md).
 The repository's Pages have to be on for that, once, with GitHub Actions as the source (Settings, Pages).
 
 Each font has a version of its own, the same in its files, which goes up only when that font changes. Its name says that it

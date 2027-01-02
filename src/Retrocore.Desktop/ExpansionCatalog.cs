@@ -299,7 +299,8 @@ internal static partial class ExpansionCatalog
             string? onPort = value?.Detail;
             if (fitted is not null) { onPort = value == fitted ? "Has it already" : $"In place of the {fitted.Label}"; }
 
-            // A card in an Apple IIgs's slot 1 takes the place of its printer port, which has a printer already.
+            // A card in an Apple IIgs's slot 1, the usual one, takes the place of its printer port, so it goes in another
+            // free one while the port has a printer.
             HardwareRow? row = alone
                 ?? (fitted is null ? free.FirstOrDefault(row => row.Id == s_usual.GetValueOrDefault(card.Action)) : null)
                 ?? free.LastOrDefault();
@@ -332,7 +333,8 @@ internal static partial class ExpansionCatalog
                 continue;
             }
 
-            // The port has no use while a card is in slot 1, and a card of the printer's kind is there to be used.
+            // A card comes first when one without a printer waits for it, when slot 1's card has taken the port's place, or
+            // when the port has a printer and the card leaves it in use.
             bool cardFirst = alone is not null
                 || !free.Any(other => other.Id == "slot1")
                 || (fitted is not null && row.Id != "slot1");
@@ -358,10 +360,16 @@ internal static partial class ExpansionCatalog
             });
         }
 
+        string where = "its card comes with it";
+        if (port is not null)
+        {
+            where = places.Any(place => place.Places.Count != 0) ? "on the printer port or a card" : "on the printer port";
+        }
+
         return new(
             "Printers",
             "Printer",
-            $"{places.Count} to choose from; {(port is null ? "its card comes with it" : "on the printer port or a card")}",
+            $"{places.Count} to choose from; {where}",
             places)
         {
             OffOnly = true,

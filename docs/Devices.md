@@ -355,7 +355,8 @@ without the Retrocore Block Controller) or II and II Plus slot (those, 3, and an
 Mockingboard, the mouse card, a ProFile card, the 3.5 disk controller, a Super Serial Card, a Grappler+, a SCSI card, the Videoterm, the Z80 SoftCard, the SoftCard ///, or the language or firmware card in slot 0, and `setPrinter` on a Super Serial Card or a
 Grappler+, which connects its `printer`, or takes off the one it has for `none`, and leaves the card in. Its switches stay as they are,
 but for those a connected printer needs: a Grappler+'s for the kind of printer, and a Super Serial Card's when it was set for
-communications. A card's own ROM and rate from the launch aren't kept once the machine is built again, as when it is stopped. A
+communications. A card left with another printer than the launch gave it, or none, has the SDK's ROM and the usual rate once
+the machine is built again, as after it is stopped. A
 ProFile card goes in any of them; the Apple III's slots also take the SoftCard ///, one at a time (`addSoftCard3`), and no
 other card yet, and the Apple IIgs's take the Disk II, the ProFile card, the SCSI card, the Mockingboard, the Super Serial Card, the Grappler+ and the 3.5
 controller with Apple's firmware, in any slot. The Videoterm goes only in slot 3 of a II or II Plus.

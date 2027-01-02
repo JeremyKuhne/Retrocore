@@ -271,7 +271,8 @@ public sealed class DesktopExpansionTests
 
     /// <summary>
     ///  An Apple IIgs asks whether a printer goes on its printer port or a card: the port while it is free, and a card
-    ///  once it has a printer, which another on the port takes the place of.
+    ///  that has none once one waits, or once the port has a printer, which another there takes the place of. With every
+    ///  slot full, the port is the only place.
     /// </summary>
     [TestMethod]
     public void AnAppleIIgsPrinterGoesOnItsPortOrACard()

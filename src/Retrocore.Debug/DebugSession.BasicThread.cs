@@ -201,8 +201,8 @@ internal sealed partial class DebugSession
 
         if (basic.StatementStart((ushort)pc) is { } start)
         {
-            // The program is back, before a statement of it that a breakpoint set while it was away can be on.
-            if (_basicVersion is null) { NotifyBasic(); }
+            // The program is back or whole again, before a statement of it that a breakpoint can be on.
+            if (_basicVersion is null || _basicChangePending) { NotifyBasic(); }
             if (basic.ProgramMoves) { FollowProgram(); }
             return StatementStops(start.Line, start.Address);
         }
@@ -210,7 +210,14 @@ internal sealed partial class DebugSession
         pc = basic.Place((ushort)pc);
         if (pc == rom.Run) { _basicStarting = "RUN starts"; }
         if (pc == rom.Continue) { _basicStarting = "CONT resumes"; }
-        if (pc == rom.Prompt) { _basicStarting = null; }
+        if (pc == rom.Prompt)
+        {
+            _basicStarting = null;
+
+            // BASIC is done with the program here, so it is as it will be, even where it does not look whole.
+            if (_basicChangePending || BasicProgramBroken()) { NotifyBasic(); }
+        }
+
         if (pc == rom.Prompt && _basicGoal is not null && ActiveBasic is not null)
         {
             Stopped("step", description: "BASIC is at its prompt.", threadId: BasicThread);

@@ -141,7 +141,7 @@ internal sealed partial class DebugSession
     private void StepPascal(PascalStep step, bool instruction = false)
     {
         ushort mark = Pascal?.Mark?.Address ?? 0;
-        (PascalListing Listing, PascalListingLine Line, string? Path)? place =
+        (PascalListing Listing, PascalListingLine Line, (string Path, int Line)? Source)? place =
             instruction || step is PascalStep.Pause or PascalStep.Out || PascalFrames() is not [PascalFrame top, ..] ? null : PascalPlace(top);
 
         int start = 0;
@@ -218,24 +218,24 @@ internal sealed partial class DebugSession
                 string name = pascal.Describe(frame)
                     + (frame.InMemory ? $"+${frame.Offset:X4}" : " (its segment is not in memory)");
 
-                (PascalListing Listing, PascalListingLine Line, string? Path)? place = PascalPlace(frame);
+                (PascalListing Listing, PascalListingLine Line, (string Path, int Line)? Source)? place = PascalPlace(frame);
                 if (place?.Listing.ProcedureName(place.Value.Line.Segment, frame.Procedure) is { } procedure)
                 {
                     name = $"{procedure} ({name})";
                 }
 
                 if (index == 0 && pascal.Instruction(frame) is { } instruction) { name += $": {instruction}"; }
-                if (place is { Path: null } unsourced) { name += $" (line {unsourced.Line.Line})"; }
+                if (place is { Source: null } unsourced) { name += $" (line {unsourced.Line.Line})"; }
                 JsonObject entry = new()
                 {
                     ["id"] = PascalFrameBase + index,
                     ["name"] = name,
-                    ["line"] = place is { Path: not null } sourced ? sourced.Line.Line : 0,
-                    ["column"] = place is { Path: not null } ? 1 : 0,
+                    ["line"] = place?.Source?.Line ?? 0,
+                    ["column"] = place is { Source: not null } ? 1 : 0,
                     ["presentationHint"] = index == 0 ? "normal" : "subtle"
                 };
 
-                if (place is { Path: { } path })
+                if (place?.Source?.Path is { } path)
                 {
                     entry["source"] = new JsonObject { ["name"] = Path.GetFileName(path), ["path"] = path };
                 }

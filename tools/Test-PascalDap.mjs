@@ -6,11 +6,12 @@
 // 128K IIe (Apple Pascal 1.3):
 // boots Pascal, stops on the Pascal thread at a pascal function breakpoint on the Filer's main procedure, reads its
 // frames, scopes and the p-machine's registers, steps over a p-code, and steps out to the system once Q quits the
-// Filer. On the Apple III it then compiles a program with a listing, and stops at a source breakpoint in a copy of
-// its source on the host, reads the program's variable by name, steps by line, and stops there again on the loop's
-// next pass. On the IIe, with 1.3's Compiler disk, it compiles the same program with its source in another folder, and
-// stops at the same line there, though the Apple III's copy, gone now, had a listing of the same name; there it checks
-// that the memory view finds the program's variable in the bank Apple Pascal 1.3 keeps it in, as the Locals view does.
+// Filer. On the Apple III it then compiles a program that uses a library unit, with a listing, and stops at a source
+// breakpoint in a copy of its source on the host, reads the program's variable by name, steps by line, and stops there
+// again on the loop's next pass. On the IIe, with 1.3's Compiler disk, it compiles the program without the unit, its
+// source in another folder, and stops at the same statement there, though the Apple III's copy, gone now, had a listing of the same
+// name; there it checks that the memory view finds the program's variable in the bank Apple Pascal 1.3 keeps it in, as
+// the Locals view does.
 // The disks are Apple3Pascal1.1Disk1.dsk and Disk2.dsk in RETROCORE_APPLE3_DISKS (by default apple3-disks in Test Media)
 // and UCSD Pascal 1.1_1.dsk, 1.3_1.DSK and 1.3_2.DSK (the Compiler) in RETROCORE_APPLE2_PASCAL_DISKS (by default
 // apple2-pascal-disks there); a machine whose disks are missing is skipped.
@@ -103,6 +104,10 @@ async function stop() {
 const hello = ["PROGRAM HELLO;", "VAR I: INTEGER;", "PROCEDURE SHOW(N: INTEGER);", "BEGIN", "WRITELN(N*7)", "END;", "BEGIN",
     "FOR I := 1 TO 3 DO", "SHOW(I)", "END."];
 
+// The same with a unit of the system's library, whose interface the Compiler lists before the line that names it, so the
+// listing's numbers are higher than the source's from there on.
+const helloWithUnit = [hello[0], "USES CHAINSTUFF;", ...hello.slice(1)];
+
 // Types keys, a moment after the last prompt appeared, and waits for the screen to show something.
 async function type(text, until) {
     await new Promise(done => setTimeout(done, 300));
@@ -110,11 +115,12 @@ async function type(text, until) {
     await screen(screenText => screenText.includes(until), until);
 }
 
-// Compiles HELLO on the Apple III with a listing on /PASCAL2, then stops at line 9 of the host's copy, SHOW(I).
+// Compiles HELLO with a library unit on the Apple III, with a listing on /PASCAL2, then stops at line 10 of the host's copy,
+// SHOW(I).
 async function sourceBreakpoints(machine) {
     const folder = mkdtempSync(join(tmpdir(), "retrocore-pascal-"));
     const source = join(folder, "hello.pas");
-    writeFileSync(source, hello.join("\n") + "\n");
+    writeFileSync(source, helloWithUnit.join("\n") + "\n");
     try {
         events.length = 0;
         await request("launch", { ...machine.launch(machine.disks), stopOnEntry: false, speed: "max" });
@@ -127,8 +133,8 @@ async function sourceBreakpoints(machine) {
         await type("\r", ">Edit: A(djst");
         await type("I", ">Insert:");
         // Pasted whole: the machine's typing pace keeps the Editor from losing keys as it scrolls.
-        await request("retro/type", { text: hello.join("\n") + "\n" });
-        await screen(text => hello.every(line => text.includes(line)), "the pasted program");
+        await request("retro/type", { text: helloWithUnit.join("\n") + "\n" });
+        await screen(text => helloWithUnit.every(line => text.includes(line)), "the pasted program");
         await request("retro/key", { code: 3 });
         await screen(text => text.includes(">Edit: A(djst"), "the Editor's prompt");
         await type("Q", "W(rite to a new file name");
@@ -142,10 +148,10 @@ async function sourceBreakpoints(machine) {
         await new Promise(done => setTimeout(done, 1000));
 
         // The listing on /PASCAL2 binds the source's lines: SHOW(I) has code, and VAR I declares.
-        const set = await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: 9 }, { line: 2 }] });
+        const set = await request("setBreakpoints", { source: { path: source }, breakpoints: [{ line: 10 }, { line: 3 }] });
         assert.equal(set.breakpoints[0].verified, true, set.breakpoints[0].message);
         assert.equal(set.breakpoints[1].verified, false);
-        assert.match(set.breakpoints[1].message, /no code on line 2/);
+        assert.match(set.breakpoints[1].message, /no code on line 3/);
 
         await type("X", "Execute what file?");
         await request("retro/type", { text: "/PASCAL2/HELLO\r" });
@@ -154,8 +160,8 @@ async function sourceBreakpoints(machine) {
         assert.equal(stopped.threadId, 3);
         let frames = (await request("stackTrace", { threadId: 3 })).stackFrames;
         assert.equal(frames[0].source?.path, source);
-        assert.equal(frames[0].line, 9);
-        assert.match(frames[0].name, /^HELLO \(HELLO\.1\+\$000D\): SLDO3$/);
+        assert.equal(frames[0].line, 10);
+        assert.match(frames[0].name, /^HELLO \(HELLO\.1\+\$0010\): SLDO3$/);
 
         // The listing names the program's variable, I, in its locals and for evaluating.
         const locals = (await request("scopes", { frameId: frames[0].id })).scopes.find(scope => scope.name === "Locals");
@@ -166,19 +172,19 @@ async function sourceBreakpoints(machine) {
         assert.equal((await request("evaluate", { expression: "I", frameId: frames[0].id, context: "hover" })).result, "1");
         assert.equal((await request("evaluate", { expression: "I", frameId: frames[0].id, context: "retrocore" })).memoryReference ?? null, null);
 
-        // Step Over goes by line: the call, which the listing counts in line 10, where the compiler read END.
+        // Step Over goes by line: the call, which the listing counts in the source's line 11, where the compiler read END.
         await request("next", { threadId: 3 });
         assert.equal((await stop()).reason, "step");
         frames = (await request("stackTrace", { threadId: 3 })).stackFrames;
         assert.equal(frames[0].source?.path, source);
-        assert.notEqual(frames[0].line, 9);
+        assert.notEqual(frames[0].line, 10);
 
         // The loop's next pass stops at SHOW(I) again.
         await request("continue", { threadId: 1 });
         const again = await stop();
         assert.equal(again.reason, "breakpoint");
         const second = (await request("stackTrace", { threadId: 3 })).stackFrames[0];
-        assert.equal(second.line, 9);
+        assert.equal(second.line, 10);
         assert.equal((await request("evaluate", { expression: "I", frameId: second.id })).result, "2");
         await request("setBreakpoints", { source: { path: source }, breakpoints: [] });
         await request("continue", { threadId: 1 });

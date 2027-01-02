@@ -41,6 +41,26 @@ public class PascalListingTests
             24   1    1:0    54 END.
         """;
 
+    // Apple III Pascal 1.1's listing of a program that uses a library unit, whose interface comes before the line that names
+    // it, with fewer of the interface's lines.
+    private const string Uses = """
+             1   1    1:D     1 PROGRAM DRAW;
+             2  55    1:D     3
+             3  55    1:D     3 TYPE SCREENCOLOR = (BLACK, WHITE);
+             4  55    1:D     1
+             5  55    3:D     1 PROCEDURE INITGRAFIX;
+             6   1    1:D     1 USES PGRAF;
+             7   1    1:D     3
+             8   1    1:D     3 PROCEDURE SHOW;
+             9   1    2:0     0 BEGIN
+            10   1    2:1     0 INITGRAFIX
+            11   1    2:0     0 END;
+            12   1    2:0    14
+            13   1    1:0     0 BEGIN
+            14   1    1:1     0 SHOW
+            15   1    1:0     0 END.
+        """;
+
     /// <summary>
     ///  Each line reads as its segment, procedure, depth or declaration, and offset, with its text; a heading or
     ///  stray line is left out.
@@ -72,6 +92,53 @@ public class PascalListingTests
         listing.ProcedureName(1, 3).Should().Be("INNER");
         listing.ProcedureName(7, 1).Should().Be("SEGP");
         PascalListing.CodeName("PascalSystem").Should().Be("PASCALSY");
+    }
+
+    /// <summary>
+    ///  A source's lines after a library unit's interface are found by their text, whatever follows its END.
+    /// </summary>
+    [TestMethod]
+    public void ASourcesLinesSkipALibraryUnit()
+    {
+        string[] source = ["PROGRAM DRAW;", "uses pgraf;  ", "", "PROCEDURE SHOW;", "BEGIN", "INITGRAFIX", "END;", "", "BEGIN", "SHOW", "END."];
+        PascalListing listing = PascalListing.Parse(Uses);
+        listing.LinesOf(source).Should().Equal(1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+        listing.LinesOf([.. source, "", "(* More *)", "", "", "", ""]).Take(source.Length).Should().Equal(listing.LinesOf(source));
+    }
+
+    /// <summary>
+    ///  The lines of an included file are passed over though one is the same as the source's next, and a line changed
+    ///  since the program was compiled keeps its place.
+    /// </summary>
+    [TestMethod]
+    public void ASourcesLinesSkipAnInclude()
+    {
+        PascalListing listing = PascalListing.Parse("""
+             1   1    1:D     1 PROGRAM DEMO;
+             2   1    1:0     0 BEGIN
+             3   1    1:1     0 (*$I PART*)
+             4   1    1:1     0 WRITELN(1);
+             5   1    1:1    10 WRITELN(2);
+             6   1    1:1    20 WRITELN(1);
+             7   1    1:1    30 WRITELN(3);
+             8   1    1:0    40 END.
+        """);
+
+        listing.LinesOf(["PROGRAM DEMO;", "BEGIN", "(*$I PART*)", "WRITELN(1);", "WRITELN(4);", "END."])
+            .Should().Equal(1, 2, 3, 6, 7, 8);
+    }
+
+    /// <summary>
+    ///  Without lines of another text, and with more lines than the listing has, a source's lines are the listing's.
+    /// </summary>
+    [TestMethod]
+    public void ASourcesLinesAreTheListings()
+    {
+        PascalListing listing = PascalListing.Parse(Demo);
+        listing.LinesOf([.. listing.Lines.Select(line => line.Text)]).Should().Equal(Enumerable.Range(1, 24));
+        listing.LinesOf([.. Enumerable.Repeat("X := 1;", 30)]).Should().Equal(Enumerable.Range(1, 30));
+        listing.LinesOf([]).Should().BeEmpty();
+        PascalListing.Parse("").LinesOf(["PROGRAM DEMO;"]).Should().Equal(1);
     }
 
     /// <summary>

@@ -7,7 +7,9 @@ namespace Retrocore.Pascal;
 /// <summary>
 ///  A line of an Apple Pascal compiler listing.
 /// </summary>
-/// <param name="Line">Its source line's number, from 1.</param>
+/// <param name="Line">
+///  Its number in the listing, from 1, which counts the lines the Compiler reads from elsewhere too.
+/// </param>
 /// <param name="Segment">The segment number its code is in.</param>
 /// <param name="Procedure">The procedure number its code is in.</param>
 /// <param name="Depth">

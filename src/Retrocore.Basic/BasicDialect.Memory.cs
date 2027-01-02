@@ -22,6 +22,13 @@ public abstract partial class BasicDialect
         (BasicProgram.Word(memory, Pointers.ProgramStart), BasicProgram.Word(memory, Pointers.Variables));
 
     /// <summary>
+    ///  Tests whether the program's lines are all where its pointers say, as they aren't while BASIC moves or loads it.
+    /// </summary>
+    /// <param name="memory">The memory.</param>
+    /// <returns>False for a program in pieces; true for a BASIC that doesn't tell.</returns>
+    internal virtual bool IsProgramWhole(IBasicMemory memory) => true;
+
+    /// <summary>
     ///  Gets memory read by the addresses this BASIC's program and text pointers hold: the CPU's own addresses, or a
     ///  wider space for a BASIC that reaches banked memory.
     /// </summary>

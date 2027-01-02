@@ -1609,6 +1609,7 @@ internal sealed partial class DebugSession
         }
 
         _basicVersion = null;
+        _basicChangePending = false;
         _basicStatement = null;
         _basicStart = null;
         _basicGoal = null;

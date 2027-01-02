@@ -171,7 +171,7 @@ X, which the kernal's errors 1 to 9 share.
 | `Dos1541SourceTests` | The 1541's and 1540's DOS from its source: each build's digest, its old names, its own code, and a VIC-20 that formats, saves and loads through each build with no dumps. |
 | `Vic20DiskTests` | A 1541 or 1540 on the serial bus through the kernal's and the drive's own DOS. |
 | `CommodorePrintingTests` | What its BASIC prints and lists on a printer on the serial bus, and the 64's and the 128's. |
-| `SerialDiskSkipTests` | [Skip](Devices.md#media-speed) for LOAD from a 1541 or 1540, on the C64 and the VIC-20: what it leaves against a real load's, what runs the drive instead, and the debugger's stops around it. |
+| `SerialDiskSkipTests` | [Skip](Devices.md#media-speed) for LOAD from a 1541 or 1540, on the C64 and the VIC-20, and from a 4040 on the PET: what it leaves against a real load's, what runs the drive instead, and the debugger's stops around it. |
 | `Vic20DiskOracleTests` (Conformance) | The 1541's and 1540's DOS against MAME's `c1541` and `c1540`. |
 | `UserPortRs232Tests` | BASIC's device 2 through the RS-232 interface, and the 64's and the 128's. |
 | `Cbm1541GateArrayTests` | The 1541's gate array on its own, with no disk and no ROMs. |

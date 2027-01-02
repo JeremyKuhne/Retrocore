@@ -31,7 +31,7 @@ namespace Retrocore.Machines.Commodore;
 ///   the read/write logic.
 ///  </para>
 /// </remarks>
-public sealed class Cbm4040
+public sealed partial class Cbm4040
 {
     private readonly byte[] _dos;
     private readonly byte[] _controller;

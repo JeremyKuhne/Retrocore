@@ -143,7 +143,7 @@ public class M68030AssemblerTests
 
     /// <summary>
     ///  Words the 68030 has no instruction for decode as nothing: reserved combinations of a full extension word,
-    ///  second words with other bits set, the 68020's own instructions, and a floating-point coprocessor's.
+    ///  second words with other bits set, the 68020's own instructions, and the other coprocessors'.
     /// </summary>
     /// <param name="hex">The words, in hex.</param>
     [TestMethod]
@@ -159,12 +159,142 @@ public class M68030AssemblerTests
     [DataRow("4E7A0003")] // MOVEC from the 68040's TC.
     [DataRow("F0106300")] // PMOVEFD to MMUSR.
     [DataRow("F0108110")] // PTEST of level 0 with an address register.
-    [DataRow("F2000000")] // FMOVE.X FP0,FP0.
+    [DataRow("F2002000")] // The floating-point coprocessor's undefined class of command word.
+    [DataRow("F2014800")] // FMOVE.X D1,FP0: no extended number from a data register.
+    [DataRow("F2400020")] // FS with a condition over 31.
+    [DataRow("F4000000")] // Coprocessor 2.
     public void WordsWithoutAnInstructionDoNotDecode(string hex)
     {
         byte[] bytes = [.. Convert.FromHexString(hex), .. new byte[20]];
         M68030Isa.InstructionSet.TryDecode(bytes, out _, out _).Should().BeFalse();
     }
+
+    /// <summary>
+    ///  The floating-point coprocessor's instructions have their text, and the bytes that the GNU assembler gives them.
+    /// </summary>
+    /// <param name="text">The instruction.</param>
+    /// <param name="hex">Its bytes, in hex.</param>
+    [TestMethod]
+    [DataRow("FMOVE.X FP1,FP2", "F2000500")]
+    [DataRow("FMOVE.S #$3FC00000,FP0", "F23C44003FC00000")]
+    [DataRow("FMOVE.D [A0]+,FP3", "F2185580")]
+    [DataRow("FMOVE.P [$0004,A0],FP1", "F2284C800004")]
+    [DataRow("FADD.L D1,FP0", "F2014022")]
+    [DataRow("FABS.X FP4", "F2001218")]
+    [DataRow("FSINCOS.X FP1,FP2:FP3", "F20005B2")]
+    [DataRow("FSINCOS.B D0,FP2:FP3", "F20059B2")]
+    [DataRow("FTST.X FP2", "F200083A")]
+    [DataRow("FTST.W [A0]", "F210503A")]
+    [DataRow("FMOVECR.X #15,FP7", "F2005F8F")]
+    [DataRow("FMOVE.P FP2,[A0]{-5}", "F2106D7B")]
+    [DataRow("FMOVE.P FP2,[A0]{D3}", "F2107D30")]
+    [DataRow("FMOVE.X FP2,-[A7]", "F2276900")]
+    [DataRow("FMOVE.L FP2,D0", "F2006100")]
+    [DataRow("FMOVE.L D0,FPCR", "F2009000")]
+    [DataRow("FMOVE.L FPSR,D1", "F201A800")]
+    [DataRow("FMOVE.L A1,FPIAR", "F2098400")]
+    [DataRow("FMOVE.L FPIAR,A2", "F20AA400")]
+    [DataRow("FMOVEM.L [A0]+,FPCR/FPSR", "F2189800")]
+    [DataRow("FMOVEM.L FPCR/FPSR/FPIAR,-[A7]", "F227BC00")]
+    [DataRow("FMOVEM.L #$00000010,#$00000020,FPCR/FPSR", "F23C98000000001000000020")]
+    [DataRow("FMOVEM.L #$00000001,#$00000002,#$80000003,FPCR/FPSR/FPIAR", "F23C9C00000000010000000280000003")]
+    [DataRow("FMOVEM.X FP0-FP2/FP7,-[A7]", "F227E087")]
+    [DataRow("FMOVEM.X [A7]+,FP0-FP2/FP7", "F21FD0E1")]
+    [DataRow("FMOVEM.X D2,-[A7]", "F227E820")]
+    [DataRow("FMOVEM.X D2,[A0]", "F210F820")]
+    [DataRow("FMOVEM.X [$0008,A0],D2", "F228D8200008")]
+    [DataRow("FSAVE -[A7]", "F327")]
+    [DataRow("FRESTORE [A7]+", "F35F")]
+    [DataRow("FNOP", "F2800000")]
+    [DataRow("FBEQ.L $00012344", "F2C100012342")]
+    [DataRow("FBNGT.W $00000004", "F29D0002")]
+    [DataRow("FSOR [A0]", "F2500007")]
+    [DataRow("FDBULT D2,$00000004", "F24A000C0000")]
+    [DataRow("FTRAPNE", "F27C000E")]
+    [DataRow("FTRAPGT.W #$0007", "F27A00120007")]
+    [DataRow("FTRAPT.L #$12345678", "F27B000F12345678")]
+    [DataRow("FSGLDIV.X FP1,FP2", "F2000524")]
+    [DataRow("FCMP.S D3,FP2", "F2034538")]
+    public void FloatingPointInstructionsHaveTheirTextAndBytes(string text, string hex) =>
+        InstructionsHaveTheirTextAndBytes(text, hex);
+
+    /// <summary>
+    ///  Every second word of a floating-point instruction disassembles to text that assembles back to it.
+    /// </summary>
+    /// <param name="opcode">The first word.</param>
+    /// <param name="instructions">How many second words have an instruction.</param>
+    [TestMethod]
+    [DataRow(0xF200, 5298)]
+    [DataRow(0xF209, 2)]
+    [DataRow(0xF210, 4147)]
+    [DataRow(0xF21F, 3884)]
+    [DataRow(0xF227, 3884)]
+    [DataRow(0xF230, 4147)]
+    [DataRow(0xF23A, 2741)]
+    [DataRow(0xF23C, 2478)]
+    [DataRow(0xF240, 32)]
+    [DataRow(0xF24A, 32)]
+    [DataRow(0xF27A, 32)]
+    [DataRow(0xF27C, 32)]
+    public void EveryFloatingPointCommandRoundTrips(int opcode, int instructions)
+    {
+        List<byte> bytes = [];
+        List<string> lines = [];
+        InstructionSet set = M68030Isa.InstructionSet;
+        byte[] candidate = Convert.FromHexString("00000000" + "012312345678899877665544");
+        candidate[0] = (byte)(opcode >> 8);
+        candidate[1] = (byte)opcode;
+        for (int word = 0; word <= ushort.MaxValue; word++)
+        {
+            candidate[2] = (byte)(word >> 8);
+            candidate[3] = (byte)word;
+            uint address = (uint)(Origin + bytes.Count);
+            if (!Disassembler.TryDecode(candidate, address, set, out DisassembledInstruction instruction))
+            {
+                continue;
+            }
+
+            lines.Add(instruction.ToString());
+            bytes.AddRange(candidate[..instruction.Size]);
+        }
+
+        lines.Count.Should().Be(instructions);
+        AssemblyResult result = new NativeAssembler().Assemble(
+            new AssemblySource(string.Join('\n', lines.Select(line => "    " + line)), "opcodes.asm"),
+            new AssemblyOptions(M68030Isa.Name, Origin, bytes.Count));
+
+        result.Diagnostics.Take(10).Select(diagnostic => $"{lines[diagnostic.StatementIndex]}: {diagnostic.Message}")
+            .Should().BeEmpty();
+
+        result.Sections[0].Bytes.Span.SequenceEqual([.. bytes]).Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  Real numbers as immediate operands have the nearest value that their format has.
+    /// </summary>
+    /// <param name="text">The instruction.</param>
+    /// <param name="hex">Its bytes after the command word, in hex.</param>
+    [TestMethod]
+    [DataRow("FMOVE.S #1.5,FP0", "3FC00000")]
+    [DataRow("FMOVE.S #-2E10,FP0", "D09502F9")]
+    [DataRow("FMOVE.S #16777217,FP0", "4B800000")]
+    [DataRow("FMOVE.S #16777219,FP0", "4B800002")]
+    [DataRow("FMOVE.S #1E-45,FP0", "00000001")]
+    [DataRow("FMOVE.S #3.4028235E38,FP0", "7F7FFFFF")]
+    [DataRow("FMOVE.S #0,FP0", "00000000")]
+    [DataRow("FMOVE.D #0.1,FP0", "3FB999999999999A")]
+    [DataRow("FMOVE.D #2.2250738585072011E-308,FP0", "000FFFFFFFFFFFFF")]
+    [DataRow("FMOVE.X #1,FP0", "3FFF00008000000000000000")]
+    [DataRow("FMOVE.X #0.1,FP0", "3FFB0000CCCCCCCCCCCCCCCD")]
+    [DataRow("FMOVE.X #-3.14159265358979323846264,FP0", "C0000000C90FDAA22168C235")]
+    [DataRow("FMOVE.X #1E-4932,FP0", "000000004C248F91E526AFE0")]
+    [DataRow("FMOVE.X #1E-4950,FP0", "000000000000000000000005")]
+    [DataRow("FMOVE.P #12345.678,FP0", "000400012345678000000000")]
+    [DataRow("FMOVE.P #-1E-999,FP0", "C99900010000000000000000")]
+    [DataRow("FMOVE.X #$3FFF00008000000000000000,FP0", "3FFF00008000000000000000")]
+    [DataRow("fadd.x #.5e1,fp0", "40010000A000000000000000")]
+    public void RealImmediatesAssemble(string text, string hex) =>
+        AssembleOne($"    {text}", 4 + hex.Length / 2)[8..].Should().Be(hex);
 
     /// <summary>
     ///  Two words of opcode need both, and an address needs all of its displacements.
@@ -216,6 +346,14 @@ public class M68030AssemblerTests
     [DataRow("PFLUSH #Outer - 3,#Outer - 4", "F0003095")]
     [DataRow("DIVUL.L D0,D2:D1", "4C401002")]
     [DataRow("movec d0,vbr", "4E7B0801")]
+    [DataRow("FABS.X FP4,FP4", "F2001218")]
+    [DataRow("fmovem.x fp7/fp0 - fp2,-[a7]", "F227E087")]
+    [DataRow("fmovem.l fpsr/fpcr,-[a7]", "F227B800")]
+    [DataRow("fbne.w Outer", "F28E0006")]
+    [DataRow("fbne Outer", "F28E0006")]
+    [DataRow("FMOVE.P FP2,[A0]{Outer - 13}", "F2106D7B")]
+    [DataRow("FMOVE.P FP2,[[A0],Outer]{Outer}", "F2306D0801520008")]
+    [DataRow("FMOVEM.L #Outer, #-1, FPCR/FPIAR", "F23C940000000008FFFFFFFF")]
     public void OtherSpellingsAssemble(string text, string hex)
     {
         const string Constants = "Outer = 8\n.scope Field\nWidth = 4\n.endscope\n";
@@ -257,6 +395,20 @@ public class M68030AssemblerTests
     [DataRow("PTESTR #1,[A0],#0,A2", "1 to 7")]
     [DataRow("CAS2.L D0:D1,D2:D3,A0:A1", "two sets of registers")]
     [DataRow("BRA Next\nNext:", "BRA.W")]
+    [DataRow("FMOVE.S #1.5.2,FP0", "real number")]
+    [DataRow("FMOVE.S #Pi,FP0", "real number")]
+    [DataRow("FMOVE.S #$123456789,FP0", "at most 8")]
+    [DataRow("FMOVE.S #1E39,FP0", "doesn't fit")]
+    [DataRow("FMOVE.X #1E4933,FP0", "doesn't fit")]
+    [DataRow("FMOVE.P #123456789012345678,FP0", "doesn't fit")]
+    [DataRow("FMOVE.P FP0,[A0]", "k-factor")]
+    [DataRow("FMOVE.P FP0,[A0]{64}", "-64 to 63")]
+    [DataRow("FMOVE.X FP0,D0", "cannot take")]
+    [DataRow("FMOVEM.X FP3-FP1,[A0]", "list of floating-point registers")]
+    [DataRow("FMOVEM.L FPCR,[A0]", "list of control registers")]
+    [DataRow("FMOVEM.L #1,FPCR/FPSR", "a constant for each and the list")]
+    [DataRow("FMOVEM.L #1,#Start,FPCR/FPSR", "constants defined earlier")]
+    [DataRow("FABS.X D0", "floating-point register")]
     public void InvalidOperandsAreReported(string text, string message)
     {
         AssemblyResult result = new NativeAssembler().Assemble(

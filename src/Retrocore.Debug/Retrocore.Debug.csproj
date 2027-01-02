@@ -22,12 +22,19 @@
     <Authors>Jeremy W Kuhne</Authors>
     <Description>Retrocore's debug host and command line: retrocore build builds a project's retrocore.json targets for retro machines, with the SDK's ROM sources.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- What the page on NuGet.org shows. The icon is the 256-pixel one of Desktop's Assets\app.ico. -->
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageProjectUrl>https://github.com/JeremyKuhne/Retrocore</PackageProjectUrl>
     <!-- The host stays free of reflection so it can be compiled ahead of time; the analyzers report what would
          stop it. dotnet publish -p:RetrocoreAot=true builds it native. (PublishAot itself would also reach the
          analyzer and generator projects it references, which cannot be.) -->
     <IsAotCompatible>true</IsAotCompatible>
     <PublishAot Condition="'$(RetrocoreAot)' == 'true'">true</PublishAot>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="PACKAGE.md;icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="Retrocore.Cpu" />
     <Using Include="Retrocore.Cpu.M6502" />

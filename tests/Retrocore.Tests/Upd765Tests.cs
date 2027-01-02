@@ -245,6 +245,141 @@ public class Upd765Tests
     }
 
     /// <summary>
+    ///  With its waits skipped, the controller gives the same data and results of the same sectors in much less time.
+    /// </summary>
+    [TestMethod]
+    public void SkippedWaitsChangeOnlyTheTime()
+    {
+        (List<byte[]> Results, long Time) usual = Run(skips: false);
+        (List<byte[]> Results, long Time) skipped = Run(skips: true);
+        skipped.Results.Should().BeEquivalentTo(usual.Results, options => options.WithStrictOrdering());
+        ((double)skipped.Time / usual.Time).Should().BeLessThan(0.25);
+
+        static (List<byte[]> Results, long Time) Run(bool skips)
+        {
+            Upd765FloppyDrives drives = Drives();
+            FloppyDisk disk = Disk();
+
+            // Two sectors with one number, of which the first to come is read; a damaged one; and a deleted one.
+            List<FloppySector> sectors = [.. disk.Track(0, 0)];
+            byte[] twin = [.. Enumerable.Repeat((byte)0xEE, 512)];
+            sectors.Insert(7, new(0, 0, 2, twin, doubleDensity: true, 0xFB));
+            sectors[4] = Sector(0, 0, 5, crcError: true);
+            sectors[5] = Sector(0, 0, 6, mark: 0xF8);
+            disk.Format(0, 0, sectors);
+            drives.Insert(0, disk);
+            drives.Controller.SkipsWaits = skips;
+            drives.HasHurriedDrive.Should().BeFalse();
+            long start = drives.Controller.Time;
+            List<byte[]> all = [];
+            byte[] memory = new byte[1024];
+            foreach (byte sector in (ReadOnlySpan<byte>)[9, 1, 4, 5, 6, 3, 8, 7])
+            {
+                Array.Clear(memory);
+                all.Add(Transfer(drives, memory, 512, 0x46, 0x00, 0, 0, sector, 2, 9, 0x2A, 0xFF));
+                all.Add([.. memory]);
+            }
+
+            drives.HasHurriedDrive.Should().Be(skips);
+            drives.TakeHurriedDrive().Should().Be(skips ? 0 : -1);
+            drives.HasHurriedDrive.Should().BeFalse();
+
+            // Two sectors written from one side to the other, far from there.
+            Seek(drives, 30);
+            byte[] written = [.. Enumerable.Repeat((byte)0x5A, 1024)];
+            all.Add(Transfer(drives, written, 1024, 0xC5, 0x00, 30, 0, 9, 2, 9, 0x2A, 0xFF));
+            all.Add([.. disk.Track(30, 0)[8].Data]);
+            all.Add([.. disk.Track(30, 1)[0].Data]);
+            Seek(drives, 0);
+            return (all, drives.Controller.Time - start);
+        }
+    }
+
+    /// <summary>
+    ///  Of two sectors with one number, a skipped wait ends at the first to come, as without.
+    /// </summary>
+    [TestMethod]
+    public void SkippedWaitsFindTheFirstOfTwins()
+    {
+        Upd765FloppyDrives drives = Drives();
+        FloppyDisk disk = new();
+        byte[] first = [.. Enumerable.Repeat((byte)1, 512)];
+        byte[] second = [.. Enumerable.Repeat((byte)2, 512)];
+        disk.Format(0, 0,
+        [
+            new(0, 0, 1, first, doubleDensity: true, 0xFB),
+            Sector(0, 0, 2),
+            new(0, 0, 1, second, doubleDensity: true, 0xFB),
+            Sector(0, 0, 3)
+        ]);
+
+        drives.Insert(0, disk);
+        drives.Controller.SkipsWaits = true;
+        byte[] memory = new byte[512];
+        foreach ((byte after, byte value) in (ReadOnlySpan<(byte, byte)>)[(2, 2), (3, 1), (2, 2), (1, 2)])
+        {
+            Transfer(drives, memory, 512, 0x46, 0x00, 0, 0, after, 2, 9, 0x2A, 0xFF);
+            Transfer(drives, memory, 512, 0x46, 0x00, 0, 0, 1, 2, 9, 0x2A, 0xFF);
+            memory.Should().AllBeEquivalentTo(value);
+        }
+    }
+
+    /// <summary>
+    ///  With its waits skipped, a sector whose ID is damaged gives the same status after the others that passed.
+    /// </summary>
+    [TestMethod]
+    public void SkippedWaitsKeepADamagedIdsStatus()
+    {
+        Run(skips: true).Should().Equal(Run(skips: false));
+
+        static byte[] Run(bool skips)
+        {
+            Upd765FloppyDrives drives = Drives();
+            FloppyDisk disk = new();
+            FloppySector other = new(7, 0, 1, new byte[512], doubleDensity: true, 0xFB);
+            FloppySector damaged = new(0, 0, 3, new byte[512], doubleDensity: true, 0xFB) { IdCrcError = true };
+            disk.Format(0, 0, [Sector(0, 0, 2), other, damaged]);
+            drives.Insert(0, disk);
+            drives.Controller.SkipsWaits = skips;
+            Transfer(drives, new byte[512], 512, 0x46, 0x00, 0, 0, 2, 2, 9, 0x2A, 0xFF);
+            byte[] results = Upd765Tests.Run(drives, 0x46, 0x00, 0, 0, 3, 2, 9, 0x2A, 0xFF);
+            results[2].Should().Be(0x10, "another cylinder's ID passed first");
+            return results;
+        }
+    }
+
+    /// <summary>
+    ///  With its waits skipped, a sector that isn't there still takes two turns to miss, and Read ID gives the sectors in
+    ///  the order and at the time that they pass.
+    /// </summary>
+    [TestMethod]
+    public void SkippedWaitsLeaveOtherCommandsTheirTime()
+    {
+        Upd765FloppyDrives drives = Drives();
+        Upd765 chip = drives.Controller;
+        chip.SkipsWaits = true;
+        long start = chip.Time;
+        Run(drives, 0x4A, 0x00);
+        ((double)(chip.Time - start) / Clock).Should().BeGreaterThan(0.002, "the head loads in its time");
+        start = chip.Time;
+        Run(drives, 0x46, 0x00, 0, 0, 20, 2, 9, 0x2A, 0xFF).Should().Equal(0x40, 0x04, 0, 0, 0, 20, 2);
+        ((double)(chip.Time - start) / Clock).Should().BeInRange(0.2, 0.41);
+        drives.HasHurriedDrive.Should().BeFalse();
+
+        int last = Run(drives, 0x4A, 0x00)[5];
+        start = chip.Time;
+        for (int i = 0; i < 9; i++)
+        {
+            int next = Run(drives, 0x4A, 0x00)[5];
+            next.Should().Be((last % 9) + 1);
+            last = next;
+        }
+
+        ((double)(chip.Time - start) / Clock).Should().BeApproximately(0.2, 0.01);
+        drives.HasHurriedDrive.Should().BeFalse();
+    }
+
+    /// <summary>
     ///  A seek whose end was not read stops interrupting when another seek of the unit starts.
     /// </summary>
     [TestMethod]

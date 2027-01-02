@@ -160,6 +160,25 @@ public sealed partial class Upd765
     private bool _nonDma;
 
     /// <summary>
+    ///  Gets or sets whether the controller leaves out the time that a real drive spends getting to a sector: the disk
+    ///  turns at once to the sector that a read, write or scan looks for, and the head loads and steps at once.
+    /// </summary>
+    /// <remarks>
+    ///  <para>
+    ///   Everything else is as it is without: the bytes pass at the disk's own rate, and a command gives the same data
+    ///   and results, errors too. Read ID, Read a track and Format take their usual time, since they tell a program what
+    ///   passes the head, and a search for a sector that isn't there, or whose ID has an error, its usual turns.
+    ///  </para>
+    /// </remarks>
+    public bool SkipsWaits { get; set; }
+
+    /// <summary>
+    ///  Gets whether the command under way, or the last, is any other than Read ID, Read a track and Format, which
+    ///  take their usual time.
+    /// </summary>
+    public bool CanSkipWaits => _operation is not (Operation.ReadId or Operation.ReadTrack or Operation.Format);
+
+    /// <summary>
     ///  Creates the controller, out of reset.
     /// </summary>
     /// <param name="board">What its drive lines go to.</param>

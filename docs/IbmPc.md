@@ -70,6 +70,7 @@ In a listing, a name with `- ROM_BASE` is the offset of that place in the ROM's 
 | `floppyDrives` | `none`, or one to four drives, such as `360,360`, or `360,720` with [a 3½-inch one](#disks). `auto`, the default, is two of 360K, or as many as the disks |
 | `disks` | Images for drives A to D |
 | `fastDisk` | Runs as fast as it can while the diskette controller works; `false` runs it at its own speed |
+| `diskSpeed` | [Normal, Fast or Skip](Devices.md#media-speed), in place of `fastDisk`. Skip takes the waits out of the diskette drives' transfers |
 | `cassette` | A `.wav` recording in [the recorder](#the-cassette), with PLAY down |
 | `fastCassette` | Runs as fast as it can while the tape moves; `false` plays it at its own speed |
 | `sound` | `speaker` (the default) or `off` |

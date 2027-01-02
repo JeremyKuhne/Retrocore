@@ -8,24 +8,25 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  Takes the waits out of an Apple II's 5.25-inch disk transfers: for a sector to come around, for the head to step and
-///  settle, and for the motor to come up to speed.
+///  Takes the waits out of the 5.25-inch disk transfers of an Apple II, IIgs or III: for a sector to come
+///  around, for the head to step and settle, and for the motor to come up to speed.
 /// </summary>
 /// <param name="host">The machine's side.</param>
 /// <remarks>
 ///  <para>
-///   DOS 3.3's RWTS (<c>Dos/*.asm</c> is its source), the Disk II boot ROM (<c>DiskII/Boot.asm</c>) and ProDOS 8's Disk II
-///   driver and loader, as they are on its disks, all read a sector by waiting until its address field comes by. As each starts to look, this turns
-///   the disk to just before the field. The program then reads the field and the data itself, so an error, a write, a
-///   wrong track or a damaged sector does what it always does, and nothing but the disk's angle differs.
+///   DOS 3.3's RWTS (<c>Dos/*.asm</c> is its source), the Disk II boot ROM (<c>DiskII/Boot.asm</c>), ProDOS 8's Disk II
+///   driver and loader, as they are on its disks, and the Apple III's boot ROM and SOS all read a sector by waiting until
+///   its address field comes by. As each starts to look, this turns the disk to just before the field. The program then
+///   reads the field and the data itself, so an error, a write, a wrong track or a damaged sector does what it always
+///   does, and nothing but the disk's angle differs.
 ///  </para>
 ///  <para>
 ///   Their delays count A down, a turn at a time. This leaves the last turn to run, and adds the others to the count of
 ///   the motor's running time that DOS and ProDOS keep in the same loop.
 ///  </para>
 ///  <para>
-///   The code is known by its instructions, wherever it is: DOS and ProDOS run from RAM, and ProDOS has moved its driver
-///   about. A program that reads with code of its own, such as a game's fast loader, runs as in Fast.
+///   The code is known by its instructions, wherever it is: DOS, ProDOS and SOS run from RAM, and ProDOS has moved
+///   its driver about. A program that reads with code of its own, such as a game's fast loader, runs as in Fast.
 ///  </para>
 /// </remarks>
 internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
@@ -45,6 +46,9 @@ internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
     // From DOS's TryAddress to where it looks the wanted sector up in PhysicalSectors, and to the table's address there.
     private const int DosLookup = 0x65;
     private const int DosTable = 6;
+
+    // How far after the call for an address field the Apple III's ROM and SOS compare the sector.
+    private const int RomLookup = 100;
 
     // DiskII/Boot.asm, ReadSector: CLC, PHP, and the wait for the D5 of an address field.
     private static ReadOnlySpan<short> BootSearch => [0x18, 0x08, 0xBD, 0x8C, 0xC0, 0x10, 0xFB, 0x49, 0xD5, 0xD0];
@@ -72,7 +76,17 @@ internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
     // And where that BEQ goes: LDA the sector found, CMP the sector wanted, BNE.
     private static ReadOnlySpan<short> ProDosSector => [0xAD, Any, Any, 0xCD, Any, Any, 0xD0];
 
-    // Dos/MsWait.asm, DiskII::Wait, which counts up MotorTime in page zero.
+    // The Apple III's boot ROM (Apple3/Roms/BootRom.asm), RDADR16, which SOS's driver calls too: LDY #$FC, STY COUNT, INY,
+    // BNE, INC COUNT, BEQ.
+    private static ReadOnlySpan<short> RomSearch => [0xA0, 0xFC, 0x84, Any, 0xC8, 0xD0, 0x04, 0xE6, Any, 0xF0];
+
+    // What the ROM's REGRWTS does with the field: LDA SECT, CMP IBSECT, BNE.
+    private static ReadOnlySpan<short> RomWanted => [0xA5, 0x98, 0xC5, Any, 0xD0];
+
+    // And SOS's FINDSECT: LDA SECTOR, CMP CSSTV+1, BEQ.
+    private static ReadOnlySpan<short> SosWanted => [0xA5, Any, 0xC5, 0x98, 0xF0];
+
+    // Dos/MsWait.asm, DiskII::Wait, and the Apple III's MSWAIT, which counts up MotorTime in page zero.
     private static ReadOnlySpan<short> DosWait =>
         [0xA2, 0x11, 0xCA, 0xD0, 0xFD, 0xE6, Any, 0xD0, 0x02, 0xE6, Any, 0x38, 0xE9, 0x01, 0xD0, 0xF0, 0x60];
 
@@ -98,6 +112,10 @@ internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
     // Dos/Rwts1.asm, WaitForMotor: a delay and INC MotorCount until the count comes to 0.
     private static ReadOnlySpan<short> DosMotor =>
         [0xA0, 0x12, 0x88, 0xD0, 0xFD, 0xE6, Any, 0xD0, 0xF7, 0xE6, Any, 0xD0, 0xF3];
+
+    // The Apple III's boot ROM, MOTOF: the same, until the count is no longer negative.
+    private static ReadOnlySpan<short> RomMotor =>
+        [0xA0, 0x12, 0x88, 0xD0, 0xFD, 0xE6, Any, 0xD0, 0xF7, 0xE6, Any, 0x30, 0xF3];
 
     // ProDOS's: LDA #1, JSR its delay, LDA the count's high byte, BMI.
     private static ReadOnlySpan<short> ProDosMotor => [0xA9, 0x01, 0x20, Any, Any, 0xAD, Any, Any, 0x30, 0xF6];
@@ -158,7 +176,8 @@ internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
             || (Matches(at, LoaderWait) && Wait(last: host.HasCarry ? (byte)1 : (byte)2)),
         0x38 => Matches(at, MonitorWait) && Matches(Caller() - 5, BootStep) && Wait(),
         0xEA => Matches(at, PlusWait) && Matches(Caller() - 5, BootStep) && Wait(),
-        0xA0 => Matches(at, DosMotor) && FinishCount(Peek(at + 6), Peek(at + 10)),
+        0xA0 => ((Matches(at, DosMotor) || Matches(at, RomMotor)) && FinishCount(Peek(at + 6), Peek(at + 10)))
+            || (Matches(at, RomSearch) && WantedAfter(Caller()) is { } sector && Seek(sector)),
         0xA9 => Matches(at, ProDosMotor)
             && Word(at + 3) is var wait
             && Matches(wait, ProDosWait)
@@ -175,6 +194,18 @@ internal sealed class Apple2DiskSkip(IApple2DiskHost host) : IDiskSkip
         if (!Matches(track, ProDosTrack)) { return null; }
         int sector = Branch(track + 6);
         return Matches(sector, ProDosSector) ? Peek(Word(sector + 4)) : null;
+    }
+
+    // The sector that the Apple III's ROM or SOS compares the field's with, soon after the call for the field.
+    private byte? WantedAfter(int caller)
+    {
+        for (int at = caller; at < caller + RomLookup; at++)
+        {
+            if (Matches(at, RomWanted)) { return Peek(Peek(at + 3)); }
+            if (Matches(at, SosWanted)) { return Peek(Peek(at + 1)); }
+        }
+
+        return null;
     }
 
     // Turns the disk to a sector. If the program looks for the same one again so soon, it may not have found it, and then

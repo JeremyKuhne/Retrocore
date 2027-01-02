@@ -60,7 +60,7 @@ internal sealed partial class DebugSession
     }
 
     // Frozen bytes and queued input can affect the loader; automation observes every instruction, and a watchpoint every
-    // write, so a transfer doesn't skip while any of them is there.
+    // write, so a transfer doesn't skip while any of them is there, but for a disk controller that leaves out its own waits.
     private bool HostAllowsMediaSkip => _frozen.Count == 0 && _interaction is null && _typing.Count == 0 && _watches.Count == 0;
 
     private JsonObject MediaSpeedFrame()

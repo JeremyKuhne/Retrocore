@@ -3455,7 +3455,7 @@ internal sealed partial class DebugSession
                         if (_frozen.Count != 0) { ApplyFreezes(); }
                         ulong due = _interaction?.Policy == "scripted" ? ulong.MaxValue : Due(ref paceTime, ref paceCycles);
 
-                        bool allowMediaSkip = HostAllowsMediaSkip && MediaSpeedSettings.MaySkip;
+                        bool allowMediaSkip = (HostAllowsMediaSkip || MediaSpeedSettings.ControllerSkips) && MediaSpeedSettings.MaySkip;
                         for (int count = 0; !token.IsCancellationRequested; count++)
                         {
                             bool canAdvance = Target.MachineTicks < due;

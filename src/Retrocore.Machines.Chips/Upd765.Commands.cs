@@ -9,6 +9,10 @@ public sealed partial class Upd765
     // The most steps a recalibrate takes to find track 0.
     private const int RecalibrateSteps = 77;
 
+    // The microseconds a step takes when the waits are skipped: no time to speak of, but longer than the
+    // program takes to be told that the seek began.
+    private const int SkippedStepTime = 100;
+
     private bool IsMfm => (_command[0] & 0x40) != 0;
 
     private bool IsMultiTrack => (_command[0] & 0x80) != 0;
@@ -196,7 +200,7 @@ public sealed partial class Upd765
         drive?.Step(inward);
         if (!seek.IsRecalibrate) { seek.Present = (byte)(seek.Present + (inward ? 1 : -1)); }
         seek.Steps++;
-        seek.Due = Time + Milliseconds(_stepTime);
+        seek.Due = Time + (SkipsWaits ? Microseconds(SkippedStepTime) : Milliseconds(_stepTime));
     }
 
     private void EndSeek(Seek seek, int status)

@@ -7,8 +7,8 @@ using Retrocore.Machines.Devices;
 namespace Retrocore.Hosting;
 
 /// <summary>
-///  What <see cref="Apple2DiskSkip"/> needs of an Apple II or an Apple IIgs: its drives, its time, and its processor as a
-///  6502, whose memory is bank 0's.
+///  What <see cref="Apple2DiskSkip"/> needs of an Apple II, IIgs or III: its drives, its time, and its processor as a
+///  6502, whose memory is bank 0's on a IIgs and the banks switched in on a III.
 /// </summary>
 internal interface IApple2DiskHost
 {

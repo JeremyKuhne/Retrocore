@@ -106,11 +106,14 @@ internal sealed record RomTarget(
         {
             AssemblyResult result = Assemble(source, resolver);
             built.Add(result);
-            int moved = source.Place is { } place ? place - result.Sections.Min(section => section.Origin) : 0;
+
+            // A source with a place of its own has nothing before it, as what an .org skips would be.
+            int moved = source.Place is { } place ? place - FirstAddress(result, source) : 0;
+            int least = Math.Max(source.Place ?? start, start);
             foreach (AssemblySection section in result.Sections)
             {
                 // A source can reach past the chip, as AppleSoft does, which is in two.
-                int first = Math.Max(section.Origin + moved, start);
+                int first = Math.Max(section.Origin + moved, least);
                 int end = Math.Min(section.Origin + moved + section.Bytes.Length, start + image.Length);
                 if (first >= end) { continue; }
                 int from = first - section.Origin - moved;
@@ -136,6 +139,12 @@ internal sealed record RomTarget(
         byte[] chip = new byte[Size];
         for (int index = 0; index < chip.Length; index++) { chip[index] = image[AddressOf(index) - start]; }
         return new(chip, built, resolver.Files, resolver.Outside);
+
+        // Where a source's own first byte is, past what an .org skips.
+        static int FirstAddress(AssemblyResult result, RomSource source) => result.SourceMap
+            .Where(entry => entry.Size != 0 && entry.Operation != ".ORG")
+            .Select(entry => (int?)(result.Sections[entry.Section].Origin + entry.Offset))
+            .Min() ?? throw new InvalidDataException($"{source.Path} has no bytes.");
 
         int AddressOf(int index) => Upper is { } upper && index >= Size / 2 ? upper + index - (Size / 2) : Address + (index * Every);
     }

@@ -26,6 +26,7 @@ internal sealed partial class MachinePane
         ["monitor"] = "monitor",
         ["tos"] = "rom",
         ["biosYear"] = "rom",
+        ["romYear"] = "rom",
         ["cpu"] = "cpu",
         ["sid"] = "sound",
         ["controlStore"] = "microcode",

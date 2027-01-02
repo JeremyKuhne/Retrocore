@@ -75,9 +75,9 @@ internal sealed partial class C128DebugTarget
                 dumps => LoadRoms(DumpFolder(dumps), year),
                 () => BuildRoms(sdk, sixtyFour, year));
 
-        (int basic, int kernal) = board is not null && library is not null
-            ? (RevisionOf(board, library.Catalog, "basic-high", 2, 4), RevisionOf(board, library.Catalog, "kernal", 3, 5))
-            : year == 1985 ? (2, 3) : (4, 5);
+        (int basicLow, int basic, int kernal) = board is not null && library is not null
+            ? (RevisionIn("basic-low", 2, 4), RevisionIn("basic-high", 2, 4), RevisionIn("kernal", 3, 5))
+            : year == 1985 ? (2, 2, 3) : (4, 4, 5);
 
         C128Machine machine = new(roms, model);
         machine.Mmu.Key4080Down = eighty;
@@ -99,6 +99,7 @@ internal sealed partial class C128DebugTarget
             FunctionRomName = functionRomName,
             _library = library,
             BasicRevision = basic,
+            BasicLowRevision = basicLow,
             KernalRevision = kernal,
             SdkRoms = directory is null,
             StartDisplayId = eighty ? "vdc" : "main"
@@ -142,6 +143,8 @@ internal sealed partial class C128DebugTarget
         // the Z80 with it.
         for (int cycle = 0; cycle < StartCycles && !HasStarted(); cycle++) { machine.StepCycle(); }
         return target;
+
+        int RevisionIn(string socket, int first, int last) => RevisionOf(board, library.Catalog, socket, first, last);
 
         bool HasStarted() => machine.ProcessorStarted && machine.Processor.IsInstructionBoundary;
     }

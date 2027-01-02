@@ -55,11 +55,11 @@ internal sealed partial class C128DebugTarget
         {
             debug.Add(new SourceMapModule(basic7, C128MemoryArea.Basic));
         }
-        else if (Build(() => C128SdkModules.AssembleBasicSource(sdk, basic)) is { } changed)
+        else
         {
-            // Another ROM in one of its two sockets leaves the other its source.
-            AddUnchanged(debug, changed, BasicLowOrigin);
-            AddUnchanged(debug, changed, BasicHighOrigin);
+            // Another ROM in one of its two sockets, or another year's, leaves the other its source.
+            AddUnchanged(BasicLowRevision, BasicLowOrigin);
+            AddUnchanged(basic, BasicHighOrigin);
         }
 
         Add("MachineLanguageMonitor", C128MemoryArea.Basic, folder => C128SdkModules.AssembleMonitorSource(folder, basic));
@@ -109,6 +109,16 @@ internal sealed partial class C128DebugTarget
 
         if (kernal64 is not null) { debug.Add(new SourceMapModule(kernal64, C128MemoryArea.C64Kernal)); }
 
+        // Adds BASIC 7.0's source for one of its two chips alone, when the machine has that one as the source builds it.
+        void AddUnchanged(int revision, int origin)
+        {
+            if (Build(() => C128SdkModules.AssembleBasicSource(sdk, revision)) is not { } built) { return; }
+            (int same, int different) = RomParts.Agreement(built, Image(C128MemoryArea.Basic, origin, BasicChipSize), origin);
+            if (same == 0 || different != 0) { return; }
+            SourceMapModule whole = new(built, C128MemoryArea.Basic);
+            debug.Add(new RangeModule(whole, built, C128MemoryArea.Basic, origin, origin + BasicChipSize));
+        }
+
         // Adds a part's names: from the user's source, the SDK's when it builds the chip that holds it, or its symbol file.
         void Add(string part, C128MemoryArea area, Func<string, AssemblyResult> assemble)
         {
@@ -137,15 +147,6 @@ internal sealed partial class C128DebugTarget
             area,
             rom64,
             C64SdkModules.BasicOrigin);
-    }
-
-    // Adds BASIC 7.0's source for one of its two chips alone, when the machine has that one as the source builds it.
-    private void AddUnchanged(DebugInfo debug, AssemblyResult basic, int origin)
-    {
-        (int same, int different) = RomParts.Agreement(basic, Image(C128MemoryArea.Basic, origin, BasicChipSize), origin);
-        if (same == 0 || different != 0) { return; }
-        SourceMapModule whole = new(basic, C128MemoryArea.Basic);
-        debug.Add(new RangeModule(whole, basic, C128MemoryArea.Basic, origin, origin + BasicChipSize));
     }
 
     // The addresses of BASIC 7.0's chips, which hold the monitor too, or of the kernal's.

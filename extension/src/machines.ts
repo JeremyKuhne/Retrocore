@@ -2792,7 +2792,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [c64Video, c64Sid, ramExpansionUnit, ...serialBusPrinting, ...userPort, mousePort("Game controllers, or the numeric keypad"), c64Sound]
     },
-    // The 128 runs MAME's c128 set when the debug host finds it, else the SDK's build of the same chips. A disk goes in a
+    // The 128's ROMs come from the ROM library, which has the SDK's build. A disk goes in a
     // 1571 (or 1541; a .d81 in a 1581) as device 8 and a tape in the Datasette.
     {
         id: "c128",

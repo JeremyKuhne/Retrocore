@@ -94,7 +94,7 @@
     { "id": "901229-03", "title": "1541 DOS ROM at $E000, revision 3", "size": 8192, "sha256": "D1E08432D9256124F812D1DA93E199E1A50EAEE42CA1E40731492AF47E3D5961", "fits": ["c1541/e000"], "names": ["901229-03.uab5"], "sdk": "c1541/e000-3" },
     { "id": "901229-05", "title": "1541 DOS ROM at $E000, revision 5", "size": 8192, "sha256": "F973FE75AA79EFC863A2F24E3BF7A90DBA802A2049A32283182C2924A3D45935", "fits": ["c1541/e000"], "names": ["901229-05 ae.uab5"], "sdk": "c1541/e000-5" },
     { "id": "901229-06", "title": "1541 DOS ROM at $E000, revision 6", "size": 8192, "sha256": "9C2AE82314E1D32E4E22018EECE9EF1BB22114AB3A83DE4D1F725C98D4A2EFC0", "fits": ["c1541/e000"], "names": ["901229-06 aa.uab5"], "sdk": "c1541/e000-6" },
-    { "id": "325303-01", "title": "1540 DOS ROM at $E000", "description": "For the VIC-20, whose serial bus takes data faster than the 64's.", "size": 8192, "sha256": "0A12C0379EE74DA83B0BC63CD3B9FF9A112446231B48090CFDA1A61EFA24E3EF", "fits": ["c1541/e000"], "names": ["325303-01.uab5"], "sdk": "c1540/e000" },
+    { "id": "325303-01", "title": "1540 DOS ROM at $E000", "description": "For the VIC-20: it sends data too fast for a 64, whose screen takes some of the processor's time.", "size": 8192, "sha256": "0A12C0379EE74DA83B0BC63CD3B9FF9A112446231B48090CFDA1A61EFA24E3EF", "fits": ["c1541/e000"], "names": ["325303-01.uab5"], "sdk": "c1540/e000" },
     { "id": "310654-03", "title": "1571 DOS ROM, revision 3", "size": 32768, "sha256": "EFDFF580D42D707ABFF236A5D6D1187D0FA6860970E9CD674B82806991ED03B1", "fits": ["c1571/dos"], "names": ["310654-03.u2"], "sdk": "c1571/dos-3" },
     { "id": "310654-05", "title": "1571 DOS ROM, revision 5", "size": 32768, "sha256": "1FD73459B54A72A737609A879C283645ACC37835DE2C121633153DB9FAC81D45", "fits": ["c1571/dos"], "names": ["310654-05.u2"], "sdk": "c1571/dos-5" },
     { "id": "318045-01", "title": "1581 DOS ROM, revision 1", "size": 32768, "sha256": "C4F79A344E3289522B6EA6D87BABA2B8998CF2CAF4B62EDB0734DE82092BE650", "fits": ["c1581/dos"], "names": ["318045-01.u2"], "sdk": "c1581/dos-1" },
@@ -181,7 +181,7 @@
     },
     "c1571-05": {
       "name": "DOS 3.0, 310654-05",
-      "description": "The last, with repairs to relative files and to the second side.",
+      "description": "The last, with changes to the serial bus, the fast loader, verifying and MFM formatting.",
       "hardware": ["c1571"],
       "roms": { "dos": "310654-05" }
     },

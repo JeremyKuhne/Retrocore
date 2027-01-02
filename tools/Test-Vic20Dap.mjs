@@ -8,7 +8,7 @@
 // image, loads it back, and launches a .prg BASIC program and an assembly source that prints through the kernal. Then
 // the expansions and PAL change the memory and the thread, and a 1541 on device 8 formats a blank disk, saves a program
 // on it, writes it back as a D64 image and lists its directory: with MAME's c1541 ROM set (in RETROCORE_VIC20_ROMS or
-// %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else from the SDK's build of the drive's DOS.
+// %USERPROFILE%\Retrocore\vic20-roms\extract) when it is there, else on the ROM library's.
 
 import { resolve, join } from "node:path";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -291,10 +291,10 @@ try {
     await request("continue", { threadId: 1 });
 
     // A 1541 on device 8: a blank disk formatted, a program saved on it, the disk saved as a D64 image and listed. The
-    // drive runs MAME's c1541 set when it is there, else the SDK's build of its DOS.
+    // drive runs MAME's c1541 set when it is there, else the ROM library's ROMs.
     {
         const dumps = ["325302-01.uab4", "901229-06 aa.uab5"].every(chip => existsSync(join(driveRoms, chip)));
-        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the SDK's build of its DOS.");
+        console.log(dumps ? "The 1541 runs MAME's c1541 set." : "The 1541 runs the ROM library's ROMs.");
         const drives = dumps ? { driveRomDirectory: driveRoms } : {};
         writeFileSync(disk, Buffer.alloc(174848));
         await launch({ ...drives, disks: [disk] });

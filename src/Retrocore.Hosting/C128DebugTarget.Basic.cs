@@ -261,10 +261,14 @@ internal sealed partial class C128DebugTarget
         _basicRom = null;
 
         // A live BASIC's names come from the folder that builds it.
-        AssemblyResult? basic = FolderBasic() ?? Build(() => C128SdkModules.AssembleBasicSource(sdk, BasicRevision));
-        if (basic is null || !Matches(basic, C128MemoryArea.Basic, 0))
+        AssemblyResult? basic = FolderBasic();
+        if (basic is null)
         {
-            basic = Listing(sdk, "Basic7", C128MemoryArea.Basic);
+            basic = Build(() => C128SdkModules.AssembleBasicSource(sdk, BasicRevision));
+            if (basic is null || !Matches(basic, C128MemoryArea.Basic, 0))
+            {
+                basic = Listing(sdk, "Basic7", C128MemoryArea.Basic);
+            }
         }
 
         if (basic is null) { return; }

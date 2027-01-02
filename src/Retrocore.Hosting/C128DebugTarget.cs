@@ -189,6 +189,12 @@ internal sealed partial class C128DebugTarget
     internal int BasicRevision { get; set; } = 4;
 
     /// <summary>
+    ///  Gets or sets the revision of the first of BASIC's chips, when it is another year's than the second, whose is
+    ///  <see cref="BasicRevision"/>.
+    /// </summary>
+    internal int BasicLowRevision { get => field == 0 ? BasicRevision : field; set; }
+
+    /// <summary>
     ///  Gets or sets the revision of the kernal's chip, likewise: 5, 1986's, or 3, 1985's.
     /// </summary>
     internal int KernalRevision { get; set; } = 5;

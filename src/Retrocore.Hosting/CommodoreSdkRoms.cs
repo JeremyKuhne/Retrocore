@@ -39,7 +39,7 @@ internal static class CommodoreSdkRoms
         string hardware = name[..name.IndexOf('/')];
         (string directory, string[] files) = (hardware, name) switch
         {
-            (_, "c128/c64") => (sources.C64, ["Basic.asm", "Kernal.asm"]),
+            (_, "c128/c64") => (sources.C64, ["Basic.asm", "Kernal.asm", "CharacterGenerator.asm"]),
             (_, "c64/characters") => (sources.C64, ["CharacterGenerator.asm"]),
             (_, "vic20/characters") => (sources.Vic20, ["CharacterGenerator.asm"]),
             (_, "c128/characters") => (sources.C128, ["CharacterGenerator.asm"]),

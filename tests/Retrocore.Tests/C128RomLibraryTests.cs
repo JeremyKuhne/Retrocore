@@ -70,6 +70,16 @@ public sealed class C128RomLibraryTests
         Starts(chosen);
         Path.GetFileName(debug.Position(chosen, 0xE000)?.Chain[^1].Path).Should().Be("Kernal.asm");
 
+        // BASIC's two chips can be of different years.
+        JsonObject mixedRoms = new() { ["chips"] = new JsonObject { ["c128/basic-high"] = "318019-02" } };
+        using C128DebugTarget mixed = Launch(new() { ["roms"] = mixedRoms });
+        (mixed.BasicLowRevision, mixed.BasicRevision).Should().Be((4, 2));
+        DebugInfo mixedDebug = new();
+        mixed.AddSdkModules(mixedDebug, directory: null);
+        Starts(mixed);
+        mixedDebug.Position(mixed, 0x4023).Should().NotBeNull();
+        mixedDebug.Position(mixed, 0x8000).Should().NotBeNull();
+
         static IEnumerable<string> Names(C128DebugTarget target) => target.RomSelections.Select(roms => $"{roms.Name} {roms.Set.Id}");
     }
 
@@ -129,7 +139,7 @@ public sealed class C128RomLibraryTests
         }
 
         string bios = Change(Roms + "Z80Bios.asm", "\n.org $0000", "\n; Mine.\n.org $0000");
-        string basic = Change(Roms + "Basic7.Interpreter.asm", "\nJHARD_RESET:", "\n; Mine.\nJHARD_RESET:");
+        string basic = Change(Roms + "Basic7.Interpreter.asm", "COMMODORE BASIC V7.0", "MY OWN 128 BASIC 7.0");
         string sixtyFour = Change("Roms/Commodore/C64/Basic.asm", "**** COMMODORE 64 BASIC V2 ****", "****  MY OWN 64, BASIC V2  ****");
         JsonObject chips = new()
         {
@@ -159,6 +169,27 @@ public sealed class C128RomLibraryTests
                 && Enumerable.Range(0, 3000).Any(line => first.Entries(path, line).Any());
 
         string? SourceAt(uint address) => debug.Position(machine, address)?.Chain[^1].Path;
+    }
+
+    /// <summary>
+    ///  A source's place is where its own first byte goes, whatever its .org leaves before that. One with no bytes is named.
+    /// </summary>
+    [TestMethod]
+    public void APlaceIsOfTheFirstByte()
+    {
+        string path = Path.Join(_folder, "mine.asm");
+        File.WriteAllText(path, ".cpu Z80\n.org $0100\n    nop\n    .byte $12\n");
+        File.WriteAllText(Path.Join(_folder, RomProject.FileName), """
+            { "sdk": "1", "name": "my-128", "cpu": "z80", "targets": { "kernal": {
+                "kind": "rom", "title": "My kernal", "fits": ["c128/kernal"],
+                "sources": [{ "path": "mine.asm", "place": "$D000" }] } } }
+            """);
+
+        RomTarget target = RomProject.In(_folder)?.Targets[0] ?? throw new AssertFailedException("It builds no ROM.");
+        target.Build().Bytes.AsSpan(0x0FFF, 4).ToArray().Should().Equal(0xFF, 0x00, 0x12, 0x00);
+
+        File.WriteAllText(path, ".cpu Z80\n; Nothing.\n");
+        target.Invoking(mine => mine.Build()).Should().Throw<InvalidDataException>().WithMessage("mine.asm has no bytes.");
     }
 
     private string Change(string file, string from, string to)

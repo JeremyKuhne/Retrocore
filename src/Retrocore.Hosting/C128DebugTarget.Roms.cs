@@ -44,7 +44,7 @@ internal sealed partial class C128DebugTarget : IRomHost
         }
 
         string? known = catalog.Identify(RomKey.Of(selection.Read(socket)), out _)?.Id ?? catalog.RootOf(selection.Set);
-        return known is "318019-02" or "318020-03" or "c128-1985" ? first : last;
+        return known is "318018-02" or "318019-02" or "318020-03" or "c128-1985" ? first : last;
     }
 
     private ISerialDrive AddLibraryDisk(CommodoreRomLibrary library, string model, int address) => library.AddDisk(

@@ -36,7 +36,8 @@ internal sealed partial class Vic20DebugTarget : IRomHost
         new(selection.Read("basic"), selection.Read("kernal"), selection.Read("characters"));
 
     // The standard whose kernal source goes with the machine's kernal chip, which can be the other one's: a live one's PAL,
-    // or what the chip is. One that says neither goes by the machine.
+    // 0 when it has none, or
+    // what the chip is. A file that is neither goes by the machine.
     private static VicVideoStandard StandardOf(RomSelection selection, RomCatalog catalog, VicVideoStandard machine)
     {
         RomChip kernal = selection.Chips.First(chip => chip.Socket.Id == "kernal");

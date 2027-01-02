@@ -279,7 +279,7 @@ internal sealed partial class Vic20DebugTarget
     /// <remarks>
     ///  <para>
     ///   BASIC and the kernal debug against <c>Vic20/Basic.asm</c> and <c>Vic20/Kernal.asm</c> when the machine's ROMs
-    ///   are their builds for its video standard: BASIC from <c>$C000</c> through its end in the kernal chip at
+    ///   are their builds for its kernal's video standard: BASIC from <c>$C000</c> through its end in the kernal chip at
     ///   <c>$E47B</c>, the kernal from <c>$E47C</c>. The user's own source of either comes before the SDK's, and a part
     ///   with neither debugs against the listing made from its symbol file (<see cref="CommodoreSymbols.Vic20"/>).
     ///  </para>

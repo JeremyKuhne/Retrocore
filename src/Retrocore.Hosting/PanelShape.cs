@@ -9,5 +9,5 @@ namespace Retrocore.Hosting;
 /// </summary>
 /// <param name="Path">The shape, as SVG path data in the panel's units.</param>
 /// <param name="Color">Its color, as <c>#rrggbb</c>.</param>
-/// <param name="Stroke">How wide a line to draw along it, or 0 to fill it.</param>
+/// <param name="Stroke">How wide a line to draw along it, or 0 to fill it, by the even-odd rule.</param>
 internal readonly record struct PanelShape(string Path, string Color, double Stroke = 0);

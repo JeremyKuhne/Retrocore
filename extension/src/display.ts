@@ -878,6 +878,12 @@ document.getElementById('sound').addEventListener('click',()=>{
     api.postMessage({command:'sound',mode});
 });
 screen.addEventListener('pointerdown',()=>{if(soundMode!=='off')startAudio();});
+// The wheel looks back along a Teletype's paper, three lines a notch.
+screen.addEventListener('wheel',event=>{
+    if(lastFrame?.paper!==true||event.deltaY===0)return;
+    event.preventDefault();
+    api.postMessage({lookBack:event.deltaY<0?3:-3});
+},{passive:false});
 // Beam overlay is off until ticked, and kept with the panel's state like the volume.
 const overlay=document.getElementById('overlay');
 overlay.checked=saved?.overlay===true;

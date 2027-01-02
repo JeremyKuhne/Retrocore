@@ -817,7 +817,8 @@ internal sealed partial class DebugSession
         if (name == "retro/media") { NotifyDevices(); }
 
         // Clearing the screen changes the picture, so a stopped machine sends the panel a frame showing it.
-        if (name is "apple1/clearScreen" or "altair/clearScreen" or "imsai/clearScreen" or "osi400/clearScreen"
+        // Looking back along a Teletype's paper does too.
+        if (name is "apple1/clearScreen" or "altair/clearScreen" or "imsai/clearScreen" or "osi400/clearScreen" or "retro/paper"
             && _run is not { IsCancellationRequested: false })
         {
             NotifyFrame(running: false);
@@ -4030,6 +4031,7 @@ internal sealed partial class DebugSession
         JsonObject state = Target.DisplayState(running);
         state["speed"] = SpeedJson(running);
         state["mediaSpeed"] = MediaSpeedFrame();
+        if (Target.Devices.Requests.ContainsKey("retro/paper")) { state["paper"] = true; }
         if (Target.Displays.Count > 1)
         {
             DisplayEntries.AddPixels(

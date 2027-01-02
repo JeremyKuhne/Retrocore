@@ -2249,7 +2249,7 @@ test("a front panel is drawn once from its layout, its lights follow each frame,
             { id: "run", x: 90, y: 50, up: "RUN", down: "STOP", color: "red", bit: null, rest: null },
             { id: "power", x: 150, y: 50, up: "", down: "OFF", color: "red", bit: null, rest: null }
         ],
-        texts: [{ text: "RUN", x: 90, y: 20, size: 12, centered: true, bold: false, dark: false }], bars: [], bands: []
+        texts: [{ text: "RUN", x: 90, y: 20, size: 12, centered: true, bold: false, dark: false, spacing: 0 }], bars: [], bands: [], shapes: [], frame: 0
     };
     const children = (element: unknown): Element[] => (element as Element).children as Element[];
     const label = (element: Element): string | null => element.getAttribute("aria-label");
@@ -2267,7 +2267,7 @@ test("a front panel is drawn once from its layout, its lights follow each frame,
     show({ panelLayout: layout, machine: "imsai" });
     const svg = children(front)[0];
     const groups = children(svg);
-    const glow = (light: number): string | null => children(groups.filter(group => children(group).length === 3 && children(group)[0].textContent !== "")[light])[2].getAttribute("opacity");
+    const glow = (light: number): string | null => children(groups.filter(group => children(group).length === 5 && children(group)[0].textContent !== "")[light])[3].getAttribute("opacity");
     assert.equal(glow(0), "1");
     assert.equal(glow(1), "0");
     show(frame({ lights: [0, 64], switches: 0 }));

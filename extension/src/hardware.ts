@@ -232,7 +232,7 @@ const addedHardwareOptions = [
     "hostAddress", "pcodeCard", "memoryProtection", "priorityInterrupts", "interruptLevels", "clockIntervals", "mio",
     "cassetteBitRate", "linePrinter", "scsiCards", "videoterm", "grapplerCards", "vio", "vioFirmware", "vioCharacters", "terminalPort", "tridentDrives",
     "doverPrinter", "bootKeys", "musicHardware", "software", "imageWriter", "hd20Disks", "localTalk",
-    "printer", "printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm",
+    "printer", "printerSpeed", "printerLayout", "printerFonts", "printerPaper", "printerDensity", "superSerialCards", "printerUnit", "startProm", "terminal",
     "printerLineFeeds", "cartridgeBoard", "floppyDrives", "displayAdapter", "cgaVersion", "egaKilobytes", "vgaMonitor", "cartridge2",
     "cartridge2Board", "processorMegahertz", "bios", "biosYear", "biosImage", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
     "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard", "midiCard", "midiOut", "interface1", "interface1Rom", "microdrives",

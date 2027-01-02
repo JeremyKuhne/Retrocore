@@ -228,6 +228,19 @@ The panel is shown as [the IMSAI's](Imsai8080.md#the-front-panel) is, in VS Code
 layout that the drawing on the *Altair 8800 Assembly Manual*'s cover and its Display/Control Board give. Its WO light is
 the status byte's bit, which is on in every cycle but a write or an output.
 
+### The Teletype
+
+The **Display** choice, or a launch's `"terminal": "teletype"`, puts a Teletype Model 33 on the serial board in place of
+the glass terminal. It prints on paper, 72 characters to a line, and has no small letters: those type and print as
+capitals. It runs at 110 baud, 10 characters a second, which is then the default `baudRate`; `teletypeFast` leaves that at
+9600. A carriage return without a line feed prints over the line, as on a real one, and a 73rd character starts the
+next line, which was an option on the Model 33. The mouse's wheel looks back along the paper, and typing goes back to the
+line being printed.
+
+The type is TTY33MA-Book, a font made after the Model 33's typewheel, and the characters it has are those of the MA
+typewheel in Teletype's Bulletin 310B, volume 1 (September 1974), figure 19. Form feeds, tabs, the answer-back drum, the
+paper tape reader and the punch are not there.
+
 ## Altair BASIC
 
 Altair BASIC is MITS's and Microsoft's, so it is not part of Retrocore. With a memory image, such as the
@@ -551,7 +564,7 @@ characters came.
 `"machine": "altair"` debugs an Altair with source debugging, the 8080 call stack (`CALL`, the conditional calls, `RST`
 and interrupts), registers with the flags by name, cycle counts, `Keeps:` checks and I/O port watchpoints. The launch
 options are `ramKilobytes` (1-64), `switches` (0-65535), `baudRate` (110-9600, for the 88-2SIO and the 88-SIO),
-`console` (`2sio` or `sio`), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a `.tap` tape that
+`console` (`2sio` or `sio`), `terminal` (`glass`, `teletype` or `teletypeFast`, [the Teletype](#the-teletype)), `upperCase` (caps lock), `cassetteInterface` (the 88-ACR), `cassette` (a `.tap` tape that
 plays from the start), `fastCassette` (run as fast as possible while a tape plays or records, on by default), `disks`
 (up to four `.dsk` images, for drives 0-3, or three `.nsi` ones), `diskController` (the 88-DCDD, on with disks,
 `minidisk`, the 88-MDS, or `northStar`), `linePrinter` and `printer` with its settings ([Printing](#printing)),

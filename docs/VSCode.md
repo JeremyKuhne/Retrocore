@@ -1457,6 +1457,9 @@ conditional calls, `RST` and interrupts. The machine is configured by:
   early `dbl`), `hdbl` (a hard disk loader and monitor at `$FC00`) and `mbl` (the
   multi-boot loader at `$FE00`, which loads tapes, fitted for a `cassette` with no program
   and no controller);
+- `terminal`: `glass`, the ADM-3A (the default), `teletype`, a Teletype Model 33 at 110 baud, or
+  `teletypeFast`, one that keeps up with `baudRate`
+  ([The Teletype](Altair8800.md#the-teletype));
 - `startProm`: the PROM to start at, by those names, fitted too; by default (`auto`) MBL,
   when fitted, for a `cassette` with no program and no controller, otherwise the first
   fitted;

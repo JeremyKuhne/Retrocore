@@ -311,8 +311,10 @@ the Apple is in full text mode and annunciator 0 is on (`$C059`, which the firmw
 Apple's own picture, and the card's comes back with the text. `PRINT CHR$(26);1` goes back to 40 columns, as
 Control-Reset does on a II Plus.
 
-- **Control-A** at the keyboard turns lowercase on and off. The II Plus's keyboard has only capitals, so the card comes with
-  the wire from the shift key to push button 2 that the manual describes, and letters arrive as they are typed.
+- **Control-A** at the keyboard turns lowercase on, and off again; it is off at first, and letters are capitals. The II Plus's
+  keyboard has only capitals, so the card comes with the wire from the shift key to push button 2 that the manual describes,
+  and with lowercase on, letters arrive as they are typed. `@`, `]` and `^` are Shift-P, Shift-M and Shift-N on that keyboard,
+  and the firmware takes them for those capitals then: turn lowercase off to type one.
 - **Control-O** and **Control-N**, printed, start and end inverse characters, which come from a second character
   generator; Videx's inverse one is installed.
 - Printing **Control-L** clears the screen, and **Control-^** (`CHR$(30)`), then the column and the row, each plus 32, moves

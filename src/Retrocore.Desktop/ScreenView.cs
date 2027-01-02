@@ -752,9 +752,10 @@ internal sealed class ScreenView : Control
 
     // The width to height of each machine's picture, as the display panel's aspect map has them; the 64's dots are
     // square, so its picture is as wide and tall as its frame, as the 128's 40-column one is, while the VDC's 640 by
-    // 200 fills a 4:3 monitor. The Atari ST's is its frame's, a monochrome one 640 by 400 and a color one 832 by 552.
+    // 200 fills a 4:3 monitor, as the Videoterm's in a II or II Plus does. The Atari ST's is its frame's, a monochrome one 640 by 400 and a color one 832 by 552.
     private static double Aspect(string machine, bool other, double height) => machine switch
     {
+        "apple2" when height > 192 => 4.0 / 3.0,
         "c64" => 384.0 / height,
         "c128" => other ? 4.0 / 3.0 : 384.0 / height,
         "bbc" => 704.0 / 576.0,

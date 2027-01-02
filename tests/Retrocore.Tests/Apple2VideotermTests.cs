@@ -58,6 +58,10 @@ public sealed class Apple2VideotermTests
         Screen(card).Should().Contain("REM HELLO");
         Type(machine, $"{ControlA}REM Mixed Case, No Pain\r");
         Screen(card).Should().Contain("REM Mixed Case, No Pain");
+        Type(machine, "REM x^@]}\r");
+        Screen(card).Should().Contain("REM xNPM}", "the carets and such are shifted letters, as on the real keyboard");
+        Type(machine, $"{ControlA}PRINT 2^3\r");
+        Screen(card).Should().Contain("PRINT 2^3");
     }
 
     /// <summary>
@@ -215,7 +219,6 @@ public sealed class Apple2VideotermTests
     {
         byte[] pixels = new byte[card.Width * card.Height * 4];
         card.Render(pixels, scanned: true);
-        if (Environment.GetEnvironmentVariable("VTSHOT") is { } shot) { File.WriteAllBytes(shot, pixels); }
         return MemoryMarshal.Cast<byte, uint>(pixels).ToArray();
     }
 

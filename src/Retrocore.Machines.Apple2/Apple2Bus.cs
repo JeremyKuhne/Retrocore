@@ -81,6 +81,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     private readonly Apple2ScsiCard?[] _scsiCards = new Apple2ScsiCard?[8];
 
     // The cards with a port to something outside the machine, which can interrupt, and the Videoterm: all run every cycle.
+    // The cards with a port to something outside the machine, which can interrupt, and the Videoterm: all run every cycle.
     [NotState("The cards of its other fields")]
     private IApple2SlotCard[] _portCards = [];
 
@@ -1245,7 +1246,8 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
     ///  </para>
     ///  <para>
     ///   The II Plus's keyboard has no lowercase, so a lowercase letter arrives as its capital. With a Videoterm in, the
-    ///   shift wire on push button 2 tells its firmware which it was.
+    ///   shift wire on push button 2 tells its firmware which it was. An at sign, a right bracket and a caret are typed with
+    ///   shift there, on P, M and N, and its firmware makes them those letters while its lowercase is on.
     ///  </para>
     /// </remarks>
     /// <param name="character">The character code.</param>
@@ -1262,8 +1264,15 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
             return;
         }
 
-        // The shift wire has to tell a letter typed with shift from one without, so bit 7 marks the one with.
-        if (Videoterm is not null && !lowercase && character is >= (byte)'A' and <= (byte)'Z') { character |= 128; }
+        // The shift wire has to tell a key typed with shift from one without, where that changes what the card's firmware
+        // makes of it, so bit 7 marks the one with.
+        if (Videoterm is not null
+            && !lowercase
+            && character is (>= (byte)'@' and <= (byte)'Z') or (byte)']' or (byte)'^')
+        {
+            character |= 128;
+        }
+
         _keys.Enqueue(character);
         LatchKey();
     }
@@ -1861,7 +1870,7 @@ public sealed partial class Apple2Bus : IBus<ushort, byte>, IApple2SlotHost
         Ports?.PressKey();
     }
 
-    // Whether the last letter latched was typed with a shift key, which counts as down until the next key.
+    // Whether the last key latched was typed with a shift key, as QueueKey marks it, which counts as down until the next.
     private bool _isShifted;
 
     // Push button 2 with the shift wire, which goes with the Videoterm: on while no shift key is down.

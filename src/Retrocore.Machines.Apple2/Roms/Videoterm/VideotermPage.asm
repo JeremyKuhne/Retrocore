@@ -263,14 +263,14 @@ PascalTable:
     bcc SetCursorColumn
     adc #31
 
-    ;; Also: FXCH (VTERM82)
+    ;; Also: FIXCH (VTERM82)
     ReturnColumn:
     clc
     bcc SetCursorColumn::ToColumn   ; Always.
 .endproc
 
 ;; What the keys after ESC do, from an at sign to G. The first is the opcode of an RTS too.
-;; Also: ESC1BL (VTERM82)
+;; Also: ESCTBL (VTERM82)
 EscapeTable:
     Routine ClearScreen             ; The at sign
     Routine Advance                 ; A

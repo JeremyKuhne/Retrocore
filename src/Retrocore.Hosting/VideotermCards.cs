@@ -28,8 +28,8 @@ internal static class VideotermCards
         "Slot 3",
         "Videx Videoterm",
         "Videx's 80-column card, with lowercase. PR#3 turns it on, and the monitor shows it while the Apple is in text mode; "
-            + "Control-Z 1, printed, and Control-Reset go back to 40 columns. Control-A turns lowercase on and off. The "
-            + "launch's videoterm installs it; Remove Card takes it out.",
+            + "Control-Z 1, printed, goes back to 40 columns, as Control-Reset does on a II Plus. Control-A turns lowercase "
+            + "on and off. The launch's videoterm installs it; Remove Card takes it out.",
         [],
         ["removeCard"]);
 }

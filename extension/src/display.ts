@@ -482,7 +482,7 @@ window.addEventListener('error',event=>api.postMessage({error:event.message}));
 const screen=document.getElementById('screen');
 let lastFrame;
 const isMac=name=>name==='mac128k'||name==='mac512k'||name==='macplus'||name==='macse';
-// The IIe's 560 dots span its 280-dot-wide picture; the Model I's 384x192 and the Color Computer's picture, with its
+// The IIe's 560 dots span its 280-dot-wide picture, and a Videoterm's 720 fill a 4:3 screen; the Model I's 384x192 and the Color Computer's picture, with its
 // border, fill a 4:3 screen. The PET's 320x200 dots are square, and the Atari's 376 dots by 240
 // lines fill 4:3, as the VIC-20's 200 dots by 248 lines (224 by 296 on PAL) do. The 64's 384 dots by its frame's lines
 // (235 on the 6567R8, 234 on the 6567R56A, 272 on PAL), its picture and borders, are shown square, as PAL's nearly
@@ -588,6 +588,7 @@ function draw(frame){
         :frame.machine==='zx81'?'320/'+(frame.video?.height??288)
         :frame.machine==='c64'||frame.machine==='c128'?'384/'+c64Lines(frame)
         :frame.machine==='atarist'?video.width+'/'+video.height
+        :frame.machine==='apple2'&&video.width===720?'4/3'
         :aspect[frame.machine]??aspect['apple2'];
     document.getElementById('text').textContent=shown.rows.join('\\n');
     const ctx=screen.getContext('2d');

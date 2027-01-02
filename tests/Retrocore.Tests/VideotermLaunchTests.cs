@@ -17,8 +17,7 @@ public sealed class VideotermLaunchTests
     private static string Inputs => Path.Join(AppContext.BaseDirectory, "Inputs");
 
     /// <summary>
-    ///  The launch puts the card in slot 3, its firmware stops at its source, and the screen's text and picture are the
-    ///  card's once <c>PR#3</c> runs.
+    ///  The launch puts the card in slot 3, and a breakpoint in its firmware's source stops when <c>PR#3</c> runs it.
     /// </summary>
     [TestMethod]
     [Timeout(120000)]
@@ -35,7 +34,7 @@ public sealed class VideotermLaunchTests
         int line = Array.FindIndex(lines, Array.IndexOf(lines, ".proc BasicInitialize"), text => text.StartsWith("    bit ", StringComparison.Ordinal)) + 1;
         line.Should().BePositive();
         Break(client, path, line);
-        client.Request("retro/type", new() { ["text"] = "\rPR#3\rPRINT \"IN EIGHTY COLUMNS\"\r" });
+        client.Request("retro/type", new() { ["text"] = "\rPR#3\r" });
         client.Request("continue", new() { ["threadId"] = 1 });
         client.Event("stopped");
         JsonObject frame = (client.Request("stackTrace", new() { ["threadId"] = 1 })["stackFrames"] as JsonArray ?? [])

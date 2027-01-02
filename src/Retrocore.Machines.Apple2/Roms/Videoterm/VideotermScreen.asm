@@ -16,7 +16,7 @@
     Restart:
     lda #STATE_READY
     sta State
-    sta Flags                       ; None of the flags' own bits.
+    sta Flags                       ; None of the flags that this version reads.
     lda #0
     sta ScreenStart
     jsr ClearScreen
@@ -91,10 +91,10 @@
 
 ;; Turns a key of the Apple's keyboard, which has no lowercase, into the character it stands for.
 ;;
-;; Control-K is a left bracket, and Control-A turns lowercase on and off. While it is on, letters are lowercase but with
-;; a shift key down, which <ShiftKey> shows if the keyboard has the shift wire. With shift, the keys M, N and P give a
-;; right bracket, a caret and an at sign, which are made letters again, and 0 is made a right brace. Control-K is a left
-;; brace then.
+;; Control-K is a left bracket, and Control-A turns lowercase on and off. While it is on, Control-K is a left brace, and
+;; letters are lowercase unless a shift key is down, which <ShiftKey> shows if the keyboard has the shift wire. With
+;; shift, the keys M, N and P give a right bracket, a caret and an at sign, which are made letters again, and 0 is made
+;; a right brace.
 ;; In: A = the key, with bit 7 set
 ;; Out: A = the character, with bit 7 set, carry = clear for a Control-A, which is no character
 ;; Keeps: X, Y
@@ -177,7 +177,7 @@ CrtcTable:
     .byte 0, 0                      ; The screen's start.
     .byte 0, 0                      ; The cursor's address.
 
-;; Shows a character for BASIC, at BASIC's cursor if it has moved it.
+;; Shows a character for BASIC, at BASIC's cursor if it has moved that to another row or to the right.
 ;; In: A = the character
 ;; Also: BASOUT1 (VTERM82)
 .proc ShowForBasic
@@ -194,7 +194,7 @@ CrtcTable:
     CheckColumn:
     lda CursorColumn
     cmp Column
-    bcc ShowCharacter               ; To the left is only where SetCursorColumn leaves it.
+    bcc ShowCharacter               ; What is to the left is taken for SetCursorColumn's.
     sta Column
     ; Falls into ShowCharacter.
 .endproc
@@ -247,15 +247,16 @@ CrtcTable:
 
     nop
 
-;; Clears from the cursor to the end of its row.
-;; Out: Y = <COLUMNS>, carry = set
+;; Clears from the cursor to the end of its row. In column 80, after a full line for Pascal, it clears the first column
+;; of the next one.
+;; Out: Y = <COLUMNS>, or one more from column 80, carry = set
 ;; Also: CLREOL (VTERM82)
 .proc ClearToEndOfLine
     ldy Column
 
     ;; Clears the row that <RowBase> has from a column on.
     ;; In: Y = the column
-    ;; Out: Y = <COLUMNS>, carry = set
+    ;; Out: Y = <COLUMNS>, or one more from column 80, carry = set
     ;; Also: CLEOLZ (VTERM82)
     FromColumn:
     lda #SPACE

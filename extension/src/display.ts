@@ -604,7 +604,8 @@ function draw(frame){
     }else if(!sized){
         return;
     }
-    const beamOverlay=iie&&!running&&document.getElementById('overlay').checked;
+    // The beam is the Apple's, not a Videoterm's.
+    const beamOverlay=iie&&video.width===560&&!running&&document.getElementById('overlay').checked;
     if(typeof video.pixels==='string'||paintedOverlay||beamOverlay)ctx.putImageData(image,0,0);
     paintedOverlay=false;
     // While running, positions change every frame; they matter once stopped.

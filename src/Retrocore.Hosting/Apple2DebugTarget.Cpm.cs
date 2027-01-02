@@ -49,11 +49,12 @@ internal sealed partial class Apple2DebugTarget
     private bool AtCpmPrompt() => Rows().LastOrDefault(row => row.Length != 0) == "A>";
 
     /// <summary>
-    ///  Gets the text screen's rows.
+    ///  Gets the rows of the text screen, or of the Videoterm while the monitor shows it, which CP/M uses for its console.
     /// </summary>
     /// <returns>The rows, their trailing spaces left out.</returns>
     internal List<string> Rows()
     {
+        if (ShownVideoterm is { } videoterm) { return [.. VideotermRows(videoterm).Select(row => row.TrimEnd())]; }
         int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
         return [.. Enumerable.Range(0, 24).Select(row => TextRow(row, columns).TrimEnd())];
     }

@@ -85,7 +85,8 @@ public sealed class Apple2VideotermCard : IApple2SlotCard, IVideoSource
     // Where the chosen 512 bytes start.
     private int _bank;
 
-    // The dots drawn since the frame began and those in all of it, both times the machine's clock rate.
+    // The dots drawn since the frame began and those in all of it, both times the machine's clock rate. There is
+    // no frame until a program writes a register.
     private long _dots;
     private long _frameDots = long.MaxValue;
     private int _frames;
@@ -202,6 +203,7 @@ public sealed class Apple2VideotermCard : IApple2SlotCard, IVideoSource
     /// <inheritdoc/>
     void IApple2SlotCard.Tick()
     {
+        if (_frameDots == long.MaxValue) { return; }
         _dots += DotHertz;
         if (_dots < _frameDots) { return; }
         _dots -= _frameDots;

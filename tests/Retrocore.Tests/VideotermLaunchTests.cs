@@ -91,6 +91,8 @@ public sealed class VideotermLaunchTests
         DebugTextSurface text = target.ReadTextSurface("visibleText") ?? throw new InvalidOperationException("The machine has text.");
         text.Columns.Should().Be(80);
         text.Rows.Should().HaveCount(24).And.Contain(row => row.TrimEnd() == "IN EIGHTY COLUMNS");
+        target.Rows().Should().Contain("IN EIGHTY COLUMNS");
+        target.ReadTextSurface("textMemory")?.Columns.Should().Be(40, "the Apple's own page is still there");
         target.RenderVideo().ToArray().Distinct().Should().HaveCountGreaterThan(2);
 
         static void Run(Apple2Machine machine, ulong cycles)

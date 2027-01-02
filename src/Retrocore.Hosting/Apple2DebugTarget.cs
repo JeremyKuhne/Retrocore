@@ -1791,7 +1791,7 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
     public override DebugTextSurface? ReadTextSurface(string surface)
     {
         if (surface is not ("visibleText" or "textMemory")) { return null; }
-        if (ShownVideoterm is { } videoterm)
+        if (surface == "visibleText" && ShownVideoterm is { } videoterm)
         {
             string[] shown = VideotermRows(videoterm);
             return new(DebugMachines.Apple2, _model.DisplayName(), "text", videoterm.Columns, shown.Length, 0, shown, "videoterm");
@@ -2604,11 +2604,19 @@ internal sealed partial class Apple2DebugTarget : DebugTargetBase, IZ80CardHost
         return pixels;
     }
 
-    // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video.
+    // apple2/text: the whole frame, with the text screen's own 1-bit-per-dot bitmap besides the video. Its text is the
+    // Apple's too, also while the monitor shows a Videoterm.
     private JsonObject TextFrame()
     {
         JsonObject frame = DisplayFrame(running: false);
-        frame["width"] = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 560 : 280;
+        int columns = (_machine.Bus.Switches & Apple2Switches.Column80) != 0 ? 80 : 40;
+        if (ShownVideoterm is not null)
+        {
+            frame["columns"] = columns;
+            frame["rows"] = new JsonArray([.. TextRows(0, 24, columns).Select(row => (JsonNode)row)]);
+        }
+
+        frame["width"] = columns * 7;
         frame["height"] = 192;
         frame["pixels"] = Convert.ToBase64String(_machine.Bus.RenderTextBitmap());
         return frame;

@@ -62,6 +62,9 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
             Exceptions |= M68882Exceptions.Underflow;
             mantissa = M68882Wide.ShiftDown(mantissa, smallest - exponent);
             exponent = smallest;
+
+            // FSGLMUL and FSGLDIV only round a normal number to 24 bits.
+            if (to == M68882Precision.SingleMantissa) { bits = 64; }
         }
 
         UInt128 unit = UInt128.One << (MantissaBits - bits);
@@ -85,7 +88,10 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
         {
             Exceptions |= M68882Exceptions.Overflow;
             if (RoundsUp(value.IsNegative, 1, isOdd: false)) { return M68882Extended.Infinity(value.IsNegative); }
-            mantissa = UInt128.MaxValue - (unit - UInt128.One);
+            mantissa = to == M68882Precision.SingleMantissa
+                ? UInt128.MaxValue
+                : UInt128.MaxValue - (unit - UInt128.One);
+
             exponent = largest;
         }
 
@@ -132,7 +138,7 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
     }
 
     /// <summary>
-    ///  Moves a number to a register, FMOVE and FTST.
+    ///  Moves a number to a register, FMOVE.
     /// </summary>
     /// <param name="source">The number.</param>
     /// <returns>It in the precision.</returns>
@@ -142,6 +148,13 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
         { IsInfinity: true } => M68882Extended.Infinity(source.IsNegative),
         _ => Round(M68882Wide.From(source))
     };
+
+    /// <summary>
+    ///  Looks at a number for the condition codes, FTST, which doesn't round it.
+    /// </summary>
+    /// <param name="source">The number.</param>
+    /// <returns>It, or a NaN that is no longer a signaling one.</returns>
+    internal M68882Extended Test(M68882Extended source) => source.IsNaN ? Quiet(source) : source;
 
     /// <summary>
     ///  Adds, FADD.
@@ -183,8 +196,17 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
     internal M68882Extended Subtract(M68882Extended source, M68882Extended destination) =>
         Add(source.IsNaN ? source : source.Negated, destination);
 
+    // FSGLMUL and FSGLDIV drop what single precision's mantissa has no room for (4.5.5.2).
+    private readonly M68882Wide GetFactor(M68882Extended operand)
+    {
+        M68882Wide value = M68882Wide.From(operand);
+        return precision == M68882Precision.SingleMantissa
+            ? value with { Mantissa = value.Mantissa & (UInt128.MaxValue << (MantissaBits - 24)) }
+            : value;
+    }
+
     /// <summary>
-    ///  Multiplies, FMUL and FSGLMUL.
+    ///  Multiplies, FMUL and FSGLMUL, which is a multiplication in <see cref="M68882Precision.SingleMantissa"/>.
     /// </summary>
     /// <param name="source">The source.</param>
     /// <param name="destination">The register's number.</param>
@@ -198,11 +220,11 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
             return source.IsZero || destination.IsZero ? OperandError() : M68882Extended.Infinity(isNegative);
         }
 
-        return Round(M68882Wide.From(source) * M68882Wide.From(destination));
+        return Round(GetFactor(source) * GetFactor(destination));
     }
 
     /// <summary>
-    ///  Divides, FDIV and FSGLDIV.
+    ///  Divides, FDIV and FSGLDIV, which is a division in <see cref="M68882Precision.SingleMantissa"/>.
     /// </summary>
     /// <param name="source">The source, which is the divisor.</param>
     /// <param name="destination">The register's number.</param>
@@ -224,7 +246,7 @@ internal partial struct M68882Arithmetic(M68882Rounding rounding, M68882Precisio
             return M68882Extended.Infinity(isNegative);
         }
 
-        return Round(M68882Wide.From(destination) / M68882Wide.From(source));
+        return Round(GetFactor(destination) / GetFactor(source));
     }
 
     /// <summary>

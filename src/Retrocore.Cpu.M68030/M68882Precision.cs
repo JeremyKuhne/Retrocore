@@ -30,7 +30,7 @@ internal enum M68882Precision : byte
     Reserved,
 
     /// <summary>
-    ///  A 24-bit mantissa and a 15-bit exponent, which FSGLMUL and FSGLDIV round to. FPCR has no value for it.
+    ///  A 24-bit mantissa and a 15-bit exponent, of FSGLMUL and FSGLDIV. FPCR has no value for it.
     /// </summary>
     SingleMantissa
 }

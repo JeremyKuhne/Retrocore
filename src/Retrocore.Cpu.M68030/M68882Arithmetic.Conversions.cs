@@ -152,12 +152,11 @@ internal partial struct M68882Arithmetic
             return limit;
         }
 
-        M68882Exceptions before = Exceptions;
         M68882Wide value = RoundToInteger(M68882Wide.From(source), towardZero: false);
         if (value.IsZero) { return 0; }
         if (value.Exponent >= 32 || (ulong)(value.Mantissa >> (MantissaBits - 1 - value.Exponent)) > limit)
         {
-            Exceptions = before | M68882Exceptions.OperandError;
+            Exceptions |= M68882Exceptions.OperandError;
             return limit;
         }
 

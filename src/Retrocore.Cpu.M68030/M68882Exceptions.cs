@@ -6,7 +6,7 @@ namespace Retrocore.Cpu.M68030;
 
 /// <summary>
 ///  What can go wrong in a floating-point operation, as the bits of FPSR's exception byte and FPCR's enable byte
-///  (MC68881/MC68882 User's Manual, figure 2-2).
+///  (MC68881/MC68882 User's Manual, figures 2-6 and 2-2).
 /// </summary>
 [Flags]
 internal enum M68882Exceptions : byte

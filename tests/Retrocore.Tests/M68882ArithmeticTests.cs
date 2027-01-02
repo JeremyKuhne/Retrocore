@@ -241,7 +241,8 @@ public sealed class M68882ArithmeticTests
     [DataRow("FMOVE", "1E39", "0", "407EFFFFFF0000000000", "Overflow, Inexact", "Minus", "Single")]
     [DataRow("FMOVE", "1E39", "0", "inf", "Overflow, Inexact", "Nearest", "Single")]
     [DataRow("FMUL", "1E30", "1E30", "40C69F4F2726179A240E", "Inexact", "Nearest", "Extended")]
-    [DataRow("FMUL", "1E30", "1E30", "40C69F4F270000000000", "Inexact", "Nearest", "SingleMantissa")]
+    [DataRow("FMUL", "1E30", "1E30", "40C69F4F260000000000", "Inexact", "Nearest", "SingleMantissa")]
+    [DataRow("FMUL", "2", "7FFEFFFFFF0000000000", Largest, "Overflow", "Zero", "SingleMantissa")]
     [DataRow("FSCALE", "16384", "1", "inf", "Overflow", "Nearest", "Extended")]
 
     // Underflow, which is reported for an exact result too. Extended precision's lowest exponent is still a normal one.
@@ -253,6 +254,12 @@ public sealed class M68882ArithmeticTests
     [DataRow("FDIV", "-4", "00000000000000000001", "-0", "Underflow, Inexact", "Plus", "Extended")]
     [DataRow("FMOVE", "1E-40", "0", "3F7A8B61000000000000", "Underflow, Inexact", "Nearest", "Single")]
     [DataRow("FMOVE", "1E-50", "0", "0", "Underflow, Inexact", "Nearest", "Single")]
+    [DataRow("FDIV", "4", "00000000000000000001", "00000000000000000001", "Underflow, Inexact", "Plus", "SingleMantissa")]
+    [DataRow("FDIV", "3", SmallestNormal, "00002AAAAAAAAAAAAAAB", "Underflow, Inexact", "Nearest", "SingleMantissa")]
+
+    // FSGLMUL and FSGLDIV drop the operands' lower bits, without a word about it.
+    [DataRow("FMUL", "3FFF8000008000000001", "1", "1", "None", "Nearest", "SingleMantissa")]
+    [DataRow("FDIV", "1", "3FFF800001FFFFFFFFFF", "3FFF8000010000000000", "None", "Plus", "SingleMantissa")]
     [DataRow("FSCALE", "-16384", "-1", "80004000000000000000", "Underflow", "Nearest", "Extended")]
     public void ResultsAreRounded(
         string operation,
@@ -262,6 +269,24 @@ public sealed class M68882ArithmeticTests
         string exceptions,
         string rounding,
         string precision) => Check(operation, source, destination, expected, exceptions, rounding, precision);
+
+    /// <summary>
+    ///  FTST keeps the number as it is, out of the precision's range too.
+    /// </summary>
+    /// <param name="source">The number.</param>
+    /// <param name="expected">What the condition codes are for.</param>
+    /// <param name="exceptions">What went wrong.</param>
+    [TestMethod]
+    [DataRow("1E39", "1E39", "None")]
+    [DataRow("00000000000000000001", "00000000000000000001", "None")]
+    [DataRow("-inf", "-inf", "None")]
+    [DataRow(SignalingNaN, QuietedNaN, "SignalingNaN")]
+    public void TestedNumbersAreNotRounded(string source, string expected, string exceptions)
+    {
+        M68882Arithmetic arithmetic = new(M68882Rounding.Nearest, M68882Precision.Single);
+        Format(arithmetic.Test(Parse(source))).Should().Be(Format(Parse(expected)));
+        arithmetic.Exceptions.Should().Be(Enum.Parse<M68882Exceptions>(exceptions));
+    }
 
     /// <summary>
     ///  Remainders have the quotient's sign and seven lowest bits.
@@ -350,7 +375,7 @@ public sealed class M68882ArithmeticTests
     [DataRow("PowerOfTwo", "-16000", "017F8000000000000000")]
     [DataRow("PowerOfTen", "3", "4008FA00000000000000")]
 
-    // Small operands, for which the function is the operand but for the side of it that the result is on.
+    // Small operands, for which the function is the operand or 1, but for the side of it that the result is on.
     [DataRow("Tangent", "3F308000000000000001", "3F308000000000000001")]
     [DataRow("Cosine", "3F308000000000000001", "1")]
     public void FunctionsAreRight(string function, string operand, string expected) =>
@@ -436,7 +461,7 @@ public sealed class M68882ArithmeticTests
     [TestMethod]
     [DataRow("2.5", 8, 2u, "Inexact")]
     [DataRow("-1.75", 8, 0xFEu, "Inexact")]
-    [DataRow("127.5", 8, 0x7Fu, "OperandError")]
+    [DataRow("127.5", 8, 0x7Fu, "OperandError, Inexact")]
     [DataRow("-128.5", 8, 0x80u, "Inexact")]
     [DataRow("-129", 8, 0x80u, "OperandError")]
     [DataRow("32767", 16, 0x7FFFu, "None")]

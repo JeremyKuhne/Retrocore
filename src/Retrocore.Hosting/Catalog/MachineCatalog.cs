@@ -852,6 +852,23 @@ internal static class MachineCatalog
         new("1750, 512 KB", "1750", "Commodore's larger unit for the 128"),
     ], "none");
 
+    // What a VIC-20, 64 or 128 has on its user port. A program gives the kernal its rate with OPEN.
+    private static readonly MachineChoice[] s_userPort =
+    [
+        new("userPort", "User port",
+        [
+            new("None", "none", "Nothing on the user port"),
+            new("RS-232", "rs232", "An RS-232 interface, device 2; what programs send goes to a file or a terminal"),
+        ], "none"),
+        new("serialBaud", "RS-232 speed",
+        [
+            new("300 baud", 300, "As OPEN 2,2,0,CHR$(6) has it"),
+            new("600 baud", 600, "As OPEN 2,2,0,CHR$(7) has it"),
+            new("1200 baud", 1200, "As OPEN 2,2,0,CHR$(8) has it"),
+            new("2400 baud", 2400, "As OPEN 2,2,0,CHR$(10) has it"),
+        ], 1200) { NeedsRs232 = true },
+    ];
+
     private static readonly MachineChoice s_c64Sid = new("sid", "SID",
     [
         new("6581", "6581", "The 64's first SID, with its filter and the volume register's samples"),
@@ -1264,14 +1281,14 @@ internal static class MachineCatalog
             [s_pet4032Ram, s_basic4Revision, s_petSound]),
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
-            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_controlPort, s_vic20Sound]),
+            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, .. s_userPort, s_controlPort, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, s_ramExpansionUnit, .. s_serialBusPrinting, s_mousePort, s_c64Sound]),
+            [s_c64Video, s_c64Sid, s_ramExpansionUnit, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, s_mousePort, s_c128Sound]),
+            [s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -2473,6 +2490,9 @@ internal static class MachineCatalog
         if (choice.Option == "hardDiskCard" && value is false) { changed.Remove("hardDisks"); }
         if (choice.Option == "interface1" && value is false) { changed.Remove("microdrives"); }
 
+        // An RS-232 interface's speed leaves with it.
+        if (choice.Option == "userPort" && !Equals(value, objB: "rs232")) { changed.Remove("serialBaud"); }
+
         if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
@@ -2709,7 +2729,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets whether a setting matters for a launch configuration: one of a printer's own only with a printer that has
-    ///  it (<see cref="IsForPrinter"/>), and one of a display adapter's own only with that adapter.
+    ///  it (<see cref="IsForPrinter"/>), one of a display adapter's own only with that adapter, and one of an RS-232
+    ///  interface's only with that.
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The configuration.</param>
@@ -2722,6 +2743,7 @@ internal static class MachineCatalog
     /// </remarks>
     internal static bool IsShown(MachineChoice choice, JsonObject configuration) =>
         IsForPrinter(choice, configuration)
+            && (!choice.NeedsRs232 || Text(configuration["userPort"]) == "rs232")
             && (choice.OnlyAdapter is null || choice.OnlyAdapter == (Text(configuration["displayAdapter"]) ?? "cga"));
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.

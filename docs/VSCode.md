@@ -1788,7 +1788,9 @@ cycle counts and `Keeps:` checks. The machine is configured by:
   VIC-20's dumps are looked for in, whatever `roms` says;
 - `printer`: `mps801`, `mps802` or `mps803`, one of Commodore's printers, on the serial bus as device 4, or 5 with `printerUnit`, with
   `printerSpeed`, `printerLayout`, `printerFonts` and `printerPaper`
-  ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md)).
+  ([Printers](https://github.com/JeremyKuhne/Retrocore/blob/main/docs/Printers.md));
+- `userPort`: `rs232` for an RS-232 interface on the user port, device 2, with a terminal at the other end, which runs at
+  `serialBaud` (1200 by default).
 
 BASIC, the kernal and the character ROM are the SDK sources `Vic20/Basic.asm`,
 `Vic20/Kernal.asm` and `Vic20/CharacterGenerator.asm`, which assemble byte-identically
@@ -1860,6 +1862,8 @@ the kernal is mapped, when their builds are the machine's ROMs. The machine is c
   mode); the first game controller is then port 2's, whatever `joystickPort` says;
 - `ramExpansion`: `1700`, `1764` or `1750`, one of Commodore's RAM expansion units (128, 256 or
   512 KB) in the expansion port in place of a cartridge; the banks `reu0:` and up show its RAM, 64 KB each;
+- `userPort`: `rs232` for an RS-232 interface on the user port, device 2, with a terminal at the other end, which runs at
+  `serialBaud` (1200 by default);
 - `screen`: `color` (the default), `tv` on NTSC (a color television), `white`, `green` or `amber`.
 
 Each address reads what the PLA maps there now, as the 6510's port at `$01` chooses,
@@ -1911,6 +1915,7 @@ configured by:
   over the picture, or `mouse1351` for Commodore's mouse there (`mouse1351Joystick` in its joystick
   mode);
 - `ramExpansion`: a RAM expansion unit, as on the 64;
+- `userPort`: an RS-232 interface, as on the 64;
 - `sound`: `speaker` (the default; the SID) or `off`;
 - `diskUnits`, `disks` and `diskModel`: drives on the serial bus as devices 8 to 11, 1571s
   (the default), 1541s or 1581s, and `.d64`, `.g64`, or on a 1571 `.d71` or `.g71`, images, running MAME's

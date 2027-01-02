@@ -557,6 +557,7 @@ internal sealed partial class C128DebugTarget
         .. Mouse1351.Row(_machine.Bus.Mouse),
         RamExpansionUnit.Row(_machine.Bus.RamExpansion),
         LaunchPrinter.Row(_machine.Printer),
+        UserPortInterface.Row(_machine.Rs232),
         .. DiskRows()
     ];
 

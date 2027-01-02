@@ -24,6 +24,11 @@ internal sealed record MachineChoice(string Option, string Label, IReadOnlyList<
     internal string? OnlyPrinter { get; init; }
 
     /// <summary>
+    ///  Gets whether the setting is only for a machine with an RS-232 interface, by its <c>userPort</c> option.
+    /// </summary>
+    internal bool NeedsRs232 { get; init; }
+
+    /// <summary>
     ///  Gets the display adapter that the setting is for, by its value of the <c>displayAdapter</c> option, or null for any.
     /// </summary>
     internal string? OnlyAdapter { get; init; }

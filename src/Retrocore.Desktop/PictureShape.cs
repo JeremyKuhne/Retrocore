@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Avalonia;
+using Retrocore.Machines.Chips.Teletype;
 
 namespace Retrocore.Desktop;
 
@@ -135,6 +136,7 @@ internal static class PictureShape
 
             // The ADM-3A's 80 by 24 characters are on 8.3 by 5.8 inches (Lear Siegler's ADM 3A/3A+ Maintenance Manual,
             // "Display Area").
+            "altair" when IsPaper(machine, frame.Height) => frame.Width / (double)frame.Height,
             "altair" or "imsai" or "osi400" => 8.3 / 5.8,
 
             // The SC1224's 640 by 200 are on 210 by 150 mm, and the SM124's 640 by 400 on 210 by 131, square
@@ -213,7 +215,16 @@ internal static class PictureShape
     /// <param name="model">The name of the machine's model.</param>
     /// <param name="height">The frame's rows, or 0 before there is one.</param>
     /// <returns>True when it has scan lines to show.</returns>
-    internal static bool HasBeam(string machine, string? model, int height) => CrystalPanel.Of(machine, model, height) is null;
+    internal static bool HasBeam(string machine, string? model, int height) =>
+        CrystalPanel.Of(machine, model, height) is null && !IsPaper(machine, height);
+
+    /// <summary>
+    ///  Gets whether a machine's picture is a Teletype's paper rather than a screen's.
+    /// </summary>
+    /// <param name="machine">The machine's key map name.</param>
+    /// <param name="height">The frame's rows, or 0 before there is one.</param>
+    /// <returns>True for paper.</returns>
+    internal static bool IsPaper(string machine, int height) => machine == "altair" && height == Teletype33.Height;
 
     /// <summary>
     ///  Gets the largest size for a picture of a shape: each scan line a whole number of pixels tall once there is room

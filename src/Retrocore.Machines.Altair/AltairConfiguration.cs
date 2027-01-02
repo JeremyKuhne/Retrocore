@@ -50,6 +50,11 @@ public sealed class AltairConfiguration
     public bool UpperCase { get; set; }
 
     /// <summary>
+    ///  Gets or sets whether the terminal is a Teletype Model 33, which prints on paper, rather than one with a screen.
+    /// </summary>
+    public bool Teletype { get; set; }
+
+    /// <summary>
     ///  Gets or sets the floppy controller's drives, 0 to 16, or 4 for the Minidisk's; with none, it is not there.
     /// </summary>
     public int DiskDrives { get; set; }

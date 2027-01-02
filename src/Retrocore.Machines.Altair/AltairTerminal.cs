@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Teletype;
 
 namespace Retrocore.Machines.Altair;
 
@@ -27,7 +28,8 @@ public sealed class AltairTerminal : SerialTerminal
     ///  Connects the terminal to the serial board.
     /// </summary>
     /// <param name="line">The serial port.</param>
-    internal AltairTerminal(ISerialLine line) : base(line, AltairTiming.CyclesPerFrame)
+    /// <param name="teletype">The Teletype in place of the screen, or null for the screen.</param>
+    internal AltairTerminal(ISerialLine line, Teletype33? teletype = null) : base(line, AltairTiming.CyclesPerFrame, teletype)
     {
     }
 }

@@ -10,6 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Teletype\TTY33MA-Book.ttf" LogicalName="Retrocore.Machines.Chips.TTY33MA-Book.ttf" />
+    <EmbeddedResource Include="Teletype\TTY33MA-LICENSE.txt" LogicalName="Retrocore.Machines.Chips.TTY33MA-LICENSE.txt" />
     <PackageReference Include="KlutzyNinja.Touki" Version="0.10.0" />
     <InternalsVisibleTo Include="Retrocore.Machines.Acorn" />
     <InternalsVisibleTo Include="Retrocore.Machines.Atari" />

@@ -46,6 +46,21 @@ namespace Retrocore.Hosting;
 internal sealed partial class AltairDebugTarget
     : MachineDebugTarget<I8080Stepper<AltairDebugTarget.Core>>
 {
+    /// <summary>
+    ///  The launch's <c>terminal</c> for a screen.
+    /// </summary>
+    internal const string GlassTerminal = "glass";
+
+    /// <summary>
+    ///  The launch's <c>terminal</c> for a Teletype at its own 110 baud.
+    /// </summary>
+    internal const string Teletype = "teletype";
+
+    /// <summary>
+    ///  The launch's <c>terminal</c> for a Teletype as fast as the screen.
+    /// </summary>
+    internal const string FastTeletype = "teletypeFast";
+
     private static readonly DebugRegisters s_registers = new(I8080Isa.Description);
 
     private readonly AltairMachine _machine;
@@ -83,6 +98,18 @@ internal sealed partial class AltairDebugTarget
                 return [];
             }
         };
+
+        if (machine.Terminal.Teletype is { } teletype)
+        {
+            Requests = new Dictionary<string, Func<JsonObject, JsonObject>>(Requests)
+            {
+                ["retro/paper"] = args =>
+                {
+                    teletype.Look(args.Int("back") ?? 0);
+                    return new JsonObject { ["back"] = teletype.Back, ["lines"] = teletype.Lines };
+                }
+            };
+        }
     }
 
     /// <summary>
@@ -93,11 +120,18 @@ internal sealed partial class AltairDebugTarget
     /// <returns>The target.</returns>
     internal static AltairDebugTarget Launch(JsonObject args, bool loads = false)
     {
+        string terminal = args.String("terminal") ?? GlassTerminal;
+        if (terminal is not (GlassTerminal or Teletype or FastTeletype))
+        {
+            throw new ArgumentException($"terminal must be {GlassTerminal}, {Teletype} or {FastTeletype}.");
+        }
+
         AltairConfiguration configuration = new()
         {
+            Teletype = terminal != GlassTerminal,
             RamKilobytes = args.Int("ramKilobytes") ?? 64,
             Switches = checked((ushort)(args.Int("switches") ?? 0)),
-            BaudRate = args.Int("baudRate") ?? 9600,
+            BaudRate = args.Int("baudRate") ?? (terminal == Teletype ? 110 : 9600),
             Console = (args.String("console") ?? "2sio") switch
             {
                 "2sio" => AltairConsole.Serial2Sio,
@@ -427,7 +461,7 @@ internal sealed partial class AltairDebugTarget
     }
 
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WhiteMonochrome;
+    public override IReadOnlyList<string> Screens => _machine.Terminal.Teletype is null ? DebugScreens.WhiteMonochrome : [DebugScreens.White];
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -595,7 +629,7 @@ internal sealed partial class AltairDebugTarget
     public override ReadOnlySpan<byte> RenderVideo()
     {
         _machine.Terminal.Render(_pixels, scanned: true);
-        DebugScreens.Show(_pixels, _screen);
+        if (_machine.Terminal.Teletype is null) { DebugScreens.Show(_pixels, _screen); }
         return _pixels;
     }
 
@@ -661,8 +695,12 @@ internal sealed partial class AltairDebugTarget
             new(
                 "terminal",
                 "Terminal",
-                configuration.UpperCase ? "80x24, ADM-3A controls, caps lock" : "80x24, ADM-3A controls",
-                "A glass teletype: ^H ^J ^K ^L move the cursor, ^Z clears, ESC = row column places it."),
+                configuration.Teletype
+                    ? "Teletype Model 33"
+                    : configuration.UpperCase ? "80x24, ADM-3A controls, caps lock" : "80x24, ADM-3A controls",
+                configuration.Teletype
+                    ? "72 capitals a line on paper, 10 a second at 110 baud. The launch's terminal option."
+                    : "A glass teletype: ^H ^J ^K ^L move the cursor, ^Z clears, ESC = row column places it."),
             new(
                 "panel",
                 "Front panel",

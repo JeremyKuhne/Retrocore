@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.Chips.Teletype;
 using Retrocore.Machines.S100;
 
 namespace Retrocore.Machines.Altair;
@@ -138,14 +139,15 @@ public sealed class AltairBus : IS100Bus
         int cycles = AltairTiming.CyclesPerCharacter(configuration.BaudRate);
         SerialA.CyclesPerCharacter = cycles;
         SerialB.CyclesPerCharacter = cycles;
+        Teletype33? teletype = configuration.Teletype ? new() : null;
         if (configuration.Console == AltairConsole.Sio)
         {
             Sio = new(SioPort, cycles);
-            Terminal = new(Sio);
+            Terminal = new(Sio, teletype);
         }
         else
         {
-            Terminal = new(SerialA);
+            Terminal = new(SerialA, teletype);
         }
 
         Terminal.UpperCase = configuration.UpperCase;

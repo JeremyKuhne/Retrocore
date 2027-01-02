@@ -1372,6 +1372,12 @@ internal static class MachineCatalog
                     new("On the 88-2SIO", "2sio", "Ports $10 and $11; 4.0 BASICs with the switches down"),
                     new("On the 88-SIO", "sio", "Ports $00 and $01; 4K BASIC 3.2 with the switches down"),
                 ], "2sio"),
+                new("terminal", "Display",
+                [
+                    new("Glass terminal", AltairDebugTarget.GlassTerminal, "A Lear Siegler ADM-3A, 80 by 24"),
+                    new("Teletype", AltairDebugTarget.Teletype, "A Model 33 that prints on paper, 10 characters a second"),
+                    new("Teletype, full speed", AltairDebugTarget.FastTeletype, "A Model 33 as fast as the glass terminal"),
+                ], AltairDebugTarget.GlassTerminal),
                 new("upperCase", "Caps lock", [new("Off", Value: false), new("On", Value: true, "Letters type as capitals, as Altair BASIC needs")], Default: false),
                 new("diskController", "Disk controller",
                 [

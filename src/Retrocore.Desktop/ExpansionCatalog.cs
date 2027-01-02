@@ -118,6 +118,7 @@ internal static partial class ExpansionCatalog
         ["addSuperSerialImageWriter"] = "slot1",
         ["addSuperSerialImageWriter2"] = "slot1",
         ["addGrappler"] = "slot1",
+        ["addVideoterm"] = "slot3",
     };
 
     /// <summary>

@@ -708,7 +708,7 @@ internal sealed class ScreenView : Control
 
     // Each machine's picture at 1x in Sharp, in device pixels, as the display panel's sharpBase has them: each dot a
     // whole number of pixels across and down in the screen's shape. The IIe's rows are twice as tall as its dots are
-    // wide; the Model I's dots are 2 wide by 3 tall; the 560x240 of the Kaypro II and the IMSAI's VIO-C shows each line twice; the CoCo 3's
+    // wide, and so are those of the Videoterm in a II or II Plus, 720x216; the Model I's dots are 2 wide by 3 tall; the 560x240 of the Kaypro II and the IMSAI's VIO-C shows each line twice; the CoCo 3's
     // 704 dots by 249 lines show each line twice; the VIC-20's dots are 3 wide by 2 tall, its PAL frame 224 dots wide;
     // the 64's dots double, square, 384 by 235 lines on NTSC and 272 on PAL, as the 128's 40 columns do, and its VDC's
     // 640x200 shows each line twice; the Lisa's dots are 2 wide by 3 tall, as
@@ -719,6 +719,7 @@ internal sealed class ScreenView : Control
     // ST's frame, which has every dot and line in full already, is as it is.
     private static (double Across, double Down) SharpBase(string machine, bool other, double width, double height) => machine switch
     {
+        "apple2" when width == 720 => (720, 432),
         "trs80-model1" => (768, 576),
         "imsai" when width == 560 => (560, 480),
         "trs80-model3" or "altair" or "imsai" or "osi400" => (640, 480),

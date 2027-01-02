@@ -2463,6 +2463,8 @@ where its pages start.
 Apple's **Apple II SCSI Card** goes in any of them too, through **Add Card** or the `scsiCards` launch option, with
 up to seven hard disks as `disks`, raw images of 512-byte blocks: the machine starts from the first there is at the startup scan on an enhanced
 IIe or a IIgs, and by `PR#7` on the others.
+Slot 3 of a II or II Plus also takes Videx's **Videoterm**, an 80-column card with lowercase, through **Add Card** or
+the `videoterm` launch option: `PR#3` turns it on, and the display shows it while the Apple is in text mode.
 Any free Apple II slot also takes the Z80 SoftCard, one at a time, as the `softCard`
 launch option does. Its row opens to its switches, as checkboxes: **Address
 translation** and **6502 refresh read**, both on as the card ships; ticking one

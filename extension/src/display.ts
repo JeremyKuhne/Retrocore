@@ -1167,7 +1167,7 @@ const ctrl=document.getElementById('ctrl');
 // VIO-C does. A panel smaller than the
 // machine's size fits the picture instead. Sizes are in CSS pixels for the display's scaling, ratio physical pixels
 // to each.
-const sharpBase={'jupiterace':[640,576],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'sol':[576,416],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
+const sharpBase={'jupiterace':[640,576],'vic20':[600,496],'vic20pal':[672,592],'apple2':[560,384],'videoterm':[720,432],'apple3':[560,384],'trs80-model1':[768,576],'trs80-model3':[640,480],'trs80-model2':[640,576],'kaypro2':[560,480],'trs80-model100':[720,192],'apple1':[560,384],'coco':[640,480],'coco3':[704,498],'dragon':[640,480],'altair':[640,480],'imsai':[640,480],'imsaivio':[560,480],'sol':[576,416],'osi400':[640,480],'pet':[640,400],'bbc':[704,576],'atari800':[752,480],'lisa':[1440,1092],'mac128k':[512,342],'mac512k':[512,342],'macplus':[512,342],'macse':[512,342],'alto':[606,808],'apple2gs':[704,480],'colecovision':[560,432],'adam':[560,432],'ti99-4a':[560,432],'msx':[560,432],'spectrum':[704,592],'cpc':[768,544],'ibmpc':[704,480],'pcjr':[704,480],'tandy1000':[704,480]};
 // A VGA, in an IBM PC or a Tandy 1000 SX, has a frame of its mode's size, a dot to a pixel and a line to a row; the other
 // adapters' are 704 dots by 480 lines, or 752 by 382 with a monochrome display. Each dot is a whole number of pixels
 // across, as many as fit, and the whole number down that is nearest to a 4:3 screen. Where that number is rounded up and
@@ -1183,6 +1183,7 @@ function vgaSize(w,h,width,height,ratio){
 function sharpSize(machine,width,height,ratio){
     const key=machine==='coco'&&typeof lastFrame?.model==='string'&&lastFrame.model.endsWith('3')?'coco3'
         :machine==='imsai'&&lastFrame?.video?.width===560?'imsaivio'
+        :machine==='apple2'&&lastFrame?.video?.width===720?'videoterm'
         :machine==='vic20'&&lastFrame?.standard==='pal'?'vic20pal':machine;
     // The 128's VDC picture, 640 dots by 200 lines, shows each line twice. The IBM PC's monochrome display has 752 dots by
     // 382 lines, each dot 2 wide by 3 tall on its 4:3 screen. The MSX2's 284 dots by 294 lines are a PAL TV's, 3 wide by 2

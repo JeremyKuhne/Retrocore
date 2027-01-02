@@ -852,7 +852,7 @@ internal static class MachineCatalog
         new("1750, 512 KB", "1750", "Commodore's larger unit for the 128"),
     ], "none");
 
-    // What a VIC-20, 64 or 128 has on its user port. The kernal has no rate of its own: a program gives one with OPEN.
+    // What a VIC-20, 64 or 128 has on its user port. A program gives the kernal its rate with OPEN.
     private static readonly MachineChoice[] s_userPort =
     [
         new("userPort", "User port",

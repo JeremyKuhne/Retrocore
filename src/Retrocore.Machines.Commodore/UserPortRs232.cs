@@ -44,8 +44,7 @@ public sealed class UserPortRs232 : ISerialInput
     public const int LowestBaudRate = 50;
 
     /// <summary>
-    ///  The highest baud rate, the highest that the kernal's control register has a code for; its own table ends at 2,400
-    ///  baud, or 3,600 on the VIC-20.
+    ///  The highest baud rate, more than any of the kernals has: 2,400, or 3,600 on the VIC-20.
     /// </summary>
     public const int HighestBaudRate = 19_200;
 

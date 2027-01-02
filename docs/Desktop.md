@@ -255,6 +255,21 @@ named on the command line, does, with a notice that its changed disks and tapes 
 stops. The recent images and what each drive held last are shared: each window adds its own changes to what the others
 saved. The places ROMs come from are shared too, and read again before each change.
 
+**Saved states.** An Apple II, II Plus or IIe can save where it is and go back there. **Save State** (Ctrl+Shift+S) and
+**Load State...** (Ctrl+Shift+L) are in the screen's menu and the machine's **...** menu. A state has the machine's
+memory and cards, its picture, and its disks as they were. A load puts those disks back in the drives as unsaved
+changes, never touching an image file, and **Undo** returns to the machine as it was before. The states are in the
+`States` folder beside the machine file. A hard disk, any image over 4 MB, is pinned in this PC's
+[media history](Devices.md#the-media-history) instead, so a state with one loads on this PC only, and saving it says so.
+A state needs the same cards and the same system ROM, and a Retrocore whose parts hold the same values: another version
+can refuse it. A machine with a printer or a 3.5 Disk Controller Card, the IIc and the other machines can't save their
+state yet ([what is left](backlog/SaveStates.md)).
+
+**Carrying on.** One of those machines that is running when it is closed, or when another is shown in its place, carries
+on from there when it is opened again, with **Start Fresh** beside the notice that says so. Its place is used once. It
+starts afresh instead, and says why, when a disk was changed or taken out since. **Settings → Sound and Controllers → Carry on**
+turns this off. A launcher's games always start afresh.
+
 **Saving a machine.** **Save as Machine...** offers to copy the images that the machine uses from elsewhere into its
 folder (`Disks`, `Tapes` and `Cartridges`), leaving the originals as they are and saving unsaved changes to the copies.
 The machine's **...** menu has **Check Out Disks...** for later. The file then names them relative to its folder, so the

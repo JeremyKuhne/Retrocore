@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Cpu.Z80;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -16,7 +17,8 @@ namespace Retrocore.Machines.Apple2;
 ///   T-state at a time, and holds its 6502 at its next opcode fetch while the Z80 has the bus.
 ///  </para>
 /// </remarks>
-public abstract class Z80Card
+[Stateful]
+public abstract partial class Z80Card
 {
     // Whether the Z80 reached an instruction boundary after giving the bus back, so WAIT holds it at the next one's
     // opcode fetch rather than in the middle of an instruction. It stays until that fetch reads its opcode.
@@ -77,18 +79,21 @@ public abstract class Z80Card
     /// <summary>
     ///  Gets or sets whether the waiting 6502 reads once in each opcode fetch's refresh.
     /// </summary>
+    [NotState("A setting of the card, which its slot's settings restore")]
     public bool RefreshesHost { get; set; }
 
     /// <summary>
     ///  Gets or sets what to call each time the Z80 reaches an instruction boundary, such as a debugger's check for
     ///  a breakpoint at the next instruction.
     /// </summary>
+    [NotState("The debugger's")]
     public Action<Z80Card>? InstructionBoundary { get; set; }
 
     /// <summary>
     ///  Gets or sets what to call after each T-state the Z80 runs, before <see cref="InstructionBoundary"/>, such as a
     ///  debugger following the opcodes it fetches.
     /// </summary>
+    [NotState("The debugger's")]
     public Action<Z80Card>? TStateStepped { get; set; }
 
     /// <summary>
@@ -111,6 +116,7 @@ public abstract class Z80Card
     public ulong? DrainedAt => _drained ? _drainedAt : null;
 
     // The Z80's bus, which keeps the card's translation page by page.
+    [NotState("Set as the machine is built")]
     private Z80CardBus Bus { get; }
 
     /// <summary>
@@ -130,12 +136,14 @@ public abstract class Z80Card
     /// <summary>
     ///  Gets how many times the Z80 has been reset or stopped by a reset, so a debugger knows to forget its calls.
     /// </summary>
+    [NotState("The debugger's")]
     public int Resets { get; private set; }
 
     /// <summary>
     ///  Gets how many times the card has reset its Z80 to start from zero, abandoning the instruction it was in; a
     ///  host's RESET that only stops the Z80 leaves that instruction to finish once the Z80 has the bus again.
     /// </summary>
+    [NotState("The debugger's")]
     public int Restarts { get; private set; }
 
     /// <summary>

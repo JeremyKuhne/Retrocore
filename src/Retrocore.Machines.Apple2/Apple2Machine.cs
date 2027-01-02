@@ -6,6 +6,7 @@ using Retrocore.Cpu;
 using Retrocore.Cpu.M6502;
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -13,6 +14,7 @@ namespace Retrocore.Machines.Apple2;
 /// <summary>
 ///  A caller-clocked original or enhanced 128 KiB IIe, independent of UI and debugger protocols.
 /// </summary>
+[Stateful]
 public sealed partial class Apple2Machine
     : IMachine, IMachineClock, IMachineLifecycle, IMachineState, IAudioSource, IKeyboard, IMemoryInspection
 {
@@ -20,6 +22,7 @@ public sealed partial class Apple2Machine
     private static readonly string[] s_memoryAreas = Enum.GetNames<Apple2MemoryArea>();
     private bool _deviceIrq;
 
+    [NotStateYet]
     private readonly Apple2cAccelerator? _accelerator;
 
     // The IIc Plus always takes the special path; on other models only an unfinished SoftCard cycle does.
@@ -30,7 +33,9 @@ public sealed partial class Apple2Machine
     private bool _held;
 
     // A card owns its drive wrappers; the cache must not keep a removed card alive.
+    [NotState("What shows the drives")]
     private readonly ConditionalWeakTable<DiskIIController, Apple2FloppyDrive[]> _slotDrives = [];
+    [NotState("What shows the drives")]
     private IDevice[]? _devices;
     private (int Changes, bool Slot6, int PortDevices) _devicesKey;
 
@@ -95,6 +100,7 @@ public sealed partial class Apple2Machine
     /// <summary>
     ///  Gets the Disk II card's drives, which are installed once the card's firmware is.
     /// </summary>
+    [NotState("What shows the drives")]
     public IReadOnlyList<Apple2FloppyDrive> Drives { get; }
 
     /// <summary>
@@ -158,6 +164,7 @@ public sealed partial class Apple2Machine
     ///  Gets or sets an external IRQ source ORed with the cards' interrupt outputs.
     ///  Use this input rather than changing the CPU IRQ bit while a device owns that bit.
     /// </summary>
+    [NotState("The host's")]
     public bool ExternalIrq { get; set; }
 
     /// <summary>

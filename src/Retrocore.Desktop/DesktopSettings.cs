@@ -168,6 +168,11 @@ internal sealed class DesktopSettings
     internal bool Controllers { get; set; } = true;
 
     /// <summary>
+    ///  Gets or sets whether a running machine that is closed carries on from there the next time it is opened.
+    /// </summary>
+    internal bool KeepPlace { get; set; } = true;
+
+    /// <summary>
     ///  Gets or sets whether the cheat sheet of a library's title opens beside the machine that starts it.
     /// </summary>
     internal bool CheatSheets { get; set; } = true;
@@ -345,6 +350,7 @@ internal sealed class DesktopSettings
         int paneOpacity = DefaultPaneOpacity;
         int volume = DefaultVolume;
         bool controllers = true;
+        bool keepPlace = true;
         bool cheatSheets = true;
         UpdateChecks updateChecks = UpdateChecks.Never;
         bool covers = false;
@@ -395,6 +401,8 @@ internal sealed class DesktopSettings
             }
 
             if (desktop["controllers"] is JsonValue read && read.TryGetValue(out bool reads)) { controllers = reads; }
+
+            if (desktop["keepPlace"] is JsonValue place && place.TryGetValue(out bool keeps)) { keepPlace = keeps; }
 
             if (desktop["cheatSheets"] is JsonValue sheets && sheets.TryGetValue(out bool opens))
             {
@@ -552,6 +560,7 @@ internal sealed class DesktopSettings
             Volume = Math.Clamp(volume, 0, 100),
             FastPaste = fastPaste,
             Controllers = controllers,
+            KeepPlace = keepPlace,
             CheatSheets = cheatSheets,
             UpdateChecks = updateChecks,
             Covers = covers,
@@ -615,6 +624,7 @@ internal sealed class DesktopSettings
                 ["paneOpacity"] = PaneOpacity,
                 ["volume"] = Volume,
                 ["controllers"] = Controllers,
+                ["keepPlace"] = KeepPlace,
                 ["cheatSheets"] = CheatSheets,
                 ["updateChecks"] = UpdateChecks.ToString().ToLowerInvariant(),
                 ["covers"] = Covers,

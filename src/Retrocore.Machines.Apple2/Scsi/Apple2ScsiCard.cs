@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips.Scsi;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -34,7 +35,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference: [1] <em>Apple II SCSI Card</em>, schematic, updated February 23, 2006 (Apple II Documentation Project).
 ///  </para>
 /// </remarks>
-public sealed class Apple2ScsiCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2ScsiCard : IApple2SlotCard
 {
     /// <summary>
     ///  The size of the card's ROM.
@@ -55,6 +57,7 @@ public sealed class Apple2ScsiCard : IApple2SlotCard
     private const int BankSize = 0x400;
     private const ushort RomWindow = 0xCC00;
 
+    [NotState("ROM")]
     private readonly byte[] _rom;
     private readonly byte[] _ram = new byte[RamSize];
     private readonly Ncr5380 _controller;

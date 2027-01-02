@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Numerics;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Chips.Scsi;
 
@@ -27,7 +28,8 @@ namespace Retrocore.Machines.Chips.Scsi;
 ///   Reference: [1] <em>Small Computer System Interface (SCSI)</em>, ANSI X3.131-1986.
 ///  </para>
 /// </remarks>
-public abstract class ScsiTarget : IScsiDevice
+[Stateful]
+public abstract partial class ScsiTarget : IScsiDevice
 {
     private const int LongestCommand = 12;
 

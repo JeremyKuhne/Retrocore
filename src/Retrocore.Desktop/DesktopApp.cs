@@ -102,8 +102,10 @@ internal sealed class DesktopApp(
             {
                 window.OfferRecovery();
             }
-            else if (start)
+            else if (start || session.HasPlace)
             {
+                // A machine that carries on shows its picture, as when it was closed, not its pane over it.
+                if (!start) { window.Opened += (_, _) => window.ShowScreen(); }
                 try
                 {
                     session.Start();

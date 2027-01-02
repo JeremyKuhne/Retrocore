@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Chips;
 
@@ -23,9 +24,11 @@ namespace Retrocore.Machines.Chips;
 ///   <see cref="ISerialLine.CyclesPerCharacter"/> counts.
 ///  </para>
 /// </remarks>
-public sealed class SerialSender : ISerialInput
+[Stateful]
+public sealed partial class SerialSender : ISerialInput
 {
     private readonly Queue<byte> _queue = new();
+    [NotState("Set as the machine is built")]
     private readonly ISerialLine _line;
     private readonly int _unitsPerCycle;
     private long _wait;
@@ -33,6 +36,7 @@ public sealed class SerialSender : ISerialInput
     /// <summary>
     ///  Gets or sets the callback when characters are queued.
     /// </summary>
+    [NotState("Set as the machine is built")]
     internal Action? Wake { get; set; }
 
     /// <summary>

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -26,7 +27,8 @@ namespace Retrocore.Machines.Apple2;
 ///   2K, at <c>$C800</c>-<c>$CFFF</c>. Switch 1 holds the data's bit 7 low.
 ///  </para>
 /// </remarks>
-public sealed class Apple2GrapplerCard : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2GrapplerCard : IApple2SlotCard
 {
     /// <summary>
     ///  The size of the card's ROM.
@@ -35,6 +37,7 @@ public sealed class Apple2GrapplerCard : IApple2SlotCard
 
     private const int BankSize = 0x800;
 
+    [NotState("ROM")]
     private readonly byte[] _rom;
     private int _bank;
     private bool _acknowledged = true;

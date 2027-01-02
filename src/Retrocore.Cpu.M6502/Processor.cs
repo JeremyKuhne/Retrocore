@@ -3,6 +3,8 @@
 // See LICENSE file in the project root for full license information
 
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Cpu.M6502;
 
 /// <summary>
@@ -10,15 +12,20 @@ namespace Retrocore.Cpu.M6502;
 ///  Supports NMOS 6502, WDC W65C02S, Rockwell R65C02, and NCR 65C02 instruction encodings.
 /// </summary>
 /// <typeparam name="TBus">The memory and device bus implementation.</typeparam>
+[Stateful]
 public sealed partial class Processor<TBus> where TBus : IBus<ushort, byte>
 {
     // The bus, when it is a class that wants to know its opcode fetches. A field, not a static: class buses share one
     // copy of this generic code, where a static would be looked up on every fetch.
+    [NotState("Set as the machine is built")]
     private readonly IOpcodeFetchBus<ushort, byte>? _opcodeFetchBus;
 
     // The variant's opcode table, resolved once rather than on every fetch.
+    [NotState("The chip's")]
     private readonly OpCode[] _opcodes;
+    [NotState("The chip's")]
     private readonly ProcessorContinuation[] _continuations;
+    [NotState("What the processor is in saves its bus")]
     private TBus _bus;
     private ProcessorExecutionState _state;
 

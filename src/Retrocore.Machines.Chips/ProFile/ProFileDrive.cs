@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 using System.Globalization;
 
@@ -52,7 +53,8 @@ namespace Retrocore.Machines.Chips.ProFile;
 ///   at once.
 ///  </para>
 /// </remarks>
-public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSource
+[Stateful]
+public sealed partial class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSource
 {
     /// <summary>
     ///  The largest blank ProFile size, in megabytes, that can be created with the current in-memory image codecs.
@@ -191,13 +193,17 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSourc
     private const int TenMegabyteAverageSeekMilliseconds = 85;
 
     private readonly byte[] _buffer = new byte[BufferLength];
+    [NotState("Set as the machine is built")]
     private readonly Func<long> _clock;
     private readonly long _activityTime;
     private readonly bool _tagsFirst;
     private readonly long _ticksPerSecond;
 
+    [NotState("The disk, which the state keeps itself")]
     private IBlockDevice? _image;
+    [NotState("The disk, which the state keeps itself")]
     private string _label = "";
+    [NotState("The disk, which the state keeps itself")]
     private string _format = "";
     private bool _changed;
     private ProFilePhase _phase;
@@ -286,6 +292,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSourc
     ///   one, as the hardware ProFile emulators make.
     ///  </para>
     /// </remarks>
+    [NotState("The disk, which the state keeps itself")]
     public DeviceInfo Info { get; private set; }
 
     /// <summary>
@@ -318,6 +325,7 @@ public sealed class ProFileDrive : IBlockStorage, IMediumSlot, IBlankMediumSourc
     public IMedium? Medium => _image as IMedium;
 
     /// <inheritdoc/>
+    [NotState("The disk, which the state keeps itself")]
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <inheritdoc/>

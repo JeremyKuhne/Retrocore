@@ -276,6 +276,19 @@ public sealed class PcmIntegrator
         ClearSignal();
     }
 
+    /// <summary>
+    ///  Resets as <see cref="Reset()"/> does, with the filter settled at the levels the signal goes on from, so that
+    ///  sound taken up partway, as from a save state, does not begin with a step that is heard as a pop.
+    /// </summary>
+    /// <param name="left">The left level now.</param>
+    /// <param name="right">The right level now.</param>
+    public void Reset(float left, float right)
+    {
+        Reset();
+        _previousLeft = left;
+        _previousRight = right;
+    }
+
     private static int Checked(ulong value)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(value, (ulong)int.MaxValue, "ticksPerSecond");

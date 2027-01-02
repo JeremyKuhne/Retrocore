@@ -196,7 +196,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             _machineActionsFor = _session.MachineFile;
             _header.SetMenu(
-                [[new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
+                [StateMenu(), [new(Icon: null, "Start Machine...", () => _ = StartMachine()), new(Icon: null, "Reset Saved Machine...", () => _ = ResetSaved())], .. MachineFileMenu()]);
         }
 
         ShowHeader(host, hardware);
@@ -245,6 +245,7 @@ internal sealed partial class MachinePane : ScrollViewer
 
         // Bytes held for no file are only said, and soon close by themselves; a file not written is a
         // warning, which stays longer.
+        SayCarriedOn();
         foreach (string note in _session.TakeOutputNotes(snapshot.OutputNotices))
         {
             _window.Notify(note, note.EndsWith(MediaActions.WentToNoFile, StringComparison.Ordinal) ? "info" : "warning");
@@ -1197,6 +1198,7 @@ internal sealed partial class MachinePane : ScrollViewer
         {
             _window.Reveal(PaneView.Machine);
             if (_session.Crashed is not null) { OfferRecovery(); }
+            else { CarryOn(); }
         }
     }
 

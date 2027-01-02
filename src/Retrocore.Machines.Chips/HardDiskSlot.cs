@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Chips;
@@ -12,7 +13,8 @@ namespace Retrocore.Machines.Chips;
 ///  A machine's place for a hard disk, as a host sees it: its image's blocks, with what the host calls it. Without an
 ///  image no disk is there.
 /// </summary>
-public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumSource
+[Stateful]
+public abstract partial class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumSource
 {
     /// <summary>
     ///  The largest blank disk, in megabytes.
@@ -23,9 +25,12 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
 
     private static readonly string[] s_saveFormats = ["img", "hda"];
 
+    [NotState("Set as the machine is built")]
     private readonly Func<ulong> _now;
     private readonly ulong _activityClocks;
+    [NotState("The disk, which the state keeps itself")]
     private string _label = "";
+    [NotState("The disk, which the state keeps itself")]
     private string _format = "";
     private bool _isWrite;
     private ulong _lastTime;
@@ -89,6 +94,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
     public DeviceKind Kind => DeviceKind.BlockStorage;
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public DeviceInfo Info { get; }
 
     /// <summary>
@@ -103,6 +109,7 @@ public abstract class HardDiskSlot : IBlockStorage, IHardDiskSlot, IBlankMediumS
     public IMedium? Medium => Disk;
 
     /// <inheritdoc/>
+    [NotState("The disk, which the state keeps itself")]
     public int MountGeneration { get; private set; } = MountGenerations.Next();
 
     /// <inheritdoc/>

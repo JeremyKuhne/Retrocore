@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Cpu.Z80;
 
 /// <summary>
@@ -34,6 +36,7 @@ namespace Retrocore.Cpu.Z80;
 ///   (BSD-3-Clause; see <c>THIRD-PARTY-NOTICES</c>).
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, IPortBus<ushort, byte>
 {
     // The activity of a T-state that WAIT stretched; LastCycle reports it as no operation, stalled.
@@ -50,6 +53,7 @@ public sealed partial class Z80Processor<TBus> where TBus : IBus<ushort, byte>, 
     private readonly Z80MachineCycle _inputCycle;
     private readonly Z80MachineCycle _outputCycle;
 
+    [NotState("What the processor is in saves its bus")]
     private TBus _bus;
     private Z80ExecutionState _state;
 

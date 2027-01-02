@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -24,7 +26,8 @@ namespace Retrocore.Machines.Apple2;
 ///   it returns and the errors it gives.
 ///  </para>
 /// </remarks>
-public sealed class Apple2Disk35Card : IApple2SlotCard
+[Stateful]
+public sealed partial class Apple2Disk35Card : IApple2SlotCard
 {
     // SmartPort's commands, less the extended bit, which is bit 6.
     private const int StatusCommand = 0;
@@ -63,6 +66,7 @@ public sealed class Apple2Disk35Card : IApple2SlotCard
     // The tagged block READ and WRITE move: 12 tag bytes, then the 512 bytes of data.
     private const int TaggedBlockSize = 12 + BlockSize;
 
+    [NotState("Set as the machine is built")]
     private readonly Apple2Bus _bus;
     private readonly Apple2SimpleDisk35Drive[] _drives;
 

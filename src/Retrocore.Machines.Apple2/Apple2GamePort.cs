@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -18,6 +19,7 @@ namespace Retrocore.Machines.Apple2;
 ///   stays high, 0 to 255. A paddle with nothing connected never times out within PREAD's count and reads 255.
 ///  </para>
 /// </remarks>
+[Stateful]
 public sealed partial class Apple2GamePort
 {
     /// <summary>

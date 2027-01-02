@@ -9,7 +9,7 @@ that you can see, organize, copy and back up. A machine's media, its recovery jo
 | Place | Windows | macOS | Linux | Holds | Backed up |
 | --- | --- | --- | --- | --- | --- |
 | **Roaming settings** | `%APPDATA%\Retrocore\settings.json` | `~/Library/Application Support/Retrocore/settings.json` | `~/.config/Retrocore/settings.json` | preferences both hosts share: the media history's and the starred machines; Retrocore Desktop's own under `desktop` | roams with a roaming profile |
-| **Local data** | `%LOCALAPPDATA%\Retrocore\` | `~/Library/Application Support/Retrocore/`, beside the settings | `~/.local/share/Retrocore/` | `locations.json`, the recovery journal, the history, backups, image locks, recent quick starts | never |
+| **Local data** | `%LOCALAPPDATA%\Retrocore\` | `~/Library/Application Support/Retrocore/`, beside the settings | `~/.local/share/Retrocore/` | `locations.json`, the recovery journal, the history, backups, image locks, recent quick starts, where closed machines were | never |
 | **Data folders** | `Documents\Retrocore\` by default; more can be added | `~/Documents/Retrocore/` | `~/Documents/Retrocore/`, or `~/Retrocore/` without a Documents folder | machines, their disks, the default library | yes, wherever the user's Documents are backed up |
 | **Libraries** | each data folder's `Software\`, and any folder added | | | the user's disk and tape images, with metadata | as their folder is |
 
@@ -48,6 +48,7 @@ Documents\Retrocore\
       Disks\                                   disks the machine made: blanks, a dos launch's disk, Save As by default
       Tapes\                                   its recordings
       Cartridges\                              cartridges copied in by Save as Machine
+      States\                                  its saved states
     TRS-80 Model I with NEWDOS\
       TRS-80 Model I with NEWDOS.machine.retrocore
       Disks\

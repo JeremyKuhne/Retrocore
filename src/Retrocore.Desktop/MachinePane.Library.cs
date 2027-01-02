@@ -460,7 +460,9 @@ internal sealed partial class MachinePane
         if (!await LeavesProgram(to: null)) { return; }
         MachineHost before = _session.Host;
         await Release("switching machines", () => _session.Show(path), keeping: true);
-        if (!ReferenceEquals(_session.Host, before) && _session.Crashed is not null) { OfferRecovery(); }
+        if (ReferenceEquals(_session.Host, before)) { return; }
+        if (_session.Crashed is not null) { OfferRecovery(); }
+        else { CarryOn(); }
     }
 
     // Brings the window that has a machine forward, or says that none answers, as for one that VS Code has.
@@ -472,10 +474,11 @@ internal sealed partial class MachinePane
         }
     }
 
-    // Whether the machine shown can go for another: one that is off can, and one that runs asks, as its program ends.
+    // Whether the machine shown can go for another. One that is off can, and so can one that carries on when it is shown
+    // again. Any other that runs asks, as its program ends.
     private async Task<bool> LeavesProgram(string? to)
     {
-        if (!_session.Running) { return true; }
+        if (!_session.Running || _session.KeepsPlace) { return true; }
         MachineHost host = _session.Host;
         if (await _window.Ask(
             $"{_session.Name} is running. Switch to {(to is null ? "another machine" : $"a new {to}")}? Its disks and tapes keep their changes, but the program running now ends.",

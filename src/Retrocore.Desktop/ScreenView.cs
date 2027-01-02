@@ -628,6 +628,18 @@ internal sealed class ScreenView : Control
     }
 
     /// <summary>
+    ///  Gets the machine's picture as the machine draws it, as a PNG.
+    /// </summary>
+    /// <returns>The PNG, or nothing before there is a picture.</returns>
+    internal byte[] FramePng()
+    {
+        if (_bitmap is not { } bitmap) { return []; }
+        using MemoryStream png = new();
+        bitmap.Save(png, PngBitmapEncoderOptions.Default);
+        return png.ToArray();
+    }
+
+    /// <summary>
     ///  Gets the machine's picture as it shows, at the size it shows.
     /// </summary>
     /// <returns>A picture of its own, or null before there is one.</returns>

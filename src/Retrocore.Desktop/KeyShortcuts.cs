@@ -40,6 +40,8 @@ internal static class KeyShortcuts
         new("Ctrl+Shift+Insert", "Paste (fast)"),
         new("Ctrl+Shift+P", "Go to a machine, title or image"),
         new("Ctrl+Shift+E", "Side pane or screen"),
+        new("Ctrl+Shift+S", "Save the machine's state"),
+        new("Ctrl+Shift+L", "Load a state"),
         new("Alt+Enter", "Full screen, or out of it"),
         new("Ctrl+Shift+D", "Next disk of a launcher's game")
     ];
@@ -54,6 +56,8 @@ internal static class KeyShortcuts
         new("⌘C", "Copy the screen's text"),
         new("⇧⌘P", "Go to a machine, title or image"),
         new("⇧⌘E", "Side pane or screen"),
+        new("⇧⌘S", "Save the machine's state"),
+        new("⇧⌘L", "Load a state"),
         new("⌃⌘F", "Full screen, or out of it"),
         new("⇧⌘D", "Next disk of a launcher's game")
     ];

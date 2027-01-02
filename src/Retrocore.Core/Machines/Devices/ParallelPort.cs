@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
@@ -19,14 +21,17 @@ namespace Retrocore.Machines.Devices;
 ///   What the computer can drive besides, <c>INIT</c>, <c>AUTO FEED XT</c> and <c>SLCT IN</c>, isn't here.
 ///  </para>
 /// </remarks>
-public sealed class ParallelPort
+[Stateful]
+public sealed partial class ParallelPort
 {
+    [NotState("What was printed stays printed")]
     private readonly OutputDevice _capture;
     private bool _acknowledges;
 
     /// <summary>
     ///  Gets or sets the callback when an idle connector starts needing clocks.
     /// </summary>
+    [NotState("Set as the machine is built")]
     internal Action? Wake { get; set; }
 
     /// <summary>
@@ -57,6 +62,7 @@ public sealed class ParallelPort
     /// <summary>
     ///  Gets the printer that the host connected, or null without one.
     /// </summary>
+    [NotStateYet]
     public IParallelPrinter? Printer { get; private set; }
 
     /// <summary>
@@ -84,6 +90,7 @@ public sealed class ParallelPort
     /// <summary>
     ///  Gets or sets what to call at each change of <see cref="Lines"/>.
     /// </summary>
+    [NotState("Set as the machine is built")]
     public Action? LinesChanged { get; set; }
 
     /// <summary>

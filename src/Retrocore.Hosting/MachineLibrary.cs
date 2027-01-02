@@ -817,7 +817,7 @@ internal sealed class MachineLibrary
         };
 
         return Directory.EnumerateFiles(folder, "*" + MachineFile.Extension, options)
-            .Where(file => !IsLeaving(Path.GetDirectoryName(file)))
+            .Where(file => !IsLeaving(Path.GetDirectoryName(file)) && !file.EndsWith(SavedState.Extension, StringComparison.OrdinalIgnoreCase))
             .Select(Path.GetFullPath)
             .Order(StringComparer.OrdinalIgnoreCase);
     }

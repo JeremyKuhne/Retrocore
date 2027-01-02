@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -24,12 +26,14 @@ namespace Retrocore.Machines.Apple2;
 ///   The Apple's RESET turns the card off, and the Z80 starts from zero at the first switch after it.
 ///  </para>
 /// </remarks>
-public sealed class SoftCard : Z80Card, IApple2SlotCard
+[Stateful]
+public sealed partial class SoftCard : Z80Card, IApple2SlotCard
 {
     // The Apple page each Z80 4K page reads: $0-$A shift up by $1000, $B-$D reach the high ROM or language card,
     // $E the I/O page and $F the zero page.
     private static ReadOnlySpan<byte> Pages => [0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xD, 0xE, 0xF, 0xC, 0x0];
 
+    [NotState("Set as the machine is built")]
     private readonly Apple2Bus _host;
     private bool _resetPending = true;
     private bool _translates = true;

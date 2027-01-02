@@ -412,6 +412,7 @@ internal sealed partial class MainWindow : Window
             FollowBasic();
         };
 
+        session.Picture = _screen.FramePng;
         ApplyZoom();
         UpdateActivity();
         UpdateTitle();
@@ -429,6 +430,11 @@ internal sealed partial class MainWindow : Window
             _screen.Focus();
         };
     }
+
+    /// <summary>
+    ///  Gets the layer that dialogs and lists open in.
+    /// </summary>
+    internal Panel Overlay => _overlay;
 
     /// <summary>
     ///  Gets the machine's screen.
@@ -648,6 +654,7 @@ internal sealed partial class MainWindow : Window
             new(Icon: null, "Copy Screen Text", () => _ = CopyText(), AppKeys.IsMac ? new(Key.C, KeyModifiers.Meta) : null),
             new(Icon: null, "Copy Picture", () => _ = CopyPicture()),
         ],
+        _machinePane.StateMenu(),
         [new(Icon: null, IsFullScreen ? "Leave Full Screen" : "Full Screen", ToggleFullScreen, AppKeys.IsMac
             ? new(Key.F, KeyModifiers.Meta | KeyModifiers.Control)
             : new(Key.Enter, KeyModifiers.Alt))],
@@ -1449,6 +1456,14 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        if (e.Key is Key.S or Key.L && e.AppModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && _session.KeepsMachines && TakesCommands)
+        {
+            if (e.Key == Key.S) { _machinePane.SaveState(); }
+            else { _ = _machinePane.LoadState(); }
+            e.Handled = true;
+            return;
+        }
+
         // The next disk of a launcher's game on several. In any other the machine has the keys.
         if (_leave is not null && e.Key == Key.D && e.AppModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
@@ -1780,6 +1795,18 @@ internal sealed partial class MainWindow : Window
             "Controllers",
             controllers,
             "Game controllers are the machine's joysticks. A change applies the next time a machine starts."));
+
+        ComboBox place = Options.Choice(["On", "Off"], _settings.KeepPlace ? 0 : 1);
+        place.SelectionChanged += (_, _) =>
+        {
+            _settings.KeepPlace = place.SelectedIndex == 0;
+            _settings.Save();
+        };
+
+        input.Children.Add(Options.Row(
+            "Carry on",
+            place,
+            "A machine that is running when you close it carries on from there when you open it again. Off, it waits for Start."));
 
         return input;
     }

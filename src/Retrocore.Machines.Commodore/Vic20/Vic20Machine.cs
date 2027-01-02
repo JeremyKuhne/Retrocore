@@ -138,8 +138,26 @@ public sealed class Vic20Machine
     [
         Bus.Cassette,
         .. _disks.Select(unit => unit.Drive),
-        .. Printer is { } port ? (IDevice[])[port.Printer.Device] : []
+        .. Printer is { } port ? (IDevice[])[port.Printer.Device] : [],
+        .. Rs232 is { } rs232 ? (IDevice[])[rs232.Device] : []
     ];
+
+    /// <summary>
+    ///  Gets the RS-232 interface on the user port, or null.
+    /// </summary>
+    public UserPortRs232? Rs232 => Bus.Rs232;
+
+    /// <summary>
+    ///  Connects an RS-232 interface to the user port.
+    /// </summary>
+    /// <param name="baudRate">The baud rate of what is at the other end of its cable.</param>
+    /// <exception cref="InvalidOperationException">There is one already.</exception>
+    public void AddRs232(int baudRate = UserPortRs232.DefaultBaudRate)
+    {
+        if (Rs232 is not null) { throw new InvalidOperationException("The user port has an RS-232 interface."); }
+        Bus.Rs232 = new(CpuHertz) { BaudRate = baudRate };
+        UpdateDevices();
+    }
 
     /// <summary>
     ///  Gets the video standard.
@@ -174,7 +192,7 @@ public sealed class Vic20Machine
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   The Datasette, then each disk drive and the printer.
+    ///   The Datasette, then each disk drive, the printer and the RS-232 interface.
     ///  </para>
     /// </remarks>
     public IReadOnlyList<IDevice> Devices { get; private set; } = [];

@@ -193,6 +193,11 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     public Cia6526 Cia2 { get; }
 
     /// <summary>
+    ///  Gets the RS-232 interface on the user port, or null: CIA 2's port B, PA2 and FLAG.
+    /// </summary>
+    internal UserPortRs232? Rs232 { get; set; }
+
+    /// <summary>
     ///  Gets the serial bus, where <see cref="C128Machine.AddDisk(Serial.Cbm1541Roms, int)"/> connects 1541s,
     ///  <see cref="C128Machine.AddDisk(Serial.Cbm1571Roms, int)"/> 1571s and
     ///  <see cref="C128Machine.AddDisk(Serial.Cbm1581Roms, int)"/> 1581s.
@@ -906,6 +911,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             Cia1.Flag = Cassette.Read;
         }
 
+        // Received data is CIA 2's FLAG as well as its PB0, so that a start bit's fall interrupts.
+        if (Rs232 is { } rs232 && rs232.Tick((Cia2.PortAOutput & 0x04) != 0))
+        {
+            Cia2.Flag = rs232.ReceivedData;
+        }
+
         UpdateFastSerial();
         if (_keyboardVersion != Keyboard.Version)
         {
@@ -959,6 +970,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         int clock = (sampled & SerialLines.Clock) == 0 ? 0x40 : 0;
         int data = (sampled & SerialLines.Data) == 0 ? 0x80 : 0;
         Cia2.PortAInput = (byte)(0x3F | clock | data);
+        if (Rs232 is { } rs232) { Cia2.PortBInput = rs232.PortB(Cia2.PortBOutput); }
     }
 
     /// <summary>

@@ -68,10 +68,10 @@ internal static class DebugScreens
     internal static IReadOnlyList<string> WithComposite { get; } = [Color, Composite, Television, White, Green, Amber];
 
     /// <summary>
-    ///  Gets the monitors of an Apple II or II Plus: the composite one first, as its default, as plain color shows a
-    ///  filled area as stripes.
+    ///  Gets the monitors of an Apple II or II Plus, an Apple III and an NTSC Atari 8-bit: the composite one first, as its
+    ///  default, as plain color shows a filled area of their high-resolution graphics as stripes.
     /// </summary>
-    internal static IReadOnlyList<string> Apple2 { get; } = [Composite, Color, Television, White, Green, Amber];
+    internal static IReadOnlyList<string> CompositeFirst { get; } = [Composite, Color, Television, White, Green, Amber];
 
     /// <summary>
     ///  Gets the monitors of a IIe, which takes an RGB card, or a IIc, which takes an adapter.
@@ -137,10 +137,12 @@ internal static class DebugScreens
         return screen switch
         {
             Color when apple2 => "Each hi-res dot in its own color. Sharp, but filled areas look striped.",
+            Color when machine == "apple3" => "As Color composite, but filled hi-res areas in Apple II emulation look striped.",
             Color when machine is "apple2gs" or "ibmpc" or "pcjr" or "tandy1000" => "An RGB monitor: each pixel in its own color, with sharp edges.",
             Color when machine == "coco" && screens.Contains(Composite) => "Sharp, with fine patterns colored a pair of dots at a time.",
             Color => "Each pixel in its own color, with sharp edges.",
             Composite when machine == "apple2gs" => "Color RGB, with the fine stripes of Super Hi-Res blended into solid colors. Text stays sharp.",
+            Composite when machine == "apple3" => "Filled hi-res areas in Apple II emulation are solid colors, and text stays sharp.",
             Composite when apple2 => "Filled areas are solid colors, and text stays sharp.",
             Composite => "Fine patterns become solid colors, as many games expect, and text stays sharp.",
             Television when screens.Contains(Composite) && machine != "apple2gs" => "A television of the time: softer, with colored fringes.",

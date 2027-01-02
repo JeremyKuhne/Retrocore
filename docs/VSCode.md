@@ -1174,8 +1174,9 @@ multiples on the Model I, allowing for Windows display scaling. **Scale: fit** f
 the panel's width instead; sharp falls back to it when the panel is too small for 1x.
 The panel remembers the choice.
 
-**Screen** picks the machine's monitor: **Color composite** (the default on the Apple II family but for the IIgs) and
-**Color TV** on machines with NTSC composite video (below), **Color** on the Apple III and those machines other than the IIgs,
+**Screen** picks the machine's monitor: **Color composite** (the default on the Apple II family other than the
+IIgs, and on the Apple III and NTSC Ataris) and
+**Color TV** on machines with NTSC composite video (below), **Color** on those machines other than the IIgs,
 **Color RGB** on a IIe, IIc or IIc Plus (an RGB monitor: hi-res in solid colors with no
 fringing, and white text) and on a IIgs, whose color monitor is an RGB one (`"screen": "color"` in a
 launch), or a monochrome monitor of the time, **Black and white**,
@@ -1188,7 +1189,7 @@ for later sessions on machines that have it. On an Apple IIgs **Hi-res colors** 
 machine's own colors or a IIe's (`hiresColors` in a launch), and is kept likewise.
 
 **Color composite** shows patterns of fine dots as the solid colors composite video makes of them and leaves text
-sharp: on the Apple II family, the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
+sharp: on the Apple II family, the Apple III (in Apple II emulation), the Color Computers (not on an RGB monitor), NTSC Atari 400, 800, XL and XE,
 the IBM PC's CGA, the PCjr and the Tandy 1000. On the Apple IIgs it is **Color RGB** with Super Hi-Res's fine stripes
 blended into solid colors, which no output of the machine gives.
 **Color TV** shows those machines, the Apple IIgs, and the NTSC VIC-20, 64, 128 (its 40 columns), TI-99/4A, ColecoVision, Adam and MSX,

@@ -5,7 +5,8 @@
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
-///  A line of the Apple II's composite signal, dot by dot, and what a color television makes of it.
+///  A line of the Apple II's composite signal, dot by dot, and what a color television makes of it. The Apple III's is
+///  the same but for dots that have colors of their own.
 /// </summary>
 internal sealed class Apple2CompositeSignal
 {
@@ -24,6 +25,9 @@ internal sealed class Apple2CompositeSignal
     /// </summary>
     internal const byte OtherDot = 2;
 
+    // A dot with a color of its own.
+    private const byte OwnDot = 3;
+
     /// <summary>
     ///  The dots to a cycle of the color subcarrier.
     /// </summary>
@@ -41,6 +45,9 @@ internal sealed class Apple2CompositeSignal
     private readonly float _strongest;
     private readonly byte[] _dots;
     private readonly byte[] _kinds;
+
+    // The colors of the dots that have their own.
+    private readonly (float Y, float U, float V)[] _own;
     private readonly float[] _y;
     private readonly float[] _u;
     private readonly float[] _v;
@@ -87,6 +94,7 @@ internal sealed class Apple2CompositeSignal
         int padded = Apple2Video.Width + (2 * Margin);
         _dots = new byte[padded];
         _kinds = new byte[padded];
+        _own = new (float, float, float)[padded];
         _y = new float[padded];
         _u = new float[padded];
         _v = new float[padded];
@@ -119,6 +127,18 @@ internal sealed class Apple2CompositeSignal
     }
 
     /// <summary>
+    ///  Sets a dot that the machine gives a color, in the signal as brightness and chroma.
+    /// </summary>
+    /// <param name="dot">The dot, from the start of the margin before the line.</param>
+    /// <param name="color">The color, <c>0xAABBGGRR</c>.</param>
+    public void Set(int dot, uint color)
+    {
+        _dots[dot] = 0;
+        _kinds[dot] = OwnDot;
+        _own[dot] = CompositeDecoder.Components(color);
+    }
+
+    /// <summary>
     ///  Decodes the line.
     /// </summary>
     /// <param name="line">The line's pixels.</param>
@@ -128,9 +148,12 @@ internal sealed class Apple2CompositeSignal
     {
         for (int index = 0; index < _dots.Length; index++)
         {
-            (_y[index], _u[index], _v[index]) = _kinds[index] == TextDot
-                ? _dots[index] != 0 ? _lit : _dark
-                : (_dots[index], 0, 0);
+            (_y[index], _u[index], _v[index]) = _kinds[index] switch
+            {
+                TextDot => _dots[index] != 0 ? _lit : _dark,
+                OwnDot => _own[index],
+                _ => (_dots[index], 0, 0)
+            };
         }
 
         int margin = Margin;
@@ -163,17 +186,25 @@ internal sealed class Apple2CompositeSignal
             float shownU = u[x] + ((before.U + here.U + after.U) / 3);
             float shownV = v[x] + ((before.V + here.V + after.V) / 3);
             float strength = MathF.Sqrt((shownU * shownU) + (shownV * shownV));
-            float most = _kinds[margin + x] == TextDot ? CompositeDecoder.MostChroma : _strongest;
+            float most = _kinds[margin + x] switch
+            {
+                TextDot => CompositeDecoder.MostChroma,
+                OwnDot => MathF.Max(CompositeDecoder.MostChroma, Strength(_own[margin + x])),
+                _ => _strongest
+            };
+
             float held = strength > most ? most / strength : 1;
             line[x] = CompositeDecoder.Rgba(y[x] + ((before.Y + here.Y + after.Y) / 3), shownU * held, shownV * held);
             before = here;
             here = after;
         }
+
+        static float Strength((float Y, float U, float V) color) => MathF.Sqrt((color.U * color.U) + (color.V * color.V));
     }
 
     private (float Y, float U, float V) Correction(int index, int turn)
     {
-        if (_kinds[index] == TextDot) { return default; }
+        if (_kinds[index] is TextDot or OwnDot) { return default; }
         int pattern = 0;
         for (int near = index - 1; near < index + 3; near++)
         {

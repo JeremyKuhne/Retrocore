@@ -71,7 +71,7 @@ public sealed class DebugScreensTests
     public void EveryMonitorIsDescribedAsTheExtensionDescribesIt()
     {
         string panel = File.ReadAllText(Path.Join(RepositoryRoot(), "extension", "src", "display.ts"));
-        foreach (string machine in (string[])["apple2", "apple2gs", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
+        foreach (string machine in (string[])["apple2", "apple2gs", "apple3", "coco", "atari800", "ibmpc", "c128", "c64", "mac128k"])
         {
             foreach (IReadOnlyList<string> screens in (IReadOnlyList<string>[])
                 [DebugScreens.Apple2Rgb, DebugScreens.WithComposite, DebugScreens.WithTelevision, DebugScreens.WithColor, DebugScreens.Monochrome])

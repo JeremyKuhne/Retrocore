@@ -203,7 +203,13 @@ public sealed class MediaReferencesTests
     public void TheScreenOptionsDoNotOverrideTheMachine()
     {
         string image = Image(Path.Join(Software, "game.dsk"), 6);
-        string path = Machine(new JsonObject { ["library"] = "Software", ["path"] = "game.dsk", ["sha256"] = Sha256(image) });
+        string path = Machine(new JsonObject
+        {
+            ["library"] = "Software",
+            ["path"] = "game.dsk",
+            ["sha256"] = Sha256(image)
+        });
+
         File.Move(image, Path.Join(Software, "moved.dsk"));
         JsonObject launch = new() { ["machineFile"] = path, ["screen"] = "composite", ["hiresColors"] = "iie" };
         MachineFileStart.From(launch, Folders).Problems.Should().NotContain(problem => problem.Contains("gives its own"));

@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using System.Globalization;
+using System.Numerics;
 using Retrocore.Isa;
 using Text = Retrocore.Cpu.M68000.M68000OperandText;
 
@@ -52,8 +53,9 @@ public sealed partial class M68030ExtensionCodec
     ///   <c>[d.W,PC]</c> are the addresses without the size, which have no extension word of this kind.
     ///  </para>
     ///  <para>
-    ///   An outer displacement, a bit field's offset and width and a k-factor are numbers and constants defined
-    ///   earlier, since an operand has one expression that the assembler evaluates.
+    ///   An outer displacement, a bit field's offset and width, a k-factor and the constants for several control
+    ///   registers are numbers and constants defined earlier, since an operand has one expression that the assembler
+    ///   evaluates.
     ///  </para>
     ///  <para>
     ///   An immediate operand of a real format is a number, as <c>#1.5</c> or <c>#-2E10</c>, or the format's bits in
@@ -84,6 +86,8 @@ public sealed partial class M68030ExtensionCodec
                 operand = new() { FieldClass = fieldClass, Detail = mask };
                 error = isList ? null : $"Expected a register list such as D0-D3/A6, not '{text}'.";
                 return isList;
+            case M68030OperandKind.FloatControlConstants:
+                return TryParseControlConstants(fieldClass, text, out operand, out error);
             case M68030OperandKind.FunctionCode when text.Span[0] == '#':
             case M68030OperandKind.List or M68030OperandKind.ReversedList:
                 operand = new() { FieldClass = fieldClass, Expression = Text.Trim(text[1..]) };
@@ -210,6 +214,46 @@ public sealed partial class M68030ExtensionCodec
             default:
                 return false;
         }
+    }
+
+    // #1,#2,FPCR/FPSR: a constant for each register of the list, in the order of memory.
+    private bool TryParseControlConstants(
+        byte fieldClass,
+        ReadOnlyMemory<char> text,
+        out ExtensionOperand operand,
+        [NotNullWhen(returnValue: false)] out string? error)
+    {
+        int comma = text.Span.LastIndexOf(',');
+        uint unused = 0;
+        uint bits = 0;
+        bool isList = comma > 0
+            && TryParseRegisters(M68030OperandKind.FloatControlList, text.Span[(comma + 1)..], out bits, ref unused)
+            && IsValid(fieldClass, bits);
+
+        operand = new() { FieldClass = fieldClass, Bits = bits, Qualifier = isList ? text[..comma] : default };
+        error = isList && ControlConstants(operand.Qualifier).Length == BitOperations.PopCount(bits)
+            ? null
+            : "Expected a list of control registers, such as FPCR/FPSR, and an address, "
+                + $"or a constant for each and the list, such as #1,#2,FPCR/FPSR, not '{text}'.";
+
+        return error is null;
+    }
+
+    // The constants after each '#', or none where one is malformed.
+    private static ReadOnlyMemory<char>[] ControlConstants(ReadOnlyMemory<char> text)
+    {
+        Span<Range> parts = stackalloc Range[3];
+        int count = Text.SplitTopLevel(text.Span, parts);
+        if (count > parts.Length) { return []; }
+        ReadOnlyMemory<char>[] constants = new ReadOnlyMemory<char>[count];
+        for (int index = 0; index < count; index++)
+        {
+            ReadOnlyMemory<char> part = Text.Trim(text[parts[index]]);
+            if (part.Span is not ['#', _, ..]) { return []; }
+            constants[index] = Text.Trim(part[1..]);
+        }
+
+        return constants;
     }
 
     private static bool TryGetFloatRegister(ReadOnlySpan<char> text, out int register)
@@ -623,8 +667,9 @@ public sealed partial class M68030ExtensionCodec
     /// <inheritdoc/>
     /// <remarks>
     ///  <para>
-    ///   An outer displacement, a bit field's offset and width and a k-factor become numbers, since the assembler
-    ///   evaluates one expression for an operand, an address or its base displacement.
+    ///   An outer displacement, a bit field's offset and width, a k-factor and the constants for several control
+    ///   registers become numbers, since the assembler evaluates one expression for an operand, an address or its base
+    ///   displacement.
     ///  </para>
     /// </remarks>
     public override bool TryResolve(
@@ -650,6 +695,15 @@ public sealed partial class M68030ExtensionCodec
                 || !TryResolvePart(text, operand.Qualifier[..colon], constants, ref resolved, out error))
             {
                 return false;
+            }
+        }
+        else if (kind == M68030OperandKind.FloatControlConstants)
+        {
+            ReadOnlyMemory<char>[] parts = ControlConstants(operand.Qualifier);
+            Array.Reverse(parts);
+            foreach (ReadOnlyMemory<char> part in parts)
+            {
+                if (!TryResolvePart(text, part, constants, ref resolved, out error)) { return false; }
             }
         }
 
@@ -713,9 +767,13 @@ public sealed partial class M68030ExtensionCodec
     {
         M68030OperandKind kind = s_classes[operand.FieldClass & ClassMask].Kind;
         ushort mode = AddressMode(kind, operand.Bits);
-        if (mode is not (Indexed or ProgramIndexed)) { return FixedSize(kind, mode, OperandSize(operand.FieldClass)); }
-        TryGetIndexSize((int)operand.Detail, out int size);
-        return size;
+        if (mode is Indexed or ProgramIndexed)
+        {
+            TryGetIndexSize((int)operand.Detail, out int size);
+            return size;
+        }
+
+        return FixedSize(kind, operand.Bits, mode, OperandSize(operand.FieldClass));
     }
 
     /// <inheritdoc/>
@@ -828,6 +886,21 @@ public sealed partial class M68030ExtensionCodec
 
                 bits |= (uint)factor & (FactorRegister - 1);
                 break;
+            case M68030OperandKind.FloatControlConstants:
+                int position = 0;
+                foreach (ReadOnlyMemory<char> constant in ControlConstants(operand.Qualifier))
+                {
+                    if (!TryParseNumber(constant.Span, out long number) || number is < int.MinValue or > uint.MaxValue)
+                    {
+                        error = $"A control register's constant is a number of 32 bits, not '{constant}'.";
+                        return false;
+                    }
+
+                    Text.PutLong(destination[position..], unchecked((uint)number));
+                    position += 4;
+                }
+
+                return true;
             case not (M68030OperandKind.Address or M68030OperandKind.Packed):
                 return true;
         }

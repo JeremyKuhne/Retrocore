@@ -919,12 +919,12 @@ The instructions of the floating-point coprocessor, the 68882 or 68881, name the
 
 | Operand | Used by |
 | --- | --- |
-| `FP0` to `FP7` | The registers, always in format `.X`: `FADD.X FP1,FP0`. An operation of one number may name its register once, as in `FSQRT.X FP0`. |
+| `FP0` to `FP7` | The registers. An operation between two is always in format `.X`: `FADD.X FP1,FP0`. An operation of one number may name its register once, as in `FSQRT.X FP0`. |
 | `FP1:FP2` | The cosine and sine registers of `FSINCOS`. |
 | `#1.5` `#-2E10` `#$3FC00000` | An immediate operand of a real format: a number, or the format's bits. It isn't an expression. |
 | `{17}` `{D1}` | The k-factor of `FMOVE.P` to memory, after the address. |
 | `FP0-FP3/FP7` `D1` | The registers of `FMOVEM.X`, as a list or a data register that holds one. |
-| `FPCR` `FPSR` `FPIAR` | The control registers of `FMOVE.L`, and a list of two or three of them for `FMOVEM.L`. |
+| `FPCR` `FPSR` `FPIAR` | The control registers of `FMOVE.L`, and a list of two or three of them for `FMOVEM.L`. Constants come one for each register: `FMOVEM.L #1,#2,FPCR/FPSR`. |
 
 A branch such as `FBEQ.W` is a word one without its size.
 

@@ -126,6 +126,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         ("float-registers", M68030OperandKind.FloatRegisters, 0),
         ("float-control-register", M68030OperandKind.FloatControlRegister, 0),
         ("float-control-list", M68030OperandKind.FloatControlList, 0),
+        ("float-control-constants", M68030OperandKind.FloatControlConstants, 0),
         ("float-list", M68030OperandKind.FloatList, 0),
         ("float-list-reversed", M68030OperandKind.ReversedFloatList, 0),
         ("data-single", M68030OperandKind.Address, All & ~AddressRegister),
@@ -220,7 +221,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             (string candidate, M68030OperandKind kind, ushort modes) = s_classes[index];
             if (candidate != known) { continue; }
 
-            // A size is needed exactly where an immediate can be.
+            // A size is needed exactly where an immediate can be, unless the class is for a real format.
             bool sized = kind == M68030OperandKind.Immediate || ((modes & Immediate) != 0 && index < s_firstRealClass);
             if (sized != (size != 0)) { return false; }
             fieldClass = (byte)(index | (size << SizeShift));
@@ -248,7 +249,8 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             M68030OperandKind.TwoRegisters => bits >> 3 != (bits & 7),
             M68030OperandKind.OneRegister => bits >> 3 == (bits & 7),
             M68030OperandKind.FloatControlRegister => BitOperations.PopCount(bits) == 1,
-            M68030OperandKind.FloatControlList => BitOperations.PopCount(bits) > 1,
+            M68030OperandKind.FloatControlList
+                or M68030OperandKind.FloatControlConstants => BitOperations.PopCount(bits) > 1,
             M68030OperandKind.FloatList or M68030OperandKind.ReversedFloatList => bits != 0,
             M68030OperandKind.ControlRegister => NameOf(s_controlRegisters, bits) is not null,
             M68030OperandKind.MmuRegister => NameOf(s_mmuRegisters, bits) is not null,
@@ -273,7 +275,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
         }
         else
         {
-            size = FixedSize(kind, mode, OperandSize(fieldClass));
+            size = FixedSize(kind, bits, mode, OperandSize(fieldClass));
             if (kind == M68030OperandKind.CompareAndSwapPair
                 && extension.Length >= size
                 && (Text.Word(extension) & PairFixedBits) != 0)
@@ -286,7 +288,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
     }
 
     // The length of an operand whose own extension words don't say it.
-    private static int FixedSize(M68030OperandKind kind, ushort mode, int operandSize) => kind switch
+    private static int FixedSize(M68030OperandKind kind, uint bits, ushort mode, int operandSize) => kind switch
     {
         M68030OperandKind.Immediate => operandSize == 3 ? 4 : 2,
         M68030OperandKind.BranchLong or M68030OperandKind.DisplacementLong => 4,
@@ -295,6 +297,7 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
             or M68030OperandKind.List
             or M68030OperandKind.ReversedList
             or M68030OperandKind.CompareAndSwapPair => 2,
+        M68030OperandKind.FloatControlConstants => 4 * BitOperations.PopCount(bits),
         _ => mode switch
         {
             Displacement or AbsoluteShort or ProgramDisplacement => 2,
@@ -462,15 +465,17 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
 
                 break;
             case M68030OperandKind.FloatControlRegister or M68030OperandKind.FloatControlList:
-                bool isFirst = true;
-                foreach ((string register, uint bit) in s_floatControlRegisters)
+                AppendFloatControlList(buffer, ref length, bits);
+                break;
+            case M68030OperandKind.FloatControlConstants:
+                for (int offset = 0; offset < 4 * BitOperations.PopCount(bits); offset += 4)
                 {
-                    if ((bits & bit) == 0) { continue; }
-                    if (!isFirst) { buffer[length++] = '/'; }
-                    Append(buffer, ref length, register);
-                    isFirst = false;
+                    buffer[length++] = '#';
+                    Text.AppendHex(buffer, ref length, Text.Long(extension[offset..]), 8);
+                    buffer[length++] = ',';
                 }
 
+                AppendFloatControlList(buffer, ref length, bits);
                 break;
             case M68030OperandKind.FloatList or M68030OperandKind.ReversedFloatList:
                 AppendFloatList(buffer, ref length, kind == M68030OperandKind.FloatList ? ReverseByte(bits) : bits);
@@ -604,6 +609,18 @@ public sealed partial class M68030ExtensionCodec : ExtensionWordCodec
                 Convert.TryToHexString(extension[..size], buffer[length..], out int written);
                 length += written;
                 break;
+        }
+    }
+
+    private static void AppendFloatControlList(Span<char> buffer, ref int length, uint bits)
+    {
+        bool isFirst = true;
+        foreach ((string register, uint bit) in s_floatControlRegisters)
+        {
+            if ((bits & bit) == 0) { continue; }
+            if (!isFirst) { buffer[length++] = '/'; }
+            Append(buffer, ref length, register);
+            isFirst = false;
         }
     }
 

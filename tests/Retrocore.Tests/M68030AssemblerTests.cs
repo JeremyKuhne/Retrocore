@@ -161,7 +161,7 @@ public class M68030AssemblerTests
     [DataRow("F0108110")] // PTEST of level 0 with an address register.
     [DataRow("F2002000")] // The floating-point coprocessor's undefined class of command word.
     [DataRow("F2014800")] // FMOVE.X D1,FP0: no extended number from a data register.
-    [DataRow("F2405400")] // FS with a condition over 31.
+    [DataRow("F2400020")] // FS with a condition over 31.
     [DataRow("F4000000")] // Coprocessor 2.
     public void WordsWithoutAnInstructionDoNotDecode(string hex)
     {
@@ -196,6 +196,8 @@ public class M68030AssemblerTests
     [DataRow("FMOVE.L FPIAR,A2", "F20AA400")]
     [DataRow("FMOVEM.L [A0]+,FPCR/FPSR", "F2189800")]
     [DataRow("FMOVEM.L FPCR/FPSR/FPIAR,-[A7]", "F227BC00")]
+    [DataRow("FMOVEM.L #$00000010,#$00000020,FPCR/FPSR", "F23C98000000001000000020")]
+    [DataRow("FMOVEM.L #$00000001,#$00000002,#$80000003,FPCR/FPSR/FPIAR", "F23C9C00000000010000000280000003")]
     [DataRow("FMOVEM.X FP0-FP2/FP7,-[A7]", "F227E087")]
     [DataRow("FMOVEM.X [A7]+,FP0-FP2/FP7", "F21FD0E1")]
     [DataRow("FMOVEM.X D2,-[A7]", "F227E820")]
@@ -229,7 +231,7 @@ public class M68030AssemblerTests
     [DataRow(0xF227, 3884)]
     [DataRow(0xF230, 4147)]
     [DataRow(0xF23A, 2741)]
-    [DataRow(0xF23C, 2474)]
+    [DataRow(0xF23C, 2478)]
     [DataRow(0xF240, 32)]
     [DataRow(0xF24A, 32)]
     [DataRow(0xF27A, 32)]
@@ -351,6 +353,7 @@ public class M68030AssemblerTests
     [DataRow("fbne Outer", "F28E0006")]
     [DataRow("FMOVE.P FP2,[A0]{Outer - 13}", "F2106D7B")]
     [DataRow("FMOVE.P FP2,[[A0],Outer]{Outer}", "F2306D0801520008")]
+    [DataRow("FMOVEM.L #Outer, #-1, FPCR/FPIAR", "F23C940000000008FFFFFFFF")]
     public void OtherSpellingsAssemble(string text, string hex)
     {
         const string Constants = "Outer = 8\n.scope Field\nWidth = 4\n.endscope\n";
@@ -403,6 +406,8 @@ public class M68030AssemblerTests
     [DataRow("FMOVE.X FP0,D0", "cannot take")]
     [DataRow("FMOVEM.X FP3-FP1,[A0]", "list of floating-point registers")]
     [DataRow("FMOVEM.L FPCR,[A0]", "list of control registers")]
+    [DataRow("FMOVEM.L #1,FPCR/FPSR", "a constant for each and the list")]
+    [DataRow("FMOVEM.L #1,#Start,FPCR/FPSR", "constants defined earlier")]
     [DataRow("FABS.X D0", "floating-point register")]
     public void InvalidOperandsAreReported(string text, string message)
     {

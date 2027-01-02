@@ -157,7 +157,7 @@ internal static class M68030RealLiteral
         {
             // Five digits are more than any format's numbers need.
             ReadOnlySpan<char> power = text[(letter + 1)..];
-            if (power.Length > 6
+            if (power.TrimStart("+-").Length > 5
                 || !int.TryParse(power, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
             {
                 return false;

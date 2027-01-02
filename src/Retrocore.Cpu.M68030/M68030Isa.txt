@@ -16,7 +16,8 @@
 #   operands. The extension words of their addresses follow both.
 #
 # The instructions of the memory management unit are coprocessor 0's, and those of the 68882 or 68881, the floating-point
-# coprocessor, coprocessor 1's, the number that Motorola's assemblers give it. Without one they take the F-line exception. The 68020's CALLM and RTM aren't here, since the 68030 doesn't have them.
+# coprocessor, coprocessor 1's, the number that Motorola's assemblers give it. Without one they take the F-line
+# exception. The 68020's CALLM and RTM aren't here, since the 68030 doesn't have them.
 
 [isa]
 endian big
@@ -42,16 +43,16 @@ flag C carry "Set when an add carries out of the top bit, a subtract or compare 
 
 # Control flow, for disassembly and analysis. DBT's condition always holds, so it never branches and goes on as
 # other instructions do; TRAPV, CHK, CHK2 and TRAPcc trap only on a condition, so they go on too, but for TRAPT, whose
-# condition always holds.
+# condition always holds. The floating-point conditions F, T, SF and ST are constant too.
 flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE BHI.W BLS.W BCC.W BCS.W BNE.W BEQ.W BVC.W BVS.W BPL.W BMI.W BGE.W BLT.W BGT.W BLE.W DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
 flow branch BHI.L BLS.L BCC.L BCS.L BNE.L BEQ.L BVC.L BVS.L BPL.L BMI.L BGE.L BLT.L BGT.L BLE.L
-flow branch FBEQ.W FBOGT.W FBOGE.W FBOLT.W FBOLE.W FBOGL.W FBOR.W FBUN.W FBUEQ.W FBUGT.W FBUGE.W FBULT.W FBULE.W FBNE.W FBSEQ.W FBGT.W FBGE.W FBLT.W FBLE.W FBGL.W FBGLE.W FBNGLE.W FBNGL.W FBNLE.W FBNLT.W FBNGE.W FBNGT.W FBSNE.W FBSF.W FBST.W
-flow branch FBEQ.L FBOGT.L FBOGE.L FBOLT.L FBOLE.L FBOGL.L FBOR.L FBUN.L FBUEQ.L FBUGT.L FBUGE.L FBULT.L FBULE.L FBNE.L FBSEQ.L FBGT.L FBGE.L FBLT.L FBLE.L FBGL.L FBGLE.L FBNGLE.L FBNGL.L FBNLE.L FBNLT.L FBNGE.L FBNGT.L FBSNE.L FBSF.L FBST.L
-flow branch FDBF FDBEQ FDBOGT FDBOGE FDBOLT FDBOLE FDBOGL FDBOR FDBUN FDBUEQ FDBUGT FDBUGE FDBULT FDBULE FDBNE FDBSF FDBSEQ FDBGT FDBGE FDBLT FDBLE FDBGL FDBGLE FDBNGLE FDBNGL FDBNLE FDBNLT FDBNGE FDBNGT FDBSNE FDBST
-flow jump BRA BRA.W BRA.L JMP FBT.W FBT.L
+flow branch FBEQ.W FBOGT.W FBOGE.W FBOLT.W FBOLE.W FBOGL.W FBOR.W FBUN.W FBUEQ.W FBUGT.W FBUGE.W FBULT.W FBULE.W FBNE.W FBSEQ.W FBGT.W FBGE.W FBLT.W FBLE.W FBGL.W FBGLE.W FBNGLE.W FBNGL.W FBNLE.W FBNLT.W FBNGE.W FBNGT.W FBSNE.W
+flow branch FBEQ.L FBOGT.L FBOGE.L FBOLT.L FBOLE.L FBOGL.L FBOR.L FBUN.L FBUEQ.L FBUGT.L FBUGE.L FBULT.L FBULE.L FBNE.L FBSEQ.L FBGT.L FBGE.L FBLT.L FBLE.L FBGL.L FBGLE.L FBNGLE.L FBNGL.L FBNLE.L FBNLT.L FBNGE.L FBNGT.L FBSNE.L
+flow branch FDBF FDBEQ FDBOGT FDBOGE FDBOLT FDBOLE FDBOGL FDBOR FDBUN FDBUEQ FDBUGT FDBUGE FDBULT FDBULE FDBNE FDBSF FDBSEQ FDBGT FDBGE FDBLT FDBLE FDBGL FDBGLE FDBNGLE FDBNGL FDBNLE FDBNLT FDBNGE FDBNGT FDBSNE
+flow jump BRA BRA.W BRA.L JMP FBT.W FBT.L FBST.W FBST.L
 flow call BSR BSR.W BSR.L JSR
 flow return RTS RTD RTE RTR
-flow break TRAP TRAPT TRAPT.W TRAPT.L FTRAPT FTRAPT.W FTRAPT.L ILLEGAL BKPT
+flow break TRAP TRAPT TRAPT.W TRAPT.L FTRAPT FTRAPT.W FTRAPT.L FTRAPST FTRAPST.W FTRAPST.L ILLEGAL BKPT
 flow wait STOP
 
 [forms]
@@ -874,6 +875,7 @@ TestAddress          "{},{},#{}"       fields=ext,ext,bits
 1111_0010_00_001RRR_100_001_0000000000  FMOVE.L    AddressRegToFpiar $1=R
 1111_0010_00_MMMRRR_101_ccc_0000000000  FMOVE.L    AddressToAddress  $1=c:float-control-register $2=MR:data-alterable
 1111_0010_00_001RRR_101_001_0000000000  FMOVE.L    FpiarToAddressReg $1=R
+1111_0010_00_111100_100_ccc_0000000000  FMOVEM.L   Address           $1=c:float-control-constants
 1111_0010_00_MMMRRR_100_ccc_0000000000  FMOVEM.L   SecondAddress     $1=MR:memory-except-immediate $2=c:float-control-list
 1111_0010_00_MMMRRR_101_ccc_0000000000  FMOVEM.L   AddressToAddress  $1=c:float-control-list $2=MR:memory-alterable
 1111_0010_00_MMMRRR_110_10_000_llllllll  FMOVEM.X   SecondAddress     $1=MR:movem-load $2=l:float-list

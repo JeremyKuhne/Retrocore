@@ -135,6 +135,11 @@ internal enum M68030OperandKind : byte
     FloatControlList,
 
     /// <summary>
+    ///  The constants for two or three of FPCR, FPSR and FPIAR, and the list of them.
+    /// </summary>
+    FloatControlConstants,
+
+    /// <summary>
     ///  A list of floating-point registers, with FP0 in the high bit.
     /// </summary>
     FloatList,

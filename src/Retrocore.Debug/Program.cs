@@ -56,6 +56,12 @@ if (args.Length > 0 && args[0] == "bcpl")
     return;
 }
 
+if (args is ["help" or "--help" or "-h" or "-?", ..])
+{
+    HelpCommand.Run(args, Console.Out, Console.Error);
+    return;
+}
+
 if (args is ["--version"])
 {
     Console.WriteLine(Retrocore.Debug.Project.ProjectScaffold.Build);
@@ -191,6 +197,13 @@ if (args.Length > 0 && args[0] is "--boot-probe" or "--boot-state")
     Console.WriteLine(
         $"LC read={machine.Bus.LanguageCardRead} write={machine.Bus.LanguageCardWrite} bank2={machine.Bus.LanguageCardBank2} switches={machine.Bus.Switches}");
 
+    return;
+}
+
+// A debugger starts the host with a pipe and no command. This is a person at a terminal, or a command that isn't one.
+if (!Console.IsInputRedirected || args is [[not '-', ..], ..])
+{
+    Environment.ExitCode = HelpCommand.Run(args, Console.Out, Console.Error);
     return;
 }
 

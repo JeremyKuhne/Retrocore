@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Startup methods that the native compiler leaves empty, as what they register is never used.
+
+     Avalonia 12.1 registers code for giving Windows a DirectComposition device of the program's own. No one does:
+     Avalonia only calls Windows' device, through other code. Its CreateTargetForHwnd takes a bool, which a method that
+     native code calls can't, so the compiler said of it in every build that it "will always throw". When a later
+     Avalonia builds without this file and that message, remove the file and what names it in the project. -->
+<linker>
+  <assembly fullname="Avalonia.Win32">
+    <type fullname="Avalonia.Win32.DComposition.Impl.__MicroComIDCompositionDeviceVTable">
+      <method signature="System.Void __MicroComModuleInit()" body="stub" />
+    </type>
+    <type fullname="Avalonia.Win32.DComposition.Impl.__MicroComIDCompositionDesktopDeviceVTable">
+      <method signature="System.Void __MicroComModuleInit()" body="stub" />
+    </type>
+  </assembly>
+</linker>

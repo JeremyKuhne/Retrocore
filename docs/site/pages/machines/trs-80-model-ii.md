@@ -20,4 +20,4 @@ guide: Trs80Model3And2.md
 
 Drop the disk's file on the window. Retrocore asks where it goes: choose the machine's drive. Then press **Ctrl+F12** (Control+F12 on a Mac) to reset it, and it starts from the disk. [Using disks and tapes](../disks-and-tapes.md)
 
-Its disks are 8-inch ones, with TRSDOS 2, TRSDOS-II, LS-DOS or CP/M. Their files are mostly `.imd`, `.dmk` and `.td0`.
+Its disks are 8-inch ones, with TRSDOS 2, TRSDOS-II or LS-DOS. Before you start TRSDOS-II 4.2, set the **Memory** under **Built In** to 512 KB. Their files are mostly `.imd`, `.dmk` and `.td0`.

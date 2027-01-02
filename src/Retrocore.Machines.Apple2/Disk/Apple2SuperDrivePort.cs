@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Chips;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -23,7 +24,8 @@ namespace Retrocore.Machines.Apple2;
 ///   selected. The firmware depends on that: it deselects a drive for a moment whenever it switches the SWIM's halves.
 ///  </para>
 /// </remarks>
-internal sealed class Apple2SuperDrivePort : IIwmDrives
+[Stateful]
+internal sealed partial class Apple2SuperDrivePort : IIwmDrives
 {
     /// <summary>
     ///  How many drives there are.
@@ -38,10 +40,14 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
 
     private static readonly ClockRate s_crystal = new(CrystalHertz, Denominator: 1);
     private readonly SonyDrive[] _drives = [new(s_crystal, SonyDriveKind.SuperDrive), new(s_crystal, SonyDriveKind.SuperDrive)];
+    [NotState("Set as the machine is built")]
     private readonly Swim _swim;
     private int _phases;
+    private bool _isSelect;
     private int _selected;
-    private SonyDrive? _on;
+
+    // The number of the drive that is on, or 0.
+    private int _onDrive;
     private ulong _hold;
 
     // The crystal's clocks that the drives have still to turn for.
@@ -62,10 +68,10 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
     /// </summary>
     public bool Select
     {
-        get;
+        get => _isSelect;
         set
         {
-            field = value;
+            _isSelect = value;
             SetLines();
         }
     }
@@ -132,18 +138,24 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
     {
         clocks = (clocks * (ulong)ClockDivider) + (ulong)_owed;
         _owed = 0;
-        if (_on is not null)
+        if (On is not null)
         {
             ulong held = Math.Min(clocks, _hold);
             WaitOthers(selected: null, held);
             clocks -= held;
             _hold -= held;
             if (_hold > 0) { return; }
-            _on = null;
+            On = null;
             SetLines();
         }
 
         WaitOthers(selected: null, clocks);
+    }
+
+    private SonyDrive? On
+    {
+        get => _onDrive == 0 ? null : _drives[_onDrive - 1];
+        set => _onDrive = value is null ? 0 : Array.IndexOf(_drives, value) + 1;
     }
 
     private SonyDrive? Selected =>
@@ -162,13 +174,13 @@ internal sealed class Apple2SuperDrivePort : IIwmDrives
         SonyDrive? selected = Selected;
         if (selected is not null)
         {
-            _on = selected;
+            On = selected;
             _hold = HoldClocks;
         }
 
         foreach (SonyDrive drive in _drives)
         {
-            drive.SetLines(drive == selected ? _phases : _phases & ~Strobe, Select, enabled: drive == _on);
+            drive.SetLines(drive == selected ? _phases : _phases & ~Strobe, Select, enabled: drive == On);
         }
     }
 }

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -29,8 +31,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference: [1] <em>Apple IIgs Firmware Reference</em> (Apple, 1987).
 ///  </para>
 /// </remarks>
-/// <param name="drives">The devices, the nearest to the computer first.</param>
-internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
+[Stateful]
+internal sealed partial class SmartPortBus
 {
     private const byte PacketBegin = 0xC3;
     private const byte PacketEnd = 0xC8;
@@ -52,6 +54,7 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     // The bits that let the computer's IWM find where the bytes start, sent before $C3.
     private static readonly byte[] s_sync = [0xFF, 0x3F, 0xCF, 0xF3, 0xFC, 0xFF];
 
+    private readonly IReadOnlyList<UniDisk35Drive> _drives;
     private readonly List<byte> _received = [];
     private SmartPortBusState _state;
     private bool _request;
@@ -61,8 +64,8 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     private int _sinceEdge;
     private bool _isInPacket;
 
-    // The drive that a packet was for, its command, which may wait for data, and that data.
-    private UniDisk35Drive? _drive;
+    // The index of the drive that a packet was for, or -1, its command, which may wait for data, and that data.
+    private int _drive = -1;
     private byte[]? _command;
     private byte[] _data = [];
     private bool _hasData;
@@ -71,6 +74,18 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     private byte[] _answer = [];
     private int _answerBit;
     private int _clocksToBit;
+
+    /// <summary>
+    ///  Creates the bus.
+    /// </summary>
+    /// <param name="drives">The devices, the nearest to the computer first.</param>
+    internal SmartPortBus(IReadOnlyList<UniDisk35Drive> drives) => _drives = drives;
+
+    private UniDisk35Drive? Called
+    {
+        get => _drive < 0 ? null : _drives[_drive];
+        set => _drive = value is null ? -1 : value.Drive - 1;
+    }
 
     /// <summary>
     ///  Gets ACK, the write protection line while the bus is enabled.
@@ -85,7 +100,7 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
         _state = SmartPortBusState.Ready;
         _request = false;
         _command = null;
-        foreach (UniDisk35Drive drive in drives) { drive.Unit = 0; }
+        foreach (UniDisk35Drive drive in _drives) { drive.Unit = 0; }
     }
 
     /// <summary>
@@ -282,7 +297,7 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
         int unit = _received[0] & ~High;
         if (_received[2] == DataType)
         {
-            if (_command is null || _drive?.Unit != unit) { return; }
+            if (_command is null || Called?.Unit != unit) { return; }
             _data = contents;
             _hasData = true;
             _state = SmartPortBusState.Taken;
@@ -290,15 +305,15 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
         }
 
         if ((_received[2] & ~0x40) != CommandType || contents.Length < CommandSize) { return; }
-        UniDisk35Drive? drive = drives.FirstOrDefault(drive => drive.Unit == unit);
+        UniDisk35Drive? drive = _drives.FirstOrDefault(drive => drive.Unit == unit);
         if (drive is null && contents[0] == InitCommand)
         {
-            drive = drives.FirstOrDefault(drive => drive.Unit == 0);
+            drive = _drives.FirstOrDefault(drive => drive.Unit == 0);
             drive?.Unit = unit;
         }
 
         if (drive is null) { return; }
-        _drive = drive;
+        Called = drive;
         _command = contents;
         _data = [];
         _hasData = false;
@@ -308,13 +323,13 @@ internal sealed class SmartPortBus(IReadOnlyList<UniDisk35Drive> drives)
     // Does the call, and makes the packet that answers it.
     private void Answer()
     {
-        if (_drive is not { } drive || _command is not { } command)
+        if (Called is not { } drive || _command is not { } command)
         {
             _state = SmartPortBusState.Ready;
             return;
         }
 
-        byte status = drive == drives[^1] ? LastDevice : (byte)0;
+        byte status = drive == _drives[^1] ? LastDevice : (byte)0;
         byte[] contents = [];
         _busyClocks = BitClocks;
         if (command[0] != InitCommand) { (status, contents, _busyClocks) = drive.Call(command, _data); }

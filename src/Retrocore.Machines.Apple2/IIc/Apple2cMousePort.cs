@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Apple2;
 
 /// <summary>
@@ -28,7 +30,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference: [1] <em>Apple IIc Technical Reference Manual</em>, second edition (Apple, 1989).
 ///  </para>
 /// </remarks>
-public sealed class Apple2cMousePort
+[Stateful]
+public sealed partial class Apple2cMousePort
 {
     // The time each half of X0's and Y0's waves lasts, and how much of a move the port keeps for later.
     private const int HalfWaveCycles = 256;

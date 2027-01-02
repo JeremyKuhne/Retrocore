@@ -232,8 +232,9 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         set
         {
             if (value == _paper.StartsAtPerforation) { return; }
+            FinishRepeats();
             _paper.StartsAtPerforation = value;
-            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+            _job?.AddMove(value ? PaperMove.StartAtPerforation : PaperMove.StartBelowPerforation);
         }
     }
 
@@ -296,14 +297,14 @@ public sealed partial class ImageWriter : ISerialPrinter, IPagePrinter
         _paper.FeedToNextSheet();
         _formLine = 0;
         _pagePlace = 0;
-        _job?.AddMove(static printer => printer.StartNextPage());
+        _job?.AddMove(PaperMove.StartNextPage);
     }
 
     /// <inheritdoc/>
     public void TearOff()
     {
         // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
-        _job?.AddMove(static printer => printer.TearOff());
+        _job?.AddMove(PaperMove.TearOff);
         _paper.TearOff();
     }
 

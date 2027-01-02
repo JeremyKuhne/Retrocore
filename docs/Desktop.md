@@ -255,11 +255,11 @@ named on the command line, does, with a notice that its changed disks and tapes 
 stops. The recent images and what each drive held last are shared: each window adds its own changes to what the others
 saved. The places ROMs come from are shared too, and read again before each change.
 
-**Saved states.** An Apple II, II Plus or IIe can save where it is and go back there. **Save State** (Ctrl+Shift+S) and
+**Saved states.** Any Apple II but the IIgs can save where it is and go back there. **Save State** (Ctrl+Shift+S) and
 **Load State...** (Ctrl+Shift+L) are in the screen's menu and the machine's **...** menu. A state has the machine's
-memory and cards, its picture, and its disks as they were. A load puts those disks back in the drives as unsaved
-changes, never touching an image file, and **Undo** returns to the machine as it was before. The states are in the
-`States` folder beside the machine file.
+memory and cards, its picture, its disks as they were and the paper in its printer. A load puts those disks back in the
+drives as unsaved changes, never touching an image file, and **Undo** returns to the machine as it was before. The
+states are in the `States` folder beside the machine file.
 
 **Name...** on the notice that a state was saved gives it a name, which **Load State...** shows in place of its time.
 Each saved state there has **Rename...**, **Export...** and **Delete** at its right end, and **Undo** on the notice of a
@@ -272,8 +272,10 @@ the list, loads it on another PC.
 
 A state needs the same system ROM, and a Retrocore whose parts hold the same values: another version can refuse it. A
 machine started with a hard disk image loads only states with the hard disk's card, and one with Disk II ROMs of its own
-only states with that Disk II. A machine with a printer or a 3.5 Disk Controller Card, the IIc and the other machines
-can't save their state yet ([what is left](backlog/SaveStates.md)).
+only states with that Disk II. The other machines can't save their state yet ([what is left](backlog/SaveStates.md)).
+
+A printer goes on in the middle of its page, with the pages before it. A file that it printed to isn't attached again:
+what it prints is held until a file is named, and that file gets the whole job.
 
 **Carrying on.** One of those machines that is running when it is closed, or when another is shown in its place, carries
 on from there when it is opened again, with **Start Fresh** beside the notice that says so. Its place is used once. It

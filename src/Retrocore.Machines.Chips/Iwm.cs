@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Chips;
 
 /// <summary>
@@ -45,7 +47,8 @@ namespace Retrocore.Machines.Chips;
 ///   <em>IWM: Some Undocumented Features</em> (Apple, 1984).
 ///  </para>
 /// </remarks>
-public sealed class Iwm
+[Stateful]
+public sealed partial class Iwm
 {
     /// <summary>
     ///  The clocks a drive stays enabled for after L Motor-On is cleared, while the timer is on.
@@ -86,6 +89,7 @@ public sealed class Iwm
     /// <summary>
     ///  Gets or sets the drives, or null for none.
     /// </summary>
+    [NotState("Set as the machine is built")]
     public IIwmDrives? Drives { get; set; }
 
     /// <summary>

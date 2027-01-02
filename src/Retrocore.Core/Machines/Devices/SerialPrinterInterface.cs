@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
@@ -21,7 +23,8 @@ namespace Retrocore.Machines.Devices;
 ///   character waiting does, loses nothing here all the same.
 ///  </para>
 /// </remarks>
-public sealed class SerialPrinterInterface : ISerialPrinter
+[Stateful]
+public sealed partial class SerialPrinterInterface : ISerialPrinter
 {
     private const int Size = 2048;
     private const int Reserve = 256;
@@ -57,6 +60,7 @@ public sealed class SerialPrinterInterface : ISerialPrinter
     public bool IsReady { get; private set; } = true;
 
     /// <inheritdoc/>
+    [NotState("Set as the machine is built")]
     public Action? ReadyChanged { get; set; }
 
     /// <inheritdoc/>

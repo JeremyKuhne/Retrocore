@@ -135,7 +135,7 @@ public abstract class CommodorePrinter : IPagePrinter
         {
             if (value == _paper.StartsAtPerforation) { return; }
             _paper.StartsAtPerforation = value;
-            _job?.AddMove(printer => printer.StartsAtPerforation = value);
+            _job?.AddMove(value ? PaperMove.StartAtPerforation : PaperMove.StartBelowPerforation);
         }
     }
 
@@ -270,14 +270,14 @@ public abstract class CommodorePrinter : IPagePrinter
         EndLine();
         _paper.FeedToNextSheet();
         LoadPage();
-        _job?.AddMove(static printer => printer.StartNextPage());
+        _job?.AddMove(PaperMove.StartNextPage);
     }
 
     /// <inheritdoc/>
     public void TearOff()
     {
         // What is printed next can reach back over the edge, where a sheet that is torn off isn't.
-        _job?.AddMove(static printer => printer.TearOff());
+        _job?.AddMove(PaperMove.TearOff);
         _paper.TearOff();
     }
 

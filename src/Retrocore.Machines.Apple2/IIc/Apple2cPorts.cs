@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -22,7 +23,8 @@ namespace Retrocore.Machines.Apple2;
 ///   Reference Manual</em>, volume 2 (Apple, 1984).
 ///  </para>
 /// </remarks>
-public sealed class Apple2cPorts
+[Stateful]
+public sealed partial class Apple2cPorts
 {
     // Half of the 14.318 MHz clock for the IWM: seven to a cycle, and an eighth in the long one that ends each line.
     private const int CyclesPerLine = 65;

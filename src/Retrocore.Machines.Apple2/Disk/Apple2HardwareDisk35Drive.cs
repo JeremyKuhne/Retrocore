@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 using Retrocore.Media;
 
 namespace Retrocore.Machines.Apple2;
@@ -12,11 +13,14 @@ namespace Retrocore.Machines.Apple2;
 ///  A drive of the 3.5 controller that runs Apple's firmware (<see cref="Apple2SuperDriveCard"/>), whose disk turns under
 ///  its head.
 /// </summary>
-public sealed class Apple2HardwareDisk35Drive : Apple2Disk35Drive
+[Stateful]
+public sealed partial class Apple2HardwareDisk35Drive : Apple2Disk35Drive
 {
+    [NotState("Set as the machine is built")]
     private readonly Apple2SuperDriveCard _card;
 
     // The disk that is in the mechanism as far as the host knows.
+    [NotState("The disk, which the state keeps itself")]
     private Disk35Disk? _known;
 
     /// <summary>

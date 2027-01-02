@@ -4,6 +4,7 @@
 
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
+using Retrocore.Machines.States;
 
 namespace Retrocore.Machines.Apple2;
 
@@ -23,7 +24,8 @@ namespace Retrocore.Machines.Apple2;
 ///   crystal, so that its characters are 3% slow.
 ///  </para>
 /// </remarks>
-public sealed class Apple2cSerialPort
+[Stateful]
+public sealed partial class Apple2cSerialPort
 {
     // The 6551 counts time by its usual crystal, so a slower clock is a faster count of cycles: 1,020,484 × 1.8432 MHz /
     // 1.789773 MHz.

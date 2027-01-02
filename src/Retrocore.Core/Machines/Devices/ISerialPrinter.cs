@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.States;
+
 namespace Retrocore.Machines.Devices;
 
 /// <summary>
 ///  A printer at the end of a computer's serial line, as the line sees it.
 /// </summary>
-public interface ISerialPrinter
+public interface ISerialPrinter : IStateful
 {
     /// <summary>
     ///  Gets the printer as a device, whose file takes the pages.

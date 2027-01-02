@@ -251,7 +251,7 @@ public class C128MachineTests
     {
         C128Machine machine = Machine(year);
         byte[] rom = FunctionRom(id: 1, [0x78, 0x4C, 0x0A, 0x80]);
-        machine.Bus.InsertFunctionRom(external: false, rom);
+        machine.Bus.InsertFunctionRom(rom);
         bool started = machine.RunUntil(static m => InRom(m), 5_000_000);
         Assert.IsTrue(started, "The kernal didn't start the ROM.");
         Assert.AreEqual(1, machine.Bus.Ram[0x0AC2]);
@@ -267,7 +267,7 @@ public class C128MachineTests
     {
         C128Machine machine = Machine();
         byte[] rom = FunctionRom(id: 0x42, [0xEE, 0x00, 0x0C, 0x60]);
-        machine.Bus.InsertFunctionRom(external: true, rom.AsSpan(0, 0x4000));
+        machine.Bus.InsertFunctionCartridge(C128Cartridge.Load(rom[..0x4000]));
         Assert.IsTrue(machine.RunUntil(static m => m.Cycles % 10_000 == 0 && Ready(m), 5_000_000));
         Assert.AreEqual(0x42, machine.Bus.Ram[0x0AC4]);
         Assert.AreEqual(1, machine.Bus.Ram[0x0C00], "PHOENIX called the cold start once.");

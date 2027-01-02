@@ -219,7 +219,7 @@ const fingerprintedOptions = [
 
 /** The hardware options added since, which a fingerprint names only when a launch gives them. */
 const addedHardwareOptions = [
-    "roms", "cartridge", "cartridgeUltimax", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
+    "roms", "cartridge", "cartridgeUltimax", "functionRom", "cartridgeGroms", "gime", "serialCable", "serialBaud", "rs232Pak", "multiPak",
     "rightCartridge", "basicCartridge", "superGameModule", "rollerController", "dataPack1", "dataPack2",
     "memoryExpander", "tpdd", "profileSize", "profile", "floppyDrive", "memoryExpansion",
     "rs232Card", "speech", "tiExtendedBasic", "cpu", "disk35Mode", "controllerType", "externalDrive", "hardDisks", "upperDrive", "dragonDos",

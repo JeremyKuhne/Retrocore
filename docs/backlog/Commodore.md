@@ -78,7 +78,8 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   jobs where ours succeed.
 - The debugger and the clients cannot put an MFM disk in a 1571. `Cbm1571.InsertFloppy` takes one, but a GCR disk put
   in later takes it out without handing it to anyone, which must be fixed first.
-- A cartridge or a function ROM in the 128. `C128Bus` takes both, but no launch option or client puts one in.
+- Two kinds of 128 cartridge: the Comal 80, whose bank register's bits no document found here gives, and the GMod2,
+  whose EEPROM is not built. A `.crt` of either is refused.
 - What the RESET line does to the VDC, which keeps its state here.
 - CP/M's boot disk is a 1571's or a 1541's: the 1581's own CP/M disk has no boot sector, so it is drive B.
 - What the 1571's VIA 1 drives with PA6, which its DOS makes an output.
@@ -88,7 +89,6 @@ Not planned: the Plus/4 and 16 (the TED chip), the CBM-II, the 65 and the 64DTV,
   by.
 - A black stretch in the picture's first line, which VICE's references for `d030-2mhzmode0` to `7`, `d030-2mhzdec` and
   `d030-2mhz_hb_80` have and the 128 doesn't. The rest of those pictures agrees, but for 4 dots of `d030-2mhzdec`.
-- A PAL 128. `C128Machine` takes the VIC-IIe's model, but no launch option gives it one.
 - A Retrocore project can target the `c128` with the `bare` environment, but there is no `machine.inc` for it yet.
 - The WD1770's status bits 7 (motor on) and 5 (spin-up done), its spin-up sequence and its track 0 input. DOS 3.0
   needs none of them.

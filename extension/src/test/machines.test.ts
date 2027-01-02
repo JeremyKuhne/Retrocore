@@ -316,8 +316,8 @@ test("what each machine runs: Apple disks and DOS, the Model I's disks and tapes
     assert.deepEqual(c128?.configuration, { machine: "c128" });
     assert.deepEqual([c128?.diskFormats, c128?.tapeFormats], [["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"], ["tap", "wav", "prg", "t64"]]);
     assert.deepEqual(c128?.basicDialects, ["basic7"]);
-    assert.deepEqual(c128?.choices.map(choice => choice.option), ["romYear", "display", "ramExpansion", "diskModel", ...busPrinting.map(([option]) => option), "controllerType", "sound"]);
-    assert.deepEqual(c128?.choices.map(choice => choice.default), [1986, "40", "none", "1571", ...busPrinting.map(([, value]) => value), "joystick", "speaker"], "as the launch defaults them");
+    assert.deepEqual(c128?.choices.map(choice => choice.option), ["video", "romYear", "display", "ramExpansion", "diskModel", ...busPrinting.map(([option]) => option), "controllerType", "sound"]);
+    assert.deepEqual(c128?.choices.map(choice => choice.default), ["ntsc", 1986, "40", "none", "1571", ...busPrinting.map(([, value]) => value), "joystick", "speaker"], "as the launch defaults them");
     assert.deepEqual(machineById("bbcb")?.configuration, { machine: "bbc", model: "bbcb" });
     assert.deepEqual(machineById("bbcb")?.diskFormats, ["ssd", "dsd", "hfe", "a2r", "scp", "raw"]);
     assert.deepEqual(machineById("bbcb")?.basicDialects, ["bbcbasic"]);

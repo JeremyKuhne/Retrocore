@@ -1072,6 +1072,16 @@ const c64Sound: MachineChoice = {
 
 // The 128's choices: its ROMs' year, the screen the editor starts on (the 40/80 DISPLAY key), the drives' model and its
 // sound.
+const c128Video: MachineChoice = {
+    option: "video",
+    label: "Video",
+    values: [
+        { label: "NTSC", detail: "The VIC-IIe 8564: 60 Hz and an 8502 at 1.02 or 2.04 MHz", value: "ntsc" },
+        { label: "PAL", detail: "The VIC-IIe 8566: 50 Hz and an 8502 at 0.99 or 1.97 MHz", value: "pal" }
+    ],
+    default: "ntsc"
+};
+
 const c128RomYear: MachineChoice = {
     option: "romYear",
     label: "ROMs",
@@ -2747,10 +2757,11 @@ export const machines: readonly Machine[] = [
         configuration: { machine: "c128" },
         diskFormats: ["d64", "g64", "d71", "g71", "d81", "nib", "nbz", "a2r", "scp", "raw"],
         tapeFormats: ["tap", "wav", "prg", "t64"],
+        cartridgeFormats: ["crt", "bin"],
         programFormats: ["prg", "bin"],
         basicDialects: ["basic7"],
         dos: false,
-        choices: [c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
+        choices: [c128Video, c128RomYear, c128Display, ramExpansionUnit, c128DiskModel, ...serialBusPrinting, mousePort("A joystick in each port"), c128Sound]
     },
     // Without dumps, the BBC Micro builds its ROMs from the SDK's sources: MOS 1.20, BASIC II, DNFS 1.20 and the
     // SAA5050's characters.

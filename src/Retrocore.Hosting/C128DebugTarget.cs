@@ -189,6 +189,16 @@ internal sealed partial class C128DebugTarget
     internal int RomYear { get; set; } = 1986;
 
     /// <summary>
+    ///  Gets or sets the cartridge's file name, for the Machine view when the cartridge carries no name.
+    /// </summary>
+    internal string? CartridgeName { get; set; }
+
+    /// <summary>
+    ///  Gets or sets the file name of the ROM in the internal function ROM socket.
+    /// </summary>
+    internal string? FunctionRomName { get; set; }
+
+    /// <summary>
     ///  Gets or sets whether the ROMs were built from the SDK's sources rather than loaded from dumps.
     /// </summary>
     internal bool SdkRoms { get; set; }
@@ -399,12 +409,14 @@ internal sealed partial class C128DebugTarget
     ///   them, <see cref="RestoreKey"/>, <see cref="StopRestoreKey"/>, <see cref="CommodoreShiftKey"/> and the 128's
     ///   own keys from <see cref="ExtraKeyBase"/>, each <see cref="C128Key"/> its value above it, hold keys that type
     ///   nothing for a tenth of a second, and <see cref="CapsLockKey"/> and <see cref="Key4080"/> press the keys that
-    ///   lock, which stay down until pressed again.
+    ///   lock, which stay down until pressed again. <see cref="CommodoreCartridge.FreezeKey"/> presses a 64 freezer
+    ///   cartridge's button, false without one.
     ///  </para>
     /// </remarks>
     public override bool Key(int code)
     {
         if (code is >= 0 and <= 0xFF) { return _machine.Bus.Keyboard.Main.Type((byte)code); }
+        if (code == CommodoreCartridge.FreezeKey) { return _machine.Bus.FreezeCartridge(); }
         IKeyMatrix keys = _machine;
         if (code is CapsLockKey or Key4080) { return keys.Press(code); }
         if (code is < RestoreKey or > Key4080) { return false; }
@@ -450,7 +462,7 @@ internal sealed partial class C128DebugTarget
     {
         ["machine"] = DebugMachines.C128,
         ["mouse"] = _machine.Bus.Mouse is not null,
-        ["standard"] = "ntsc",
+        ["standard"] = C64DebugTarget.VideoStandardId(_machine.Vic.Model),
         ["startDisplay"] = StartDisplayId,
         ["cycles"] = CycleCount
     };
@@ -485,8 +497,15 @@ internal sealed partial class C128DebugTarget
     /// <inheritdoc/>
     public override JsonNode? SoundState => SoundMode;
 
+    private bool IsPal => _machine.Vic.Model == VicIIModel.Mos6569;
+
     /// <inheritdoc cref="IDisplay.Monitors"/>
-    public override IReadOnlyList<string> Screens => DebugScreens.WithTelevision;
+    /// <remarks>
+    ///  <para>
+    ///   Only NTSC composite video is decoded.
+    ///  </para>
+    /// </remarks>
+    public override IReadOnlyList<string> Screens => IsPal ? DebugScreens.WithColor : DebugScreens.WithTelevision;
 
     /// <inheritdoc cref="IDisplay.Monitor"/>
     public override string Screen
@@ -517,15 +536,21 @@ internal sealed partial class C128DebugTarget
         new(
             "video",
             "Video",
-            "NTSC, the VIC-IIe 8564 and the VDC 8563",
-            "The 40-column VIC-IIe and the 80-column VDC; the launch's display option says which the screen editor "
-                + "starts on."),
+            IsPal ? "PAL, the VIC-IIe 8566 and the VDC 8563" : "NTSC, the VIC-IIe 8564 and the VDC 8563",
+            "The 40-column VIC-IIe and the 80-column VDC; the launch's video option, ntsc or pal, picks the VIC-IIe, and "
+                + "its display option says which screen the screen editor starts on."),
         new(
             "cpu",
             "Processors",
             _machine.Mmu.Z80Enabled
                 ? "The Z80, with the bus"
-                : _machine.Bus.FastClock ? "The 8502 at 2.04 MHz" : "The 8502 at 1.02 MHz",
+                : $"The 8502 at {(IsPal, _machine.Bus.FastClock) switch
+                {
+                    (false, false) => "1.02",
+                    (false, true) => "2.04",
+                    (true, false) => "0.99",
+                    (true, true) => "1.97"
+                }} MHz",
             "The 8502, a 6502 with a port at $00 and $01, at 1 MHz or, as CLKRATE asks, 2 MHz; and the Z80, which "
                 + "starts the machine and runs CP/M, clocked at 4 MHz half of each cycle."),
         new(
@@ -553,6 +578,17 @@ internal sealed partial class C128DebugTarget
             "C2N Datasette",
             "The Datasette on the cassette port.",
             [_machine.Cassette.Id]),
+        new(
+            "cartridge",
+            "Cartridge",
+            CartridgeText(),
+            "The launch's cartridge option: a 128's or a 64's, a VICE .crt or a raw ROM. A 64's starts C64 mode, and the "
+                + "display's Freeze presses a freezer's button."),
+        new(
+            "functionRom",
+            "Function ROM",
+            _machine.Bus.HasFunctionRom ? FunctionRomName ?? "a 32 KB ROM" : "empty",
+            "The socket inside the 128 for a second 32 KB ROM, which the launch's functionRom option fills."),
         .. KoalaPad.Row(Pad, "Control port 1"),
         .. Mouse1351.Row(_machine.Bus.Mouse),
         RamExpansionUnit.Row(_machine.Bus.RamExpansion),
@@ -572,6 +608,15 @@ internal sealed partial class C128DebugTarget
     internal void ReleaseWhenDue()
     {
         if (_held != 0 && _machine.Cycles >= _releaseAt) { Release(); }
+    }
+
+    // The cartridge in the expansion port, the 128's or a 64's.
+    private string CartridgeText()
+    {
+        if (_machine.Bus.FunctionCartridge is { } own) { return CommodoreCartridge.Text(own, CartridgeName); }
+        return _machine.Bus.Cartridge is { } cartridge
+            ? CommodoreCartridge.Text(cartridge, CartridgeName) + ", in C64 mode"
+            : "empty";
     }
 
     // The 40-column screen's row and column.

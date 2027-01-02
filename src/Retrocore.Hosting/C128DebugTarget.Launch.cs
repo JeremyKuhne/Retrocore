@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information
 
 using Retrocore.Machines.Commodore.C128;
+using Retrocore.Machines.Commodore.C64;
 using System.Text.Json.Nodes;
 
 namespace Retrocore.Hosting;
@@ -14,7 +15,8 @@ internal sealed partial class C128DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   <c>romYear</c> is the ROMs' year: <c>1986</c> (the default; BASIC 318018-04 and 318019-04, the kernal
+    ///   <c>video</c> is <c>ntsc</c> (the VIC-IIe 8564, the default) or <c>pal</c> (the 8566), whose lines and clock the
+    ///   ROMs measure and set themselves for, so both run the same chips. <c>romYear</c> is the ROMs' year: <c>1986</c> (the default; BASIC 318018-04 and 318019-04, the kernal
     ///   318020-05) or <c>1985</c> (-02, -02 and -03). The ROMs are MAME's dumps or the SDK's build of the same chips
     ///   (from the sources in <c>Commodore/C128</c> and <c>Commodore/C64</c>, beside the host or in <c>sdkRoms</c>), by
     ///   <see cref="LaunchRoms"/>' rule: <c>roms</c>, then <c>romDirectory</c>, <c>RETROCORE_C128_ROMS</c> or the
@@ -23,7 +25,10 @@ internal sealed partial class C128DebugTarget
     ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
     ///   <c>off</c>. <c>printer</c> connects a printer to the serial bus; see <see cref="LaunchPrinter"/>.
     ///   <c>ramExpansion</c> puts a RAM expansion unit in the expansion port: <c>1700</c>, <c>1764</c> or <c>1750</c>, or
-    ///   <c>none</c> (the default).
+    ///   <c>none</c> (the default). <c>cartridge</c> puts a cartridge there instead: a VICE <c>.crt</c>, whose signature
+    ///   says whether it is the 128's or a 64's, or a raw ROM, which is the 128's when it is 32K or has the 128's header
+    ///   (<see cref="C128Cartridge.IsCartridge"/>) and otherwise a 64's, with <c>cartridgeUltimax</c> as on the 64. A
+    ///   64's starts C64 mode. <c>functionRom</c> is the 32K ROM of the internal function ROM socket.
     ///  </para>
     /// </remarks>
     /// <param name="args">The arguments.</param>
@@ -33,6 +38,13 @@ internal sealed partial class C128DebugTarget
     /// <exception cref="ArgumentException">An argument is missing or invalid.</exception>
     internal static C128DebugTarget Launch(JsonObject args)
     {
+        VicIIModel model = (args.String("video") ?? "ntsc") switch
+        {
+            "ntsc" => VicIIModel.Mos6567R8,
+            "pal" => VicIIModel.Mos6569,
+            _ => throw new ArgumentException("video must be ntsc or pal.")
+        };
+
         int year = args.Int("romYear") ?? 1986;
         if (year is not (1985 or 1986)) { throw new ArgumentException("romYear must be 1985 or 1986."); }
 
@@ -52,11 +64,24 @@ internal sealed partial class C128DebugTarget
             dumps => LoadRoms(DumpFolder(dumps), year),
             () => BuildRoms(sdk, sixtyFour, year));
 
-        C128Machine machine = new(roms);
+        C128Machine machine = new(roms, model);
         machine.Mmu.Key4080Down = eighty;
-        if (RamExpansionUnit.Launched(args) is { } expansion) { machine.Bus.InsertRamExpansion(expansion); }
+        string? cartridgeName = InsertCartridge(machine.Bus, args);
+        if (RamExpansionUnit.Launched(args) is { } expansion)
+        {
+            if (cartridgeName is not null)
+            {
+                throw new ArgumentException("The expansion port takes a cartridge or a ramExpansion, not both.");
+            }
+
+            machine.Bus.InsertRamExpansion(expansion);
+        }
+
+        string? functionRomName = InsertFunctionRom(machine.Bus, args);
         C128DebugTarget target = new(machine)
         {
+            CartridgeName = cartridgeName,
+            FunctionRomName = functionRomName,
             RomYear = year,
             SdkRoms = directory is null,
             StartDisplayId = eighty ? "vdc" : "main"
@@ -192,6 +217,46 @@ internal sealed partial class C128DebugTarget
         string commodore = Path.Join(directory, "Commodore");
         string root = SdkFiles.DirectoryExists(Path.Join(directory, "C128")) || !SdkFiles.DirectoryExists(commodore) ? directory : commodore;
         return (Path.Join(root, "C128"), Path.Join(root, "C64"));
+    }
+
+    // Puts the launch's cartridge, the 128's or a 64's by its file, in the expansion port, and gives its file name.
+    private static string? InsertCartridge(C128Bus bus, JsonObject args)
+    {
+        (Action? insert, string? name) = CommodoreCartridge.Launched<Action>(args, "128", Load);
+        insert?.Invoke();
+        return name;
+
+        Action Load(byte[] data, string name, bool ultimax)
+        {
+            if (!ultimax && C128Cartridge.IsCartridge(data))
+            {
+                C128Cartridge cartridge = C128Cartridge.Load(data);
+                return () => bus.InsertFunctionCartridge(cartridge);
+            }
+
+            C64Cartridge sixtyFour = C64Cartridge.Load(data, ultimax: ultimax);
+            return () => bus.InsertCartridge(sixtyFour);
+        }
+    }
+
+    // Puts the launch's ROM in the internal function ROM socket, and gives its file name.
+    private static string? InsertFunctionRom(C128Bus bus, JsonObject args)
+    {
+        if (args.FullPath("functionRom") is not { } path) { return null; }
+        try
+        {
+            bus.InsertFunctionRom(File.ReadAllBytes(path));
+            if (!bus.HasFunctionRom) { throw new InvalidDataException("The file is empty."); }
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or InvalidDataException
+            or ArgumentException)
+        {
+            throw new ArgumentException($"functionRom cannot be loaded: {exception.Message}");
+        }
+
+        return Path.GetFileName(path);
     }
 
     // MAME's dumps, in a folder of the set.

@@ -104,10 +104,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     private readonly byte[] _characters;
     private readonly byte[] _c64;
 
-    // The function ROM sockets' ROMs, the internal one's and the expansion port's: each its $8000-$BFFF and, for a 32K
-    // ROM, its $C000-$FFFF; empty when the socket is.
+    // The internal function ROM socket's ROM, its $8000-$BFFF and its $C000-$FFFF; empty when the socket is.
     private byte[] _internalFunction = [];
-    private byte[] _externalFunction = [];
 
     // The VIC-IIe's own registers: XSCAN's three lines and CLKRATE's two bits, at power-on (assumed) high and 1 MHz.
     private byte _keyLines = 7;
@@ -322,48 +320,64 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     public C128Z80Bus Z80 { get; }
 
     /// <summary>
-    ///  Puts a ROM in the internal function ROM socket, or a cartridge's in the expansion port, or empties the socket.
+    ///  Puts a ROM in the internal function ROM socket, or empties it.
     /// </summary>
     /// <remarks>
     ///  <para>
     ///   The MMU's configuration register maps a function ROM at <c>$8000-$BFFF</c> (bits 2-3 <c>%01</c> for the
-    ///   internal one, <c>%10</c> the external) and at <c>$C000-$FFFF</c> (bits 4-5), the I/O, when selected,
-    ///   covering <c>$D000-$DFFF</c> (<see cref="C128Pla"/>). A ROM's first 16K is the low space's and its second the
-    ///   high space's. The internal socket takes only a 32K ROM (the guide's chapter 16, "Read only memory": "All
-    ///   internal C128 function ROMs will be the 32K x 8 variety"); a cartridge's may be 16K, and then its high space
-    ///   reads as an open bus (inferred: a cartridge that drives only ROML). The kernal looks for a ROM in all four
-    ///   spaces (chapter 13, START's step 8, POLL), whose text allows 16K in the internal low space too; the socket
-    ///   follows chapter 16. An empty socket reads as an open bus.
-    ///  </para>
-    ///  <para>
-    ///   This is a 128 cartridge's function ROM, which only C128 mode maps; a 64 cartridge, which drives EXROM and GAME
-    ///   and answers in C64 mode, goes in with <see cref="InsertCartridge"/>.
+    ///   internal one, <c>%10</c> the external, a cartridge's: <see cref="FunctionCartridge"/>) and at
+    ///   <c>$C000-$FFFF</c> (bits 4-5), the I/O, when selected, covering <c>$D000-$DFFF</c> (<see cref="C128Pla"/>). A
+    ///   ROM's first 16K is the low space's and its second the high space's. The socket takes only a 32K ROM (the
+    ///   guide's chapter 16, "Read only memory": "All internal C128 function ROMs will be the 32K x 8 variety"). The
+    ///   kernal looks for a ROM in all four spaces (chapter 13, START's step 8, POLL), whose text allows 16K in the
+    ///   internal low space too; the socket follows chapter 16. An empty socket reads as an open bus.
     ///  </para>
     /// </remarks>
-    /// <param name="external">Whether the socket is the expansion port's, rather than the internal one.</param>
-    /// <param name="rom">The ROM: 32K, 16K for a cartridge, or empty to empty the socket.</param>
-    /// <exception cref="InvalidOperationException">
-    ///  A RAM expansion unit is in the expansion port the ROM is for.
-    /// </exception>
-    public void InsertFunctionRom(bool external, ReadOnlySpan<byte> rom)
+    /// <param name="rom">The ROM: 32K, or empty to empty the socket.</param>
+    public void InsertFunctionRom(ReadOnlySpan<byte> rom)
     {
-        if (rom.Length is not (0 or 0x8000) && !(external && rom.Length == 0x4000))
+        if (rom.Length is not (0 or 0x8000))
         {
-            throw new ArgumentException("A function ROM is 32K, or 16K in a cartridge.", nameof(rom));
+            throw new ArgumentException($"A function ROM is 32K; this one is {rom.Length} bytes.", nameof(rom));
         }
 
-        if (external)
-        {
-            if (!rom.IsEmpty && RamExpansion is not null)
-            {
-                throw new InvalidOperationException("A RAM expansion unit is in the expansion port.");
-            }
+        _internalFunction = rom.ToArray();
+    }
 
-            _externalFunction = rom.ToArray();
-        }
-        else
+    /// <summary>
+    ///  Gets whether the internal function ROM socket has a ROM.
+    /// </summary>
+    public bool HasFunctionRom => _internalFunction.Length != 0;
+
+    /// <summary>
+    ///  Gets the 128 cartridge in the expansion port, or null: its ROMs are the external function ROM, which only C128
+    ///  mode maps, and it leaves GAME and EXROM high.
+    /// </summary>
+    public C128Cartridge? FunctionCartridge { get; private set; }
+
+    /// <summary>
+    ///  Puts a 128 cartridge in the expansion port, or takes it out, as with the power off: the machine should be reset
+    ///  after, as the kernal looks for it then.
+    /// </summary>
+    /// <param name="cartridge">The cartridge, or null for none.</param>
+    /// <exception cref="InvalidOperationException">A 64 cartridge or a RAM expansion unit is in the port.</exception>
+    public void InsertFunctionCartridge(C128Cartridge? cartridge)
+    {
+        if (cartridge is not null)
         {
-            _internalFunction = rom.ToArray();
+            RefuseFullPort(Cartridge is not null || RamExpansion is not null);
+        }
+
+        FunctionCartridge = cartridge;
+        cartridge?.Reset();
+    }
+
+    // The expansion port takes one thing.
+    private static void RefuseFullPort(bool full)
+    {
+        if (full)
+        {
+            throw new InvalidOperationException("A cartridge or a RAM expansion unit is in the expansion port.");
         }
     }
 
@@ -377,12 +391,12 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     ///  after. Its GAME and EXROM lines reach the MMU, so the kernal's reset finds it and enters C64 mode.
     /// </summary>
     /// <param name="cartridge">The cartridge, or null for none.</param>
-    /// <exception cref="InvalidOperationException">A RAM expansion unit is in the port.</exception>
+    /// <exception cref="InvalidOperationException">A 128 cartridge or a RAM expansion unit is in the port.</exception>
     public void InsertCartridge(C64Cartridge? cartridge)
     {
-        if (cartridge is not null && RamExpansion is not null)
+        if (cartridge is not null)
         {
-            throw new InvalidOperationException("A RAM expansion unit is in the expansion port.");
+            RefuseFullPort(FunctionCartridge is not null || RamExpansion is not null);
         }
 
         Cartridge = cartridge;
@@ -402,10 +416,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
     /// <exception cref="InvalidOperationException">A cartridge is in the port.</exception>
     public void InsertRamExpansion(CommodoreRamExpansion unit)
     {
-        if (Cartridge is not null || _externalFunction.Length != 0)
-        {
-            throw new InvalidOperationException("A cartridge is in the expansion port.");
-        }
+        RefuseFullPort(Cartridge is not null || FunctionCartridge is not null);
 
         RamExpansion = unit;
     }
@@ -473,6 +484,7 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         Cia2.Reset();
         Sid.Reset();
         Cartridge?.Reset();
+        FunctionCartridge?.Reset();
         RamExpansion?.Reset();
         ProcessorHeld = false;
         FollowCartridge();
@@ -629,8 +641,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             C128Bank.BasicHigh => _basicHigh[address - 0x8000],
             C128Bank.Kernal => _kernal[address - 0xC000],
             C128Bank.CharacterRom => _characters[0x1000 | (address & 0xFFF)],
-            C128Bank.InternalFunctionRom => FunctionByte(_internalFunction, address),
-            C128Bank.ExternalFunctionRom => FunctionByte(_externalFunction, address),
+            C128Bank.InternalFunctionRom => _internalFunction.Length != 0 ? _internalFunction[address - 0x8000] : OpenBus,
+            C128Bank.ExternalFunctionRom => FunctionCartridge?.Read(address) ?? OpenBus,
             _ => OpenBus
         };
 
@@ -700,6 +712,8 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
                 byte? io1 = Cartridge.ReadIo1(0xD000 | offset, sideEffects);
                 FollowCartridge();
                 return io1 ?? OpenBus;
+            case 0xE or 0xF when FunctionCartridge is not null:
+                return FunctionCartridge.ReadIo(0xD000 | offset) ?? OpenBus;
             case 0xF when RamExpansion is not null:
                 // The unit does not answer itself while it has the bus (inferred).
                 return RamExpansion.HasBus ? OpenBus : RamExpansion.Read(offset, sideEffects);
@@ -755,6 +769,9 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             case 0xD:
                 Cia2.Write((byte)offset, value);
                 UpdateInputs();
+                break;
+            case 0xE or 0xF when FunctionCartridge is not null:
+                FunctionCartridge.WriteIo(0xD000 | offset, value);
                 break;
             case 0xE:
                 Cartridge?.WriteIo1(0xD000 | offset, value);
@@ -814,10 +831,6 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         Mmu.GameLow = Cartridge is { Game: false };
         Mmu.ExRomLow = Cartridge is { ExRom: false };
     }
-
-    // A function ROM's byte at an address from $8000, or an open bus past its end.
-    private static byte FunctionByte(byte[] rom, int address) =>
-        address - 0x8000 < rom.Length ? rom[address - 0x8000] : OpenBus;
 
     // Whether an offset into the I/O block is one of the chips the 1 MHz clock drives (see ClockedIoAccessed).
     private static bool IsClocked(int offset) => (offset >> 8) is < 5 or >= 0xC;
@@ -1094,10 +1107,10 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
             C128Bank.BasicLow or C128Bank.BasicHigh => C128MemoryArea.Basic,
             C128Bank.Kernal => C128MemoryArea.Kernal,
             C128Bank.CharacterRom => C128MemoryArea.CharacterRom,
-            C128Bank.InternalFunctionRom => PeekFunction(_internalFunction, address) is null
+            C128Bank.InternalFunctionRom => PeekInternal(address) is null
                 ? C128MemoryArea.None
                 : C128MemoryArea.InternalFunctionRom,
-            C128Bank.ExternalFunctionRom => PeekFunction(_externalFunction, address) is null
+            C128Bank.ExternalFunctionRom => PeekExternal(address) is null
                 ? C128MemoryArea.None
                 : C128MemoryArea.ExternalFunctionRom,
             C128Bank.Io => IoArea(address),
@@ -1146,16 +1159,18 @@ internal sealed class C128Bus : IBus<ushort, byte>, IVicIIMemory, IRamExpansionB
         C128MemoryArea.Kernal when address >= 0xC000 => _kernal[address - 0xC000],
         C128MemoryArea.CharacterRom when address is >= 0xD000 and < 0xE000 =>
             _characters[(Mmu.C64Mode ? 0 : 0x1000) | (address & 0xFFF)],
-        C128MemoryArea.InternalFunctionRom => PeekFunction(_internalFunction, address),
-        C128MemoryArea.ExternalFunctionRom => PeekFunction(_externalFunction, address),
+        C128MemoryArea.InternalFunctionRom => PeekInternal(address),
+        C128MemoryArea.ExternalFunctionRom => PeekExternal(address),
         C128MemoryArea.C64Basic when address is >= 0xA000 and < 0xC000 => C64Rom(address & 0x1FFF),
         C128MemoryArea.C64Kernal when address >= 0xE000 => C64Rom(0x2000 | (address & 0x1FFF)),
         _ => null
     };
 
     // A function ROM's byte at an address from $8000, or null outside it.
-    private static byte? PeekFunction(byte[] rom, ushort address) =>
-        address >= 0x8000 && address - 0x8000 < rom.Length ? rom[address - 0x8000] : null;
+    private byte? PeekInternal(ushort address) =>
+        address >= 0x8000 && HasFunctionRom ? _internalFunction[address - 0x8000] : null;
+
+    private byte? PeekExternal(ushort address) => address >= 0x8000 ? FunctionCartridge?.Read(address) : null;
 
     /// <summary>
     ///  Reads the I/O at an address in <c>$D000-$DFFF</c> without a read's side effects, whatever is mapped there

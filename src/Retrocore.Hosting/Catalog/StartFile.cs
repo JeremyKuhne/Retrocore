@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Machines.Commodore.C128;
 using Retrocore.Machines.Msx;
 using Retrocore.Machines.Spectrum;
 using Retrocore.Media;
@@ -315,7 +316,7 @@ internal static class StartFile
             case "t64" or "tap":
                 return "c64";
             case "crt":
-                return image.AsSpan().StartsWith("VIC20"u8) ? "vic20" : "c64";
+                return image.AsSpan().StartsWith("VIC20"u8) ? "vic20" : C128Cartridge.IsCartridge(image) ? "c128" : "c64";
             case "d71" or "g71":
                 return "c128";
             case "d67":

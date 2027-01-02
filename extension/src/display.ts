@@ -440,6 +440,7 @@ ${frontPanelStyle}</style></head>
 <button data-code="134" title="f3">f3</button><button data-code="138" title="f4 (Shift+f3)">f4</button>
 <button data-code="135" title="f5">f5</button><button data-code="139" title="f6 (Shift+f5)">f6</button>
 <button data-code="136" title="f7">f7</button><button data-code="140" title="f8 (Shift+f7)">f8</button>
+<button data-code="259" title="Press freezer cartridge button (if installed)">Freeze</button>
 <button id="c128-reset" title="Reset (Ctrl+F12 or Ctrl+Break)">Reset</button>
 </span>
 <button id="frontPanelButton" hidden aria-pressed="true" title="Show or hide the machine's front panel">Front Panel</button>

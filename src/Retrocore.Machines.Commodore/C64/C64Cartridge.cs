@@ -26,7 +26,6 @@ internal sealed class C64Cartridge
 {
     private const int BankSize = 0x2000;
     private static ReadOnlySpan<byte> CrtSignature => "C64 CARTRIDGE   "u8;
-    private static ReadOnlySpan<byte> ChipSignature => "CHIP"u8;
 
     private readonly byte[]?[] _romL;
     private readonly byte[]?[] _romH;
@@ -548,27 +547,7 @@ internal sealed class C64Cartridge
         }
     }
 
-    // A chip smaller than a bank shows again through the rest of it.
-    private static byte[] Mirror(byte[] chip)
-    {
-        if (chip.Length == BankSize)
-        {
-            return chip;
-        }
-
-        if (chip.Length == 0 || BankSize % chip.Length != 0)
-        {
-            throw new InvalidDataException($"A {chip.Length}-byte chip does not divide an 8K bank.");
-        }
-
-        byte[] bank = new byte[BankSize];
-        for (int offset = 0; offset < BankSize; offset += chip.Length)
-        {
-            chip.CopyTo(bank, offset);
-        }
-
-        return bank;
-    }
+    private static byte[] Mirror(byte[] chip) => CrtFile.Mirror(chip, BankSize);
 
     // A bank number's lines past the cartridge's go nowhere, so it wraps at the next power of two of its banks; a
     // bank a dump leaves out, inside that, reads as open bus.
@@ -583,67 +562,15 @@ internal sealed class C64Cartridge
         return index < banks.Length ? banks[index] : null;
     }
 
-    // VICE's CRT: a header (its length at $10, the hardware type at $16, EXROM and GAME at $18 and $19, the name at
-    // $20), then CHIP packets: their length at 4, the chip's type at 8 (0 ROM), its bank at 10, its load address at 12
-    // and its size at 14, then the bytes; all big-endian.
     private static C64Cartridge ReadCrt(ReadOnlySpan<byte> data)
     {
-        if (data.Length < 0x40)
-        {
-            throw new InvalidDataException("The .crt file ends inside its header.");
-        }
-
-        int headerLength = BinaryPrimitives.ReadInt32BigEndian(data[0x10..]);
-        ushort hardware = BinaryPrimitives.ReadUInt16BigEndian(data[0x16..]);
-        C64CartridgeType type = (C64CartridgeType)hardware;
-        if (!Enum.IsDefined(type))
-        {
-            throw new InvalidDataException($"The .crt file is hardware type {hardware}, which the 64 does not run.");
-        }
-
-        bool exrom = data[0x18] != 0;
-        bool game = data[0x19] != 0;
-        string name = System.Text.Encoding.ASCII.GetString(data.Slice(0x20, 0x20)).TrimEnd('\0', ' ');
-        // Some files give the header as $20 bytes long, though it is $40, as other readers allow; a length read as
-        // negative is taken as $40 too.
-        headerLength = Math.Max(headerLength, 0x40);
-        if (headerLength > data.Length)
-        {
-            throw new InvalidDataException("The .crt file's header length is wrong.");
-        }
-
+        CrtFile file = CrtFile.Read(data, "64", hardware => Enum.IsDefined((C64CartridgeType)hardware));
+        C64CartridgeType type = (C64CartridgeType)file.Hardware;
         List<byte[]?> low = [];
         List<byte[]?> high = [];
-        int offset = headerLength;
-        while (offset < data.Length)
+        foreach ((int bank, int address, byte[] bytes) in file.Chips)
         {
-            if (data.Length - offset < 0x10 || !data[offset..].StartsWith(ChipSignature))
-            {
-                throw new InvalidDataException($"The .crt file has no CHIP packet at {offset}.");
-            }
-
-            int length = BinaryPrimitives.ReadInt32BigEndian(data[(offset + 4)..]);
-            ushort chipType = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 8)..]);
-            int bank = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 10)..]);
-            int address = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 12)..]);
-            int size = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 14)..]);
-            if (length < 0x10 + size || length > data.Length - offset)
-            {
-                throw new InvalidDataException($"The .crt file's CHIP packet at {offset} runs past its end.");
-            }
-
-            if (chipType == 1)
-            {
-                throw new InvalidDataException("The .crt file has RAM, which no cartridge type here has.");
-            }
-
-            // Type 2 is flash, whose image is its contents at power-on, read here as ROM.
-            if (chipType > 2)
-            {
-                throw new InvalidDataException($"The .crt file has a chip of type {chipType}, which is no ROM.");
-            }
-
-            byte[] bytes = data.Slice(offset + 0x10, size).ToArray();
+            int size = bytes.Length;
             switch (address, size)
             {
                 case (0x8000, 0x4000) when type == C64CartridgeType.Ocean:
@@ -667,8 +594,6 @@ internal sealed class C64Cartridge
                     throw new InvalidDataException(
                         $"The .crt file has a {size}-byte chip at ${address:X4}, where no cartridge ROM goes.");
             }
-
-            offset += length;
         }
 
         // An Ocean cartridge's second chip loads at $A000 with its bank numbers following the first chip's, 16 to 31 on
@@ -680,7 +605,7 @@ internal sealed class C64Cartridge
 
         try
         {
-            return new(type, exrom, game, low, high, name);
+            return new(type, file.ExRom, file.Game, low, high, file.Name);
         }
         catch (ArgumentException e)
         {
@@ -744,7 +669,7 @@ internal sealed class C64Cartridge
             }
 
             Span<byte> packet = stackalloc byte[0x10];
-            ChipSignature.CopyTo(packet);
+            CrtFile.ChipSignature.CopyTo(packet);
             BinaryPrimitives.WriteInt32BigEndian(packet[4..], 0x10 + bytes.Length);
             BinaryPrimitives.WriteUInt16BigEndian(packet[8..], 0);
             BinaryPrimitives.WriteUInt16BigEndian(packet[10..], (ushort)bank);

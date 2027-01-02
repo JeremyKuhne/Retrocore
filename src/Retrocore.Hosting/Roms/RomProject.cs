@@ -101,7 +101,7 @@ internal sealed record RomProject(string Folder, string Name, IReadOnlyList<RomT
 
     private static RomTarget Target(string folder, string project, string name, JsonNode? node, JsonNode? json)
     {
-        string[] fits = [.. (node.Array("fits") ?? []).Select(fit => (string?)fit ?? "")];
+        string[] fits = [.. (node.Array("fits") ?? []).Select(fit => RomCatalog.BuiltIn.OnBoard((string?)fit ?? ""))];
         RomSocket socket = fits.Length != 0 && RomCatalog.BuiltIn.SocketOf(fits[0]) is { } known
             ? known
             : throw Wrong("'fits' must name a socket of the ROM library, such as \"apple2-iie/ef\"");

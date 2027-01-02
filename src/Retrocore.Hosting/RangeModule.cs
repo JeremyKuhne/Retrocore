@@ -29,7 +29,7 @@ namespace Retrocore.Hosting;
 /// <param name="area">The memory area the range runs from.</param>
 /// <param name="start">The range's first address.</param>
 /// <param name="end">The address after the range's last.</param>
-internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enum area, int start, int end)
+internal sealed class RangeModule(IDebugModule inner, AssemblyResult result, Enum? area, int start, int end)
     : IDebugModule
 {
     /// <inheritdoc/>

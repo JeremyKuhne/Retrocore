@@ -150,7 +150,7 @@ internal static class CpcSdkModules
         if (Find(s_firmware, path => AssembleFirmware(path, model), CpcMemoryArea.Firmware, firmware, 0) is { } lower)
         {
             debug.Add(new SourceMapModule(lower, CpcMemoryArea.Firmware, range: s_rom));
-            debug.Add(new SourceMapModule(lower, CpcMemoryArea.Ram, range: s_ram));
+            AddHighKernel(debug, lower);
         }
 
         if (Find(s_basic, path => AssembleBasic(path, model), CpcMemoryArea.Basic, basic, UpperOrigin) is { } upper)
@@ -166,6 +166,14 @@ internal static class CpcSdkModules
         AssemblyResult? Find(string source, Func<string, AssemblyResult> assemble, CpcMemoryArea area, ReadOnlySpan<byte> rom, int origin) =>
             SdkRomPart.Find(debug, Symbols, SourceDirectory(directory, source), source, assemble, area, rom, origin);
     }
+
+    /// <summary>
+    ///  Adds the part of the firmware that it copies to the RAM, where it runs there.
+    /// </summary>
+    /// <param name="debug">The session's debug information.</param>
+    /// <param name="firmware">The assembled firmware.</param>
+    internal static void AddHighKernel(DebugInfo debug, AssemblyResult firmware) =>
+        debug.Add(new SourceMapModule(firmware, CpcMemoryArea.Ram, range: s_ram));
 
     // A part's source in the folder given, if that has it, else in its Cpc folder.
     private static string SourcePath(string? directory, string source) => Path.Join(SourceDirectory(directory, source), source);

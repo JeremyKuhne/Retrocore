@@ -21,8 +21,8 @@ the +2A and +3 take the [ZX Interface 1 and its Microdrives](#microdrives). [The
 
 ## The ROMs
 
-The SDK has the sources of every model's ROMs, which assemble to the same bytes and are what the machines run without a
-dump. The debugger shows the source of the ROM that is in place, so you can step into a ROM call or break in a BASIC
+The machines' ROMs, and the ZX Interface 1's, come from [the ROM library](Roms.md): from your own places, or the SDK's
+build. It has the sources of every model's, which assemble to the same bytes. The debugger shows the source of the ROM that is in place, so you can step into a ROM call or break in a BASIC
 statement's routine; [their log](conversions/Spectrum.md) says where the names come from.
 
 | Models | ROM 0 | ROM 1 | ROM 2 | ROM 3 |
@@ -35,9 +35,10 @@ The ZX Interface 1's ROM, in both versions, is
 [`Interface1.asm`](../src/Retrocore.Machines.Spectrum/Roms/Interface1/Interface1.asm), with
 [a log](conversions/Interface1.md) of its own.
 
-Dumps are in `romDirectory`, else
-`RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set. `"roms": "sdk"`
-takes the SDK's build in any case, and `"roms": "dumps"` never.
+With a launch's `roms` as `auto`, `sdk` or `dumps`, or a `romDirectory`, [the older
+rule](Development.md#roms-dumps-or-the-sdks-build) finds them instead: dumps in `romDirectory`, else
+`RETROCORE_SPECTRUM_ROMS`, else the cache's `spectrum-roms/extract`, there or in the folder of MAME's set, or without them
+the SDK's build.
 
 Amstrad have kindly given their permission for the redistribution of their copyrighted material but retain that
 copyright.
@@ -72,7 +73,7 @@ have all six.
 | `model` | `48k` (the default), `16k`, `128k`, `plus2`, `plus2a` or `plus3` |
 | `disks` | Up to two [disk](#disks) images for the +3's drives A and B |
 | `interface1` | `true` connects the [ZX Interface 1](#microdrives), on any but the +2A and +3. `microdrives` does too, and a `printer` but `zxprinter` |
-| `interface1Rom` | The version of its ROM, `1` or `2` (the default) |
+| `interface1Rom` | The version of its ROM, `1` or `2`. Without it, [the library's default set](Roms.md#sets), which is the second version's until you change it |
 | `microdrives` | Up to eight `.mdr` images of cartridges for its Microdrives. `null` leaves one empty |
 | `serialBaud` | The rate of what is on its [serial port](#the-serial-port), 50 to 19200, by default 9600 |
 | `cassette` | A `.tzx` or `.tap` [tape](#tapes) or a `.wav` recording |

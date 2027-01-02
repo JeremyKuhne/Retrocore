@@ -101,7 +101,7 @@ internal sealed partial class SpectrumDebugTarget
         }
 
         SpectrumInterface1 interface1 = new(
-            Interface1Rom(args),
+            Interface1Rom(args, Library),
             Math.Max(cartridges.Length, UsualMicrodrives),
             _machine.Bus.Ula.Timing.ClockHertz);
 
@@ -150,13 +150,20 @@ internal sealed partial class SpectrumDebugTarget
         args.String("model") is not ("plus2a" or "plus3")
             && PrinterModel.FindParallel(args.String("printer") ?? "") is not null;
 
-    // The interface's ROM: its dump from the machine's folders, or the SDK's build of it, as roms says.
-    private static byte[] Interface1Rom(JsonObject args)
+    // The interface's ROM: the library's, or as roms says the dump in the machine's folders or the SDK's build of it.
+    private static byte[] Interface1Rom(JsonObject args, LibraryRoms? library)
     {
-        int version = args.Int("interface1Rom") ?? SpectrumSdkModules.Interface1Versions;
+        int? asked = args.Int("interface1Rom");
+        int version = asked ?? SpectrumSdkModules.Interface1Versions;
         if (version is < 1 or > SpectrumSdkModules.Interface1Versions)
         {
             throw new ArgumentException("interface1Rom must be 1 or 2.");
+        }
+
+        if (library is not null)
+        {
+            string? usual = asked is null ? null : FormattableString.Invariant($"zx-interface1-{version}");
+            return library.Choose(args, "zx-interface1", usual: usual).Read("rom");
         }
 
         string mode = args.String("roms") ?? "auto";

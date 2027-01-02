@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Assembler;
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
 using Retrocore.Machines.Devices;
@@ -230,7 +231,17 @@ internal sealed partial class CpcDebugTarget
     ///   The SDK has the sources of the firmware, Locomotive BASIC and the disk interface's ROM.
     ///  </para>
     /// </remarks>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        AddFolderModules(debug, static (_, socket) => socket == "system"
+            ? [new(CpcMemoryArea.Firmware, 0, CpcRoms.RomSize), new(CpcMemoryArea.Basic, BasicRomStart, CpcRoms.RomSize, CpcRoms.RomSize)]
+            : [new(CpcMemoryArea.DiskRom, BasicRomStart, CpcRoms.RomSize)]);
+
+        foreach (AssemblyResult built in RomFolderModules.SourcesOf(RomSelections.FirstOrDefault()))
+        {
+            CpcSdkModules.AddHighKernel(debug, built);
+        }
+
         CpcSdkModules.Add(
             debug,
             directory,
@@ -238,6 +249,7 @@ internal sealed partial class CpcDebugTarget
             _machine.Bus.FirmwareRom,
             _machine.Bus.BasicRom,
             _machine.Bus.DiskRom);
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

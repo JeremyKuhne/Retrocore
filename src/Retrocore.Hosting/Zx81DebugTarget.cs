@@ -181,8 +181,11 @@ internal sealed partial class Zx81DebugTarget : MachineDebugTarget<Z80Stepper<Zx
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        AddFolderModules(debug, (_, _) => [new(Zx81MemoryArea.Rom, 0, _machine.Bus.Rom.Length)]);
         Zx81SdkModules.Add(debug, directory, _machine);
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

@@ -25,9 +25,7 @@ internal sealed partial class CpcDebugTarget
                     CpcModel.Cpc664 => "Amstrad's CPC 664 (1985), with a disk drive in its case.",
                     _ => "Amstrad's CPC 6128 (1985), with a disk drive in its case and 128 KB."
                 }),
-            new(
-                "rom",
-                "ROM",
+            RomRow(
                 $"Firmware and Locomotive BASIC {(_machine.Model == CpcModel.Cpc464 ? "1.0" : "1.1")} (32K)"
                     + (hasDisks ? ", AMSDOS (16K)" : ""),
                 $"MAME's {SetName(_machine.Model)} set from romDirectory, {RomVariable} or the cache's {RomFolder} folder."),

@@ -10,7 +10,7 @@ using Retrocore.Machines.Commodore.Vic20;
 
 namespace Retrocore.Hosting;
 
-internal sealed partial class Vic20DebugTarget : IRomHost
+internal sealed partial class Vic20DebugTarget
 {
     private const string NtscRoms = "vic20";
     private const string PalRoms = "vic20-pal";
@@ -23,10 +23,10 @@ internal sealed partial class Vic20DebugTarget : IRomHost
     private CommodoreRomLibrary? _library;
 
     /// <inheritdoc/>
-    public RomCatalog? RomCatalog => _library?.Catalog;
+    public override RomCatalog? RomCatalog => _library?.Catalog;
 
     /// <inheritdoc/>
-    public IReadOnlyList<RomSelection> RomSelections => _library?.Selections(_machine.Disks) ?? [];
+    public override IReadOnlyList<RomSelection> RomSelections => _library?.Selections(_machine.Disks) ?? [];
 
     private static CommodoreSources SourcesBeside(string sdk) => CommodoreSources.DrivesBeside(sdk) is { } drives
         ? new() { Vic20 = sdk, Drives = drives }

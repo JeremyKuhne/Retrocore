@@ -54,7 +54,7 @@ internal sealed partial class JupiterAceDebugTarget
     /// <exception cref="IOException">The file doesn't read.</exception>
     internal JupiterAceForthModule Compile(string path, string? directory, Action poll)
     {
-        if (JupiterAceSdkModules.Names(directory, _machine) is not { } rom)
+        if (RomNames(directory) is not { } rom)
         {
             throw new ArgumentException("forth needs the Jupiter Ace's own ROM, the one the SDK has the names of.");
         }
@@ -64,35 +64,61 @@ internal sealed partial class JupiterAceDebugTarget
             throw new ArgumentException("forth needs FORTH, which doesn't wait for a line.");
         }
 
-        JupiterAceForthCompiler compiler = new(
-            this,
-            new(Peek, rom.Assembly.Symbols, rom.Module.Labels),
-            rom.Assembly.Symbols,
-            path,
-            poll);
+        JupiterAceForthCompiler compiler;
+        JupiterAceForthModule module;
+        try
+        {
+            compiler = new(
+                this,
+                new(Peek, rom.Assembly.Symbols, rom.Module.Labels),
+                rom.Assembly.Symbols,
+                path,
+                poll);
 
-        JupiterAceForthModule module = compiler.Compile();
+            module = compiler.Compile();
+        }
+        catch (KeyNotFoundException e)
+        {
+            throw new ArgumentException(
+                $"forth needs the names that the SDK's source has, and the SDK folder's ROM lacks one. {e.Message}",
+                e);
+        }
+
         _machine.Bus.Typing.TypeLines(compiler.Rest, () => compiler.IsAtEmptyLine);
         return module;
     }
 
+    // The names of the ROM: the SDK's, or those of the SDK folder that built it.
+    private (SourceMapModule Module, AssemblyResult Assembly)? RomNames(string? directory) =>
+        JupiterAceSdkModules.Names(directory, _machine)
+            ?? (RomFolderModules.SourcesOf(RomSelections.FirstOrDefault()).FirstOrDefault() is { } built
+                ? (new(built, JupiterAceMemoryArea.Rom), built)
+                : null);
+
     // Makes FORTH's thread from the ROM's own names, and adds those of the words in RAM and then the ROM's module, whose names
     // those hide.
-    private void AddForth(DebugInfo debug, (SourceMapModule Module, AssemblyResult Assembly)? names, SourceMapModule? rom)
+    private void AddForth(DebugInfo debug, (SourceMapModule Module, AssemblyResult Assembly)? names, IReadOnlyList<IDebugModule?> rom)
     {
         if (names is { } own)
         {
-            JupiterAceDictionary dictionary = new(Peek, own.Assembly.Symbols, own.Module.Labels);
-            if (Forth is null)
+            try
             {
-                Forth = new(this, own.Assembly.Symbols, dictionary);
-                _processors = [this, Forth];
-                _banks = [Forth.Bank];
-            }
+                JupiterAceDictionary dictionary = new(Peek, own.Assembly.Symbols, own.Module.Labels);
+                if (Forth is null)
+                {
+                    Forth = new(this, own.Assembly.Symbols, dictionary);
+                    _processors = [this, Forth];
+                    _banks = [Forth.Bank];
+                }
 
-            debug.Add(new JupiterAceWordsModule(dictionary, RamEnd));
+                debug.Add(new JupiterAceWordsModule(dictionary, RamEnd));
+            }
+            catch (KeyNotFoundException)
+            {
+                // An SDK folder's source without a name that the thread goes by: the ROM runs, with no FORTH thread.
+            }
         }
 
-        if (rom is not null) { debug.Add(rom); }
+        foreach (IDebugModule module in rom.OfType<IDebugModule>()) { debug.Add(module); }
     }
 }

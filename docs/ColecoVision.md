@@ -22,9 +22,10 @@ The shared [cartridge contract](CartridgeSlots.md) describes the DAP fields and 
 - **The Z80** runs at 3.579545 MHz. The VDP's interrupt is its NMI. Each opcode fetch gets one wait clock, and an output
   to the sound chip lasts 32 T-states in all, both as MAME has them. The ADAM Technical Reference Manual describes WAIT
   stretching opcode fetches; the schematics were not read. The NMI's and INT's responses get no wait.
-- **Memory:** OS7 at `$0000`, 1 KB of RAM at `$6000`, mirrored to `$7FFF`, and the cartridge at `$8000`. OS7 is MAME's
-  `coleco` dump (`colecop` for PAL) or the SDK's build of
-  [`Os7.asm`](../src/Retrocore.Machines.Coleco/Roms/Os7.asm). Where the source isn't there, the debugger uses
+- **Memory:** OS7 at `$0000`, 1 KB of RAM at `$6000`, mirrored to `$7FFF`, and the cartridge at `$8000`. OS7 comes
+  from [the ROM library](Roms.md): from your own places, or the SDK's build of
+  [`Os7.asm`](../src/Retrocore.Machines.Coleco/Roms/Os7.asm), or by
+  [the older rule](ColecoAdam.md) from MAME's `coleco` dump (`colecop` for PAL). Where the source isn't there, the debugger uses
   [its symbol file](ColecoAdam.md#roms-with-symbols-and-no-source).
 - **The VDP** is a TMS9928A, or a TMS9929A with `video` `pal`. It draws a line at a time, as MAME's does, with MAME's
   mixes of the undocumented modes. A program that writes to it too fast loses nothing, as in MAME, where a real chip

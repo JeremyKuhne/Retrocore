@@ -35,9 +35,7 @@ internal static class MachineRoms
     /// <remarks>
     ///  <para>
     ///   Most machines keep the drives or cards that the images go in, empty. The CoCo's disk controller is fitted only for
-    ///   a disk, so it is left out, and a dump of its ROM that cannot be read is not noticed. The Adam has only the drives
-    ///   whose ROMs its folder has, and refuses an image for another only as it starts, so a folder with part of its set
-    ///   is not noticed either.
+    ///   a disk, so it is left out, and a dump of its ROM that cannot be read is not noticed.
     ///  </para>
     /// </remarks>
     /// <param name="start">The start.</param>

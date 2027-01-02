@@ -31,7 +31,8 @@ internal sealed partial class ColecoDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   OS7 is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
+    ///   OS7 is the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then it is MAME's dump, in <c>romDirectory</c>, <c>RETROCORE_COLECO_ROMS</c> or the cache's
     ///   <c>coleco-roms/extract</c> folder: <c>313_10031-4005_73108a.u2</c> in the folder or its <c>coleco</c> folder
     ///   (or the Adam's <c>os7.u2</c>, in the folder or its <c>adam</c> folder), and for PAL <c>r72114a_8317.u2</c> in
     ///   it or its <c>colecop</c> folder. When neither <c>romDirectory</c> nor the variable names a folder and the
@@ -52,19 +53,22 @@ internal sealed partial class ColecoDebugTarget
             string other => throw new ArgumentException($"video is ntsc or pal, not {other}.")
         };
 
-        (ColecoRoms roms, string? directory) = LaunchRoms.Choose(
-            args,
-            RomVariable,
-            RomFolder,
-            dumps => LaunchRoms.Load(() => LoadOs7(dumps, pal), RomsNeeded),
-            () => new ColecoRoms(BuildOs7(args, pal)));
+        LibraryRoms? library = LibraryRoms.For(args);
+        (ColecoRoms roms, string? directory) = library is not null
+            ? (new ColecoRoms(library.Choose(args, pal ? "colecovision-pal" : "colecovision").Read("os7")), null)
+            : LaunchRoms.Choose(
+                args,
+                RomVariable,
+                RomFolder,
+                dumps => LaunchRoms.Load(() => LoadOs7(dumps, pal), RomsNeeded),
+                () => new ColecoRoms(BuildOs7(args, pal)));
 
         ColecoVisionMachine machine = new(
             roms,
             pal ? Tms9918Model.Tms9929A : Tms9918Model.Tms9928A,
             args.Bool("superGameModule") ?? false);
 
-        ColecoDebugTarget target = new(machine) { SdkRoms = directory is null };
+        ColecoDebugTarget target = new(machine) { Library = library, SdkRoms = directory is null };
         if (LoadCartridge(args) is { } cartridge)
         {
             string[] paths = CartridgePaths(args);

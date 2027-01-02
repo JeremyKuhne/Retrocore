@@ -4,6 +4,7 @@
 
 using Retrocore.Basic;
 using Retrocore.Cpu.Z80;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Zx81;
 using Retrocore.Media;
@@ -60,7 +61,8 @@ internal sealed partial class Zx81DebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is a dump, in <c>romDirectory</c>, <c>RETROCORE_ZX81_ROMS</c> or the cache's <c>zx81-roms/extract</c>
+    ///   The ROM is the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then it is a dump, in <c>romDirectory</c>, <c>RETROCORE_ZX81_ROMS</c> or the cache's <c>zx81-roms/extract</c>
     ///   folder, there or in the folder of MAME's set: <c>zx80.rom</c>; <c>zx81b.rom</c>, <c>zx81a.rom</c> or
     ///   <c>zx81.rom</c>, the newest that is there; a TS1000's <c>zx81a.rom</c>; or a TS1500's <c>d2364c_649.u2</c>.
     ///   Without it, or with <c>roms: sdk</c>, it is the SDK's build of the same ROM, from <c>Zx81.asm</c> or the ZX80's
@@ -82,7 +84,13 @@ internal sealed partial class Zx81DebugTarget
             throw new ArgumentException($"ramKilobytes must be {sizes}, not {ram}.");
         }
 
-        Zx81DebugTarget target = new(new(model, Roms(args), ram)) { FastCassette = args.Bool("fastCassette") ?? true };
+        (Zx81Roms roms, LibraryRoms? library) = Roms(args);
+        Zx81DebugTarget target = new(new(model, roms, ram))
+        {
+            Library = library,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         if (LaunchPrinter.ConnectExpansionPort(args, Zx81Machine.ClockHertz) is { } printer)
         {
@@ -341,15 +349,30 @@ internal sealed partial class Zx81DebugTarget
         _ => ("zx81", ["zx81b.rom", "zx81a.rom", "zx81.rom"])
     };
 
-    private static Zx81Roms Roms(JsonObject args)
+    private static (Zx81Roms Roms, LibraryRoms? Library) Roms(JsonObject args)
     {
         Zx81Model model = ModelOf(args);
-        return LaunchRoms.Choose(
+        if (LibraryRoms.For(args) is { } library)
+        {
+            RomSelection chosen = library.Choose(args, model switch
+            {
+                Zx81Model.Zx80 => "zx80",
+                Zx81Model.Ts1000 => "ts1000",
+                Zx81Model.Ts1500 => "ts1500",
+                _ => "zx81"
+            });
+
+            return (new(chosen.Read("basic")), library);
+        }
+
+        Zx81Roms roms = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, model),
             () => Zx81SdkModules.Build(args.FullPath("sdkRoms"), model)).Roms;
+
+        return (roms, null);
     }
 
     private static string Needs(Zx81Model model) => $"MAME's {RomFiles(model).Set} set unzipped, in its folder or alone";

@@ -3395,8 +3395,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [macPlusRam, macFdhdDrive, ...macPrinting, macLocalTalk, macSound]
     },
-    // The ColecoVision runs MAME's dump of OS7, from romDirectory (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract),
-    // or with no folder named and none in the cache the SDK's build, NTSC or PAL. A cartridge starts in
+    // The ColecoVision, NTSC or PAL, runs the ROM library's OS7. A cartridge starts in
     // its slot; typed digits, * and # press the first controller's keypad.
     {
         id: "colecovision",
@@ -3410,9 +3409,8 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [colecoVideo, colecoExpansion, colecoSound]
     },
-    // The Adam runs MAME's dumps of SmartWriter and EOS (revision 57), OS7 and the 6801s' firmware, from romDirectory
-    // (or RETROCORE_COLECO_ROMS, or the cache's coleco-roms/extract), or with no folder named and none in the cache (or
-    // with roms: sdk) the SDK's build of them all, and starts SmartWriter, or a cartridge's game.
+    // The Adam runs the ROM library's SmartWriter, EOS, OS7 and 6801 firmware, and starts SmartWriter, or a cartridge's
+    // game.
     {
         id: "adam",
         label: "Coleco Adam",
@@ -3566,7 +3564,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [msxProgramSwitch, ...printing, msxTurboSound]
     },
-    // The Spectrum: MAME's spectrum set, or without it the SDK's build, as with the models after it. Its tapes load at BASIC's prompt.
+    // The Spectrum, on the ROM library's ROMs, as are the models after it. Its tapes load at BASIC's prompt.
     {
         id: "spectrum",
         label: "ZX Spectrum 48K",
@@ -3649,7 +3647,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [plus2Joystick, ...printing, spectrum128Sound]
     },
-    // The ZX81, the ZX80 and Timex's models: MAME's sets, or the SDK's build of them.
+    // The ZX81, the ZX80 and Timex's models, on the ROM library's ROMs.
     {
         id: "zx81",
         label: "Sinclair ZX81",
@@ -3698,7 +3696,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [...zxPrinting]
     },
-    // The Jupiter Ace: MAME's jupace set, or the SDK's build of it.
+    // The Jupiter Ace, on the ROM library's ROMs.
     {
         id: "jupiterace",
         label: "Jupiter Ace",
@@ -3711,7 +3709,7 @@ export const machines: readonly Machine[] = [
         dos: false,
         choices: [aceRam, aceSound]
     },
-    // The Amstrad CPC: MAME's cpc464, cpc664 and cpc6128 sets, or the SDK's build of them.
+    // The Amstrad CPC, on the ROM library's ROMs.
     {
         id: "cpc464",
         label: "Amstrad CPC 464",

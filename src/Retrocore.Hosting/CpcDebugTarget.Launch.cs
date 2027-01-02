@@ -40,7 +40,8 @@ internal sealed partial class CpcDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROMs are MAME's dumps in <c>romDirectory</c>, <c>RETROCORE_CPC_ROMS</c> or the cache's
+    ///   The ROMs are the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then they are MAME's dumps in <c>romDirectory</c>, <c>RETROCORE_CPC_ROMS</c> or the cache's
     ///   <c>cpc-roms/extract</c> folder, or in their sets' folders there: <c>cpc464.rom</c>, <c>cpc664.rom</c> or
     ///   <c>cpc6128.rom</c>, and with disk drives <c>cpcados.rom</c>, which is in the sets <c>cpc664</c>, <c>cpc6128</c>
     ///   and <c>cpc_ddi1</c>. Without them, or with <c>roms</c> <c>sdk</c>, the launch builds the ROMs from the sources in
@@ -55,8 +56,14 @@ internal sealed partial class CpcDebugTarget
     {
         CpcModel model = ModelOf(args);
         string?[] disks = args.ImagePaths("disks", "disk.dsk");
-        CpcMachine machine = new(model, Roms(args, model, HasDisks(args, model, disks)));
-        CpcDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
+        (CpcRoms roms, LibraryRoms? library) = Roms(args, model, HasDisks(args, model, disks));
+        CpcMachine machine = new(model, roms);
+        CpcDebugTarget target = new(machine)
+        {
+            Library = library,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
         target.InsertLaunchDisks(disks);
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         LaunchPrinter.Connect(args, machine.Bus.PrinterPort);
@@ -238,14 +245,22 @@ internal sealed partial class CpcDebugTarget
         _ => "cpc6128"
     };
 
-    private static CpcRoms Roms(JsonObject args, CpcModel model, bool disks)
+    private static (CpcRoms Roms, LibraryRoms? Library) Roms(JsonObject args, CpcModel model, bool disks)
     {
-        return LaunchRoms.Choose(
+        if (LibraryRoms.For(args) is { } library)
+        {
+            byte[] system = library.Choose(args, SetName(model)).Read("system");
+            return (new(system, disks ? library.Choose(args, "cpc-disk-interface").Read("amsdos") : []), library);
+        }
+
+        CpcRoms roms = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, SetName(model), disks),
             () => CpcSdkModules.Build(args.FullPath("sdkRoms"), model, disks)).Roms;
+
+        return (roms, null);
     }
 
     // The dumps in a folder, or in their sets' folders there.

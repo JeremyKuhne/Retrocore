@@ -441,11 +441,9 @@ The dumps come from:
 Under `auto`, a machine's own chip missing from the cache's folder, or one that cannot be read, falls back to the SDK's
 build. A machine's tests and DAP scripts pass no `romDirectory` of their own, and `roms` only where they need one kind.
 
-The Apple IIe and its Disk II cards, the VIC-20, the Commodore 64, the Commodore 128 and their drives, and the IBM PC, PC XT and PC AT
-and their adapters take their ROMs from [the ROM library](Roms.md) instead, unless the launch gives `roms` as one of those three or a `romDirectory`, or
-for the Commodores' drives a `driveRomDirectory`. The library doesn't look in `RETROCORE_IIE_ROMS`, `RETROCORE_VIC20_ROMS`,
-`RETROCORE_C64_ROMS`, `RETROCORE_C128_ROMS`,
-`RETROCORE_IBMPC_ROMS` or the cache.
+The machines of [the ROM library](Roms.md#in-a-launch), with their cards and drives, take their ROMs from it instead,
+unless the launch gives `roms` as one of those three or a `romDirectory`, or for the Commodores' drives a
+`driveRomDirectory`. The library doesn't look in the machines' variables, such as `RETROCORE_C64_ROMS`, or the cache.
 
 ### Media format oracles
 

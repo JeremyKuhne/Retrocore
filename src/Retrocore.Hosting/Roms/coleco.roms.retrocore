@@ -1,0 +1,65 @@
+{
+  "hardware": {
+    "colecovision": {
+      "name": "ColecoVision",
+      "model": "NTSC",
+      "defaultSet": "colecovision",
+      "sockets": {
+        "os7": { "name": "OS7", "size": 8192, "description": "$0000-$1FFF: the ColecoVision's BIOS, which starts a cartridge and has the routines that games call." }
+      }
+    },
+    "colecovision-pal": {
+      "name": "ColecoVision",
+      "model": "PAL",
+      "board": "colecovision",
+      "defaultSet": "colecovision-pal"
+    },
+    "adam": {
+      "name": "Coleco Adam",
+      "defaultSet": "adam-57",
+      "sockets": {
+        "smartwriter-1": { "name": "SmartWriter, U8", "size": 8192, "description": "$0000-$1FFF: the start of SmartWriter, the word processor." },
+        "smartwriter-2": { "name": "SmartWriter, U20", "size": 8192, "address": "$2000", "description": "$2000-$3FFF: the next part of SmartWriter." },
+        "smartwriter-3": { "name": "SmartWriter, U21", "size": 8192, "address": "$4000", "description": "$4000-$5FFF: the next part of SmartWriter." },
+        "eos": { "name": "EOS, U22", "size": 16384, "address": "$E000", "description": "The Adam's operating system, which is copied to the RAM at $E000-$FFFF, and then the end of SmartWriter, for $6000-$7FFF." },
+        "os7": { "name": "OS7", "size": 8192, "description": "$0000-$1FFF: the ColecoVision's BIOS, which starts a cartridge and has the routines that games call." },
+        "master": { "name": "ADAMnet master", "size": 2048, "address": "$F800", "description": "The firmware of the 6801 that talks to the keyboard, the printer and the drives." },
+        "keyboard": { "name": "Keyboard", "size": 2048, "address": "$F800", "description": "The firmware of the keyboard's 6801." },
+        "printer": { "name": "Printer", "size": 2048, "address": "$F800", "description": "The firmware of the printer's 6801." },
+        "data-pack": { "name": "Data Pack drives", "size": 2048, "address": "$F800", "description": "The firmware of the Digital Data Pack drives' 6801." },
+        "disk": { "name": "Disk drives", "size": 4096, "address": "$F000", "description": "The firmware of each disk drive's 6801." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "os7", "title": "ColecoVision OS7 ROM", "size": 8192, "sha256": "990BF1956F10207D8781B619EB74F89B00D921C8D45C95C334C16C8CCECA09AD", "fits": ["colecovision/os7", "adam/os7"], "names": ["313_10031-4005_73108a.u2", "os7.u2"], "sdk": "coleco/os7" },
+    { "id": "os7-pal", "title": "ColecoVision OS7 ROM, PAL", "size": 8192, "sha256": "FB4A898EB93B19B36773D87A6C70EB28F981B2686BEBDD2D431B05DCDF9CFFD4", "fits": ["colecovision/os7"], "names": ["r72114a_8317.u2"], "sdk": "coleco/os7-pal" },
+    { "id": "smartwriter-57-1", "title": "Adam SmartWriter ROM 1, revision 57", "size": 8192, "sha256": "DA81CE7F099243D7180847CA74628FDA14D990218A93C12AD523F3A32F900662", "fits": ["adam/smartwriter-1"], "names": ["alf @1 rev 57 e3d5.u8"], "sdk": "adam/smartwriter-1" },
+    { "id": "smartwriter-57-2", "title": "Adam SmartWriter ROM 2, revision 57", "size": 8192, "sha256": "56541C62012EB324A5ACDB35ACF17A64F6977C7B74B730BAEEEA97B2995E77EC", "fits": ["adam/smartwriter-2"], "names": ["alf @2 rev 57 ae6a.u20"], "sdk": "adam/smartwriter-2" },
+    { "id": "smartwriter-57-3", "title": "Adam SmartWriter ROM 3, revision 57", "size": 8192, "sha256": "FD3C5A1443FF2D14BDC2B3DC7A12272750A6290FE326A46BED4BDE571C2837FB", "fits": ["adam/smartwriter-3"], "names": ["alf @3 rev 57 8534.u21"], "sdk": "adam/smartwriter-3" },
+    { "id": "eos-6-57", "title": "Adam EOS 6 ROM, revision 57", "size": 16384, "sha256": "A49928FBAC56380917134B54961ECE2E90073022F3E04A6023D26CDBBD9C3356", "fits": ["adam/eos"], "names": ["eos 6 rev 57 08dd.u22"], "sdk": "adam/eos" },
+    { "id": "adamnet-master-a", "title": "ADAMnet master ROM, revision A", "size": 2048, "sha256": "79BC2380E05AFBFF9BB777E104BBABC6CAD5C24C0805CBE8E34394E6D5FC1FAD", "fits": ["adam/master"], "names": ["master rev a 174b.u6"], "sdk": "adam/master" },
+    { "id": "adam-keyboard", "title": "Adam keyboard ROM", "size": 2048, "sha256": "679F1700D086ECD27C084B7615AEF4C7D7B7062FF23CC0C2F9C4709F421732BE", "fits": ["adam/keyboard"], "names": ["keyboard.u2"], "sdk": "adam/keyboard" },
+    { "id": "adam-printer", "title": "Adam printer ROM", "size": 2048, "sha256": "D0A34BBF31A7C1C2E38CC94AACCEE9B4AFD703845A68A0C216C37943F40CCA5A", "fits": ["adam/printer"], "names": ["printer.u2"], "sdk": "adam/printer" },
+    { "id": "adam-data-pack-a", "title": "Adam Data Pack drive ROM, revision A", "size": 2048, "sha256": "EBE5543871078B8ABFFC8DB93E139744648EABCAAEC93E17B04F2DBAA9764DE4", "fits": ["adam/data-pack"], "names": ["tape rev a 8865.u24"], "sdk": "adam/data-pack" },
+    { "id": "adam-disk-a", "title": "Adam disk drive ROM, revision A", "size": 4096, "sha256": "1DA7DA84FF6FF8F147E847A351DEA0E47B93487618690415967C8EFF94918111", "fits": ["adam/disk"], "names": ["adam disk u10 ad 31 rev a 09-27-84.u10"], "sdk": "adam/disk" }
+  ],
+  "sets": {
+    "colecovision": {
+      "name": "ColecoVision",
+      "hardware": ["colecovision"],
+      "roms": { "os7": "os7" }
+    },
+    "colecovision-pal": {
+      "name": "ColecoVision, PAL",
+      "hardware": ["colecovision-pal"],
+      "roms": { "os7": "os7-pal" }
+    },
+    "adam-57": {
+      "name": "Revision 57",
+      "description": "SmartWriter and EOS of revision 57, with the printer and both kinds of drive.",
+      "hardware": ["adam"],
+      "roms": { "smartwriter-1": "smartwriter-57-1", "smartwriter-2": "smartwriter-57-2", "smartwriter-3": "smartwriter-57-3", "eos": "eos-6-57", "os7": "os7", "master": "adamnet-master-a", "keyboard": "adam-keyboard", "printer": "adam-printer", "data-pack": "adam-data-pack-a", "disk": "adam-disk-a" }
+    }
+  }
+}

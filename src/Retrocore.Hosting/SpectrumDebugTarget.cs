@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
 using System.Buffers.Binary;
@@ -214,8 +215,23 @@ internal sealed partial class SpectrumDebugTarget
     }
 
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
-    public override void AddSdkModules(DebugInfo debug, string? directory) =>
+    public override void AddSdkModules(DebugInfo debug, string? directory)
+    {
+        AddFolderModules(debug, static (hardware, socket) => (hardware, socket) switch
+        {
+            ("zx-interface1", _) => [new(SpectrumMemoryArea.Interface1, 0, SpectrumInterface1.RomSize)],
+            (_, "rom-1") => [new(SpectrumMemoryArea.Rom1, 0, SpectrumRoms.RomSize)],
+            (_, "rom-01") => Halves(SpectrumMemoryArea.Rom, SpectrumMemoryArea.Rom1),
+            (_, "rom-23") => Halves(SpectrumMemoryArea.Rom2, SpectrumMemoryArea.Rom3),
+            _ => [new(SpectrumMemoryArea.Rom, 0, SpectrumRoms.RomSize)]
+        });
+
         SpectrumSdkModules.Add(debug, directory, _machine);
+
+        // Each of a +3's two chips has two ROMs.
+        static IEnumerable<RomChipPart> Halves(SpectrumMemoryArea first, SpectrumMemoryArea second) =>
+            [new(first, 0, SpectrumRoms.RomSize), new(second, 0, SpectrumRoms.RomSize, SpectrumRoms.RomSize)];
+    }
 
     /// <inheritdoc/>
     public override IEnumerable<(string Event, JsonObject Body)> StatusEvents() => [];

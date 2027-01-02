@@ -6,7 +6,6 @@ using Retrocore.Desktop;
 using Retrocore.Hosting;
 using Retrocore.Machines.Apple2;
 using Retrocore.Machines.Coco;
-using Retrocore.Machines.Coleco;
 using Retrocore.Machines.Trs80;
 using System.Text.Json.Nodes;
 
@@ -164,27 +163,20 @@ public sealed class LaunchRomsTests
 
     /// <summary>
     ///  A user's folder has a machine's ROMs only when a launch would use them: the Model III's set alone is not the Model
-    ///  4's, and the Adam's needs its drives' and printer's, which the SDK's build has.
+    ///  4's.
     /// </summary>
     [TestMethod]
     public void AFolderHoldsWhatALaunchWouldUse()
     {
         string folder = Directory.CreateTempSubdirectory("retrocore-roms-").FullName;
-        string adam = AdamDebugTargetTests.RomFolder();
         try
         {
             File.WriteAllBytes(Path.Join(folder, "trs80m3.rom"), new byte[Trs80Model3Roms.SystemSize]);
             MachineRoms.In(folder).Select(machine => machine.Id).Should().Contain("trs80-model3").And.NotContain("trs80-model4");
-
-            MachineRoms.In(adam).Select(machine => machine.Id).Should().NotContain("adam", "the printer's ROM is missing");
-            string printer = Directory.CreateDirectory(Path.Join(adam, "adam_prn")).FullName;
-            File.WriteAllBytes(Path.Join(printer, "printer.u2"), new byte[AdamRoms.MicrocontrollerSize]);
-            MachineRoms.In(adam).Select(machine => machine.Id).Should().Contain("adam");
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
-            Directory.Delete(adam, recursive: true);
         }
     }
 

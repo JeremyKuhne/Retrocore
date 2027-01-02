@@ -4,6 +4,7 @@
 
 using Retrocore.Cpu.Z80;
 using Retrocore.Isa;
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Coleco;
@@ -241,11 +242,38 @@ internal sealed partial class AdamDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        // OS7 is ahead of SmartWriter and EOS, whose sources can have the same bytes at its addresses and are for any area.
+        AddFolderModules(debug, static (_, socket) => PartsOf(socket).Where(static part => part.Area is not null));
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, AdamMemoryArea.Os7);
+        AddFolderModules(debug, static (_, socket) => PartsOf(socket).Where(static part => part.Area is null));
         ColecoSdkModules.AddEos(debug, directory, _machine.Bus.Eos);
         ColecoSdkModules.AddSmartWriter(debug, directory, _machine.Bus.SmartWriter, _machine.Bus.Eos);
         AddSmartBasic(debug, directory);
         AddFirmware(debug, directory);
+    }
+
+    // Where the debugger sees a chip. SmartWriter and EOS run from RAM too, where SmartWriter copies them.
+    private static IEnumerable<RomChipPart> PartsOf(string socket)
+    {
+        const int Chip = 0x2000;
+        return socket switch
+        {
+            "os7" => [new(AdamMemoryArea.Os7, 0, Chip)],
+            "smartwriter-1" => [new(Area: null, 0, Chip)],
+            "smartwriter-2" => [new(Area: null, Chip, Chip)],
+            "smartwriter-3" => [new(Area: null, 2 * Chip, Chip)],
+            "eos" => [new(Area: null, ColecoSdkModules.EosOrigin, Chip), new(Area: null, AdamRoms.SmartWriterSize, Chip, Chip)],
+            "master" => Firmware(Adam6801Area.Master),
+            "keyboard" => Firmware(Adam6801Area.Keyboard),
+            "printer" => Firmware(Adam6801Area.Printer),
+            "data-pack" => Firmware(Adam6801Area.DataPack),
+            _ => [Disk(Adam6801Area.Disk1), Disk(Adam6801Area.Disk2)]
+        };
+
+        static IEnumerable<RomChipPart> Firmware(Adam6801Area area) =>
+            [new(area, ColecoSdkModules.FirmwareOrigin, AdamRoms.MicrocontrollerSize)];
+
+        static RomChipPart Disk(Adam6801Area area) => new(area, ColecoSdkModules.DiskFirmwareOrigin, AdamRoms.DiskSize);
     }
 
     /// <inheritdoc/>
@@ -365,9 +393,7 @@ internal sealed partial class AdamDebugTarget
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's Adam (1983)."),
-        new(
-            "rom",
-            "ROM",
+        RomRow(
             "SmartWriter (24K), EOS (16K), OS7 (8K)" + (SdkRoms ? ", from the SDK's sources" : ""),
             SdkRoms
                 ? "Built from the SDK's SmartWriter.asm, Eos.asm and Os7.asm, and the 6801s' firmware from Master.asm, "

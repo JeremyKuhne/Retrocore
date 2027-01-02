@@ -206,6 +206,7 @@ internal sealed partial class ColecoDebugTarget
     /// <inheritdoc cref="IProgramService.AddSdkModules"/>
     public override void AddSdkModules(DebugInfo debug, string? directory)
     {
+        AddFolderModules(debug, static (_, _) => [new(ColecoMemoryArea.Rom, 0, ColecoRoms.Os7Size)]);
         ColecoSdkModules.AddOs7(debug, directory, _machine.Bus.Os7, ColecoMemoryArea.Rom);
     }
 
@@ -283,9 +284,7 @@ internal sealed partial class ColecoDebugTarget
     public override IReadOnlyList<HardwareRow> Hardware() =>
     [
         new("model", ModelName, "Z80 at 3.58 MHz", "Coleco's ColecoVision (1982)."),
-        new(
-            "rom",
-            "ROM",
+        RomRow(
             "OS7 (8K)" + (SdkRoms ? ", from the SDK's source" : ""),
             SdkRoms
                 ? $"Built from the SDK's Os7.asm, the {(IsPal ? "PAL" : "NTSC")} chip's source."

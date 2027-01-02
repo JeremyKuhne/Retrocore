@@ -1,0 +1,59 @@
+{
+  "hardware": {
+    "cpc464": {
+      "name": "CPC 464",
+      "defaultSet": "cpc464",
+      "sockets": {
+        "system": { "name": "Firmware and BASIC", "size": 32768, "address": "$0000", "upper": "$C000", "description": "The firmware, for $0000-$3FFF, and Locomotive BASIC, for $C000-$FFFF." }
+      }
+    },
+    "cpc6128": {
+      "name": "CPC 6128",
+      "board": "cpc464",
+      "defaultSet": "cpc6128"
+    },
+    "cpc664": {
+      "name": "CPC 664",
+      "board": "cpc464",
+      "defaultSet": "cpc664"
+    },
+    "cpc-disk-interface": {
+      "name": "Disk interface",
+      "defaultSet": "cpc-amsdos",
+      "sockets": {
+        "amsdos": { "name": "AMSDOS", "size": 16384, "address": "$C000", "description": "$C000-$FFFF, when the machine switches to it: AMSDOS, which adds the disks to the firmware and BASIC." }
+      }
+    }
+  },
+  "roms": [
+    { "id": "cpc464-rom", "title": "CPC 464 ROM", "description": "With BASIC 1.0.", "size": 32768, "sha256": "00960D9BF75B2B90856C970F1AA078E1E2AA028B2C104F1DDED0262F5D37B15E", "fits": ["cpc464/system"], "names": ["cpc464.rom"], "sdk": "cpc/464" },
+    { "id": "cpc664-rom", "title": "CPC 664 ROM", "description": "With BASIC 1.1.", "size": 32768, "sha256": "1FCB20CF169F170774BF94954DB9372C95EDD038A5CB8E5199774552B93F8747", "fits": ["cpc464/system"], "names": ["cpc664.rom"], "sdk": "cpc/664" },
+    { "id": "cpc6128-rom", "title": "CPC 6128 ROM", "description": "With BASIC 1.1, and the routines for the second 64 KB.", "size": 32768, "sha256": "31C3668C67BEA027DAB698ECE233C9434D9324F9BA7DAC84DB58F400B6689562", "fits": ["cpc464/system"], "names": ["cpc6128.rom"], "sdk": "cpc/6128" },
+    { "id": "amsdos-rom", "title": "AMSDOS ROM", "size": 16384, "sha256": "EA65E0FB44EE93EDE4B6C507509B7E5DDF497FB7155023BEA91EF229469FA04D", "fits": ["cpc-disk-interface/amsdos"], "names": ["cpcados.rom"], "sdk": "cpc/amsdos" }
+  ],
+  "sets": {
+    "cpc6128": {
+      "name": "CPC 6128",
+      "description": "BASIC 1.1.",
+      "hardware": ["cpc6128"],
+      "roms": { "system": "cpc6128-rom" }
+    },
+    "cpc664": {
+      "name": "CPC 664",
+      "description": "BASIC 1.1.",
+      "hardware": ["cpc664"],
+      "roms": { "system": "cpc664-rom" }
+    },
+    "cpc464": {
+      "name": "CPC 464",
+      "description": "BASIC 1.0.",
+      "hardware": ["cpc464"],
+      "roms": { "system": "cpc464-rom" }
+    },
+    "cpc-amsdos": {
+      "name": "AMSDOS",
+      "hardware": ["cpc-disk-interface"],
+      "roms": { "amsdos": "amsdos-rom" }
+    }
+  }
+}

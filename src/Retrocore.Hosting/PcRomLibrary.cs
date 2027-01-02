@@ -22,16 +22,8 @@ internal static class PcRomLibrary
     /// </returns>
     internal static RomSelector? SelectorFor(JsonObject args)
     {
-        bool isOld = args["roms"] is not (null or JsonObject) || !string.IsNullOrWhiteSpace(args.String("romDirectory"));
-        if (isOld) { return null; }
         string? sources = args.FullPath("sdkRoms");
-        bool isOwn = sources is not null || SdkModules.DefaultDirectory is not null;
-        Func<string, byte[]> build = PcSdkRoms.Builder(sources);
-        return new(LaunchRoms.Catalog(args), args.Object("roms"), [.. LaunchRoms.Places(args).Select(Source)]);
-
-        IRomSource Source(RomPlace place) => place.Path is { } path
-            ? new RomFolderSource(path, RomScanner.BuiltIn)
-            : new RomSdkSource(build, isOwn, name => PcSdkRoms.HasSources(name, sources));
+        return LibraryRoms.SelectorFor(args, PcSdkRoms.Builder(sources), name => PcSdkRoms.Has(name) && PcSdkRoms.HasSources(name, sources));
     }
 
     /// <summary>

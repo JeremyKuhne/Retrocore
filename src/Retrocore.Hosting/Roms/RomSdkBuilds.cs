@@ -19,8 +19,9 @@ internal static class RomSdkBuilds
     {
         Func<string, byte[]> apple = Apple2DebugTarget.SdkRomBuilder();
         Func<string, byte[]> commodore = CommodoreSdkRoms.Builder();
+        Func<string, byte[]> others = SdkRoms.Builder();
         Func<string, byte[]> pc = PcSdkRoms.Builder();
-        return name => (CommodoreSdkRoms.Has(name) ? commodore : PcSdkRoms.Has(name) ? pc : apple)(name);
+        return name => (SdkRoms.Has(name) ? others : CommodoreSdkRoms.Has(name) ? commodore : PcSdkRoms.Has(name) ? pc : apple)(name);
     }
 
     /// <summary>
@@ -28,6 +29,10 @@ internal static class RomSdkBuilds
     /// </summary>
     /// <param name="name">What the ROM's entry names.</param>
     /// <returns>Whether it can be built.</returns>
-    internal static bool HasSources(string name) =>
-        CommodoreSdkRoms.Has(name) ? CommodoreSdkRoms.HasSources(name) : PcSdkRoms.Has(name) ? PcSdkRoms.HasSources(name) : Apple2DebugTarget.HasSources(name);
+    internal static bool HasSources(string name)
+    {
+        if (SdkRoms.Has(name)) { return SdkRoms.HasSources(name); }
+        if (CommodoreSdkRoms.Has(name)) { return CommodoreSdkRoms.HasSources(name); }
+        return PcSdkRoms.Has(name) ? PcSdkRoms.HasSources(name) : Apple2DebugTarget.HasSources(name);
+    }
 }

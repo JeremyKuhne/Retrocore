@@ -8,7 +8,7 @@ using Retrocore.Machines.Apple2;
 
 namespace Retrocore.Hosting;
 
-internal sealed partial class Apple2DebugTarget : IRomHost
+internal sealed partial class Apple2DebugTarget
 {
     private const string DiskIIRoms = "disk2";
     private const string DiskII16 = "disk2-16";
@@ -22,10 +22,10 @@ internal sealed partial class Apple2DebugTarget : IRomHost
     private RomSelection? _boardRoms;
 
     /// <inheritdoc/>
-    public RomCatalog? RomCatalog => _romSelector?.Catalog;
+    public override RomCatalog? RomCatalog => _romSelector?.Catalog;
 
     /// <inheritdoc/>
-    public IReadOnlyList<RomSelection> RomSelections =>
+    public override IReadOnlyList<RomSelection> RomSelections =>
     [
         .. _boardRoms is { } board ? [board] : (ReadOnlySpan<RomSelection>)[],
         .. _diskRoms.Where(card => _machine.Bus.DiskIIIn(card.Key) is not null).Select(card => card.Value),

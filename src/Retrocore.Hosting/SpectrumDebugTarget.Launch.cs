@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See LICENSE file in the project root for full license information
 
+using Retrocore.Hosting.Roms;
 using Retrocore.Machines.Chips;
 using Retrocore.Machines.Devices;
 using Retrocore.Machines.Spectrum;
@@ -41,7 +42,7 @@ internal sealed partial class SpectrumDebugTarget
     ///  <c>.tap</c>, <c>.tzx</c> or <c>.wav</c>, with <c>fastCassette</c> false to play it at its own speed, an
     ///  <c>executable</c>, a snapshot, <c>.sna</c> or <c>.z80</c>, to start from, a <c>printer</c> on a <c>plus2a</c>'s
     ///  or <c>plus3</c>'s port, or on the others <c>zxprinter</c> or one on the serial port of the ZX Interface 1,
-    ///  <c>interface1</c>, with <c>interface1Rom</c> 2 (the default) or 1, up to eight <c>microdrives</c>, <c>.mdr</c>
+    ///  <c>interface1</c>, with <c>interface1Rom</c> 1 or 2 for its ROM's version, up to eight <c>microdrives</c>, <c>.mdr</c>
     ///  images, and <c>serialBaud</c>, by default 9600, for its serial port,
     ///  <c>joystickInterface</c> <c>kempston</c> (the default, but <c>sinclair</c> on the Amstrad
     ///  models, which have its ports built in), <c>sinclair</c>, <c>cursor</c> or <c>none</c>, <c>sound</c>
@@ -49,7 +50,9 @@ internal sealed partial class SpectrumDebugTarget
     /// </summary>
     /// <remarks>
     ///  <para>
-    ///   The ROM is MAME's dump, <c>spectrum.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_SPECTRUM_ROMS</c> or the
+    ///   The ROMs are the library's (<see cref="LibraryRoms"/>), unless <c>roms</c> is text or there is a
+    ///   <c>romDirectory</c>. Then a 48K's is MAME's dump,
+    ///   <c>spectrum.rom</c>, in <c>romDirectory</c>, <c>RETROCORE_SPECTRUM_ROMS</c> or the
     ///   cache's <c>spectrum-roms/extract</c> folder, or in the <c>spectrum</c> folder of it. A 128's are
     ///   <c>zx128_0.rom</c> and <c>zx128_1.rom</c>, or in the folder <c>spec128</c>, and a +2's <c>zxp2_0.rom</c> and
     ///   <c>zxp2_1.rom</c>, or in <c>specpls2</c>. A +2A's and a +3's are <c>40092.ic7</c> and <c>40093.ic8</c>, or in
@@ -66,7 +69,8 @@ internal sealed partial class SpectrumDebugTarget
     {
         SpectrumModel model = ModelOf(args);
         SpectrumJoystickInterface joystickInterface = InterfaceOf(args, model);
-        SpectrumMachine machine = new(model, Roms(args));
+        (SpectrumRoms roms, LibraryRoms? library) = Roms(args);
+        SpectrumMachine machine = new(model, roms);
         machine.Bus.JoystickInterface = joystickInterface;
         string? cartridge = args.String("cartridge") is { Length: > 0 } image ? image : null;
         if (cartridge is not null && !machine.Bus.TakesCartridges)
@@ -74,7 +78,12 @@ internal sealed partial class SpectrumDebugTarget
             throw new ArgumentException("The ZX Interface 2's cartridges don't work on a Spectrum +2A or +3.");
         }
 
-        SpectrumDebugTarget target = new(machine) { FastCassette = args.Bool("fastCassette") ?? true };
+        SpectrumDebugTarget target = new(machine)
+        {
+            Library = library,
+            FastCassette = args.Bool("fastCassette") ?? true
+        };
+
         if (args.String("cassette") is { } tape) { target.Insert(tape); }
         if (args.FullPath("executable") is { } snapshot)
         {
@@ -130,8 +139,8 @@ internal sealed partial class SpectrumDebugTarget
     {
         try
         {
-            Roms(args);
-            if (WantsInterface1(args)) { Interface1Rom(args); }
+            (_, LibraryRoms? library) = Roms(args);
+            if (WantsInterface1(args)) { Interface1Rom(args, library); }
             return null;
         }
         catch (MissingRomsException exception)
@@ -352,15 +361,40 @@ internal sealed partial class SpectrumDebugTarget
         _ => ("spectrum", ["spectrum.rom"])
     };
 
-    private static SpectrumRoms Roms(JsonObject args)
+    private static (SpectrumRoms Roms, LibraryRoms? Library) Roms(JsonObject args)
     {
         SpectrumModel model = ModelOf(args);
-        return LaunchRoms.Choose(
+        if (LibraryRoms.For(args) is { } library) { return (FromLibrary(args, library, model), library); }
+        SpectrumRoms roms = LaunchRoms.Choose(
             args,
             RomVariable,
             RomFolder,
             directory => LoadRoms(directory, model),
             () => SpectrumSdkModules.Build(args.FullPath("sdkRoms"), model)).Roms;
+
+        return (roms, null);
+    }
+
+    private static SpectrumRoms FromLibrary(JsonObject args, LibraryRoms library, SpectrumModel model)
+    {
+        RomSelection chosen = library.Choose(args, model switch
+        {
+            SpectrumModel.Spectrum128 => "spectrum-128",
+            SpectrumModel.Plus2 => "spectrum-plus2",
+            SpectrumModel.Plus2A => "spectrum-plus2a",
+            SpectrumModel.Plus3 => "spectrum-plus3",
+            _ => "spectrum"
+        });
+
+        return model switch
+        {
+            SpectrumModel.Plus2A or SpectrumModel.Plus3 => new(Half("rom-01", 0), Half("rom-01", 1), Half("rom-23", 0), Half("rom-23", 1)),
+            SpectrumModel.Spectrum128 or SpectrumModel.Plus2 => new(chosen.Read("rom-0"), chosen.Read("rom-1")),
+            _ => new(chosen.Read("rom"))
+        };
+
+        // Each of the two chips has two ROMs.
+        ReadOnlySpan<byte> Half(string socket, int half) => chosen.Read(socket).AsSpan(half * SpectrumRoms.RomSize, SpectrumRoms.RomSize);
     }
 
     // The dumps in a folder, or in their set's folder there.

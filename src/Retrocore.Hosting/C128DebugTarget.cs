@@ -568,12 +568,12 @@ internal sealed partial class C128DebugTarget
             "rom",
             "ROM",
             _library?.Board is { } board
-                ? CommodoreRomLibrary.Describe(board)
+                ? LibraryRoms.Describe(board)
                 : (KernalRevision == 3
                     ? "1985's: BASIC 318018-02 and 318019-02, kernal 318020-03"
                     : "1986's: BASIC 318018-04 and 318019-04, kernal 318020-05")
                     + (SdkRoms ? ", from the SDK's sources" : ""),
-            _library is not null ? CommodoreRomLibrary.Origin : "MAME's dumps, from romDirectory, RETROCORE_C128_ROMS or the cache's c128-roms folder, or the SDK's "
+            _library is not null ? LibraryRoms.Origin : "MAME's dumps, from romDirectory, RETROCORE_C128_ROMS or the cache's c128-roms folder, or the SDK's "
                 + "build of the same chips; the launch's roms option chooses, and its romYear option the year."),
         new(
             "memory",

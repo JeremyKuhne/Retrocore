@@ -328,6 +328,7 @@ internal sealed partial class Vic20DebugTarget
         {
             // A flux capture with no Commodore sectors can be of an MFM disk.
             if (FluxImage.Read(bytes, extension) is not { Disk.Cylinders: > 0 } captured) { throw; }
+            FloppyMedia.CheckReach1571(captured.Disk);
             InsertFloppy(captured);
             return;
         }

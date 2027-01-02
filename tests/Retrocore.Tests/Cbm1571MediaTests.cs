@@ -92,7 +92,7 @@ public sealed class Cbm1571MediaTests
         drive.Media?.Changed.Should().BeFalse();
         File.ReadAllBytes(path).Should().NotEqual(image);
 
-        foreach (string name in (string[])["copy.hfe", "copy.IMG"])
+        foreach (string name in (string[])["copy.hfe", "copy.IMG", "copy.ima"])
         {
             string copy = Path.Join(_root, name);
             Vic20DebugTarget.Insert(drive, path);
@@ -114,6 +114,42 @@ public sealed class Cbm1571MediaTests
         MediaActions.Device(drive, "undo", undo)?.String("outcome").Should().Be("undone");
         drive.Floppy.Should().BeSameAs(disk);
         drive.Media?.Changed.Should().BeTrue();
+    }
+
+    /// <summary>
+    ///  A Kaypro disk that an <c>.img</c> cannot hold whole is still a Kaypro's: the save asks about what it would lose.
+    /// </summary>
+    [TestMethod]
+    public void ADamagedKayproDiskSavesAsAKayproImage()
+    {
+        CommodoreFloppyDrive drive = Drive();
+        Vic20DebugTarget.Insert(drive, Save("disk.imd", Kaypro(".imd")));
+        FloppyDisk disk = drive.Floppy ?? throw new InvalidOperationException("No disk.");
+        disk.Format(5, 0, disk.Track(5, 0).Skip(1));
+        string copy = Path.Join(_root, "copy.img");
+        JsonObject args = [];
+        args["path"] = copy;
+        MediaActions.Device(drive, "save", args)?.String("outcome").Should().Be("losses");
+        args["acceptLosses"] = true;
+        MediaActions.Device(drive, "save", args)?.String("outcome").Should().Be("saved");
+        File.ReadAllBytes(copy).Should().Equal(KayproFormat.Encode(disk).Bytes);
+    }
+
+    /// <summary>
+    ///  A flux capture of an MFM disk goes in as one, and saves only as another file.
+    /// </summary>
+    [TestMethod]
+    public void ACaptureOfAnMfmDiskGoesIn()
+    {
+        CommodoreFloppyDrive drive = Drive();
+        Vic20DebugTarget.Insert(drive, Save("disk.scp", ScpImageTests.MfmImage(0, 1)));
+        drive.Floppy?.Track(1, 0).Should().HaveCount(18);
+        drive.Media?.Format.Should().Be("SCP");
+        string copy = Path.Join(_root, "copy.imd");
+        JsonObject args = [];
+        args["path"] = copy;
+        MediaActions.Device(drive, "save", args)?.String("outcome").Should().Be("saved");
+        ImdFormat.Read(File.ReadAllBytes(copy)).Track(1, 0).Should().HaveCount(18);
     }
 
     /// <summary>
@@ -149,6 +185,10 @@ public sealed class Cbm1571MediaTests
         string large = Save("large.img", new byte[737280]);
         FluentActions.Invoking(() => Vic20DebugTarget.Insert(drive, large)).Should().Throw<InvalidDataException>()
             .WithMessage("The disk has 80 tracks on a side, and a 1571's head reaches 42.");
+
+        string capture = Save("large.scp", ScpImageTests.MfmImage(0, 50));
+        FluentActions.Invoking(() => Vic20DebugTarget.Insert(drive, capture)).Should().Throw<InvalidDataException>()
+            .WithMessage("The disk has 51 tracks on a side, and a 1571's head reaches 42.");
 
         FluentActions.Invoking(() => Vic20DebugTarget.Insert(drive, Save("none.bin", new byte[100]))).Should().Throw<InvalidDataException>();
         drive.Floppy.Should().BeSameAs(held);

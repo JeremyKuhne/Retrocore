@@ -71,11 +71,8 @@ internal static class FloppyMedia
             _ => null
         };
 
-        const int Reached = 42;
-        return read is { Disk.Cylinders: > Reached } far
-            ? throw new InvalidDataException(
-                $"The disk has {far.Disk.Cylinders} tracks on a side, and a 1571's head reaches {Reached}.")
-            : read;
+        if (read is { } found) { CheckReach1571(found.Disk); }
+        return read;
 
         static (FloppyDisk Disk, string Format)? ReadSectors(byte[] bytes, string extension) =>
             extension.ToLowerInvariant() switch
@@ -89,6 +86,20 @@ internal static class FloppyMedia
                 ".img" or ".ima" when KayproFormat.IsImage(bytes.Length) => (KayproFormat.Read(bytes), "IMG"),
                 _ => null
             };
+    }
+
+    /// <summary>
+    ///  Refuses a disk with more tracks than a Commodore 1571's head reaches.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <exception cref="InvalidDataException">It has more.</exception>
+    internal static void CheckReach1571(FloppyDisk disk)
+    {
+        const int Reached = 42;
+        if (disk.Cylinders > Reached)
+        {
+            throw new InvalidDataException($"The disk has {disk.Cylinders} tracks on a side, and a 1571's head reaches {Reached}.");
+        }
     }
 
     private static (FloppyDisk Disk, string Format) Read(byte[] bytes, string extension, FloppyFamily family) =>

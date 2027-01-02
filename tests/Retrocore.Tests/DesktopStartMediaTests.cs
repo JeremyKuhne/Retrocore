@@ -519,7 +519,7 @@ public sealed partial class DesktopStartMediaTests
         MachineCatalog.Refusal("Dragon 64", MachineCatalog.Configuration(Machine("dragon64"), StartKind.Cartridge, "/carts/game.dgn"), dragonDisk, value: true)
             .Should().Be("Dragon 64 starts with a cartridge in its one port, so it takes no disk controller.");
 
-        // The 1541 reads one side, so a 128 started with a .d71 keeps its 1571; a .d64 goes in either.
+        // A 1541 cannot read a .d71 or an MFM disk, so a 128 started with one keeps its 1571; a .d64 goes in either.
         MachineChoice drives = Machine("c128").Choices.Single(choice => choice.Option == "diskModel");
         MachineCatalog.Refusal("Commodore 128", MachineCatalog.Configuration(Machine("c128"), StartKind.Disk, "/disks/cpm.D71"), drives, value: "1541")
             .Should().Be("Commodore 128 starts with a disk that a 1541 cannot read.");

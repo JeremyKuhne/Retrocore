@@ -228,13 +228,14 @@ internal sealed partial class C128DebugTarget
 
         Action Load(byte[] data, string name, bool ultimax)
         {
-            if (!ultimax && C128Cartridge.IsCartridge(data))
+            // cartridgeUltimax is for a 64's raw ROM, so it says nothing of a .crt.
+            if (C128Cartridge.IsCrt(data) || (!ultimax && C128Cartridge.IsCartridge(data)))
             {
-                C128Cartridge cartridge = C128Cartridge.Load(data);
+                C128Cartridge cartridge = C128Cartridge.Load(data, name);
                 return () => bus.InsertFunctionCartridge(cartridge);
             }
 
-            C64Cartridge sixtyFour = C64Cartridge.Load(data, ultimax: ultimax);
+            C64Cartridge sixtyFour = C64Cartridge.Load(data, name, ultimax);
             return () => bus.InsertCartridge(sixtyFour);
         }
     }

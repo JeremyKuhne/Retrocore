@@ -103,8 +103,9 @@ public static class PcDiskFormat
     /// </summary>
     /// <param name="disk">The disk.</param>
     /// <returns>Whether they are.</returns>
-    internal static bool HasTracks(FloppyDisk disk)
+    public static bool HasTracks(FloppyDisk disk)
     {
+        ArgumentNullException.ThrowIfNull(disk);
         bool isFromZero = disk.Tracks().Any(track => track.Sectors.Any(
             sector => sector.Sector == 0 && sector.Data.Length == StGeometry.SectorSize));
 

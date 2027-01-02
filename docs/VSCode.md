@@ -1946,10 +1946,10 @@ monitor applies to both. Text reads and screen snapshots look at the screen the 
 The keys are the 64's, with **Tab** the 128's TAB. The key bar has **Run/Stop**, **Restore**,
 **Stop+Restore**, the 128's **ESC**, **ALT**, **HELP**, **Line Feed** and **No Scroll**, **Caps
 Lock** and **40/80** (which lock down until pressed again), **Clr**, **Home**, **C= Shift**,
-**f1** to **f8** and **Reset**.
+**f1** to **f8**, **Freeze** (a 64 freezer cartridge's button) and **Reset**.
 
-The Machine view lists the Datasette and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
-a free device, 8 to 11. **Start Machine** takes a tape or a disk for the 128 too.
+The Machine view lists the Datasette, the cartridge, the function ROM and the drives; its **Add Card** puts a 1571, a 1541 or a 1581 on
+a free device, 8 to 11. **Start Machine** takes a tape, a cartridge or a disk for the 128 too.
 
 ## Debugging on the Atari 400, 800, XL and XE
 

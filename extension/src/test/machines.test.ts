@@ -785,7 +785,7 @@ test("a TI-99/4A's printer brings the RS232 card, and leaves with it", () => {
     assert.deepEqual(withSetting(printing, card, false), plain);
 });
 
-test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's disks show as Start Machine's do", () => {
+test("a 128 that starts with a disk a 1541 cannot read keeps the 1571, which a launch's disks show as Start Machine's do", () => {
     assert.equal(drops1571({ machine: "c128", disks: ["C:\\cpm.D71"] }, "diskModel", "1541"), true);
     assert.equal(drops1571({ machine: "c128", disks: ["cpm.d71.gz"] }, "diskModel", "1541"), true);
     assert.equal(drops1571({ machine: "c128", disks: ["a.d64", "b.g71"] }, "diskModel", "1541"), true);
@@ -795,10 +795,11 @@ test("a 128 that starts with a .d71 or .g71 keeps the 1571, which a launch's dis
     assert.equal(drops1571({ machine: "c128" }, "diskModel", "1541"), false);
 });
 
-test("a 128 whose saved drives hold a .d71 or .g71, as one put in while it ran, keeps the 1571", () => {
+test("a 128 whose saved drives hold a disk a 1541 cannot read, as one put in while it ran, keeps the 1571", () => {
     assert.equal(holds1571Disk({ media: { disk8: { path: "/disks/cpm.D71" } } }, "diskModel", "1541"), true);
     assert.equal(holds1571Disk({ cards: {}, media: { disk8: null, disk9: { path: "b.g71" } } }, "diskModel", "1541"), true);
     assert.equal(holds1571Disk({ media: { disk8: null, disk9: { path: "kaypro.IMG" } } }, "diskModel", "1541"), true);
+    assert.equal(holds1571Disk({ cards: { 9: "1581" }, media: { disk9: { path: "files.imd" } } }, "diskModel", "1541"), false);
     assert.equal(holds1571Disk({ media: { disk8: { path: "a.d71" } } }, "diskModel", "1571"), false);
     assert.equal(holds1571Disk({ media: { disk8: { path: "a.d64" } } }, "diskModel", "1541"), false);
     assert.equal(holds1571Disk(undefined, "diskModel", "1541"), false);

@@ -2494,7 +2494,7 @@ internal static class MachineCatalog
     }
 
     /// <summary>
-    ///  Gets whether a launch configuration starts with a double-sided 1571 disk, a .d71 or .g71, in a drive.
+    ///  Gets whether a launch configuration starts with a disk in a drive that a 1541 cannot read and a 1571 can.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>True when it names one.</returns>

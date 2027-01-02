@@ -1070,7 +1070,7 @@ const c64Sound: MachineChoice = {
     default: "speaker"
 };
 
-// The 128's choices: its ROMs' year, the screen the editor starts on (the 40/80 DISPLAY key), the drives' model and its
+// The 128's choices: its video standard, its ROMs' year, the screen the editor starts on (the 40/80 DISPLAY key), the drives' model and its
 // sound.
 const c128Video: MachineChoice = {
     option: "video",
@@ -4111,9 +4111,11 @@ export function drops1571(configuration: Record<string, unknown>, option: string
  * one put in while it ran: the disk would be left out.
  */
 export function holds1571Disk(saved: unknown, option: string, value: string | number | boolean): boolean {
-    const media = (saved as { media?: unknown } | undefined)?.media;
+    const { media, cards } = (saved ?? {}) as { media?: unknown; cards?: Record<string, unknown> };
     if (option !== "diskModel" || value !== "1541" || typeof media !== "object" || media === null) return false;
-    return Object.values(media).some(medium => {
+    return Object.entries(media).some(([drive, medium]) => {
+        // A 1581 is a card of its own, which stays whatever the model is.
+        if (cards?.[drive.replace("disk", "")] === "1581") return false;
         const path = (medium as { path?: unknown } | null)?.path;
         return typeof path === "string" && only1571.test(path);
     });

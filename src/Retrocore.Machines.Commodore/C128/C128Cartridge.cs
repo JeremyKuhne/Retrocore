@@ -73,9 +73,16 @@ internal sealed class C128Cartridge
     /// </summary>
     /// <param name="data">The file.</param>
     /// <returns>Whether it is a 128 cartridge.</returns>
-    public static bool IsCartridge(ReadOnlySpan<byte> data) => data.StartsWith(CrtSignature)
+    public static bool IsCartridge(ReadOnlySpan<byte> data) => IsCrt(data)
         || data.Length == 2 * BankSize
         || (data.Length is BankSize or (BankSize / 2) && data[HeaderNameOffset..].StartsWith(HeaderName));
+
+    /// <summary>
+    ///  Gets whether a file is a <c>.crt</c> signed for the 128.
+    /// </summary>
+    /// <param name="data">The file.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsCrt(ReadOnlySpan<byte> data) => data.StartsWith(CrtSignature);
 
     /// <summary>
     ///  Reads a cartridge: a <c>.crt</c>, or a raw ROM of 8K or 16K at <c>$8000</c>, or 32K whose second half is at

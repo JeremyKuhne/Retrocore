@@ -354,6 +354,11 @@ public sealed class C128DebugTargetTests
             string image = Path.Join(folder, "counter.crt");
             File.WriteAllBytes(image, C128FunctionRomTests.Crt(hardware: 0, (0, 0x8000, own)));
             (StartFile.Best(image)?.Machine.Id).Should().Be("c128");
+            using (C128DebugTarget target = Launch(new() { ["cartridge"] = image, ["cartridgeUltimax"] = true }))
+            {
+                target.Machine.Bus.FunctionCartridge.Should().NotBeNull("cartridgeUltimax says nothing of a .crt");
+            }
+
             using (C128DebugTarget target = Launch(new() { ["cartridge"] = file }))
             {
                 target.Boot(1);

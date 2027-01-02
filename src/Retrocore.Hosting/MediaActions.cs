@@ -717,10 +717,10 @@ internal static partial class MediaActions
                 new AcornDiskCodec(extension.TrimStart('.').ToUpperInvariant()),
             FloppyDisk when device is ImsaiFloppyDrive =>
                 FloppyImageCodec.For(extension, device.Info.SaveFormats, ImsaiFloppyDrive.DskFormat),
-            // A 1571 reads a Kaypro's disks and an IBM PC's, and .img is either's.
+            // A 1571 reads a Kaypro's disks and an IBM PC's, and .img or .ima is either's.
             FloppyDisk floppy when device is CommodoreFloppyDrive
-                && extension.TrimStart('.').Equals("img", StringComparison.OrdinalIgnoreCase)
-                && KayproFormat.Encode(floppy).Losses.Count == 0 => FloppyImageCodec.For(extension, ["img"]),
+                && extension.TrimStart('.').ToUpperInvariant() is "IMG" or "IMA"
+                && !PcDiskFormat.HasTracks(floppy) => FloppyImageCodec.For("img", ["img"]),
             FloppyDisk => FloppyImageCodec.For(extension, device.Info.SaveFormats, (device as FloppyDrive)?.DskFormat),
             CommodoreTape when device is CommodoreDatasette deck =>
                 new CommodoreTapeCodec(extension.TrimStart('.').ToUpperInvariant(), deck.TapMachine, deck.TapVideo),

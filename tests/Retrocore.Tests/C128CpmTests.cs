@@ -169,7 +169,7 @@ public class C128CpmTests
         C128Machine machine = CpmMachine(eightyColumns: true, out _);
         machine.AddDisk(Cbm1571Tests.Roms(), 9).Drive.Insert(second, "second", "IMG");
 
-        // CP/M can't tell the Kaypro II's disks from a IV's, so it asks: an arrow key of the top row steps through them, and RETURN takes one.
+        // CP/M can't tell the Kaypro II's disks from an IV's, so it asks: an arrow key of the top row steps through them, and RETURN takes one.
         Type(machine, "DIR B:\r");
         Assert.IsTrue(RunUntilShown(machine, eightyColumns: true, "KayPro IV"), Screen(machine, eightyColumns: true));
         machine.Bus.Keyboard.Set(C128Key.Right, pressed: true);

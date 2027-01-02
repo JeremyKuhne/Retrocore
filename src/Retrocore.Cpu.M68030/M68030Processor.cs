@@ -273,7 +273,7 @@ public sealed partial class M68030Processor<TBus> where TBus : IM68030Bus
                 _partialCount = _resumePartialCount;
                 _partial = _resumePartial;
                 Run(_resumeTracedBy);
-                _resumePushed = 0;
+                if (!_resume) { _resumePushed = 0; }
             }
         }
         catch (M68030BusFault)

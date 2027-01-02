@@ -24,6 +24,7 @@ internal sealed partial class C128DebugTarget
     ///   folder. <c>display</c> is <c>40</c> (the default) or <c>80</c>, which starts with the 40/80 DISPLAY key down,
     ///   so the screen editor starts on the VDC. <c>sound</c> is <c>speaker</c> (the default), which plays the SID, or
     ///   <c>off</c>. <c>printer</c> connects a printer to the serial bus; see <see cref="LaunchPrinter"/>.
+    ///   <c>userPort</c> <c>rs232</c> connects an RS-232 interface to the user port; see <see cref="UserPortInterface"/>.
     ///   <c>ramExpansion</c> puts a RAM expansion unit in the expansion port: <c>1700</c>, <c>1764</c> or <c>1750</c>, or
     ///   <c>none</c> (the default). <c>cartridge</c> puts a cartridge there instead: a VICE <c>.crt</c>, whose signature
     ///   says whether it is the 128's or a 64's, or a raw ROM, which is the 128's when it is 32K or has the 128's header
@@ -112,6 +113,7 @@ internal sealed partial class C128DebugTarget
         {
             target.LaunchDisks(args);
             LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
+            UserPortInterface.Connect(args, machine.AddRs232);
         }
         catch
         {

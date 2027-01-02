@@ -40,6 +40,12 @@ public sealed record AtOptions
     public IReadOnlyList<AtDriveKind> Drives { get; init; } = [AtDriveKind.HighCapacity, AtDriveKind.DoubleSided];
 
     /// <summary>
+    ///  Gets whether the fixed disks have their images' own cylinders, heads and sectors, for a BIOS that takes them from
+    ///  the battery's memory as Retrocore's own does, and not those of a type in IBM's table.
+    /// </summary>
+    public bool HasFixedDisksOfAnySize { get; init; }
+
+    /// <summary>
     ///  Gets the display adapter.
     /// </summary>
     public PcAdapter Adapter { get; init; } = PcAdapter.Ega;

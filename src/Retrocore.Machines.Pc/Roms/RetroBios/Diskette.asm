@@ -13,8 +13,14 @@ TRY_HIGH = $02
 TRY_LOW_IN_HIGH = $61
 ;; 360 KB, in its own drive, not yet known: 250,000 bits a second.
 TRY_LOW = $80
-;; What a state that isn't known adds to become one that is.
+;; 1.44 MB, in its own drive, not yet known: 500,000 bits a second. The low bits say that it is none of those above.
+TRY_HIGH_35 = $07
+;; 720 KB, in either 3.5-inch drive, not yet known: 250,000 bits a second.
+TRY_LOW_35 = $87
+;; What a state of a 5.25-inch diskette that isn't known adds to become one that is.
 MAKE_KNOWN = MEDIA_KNOWN + 3
+;; The low bits of a state that is none of a 5.25-inch diskette.
+MEDIA_OTHER = $07
 
 ; The offsets in the diskettes' table.
 
@@ -29,12 +35,41 @@ TABLE_GAP = 5
 ;; The gap for a format, and the byte that fills its sectors after it.
 TABLE_FORMAT_GAP = 7
 
+;; What the BIOS knows of a drive's type.
+.struct DriveEntry
+    ;; The states to try, as <MediaState> has them, which end with a 0.
+    TRIES .word
+    ;; The table of the largest diskette that it takes.
+    TABLE .word
+    LAST .word ;; That diskette's last sector, and its last track in the high byte.
+    STATE .byte ;; The state that such a diskette has.
+    KIND .byte ;; What AH 15h returns: 1, or <HAS_CHANGE_LINE>.
+.endstruct
+
+;; A diskette that a drive can format.
+.struct DisketteFormat
+    DRIVE .byte ;; The drive's type.
+    STATE .byte ;; The state that it has.
+    LAST .word ;; Its last sector, and its last track in the high byte.
+    TABLE .word ;; Its table.
+.endstruct
+
+;; The <DriveEntry::KIND> of a drive whose line says that its diskette was changed.
+HAS_CHANGE_LINE = 2
+
 ; The drives' types in the battery's memory.
 
 ;; 360 KB.
 DRIVE_LOW = 1
 ;; 1.2 MB.
 DRIVE_HIGH = 2
+;; 720 KB.
+DRIVE_LOW_35 = 3
+;; 1.44 MB.
+DRIVE_HIGH_35 = 4
+
+;; AH 18h's error for a diskette that the drive can't have.
+ERROR_NO_FORMAT = $0C
 
 ; The DMA controller's modes for channel 2.
 
@@ -145,6 +180,50 @@ DMA_VERIFY = $42
     ret
 .endproc
 
+;; Finds what the BIOS knows of a drive's type.
+;; In: DL = the drive
+;; Out: AL = the type, or 0 for none
+;;      SI = its <DriveEntry> in the ROM. One of no type that it knows has the 360 KB drive's.
+;; Keeps: BX, CX, DX
+.proc FindDrive
+    call DriveType
+    push ax
+    mov si,Drives - ROM_BASE
+    sub ah,ah
+    dec al
+    cmp al,DRIVE_HIGH_35
+    jae Done
+    shl ax,3
+    add si,ax
+    Done:
+    pop ax
+    ret
+
+    ;; The drives, by type.
+    Drives:
+    .word LowTries - ROM_BASE, LowTable - ROM_BASE, $2709
+    .byte TRY_LOW + MAKE_KNOWN, 1
+    .word HighTries - ROM_BASE, HighTable - ROM_BASE, $4F0F
+    .byte TRY_HIGH + MAKE_KNOWN, HAS_CHANGE_LINE
+    .word Low35Tries - ROM_BASE, Low35Table - ROM_BASE, $4F09
+    .byte TRY_LOW_35 | MEDIA_KNOWN, HAS_CHANGE_LINE
+    .word High35Tries - ROM_BASE, High35Table - ROM_BASE, $4F12
+    .byte TRY_HIGH_35 | MEDIA_KNOWN, HAS_CHANGE_LINE
+
+    ;; The states to try for a 1.2 MB drive.
+    HighTries:
+    .byte TRY_HIGH, TRY_LOW_IN_HIGH, 0
+    ;; The same for a 360 KB drive.
+    LowTries:
+    .byte TRY_LOW, 0
+    ;; The same for a 1.44 MB drive. It goes on with the next list, to its 0.
+    High35Tries:
+    .byte TRY_HIGH_35
+    ;; The same for a 720 KB drive.
+    Low35Tries:
+    .byte TRY_LOW_35, 0
+.endproc
+
 ;; Reads, writes or verifies sectors: AH 2, 3 and 4.
 .proc TransferDiskette
     call CheckChange
@@ -174,7 +253,7 @@ DMA_VERIFY = $42
     call SendDiskette
     mov al,[bp+Caller::CL_BYTE]
     call SendDiskette
-    call DiskettePointer
+    call MediaTable
     mov si,TABLE_SECTOR_SIZE
     Next:
     es
@@ -192,7 +271,7 @@ DMA_VERIFY = $42
     cmp ah,ERROR_TIMEOUT
     je Failed
     push ax
-    call DiskettePointer
+    call MediaTable
     mov al,[DisketteResults + 4]
     sub al,[bp+Caller::DH_BYTE]
     es
@@ -209,6 +288,27 @@ DMA_VERIFY = $42
     ;; The DMA controller's mode and the diskette controller's command for a read, a write and a verify.
     Commands:
     .byte DMA_READ, $E6, DMA_WRITE, $C5, DMA_VERIFY, $E6
+.endproc
+
+;; Gets the diskettes' table for the caller's diskette. Vector 1Eh's table is the BIOS's own until a system sets
+;; another, and has the 15 sectors of a 1.2 MB track. For a 1.44 MB diskette it's then <High35Table>, with its 18.
+;; Out: ES:BX = the table
+;; Keeps: CX, DX, SI, DI
+.proc MediaTable
+    call DiskettePointer
+    mov ax,es
+    cmp ax,ROM_SEGMENT
+    jne Done
+    cmp bx,DisketteTable - ROM_BASE
+    jne Done
+    mov bl,[bp+Caller::DL_BYTE]
+    sub bh,bh
+    cmp byte [bx+MediaState],TRY_HIGH_35 | MEDIA_KNOWN
+    mov bx,DisketteTable - ROM_BASE
+    jne Done
+    mov bx,High35Table - ROM_BASE
+    Done:
+    ret
 .endproc
 
 ;; Sends a command and its second byte, the head and the drive.
@@ -353,8 +453,9 @@ DMA_VERIFY = $42
     shl al,1
     jnc Done
     mov dl,[bp+Caller::DL_BYTE]
-    call DriveType
-    cmp al,DRIVE_HIGH
+    call FindDrive
+    cs
+    cmp byte [si+DriveEntry::KIND],HAS_CHANGE_LINE
     clc
     jne Done
 
@@ -404,11 +505,9 @@ DMA_VERIFY = $42
     test byte [bx+MediaState],MEDIA_KNOWN
     jnz Known
     mov dl,bl
-    call DriveType
-    mov si,HighTries - ROM_BASE
-    cmp al,DRIVE_HIGH
-    je Next
-    mov si,LowTries - ROM_BASE
+    call FindDrive
+    cs
+    mov si,[si+DriveEntry::TRIES]
     Next:
     cs
     lodsb
@@ -436,19 +535,18 @@ DMA_VERIFY = $42
     stc
     ret
     Found:
-    add byte [bx+MediaState],MAKE_KNOWN
+    mov al,[bx+MediaState]
+    test al,MEDIA_OTHER - 3
+    jnz Other
+    add al,MAKE_KNOWN
+    Other:
+    or al,MEDIA_KNOWN
+    mov [bx+MediaState],al
     Known:
     call SetRate
     mov ah,0
     clc
     ret
-
-    ;; The states to try for a 1.2 MB drive, which end with a 0.
-    HighTries:
-    .byte TRY_HIGH, TRY_LOW_IN_HIGH, 0
-    ;; The same for a 360 KB drive.
-    LowTries:
-    .byte TRY_LOW, 0
 .endproc
 
 ;; Moves the heads to the caller's track.
@@ -477,18 +575,15 @@ DMA_VERIFY = $42
 
     ; Nothing has: take the drive's most.
     mov dl,bl
-    call DriveType
-    mov ah,TRY_HIGH + MAKE_KNOWN
-    cmp al,DRIVE_HIGH
-    je Set
-    mov ah,TRY_LOW + MAKE_KNOWN
-    Set:
-    mov [bx+MediaState],ah
+    call FindDrive
+    cs
+    mov al,[si+DriveEntry::STATE]
+    mov [bx+MediaState],al
     Known:
     call SetRate
     call SeekTrack
     jc Done
-    call DiskettePointer
+    call MediaTable
     es
     mov al,[bx+TABLE_LAST_SECTOR]
     sub ah,ah
@@ -498,7 +593,7 @@ DMA_VERIFY = $42
     jc Done
     mov al,$4D
     call SendCommand
-    call DiskettePointer
+    call MediaTable
     mov si,TABLE_SECTOR_SIZE
     Next:
     es
@@ -529,19 +624,16 @@ DMA_VERIFY = $42
     mov [bp+Caller::ES_WORD],ax
     cmp dl,1
     ja None
-    call DriveType
+    call FindDrive
     or al,al
     jz None
     mov [bp+Caller::BL_BYTE],al
-    mov cx,$2709
-    mov bx,LowTable - ROM_BASE
-    cmp al,DRIVE_HIGH
-    jne Low
-    mov cx,$4F0F
-    mov bx,HighTable - ROM_BASE
-    Low:
-    mov [bp+Caller::CL_BYTE],cx
-    mov [bp+Caller::DI_WORD],bx
+    cs
+    mov ax,[si+DriveEntry::LAST]
+    mov [bp+Caller::CL_BYTE],ax
+    cs
+    mov ax,[si+DriveEntry::TABLE]
+    mov [bp+Caller::DI_WORD],ax
     mov [bp+Caller::ES_WORD],cs
     mov byte [bp+Caller::DH_BYTE],1
 
@@ -571,15 +663,24 @@ LowTable:
 LowInHighTable:
     .byte $DF, $02, 37, 2, 9, $23, $FF, $50, $F6, 15, 8
 
+;; The same for a 720 KB diskette. Its tracks are as long as those of 360 KB, and have the same gaps.
+Low35Table:
+    .byte $DF, $02, 37, 2, 9, $2A, $FF, $50, $F6, 15, 8
+
+;; The same for a 1.44 MB diskette. A track's 12,500 bytes take its 18 sectors with gaps of up to 112.
+High35Table:
+    .byte $DF, $02, 37, 2, 18, $1B, $FF, 108, $F6, 15, 8
+
 ;; Returns whether a drive is there, and has a line for a changed diskette: AH 15h.
 .proc DriveKind
-    call DriveType
+    call FindDrive
     mov ah,0
-    mov [bp+Caller::AH_BYTE],ah
     or al,al
     jz Return
-    mov [bp+Caller::AH_BYTE],al
+    cs
+    mov ah,[si+DriveEntry::KIND]
     Return:
+    mov [bp+Caller::AH_BYTE],ah
     pop ax
     mov byte [DisketteStatus],0
     jmp DisketteService::LeaveWithMotor
@@ -590,11 +691,12 @@ LowInHighTable:
     call SelectDrive
     mov dx,DISKETTE_RATE
     in al,dx
-    mov ah,al
+    mov cl,al
     mov dl,[bp+Caller::DL_BYTE]
-    call DriveType
-    cmp al,DRIVE_HIGH
-    mov al,ah
+    call FindDrive
+    cs
+    cmp byte [si+DriveEntry::KIND],HAS_CHANGE_LINE
+    mov al,cl
     mov ah,ERROR_CHANGED
 
     ; A drive without the line can't say, so it says yes. The next read or write clears the line.
@@ -610,7 +712,7 @@ LowInHighTable:
 .proc SetFormat
     mov bl,[bp+Caller::AL_BYTE]
     dec bl
-    cmp bl,2
+    cmp bl,3
     jbe Valid
     mov ah,ERROR_INVALID
     ret
@@ -641,42 +743,59 @@ LowInHighTable:
     ret
 .endproc
 
-;; The states of 320 or 360 KB in its own drive, of the same in the 1.2 MB drive, and of 1.2 MB.
+;; The states of 320 or 360 KB in its own drive, of the same in the 1.2 MB drive, of 1.2 MB, and of 720 KB.
 FormatStates:
     .byte TRY_LOW + MAKE_KNOWN, TRY_LOW_IN_HIGH + MAKE_KNOWN, TRY_HIGH + MAKE_KNOWN
+    .byte TRY_LOW_35 | MEDIA_KNOWN
 
 ;; Says what a diskette is to be by its tracks and sectors, and returns its table: AH 18h.
 .proc SetFormatMedia
     call DriveType
     mov cx,[bp+Caller::CL_BYTE]
-    mov bx,2
-    mov di,HighTable - ROM_BASE
-    cmp al,DRIVE_HIGH
-    jne Low
-    cmp cx,$4F0F
-    je Found
-    dec bx
-    mov di,LowInHighTable - ROM_BASE
-    cmp cx,$2709
-    je Found
-    Missing:
-    mov ah,$0C
-    ret
-    Low:
-    sub bx,bx
-    mov di,LowTable - ROM_BASE
-    cmp cx,$2709
-    jne Missing
-    Found:
-    push di
+    mov si,Formats - ROM_BASE
+    Next:
     cs
-    mov al,[bx + FormatStates - ROM_BASE]
+    cmp [si+DisketteFormat::DRIVE],al
+    jne Other
+    cs
+    cmp [si+DisketteFormat::LAST],cx
+    je Found
+    Other:
+    add si,.sizeof(DisketteFormat)
+    cmp si,FormatsEnd - ROM_BASE
+    jb Next
+    mov ah,ERROR_NO_FORMAT
+    ret
+    Found:
+    push si
+    cs
+    mov al,[si+DisketteFormat::STATE]
     call StartFormat
-    pop di
+    pop si
     or ah,ah
     jnz Done
-    mov [bp+Caller::DI_WORD],di
+    cs
+    mov ax,[si+DisketteFormat::TABLE]
+    mov [bp+Caller::DI_WORD],ax
     mov [bp+Caller::ES_WORD],cs
+    mov ah,0
     Done:
     ret
+
+    ;; What the drives can format.
+    Formats:
+    .byte DRIVE_LOW, TRY_LOW + MAKE_KNOWN
+    .word $2709, LowTable - ROM_BASE
+    .byte DRIVE_HIGH, TRY_HIGH + MAKE_KNOWN
+    .word $4F0F, HighTable - ROM_BASE
+    .byte DRIVE_HIGH, TRY_LOW_IN_HIGH + MAKE_KNOWN
+    .word $2709, LowInHighTable - ROM_BASE
+    .byte DRIVE_LOW_35, TRY_LOW_35 | MEDIA_KNOWN
+    .word $4F09, Low35Table - ROM_BASE
+    .byte DRIVE_HIGH_35, TRY_HIGH_35 | MEDIA_KNOWN
+    .word $4F12, High35Table - ROM_BASE
+    .byte DRIVE_HIGH_35, TRY_LOW_35 | MEDIA_KNOWN
+    .word $4F09, Low35Table - ROM_BASE
+    ;; The end of the list.
+    FormatsEnd:
 .endproc

@@ -232,7 +232,7 @@ const addedHardwareOptions = [
     "cartridge2Board", "processorMegahertz", "bios", "biosYear", "biosImage", "extendedKilobytes", "serialPort", "romVersion", "memoryCard",
     "uniDisks", "uniDiskImages", "hardDiskCard", "accelerator", "soundCard", "midiCard", "midiOut", "interface1", "interface1Rom", "microdrives",
     "personality", "characterSet", "blankControlCharacters", "reverseVideo", "cursor", "upperCase", "senseSwitches",
-    "switches", "serialBaudRate", "baudRate", "serialDataBits", "serialParity", "serialStopBits", "serialHalfDuplex"
+    "switches", "serialBaudRate", "baudRate", "serialDataBits", "serialParity", "serialStopBits", "serialHalfDuplex", "userPort"
 ] as const;
 
 /**

@@ -28,7 +28,7 @@ internal static class MediaPartitionCommands
 {
     private const string Usage = """
         Usage: retrocore media partitions <image> [--json]
-               retrocore media partition create <image> apple|atari|pc|pc-xt|tandy1000 [--overwrite]
+               retrocore media partition create <image> apple|atari|pc|pc-xt|clone286|tandy1000 [--overwrite]
                retrocore media partition add <image> <size> [kind] [name] [--at <block>] [--unformatted]
                retrocore media partition rm <image> <number>
                retrocore media partition format <image> <number> [kind] [name]
@@ -99,7 +99,7 @@ internal static class MediaPartitionCommands
             case ["partitions", string image]:
                 List(image, json, output);
                 return 0;
-            case ["partition", "create", string image, ("apple" or "atari" or "pc" or "pc-xt" or "tandy1000") and string scheme]:
+            case ["partition", "create", string image, ("apple" or "atari" or "pc" or "pc-xt" or "clone286" or "tandy1000") and string scheme]:
                 PartitionScheme made = scheme switch
                 {
                     "apple" => PartitionScheme.Apple,
@@ -110,6 +110,7 @@ internal static class MediaPartitionCommands
                 PcDriveTable drives = scheme switch
                 {
                     "pc-xt" => PcDriveTable.Xt,
+                    "clone286" => PcDriveTable.Any,
                     "tandy1000" => PcDriveTable.Tandy1000,
                     _ => PcDriveTable.At
                 };

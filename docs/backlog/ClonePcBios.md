@@ -1,6 +1,6 @@
 # Backlog: a BIOS of our own for the 286 clone
 
-Status: **the BIOS and the disk shortcut are built** and [the 286 clone](../IbmPcAt.md#the-286-clone) has them. What is below under
+Status: **the BIOS, the disk shortcut, disks of any size and 3½-inch diskettes are built** and [the 286 clone](../IbmPcAt.md#the-286-clone) has them. What is below under
 [What is left](#what-is-left) isn't.
 
 On 2026-12-31 Jeremy asked for the clone first, "then consider making our own BIOS. Our BIOS can be specific to and optimized
@@ -32,6 +32,17 @@ IBM's BIOS of November 15, 1985 ran beside it, as a program whose answers to som
 `RetrocoresBiosAnswersAsIbms` keeps the main ones of those. PC DOS 3.30 starts from a diskette and a fixed disk, with a
 CGA, an MDA, an EGA and a VGA, and formats a diskette. MS-DOS 5's Setup and Alley Cat start.
 
+## Disks that IBM's doesn't know
+
+IBM's BIOS has no 3½-inch drives, so `RetrocoresBiosKnowsSmallDrives` holds ours to the document, and PC DOS 3.30 formats
+720 KB and 1.44 MB diskettes in them. PC DOS 4 starts from a 720 KB one.
+
+[Fixed disks of any size](../IbmPcAt.md#disks) are of type 47. The board writes their shape in the battery's memory from `1Bh`, and the
+BIOS makes the table that vectors `41h` and `46h` point to in bytes of its data area that IBM's document calls reserved, from `40:D0`. Both places
+are a choice of ours, as clones differed. A disk of more than 16 heads goes by its sectors' numbers, which the adapter
+takes only from a drive of this kind. PC DOS 4's FDISK and FORMAT made one of 600 MB, with 32 heads, a single
+partition that it then started from.
+
 ## The shortcut
 
 Port `E0h` doesn't move data, as first thought of. It takes the time out of the drives while the BIOS's calls last, so the
@@ -40,7 +51,4 @@ debugger, which shows each instruction, and a program that drives the controller
 
 ## What is left
 
-- **Disks of any size** up to `INT 13h`'s limit, by an image's own cylinders and heads rather than IBM's table of types,
-  whose largest is 117 MB.
-- **Diskettes of 720 KB and 1.44 MB**, if the board gets those drives.
 - **A choice of where to start from**: it looks at the diskette and then at the fixed disk, as IBM's does.

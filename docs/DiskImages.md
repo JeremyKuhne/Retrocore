@@ -508,7 +508,7 @@ format. `media new` alone lists the kinds:
 | `msx`, `msx-360` | MSX, 720K, or 360K on one side | DSK, DMK, IMD, HFE | | |
 | `atarist-hd` | Atari ST hard disk, 1024K to 262,144K, with partitions | IMG | | |
 | `msdos`, `msdos-160`, `msdos-180`, `msdos-320`, `msdos-720`, `msdos-1200`, `msdos-1440` | MS-DOS on the IBM PC and its compatibles: 360K, or the K in the name, of which the last two are high density | IMG, IMA, DMK, IMD, HFE | | |
-| `msdos-hd` | IBM PC AT fixed disk, 10,404K to 114,750K, with DOS partitions | HDA, IMG | | |
+| `msdos-hd` | IBM PC AT fixed disk, 10,404K to 114,750K, with DOS partitions, or to 516,096K for a [286 clone](IbmPcAt.md#disks) | HDA, IMG | | |
 
 - `--size` is what a ProDOS or SOS volume holds, in K: 140 unless it is given, 800 for a 3.5-inch disk, or up to a hard
   disk's 32,767. Only PO, 2MG and HDV hold more than 140K, and WOZ, of 400K and 800K. For an Atari ST's hard disk it is
@@ -625,7 +625,7 @@ nothing.
 
 | `media partition …` | What it does |
 | --- | --- |
-| `create <image> apple`, `atari`, `pc`, `pc-xt` or `tandy1000` | Puts an empty table on a disk: `pc` for the drive of an IBM PC AT or a PC XT of 1986, `pc-xt` for [an earlier PC XT's](IbmPc.md#hard-disks), and `tandy1000` for [a Tandy 1000's](Tandy1000.md#hard-disks), which are other drives. One with a table or a volume takes `--overwrite`. |
+| `create <image> apple`, `atari`, `pc`, `pc-xt`, `clone286` or `tandy1000` | Puts an empty table on a disk: `pc` for the drive of an IBM PC AT or a PC XT of 1986, `pc-xt` for [an earlier PC XT's](IbmPc.md#hard-disks), `clone286` for [a 286 clone's](IbmPcAt.md#disks) of any size, and `tandy1000` for [a Tandy 1000's](Tandy1000.md#hard-disks), which are other drives. One with a table or a volume takes `--overwrite`. |
 | `add <image> <size> [kind] [name]` | Makes a partition in the first free space with room, the longest for `rest`, or where `--at <block>` says, with an empty volume. `--unformatted` leaves it to the machine. |
 | `rm <image> <number>` | Deletes one. Its space is free; the others stay where they are. |
 | `format <image> <number> [kind] [name]` | Gives one an empty volume, of the kind and name that it has unless you say. An MFS one becomes HFS. It gets a new name, and so does a Macintosh volume whose name Retrocore doesn't give, such as one with a slash. An Atari's has no name, and a PC's none until DOS's `LABEL` gives it one. |

@@ -39,6 +39,7 @@ internal sealed partial class C64DebugTarget
     ///  <para>
     ///   <c>diskUnits</c> and <c>disks</c> connect 1541s and 1581s to the serial bus and put disks in them; see
     ///   <see cref="LaunchDisks"/>. <c>printer</c> connects a printer to it; see <see cref="LaunchPrinter"/>.
+    ///   <c>userPort</c> <c>rs232</c> connects an RS-232 interface to the user port; see <see cref="UserPortInterface"/>.
     ///   <c>cassette</c> puts a tape (<c>.tap</c>, <c>.wav</c>, <c>.prg</c> or
     ///   <c>.t64</c>) in the Datasette with PLAY down. <c>cartridge</c> puts one in the expansion port: a VICE
     ///   <c>.crt</c>, whose header says its hardware, or a raw ROM, 8K at <c>$8000</c> or 16K at <c>$8000-$BFFF</c>,
@@ -143,6 +144,7 @@ internal sealed partial class C64DebugTarget
         target.SdkDosDirectory = DosDirectory(sdk);
         target.LaunchDisks(args, LaunchRoms.Folders(args, "RETROCORE_C64_ROMS", "c64-roms/extract", directory));
         LaunchPrinter.ConnectSerialBus(args, machine.AddPrinter);
+        UserPortInterface.Connect(args, machine.AddRs232);
         if (args.String("cassette") is { } tape) { CommodoreTapeMedia.Insert(machine.Cassette, tape); }
 
         // After every step that can refuse the launch, as nothing disposes a target whose launch throws: a controller

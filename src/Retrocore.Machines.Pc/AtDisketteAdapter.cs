@@ -17,6 +17,10 @@ namespace Retrocore.Machines.Pc;
 ///   It runs on the 4.77 MHz clock of <see cref="PcTiming"/>.
 ///  </para>
 ///  <para>
+///   The 3½-inch drives are those of IBM's <i>Personal System/2 Hardware Interface Technical Reference</i> (May 1988):
+///   250,000 bits a second for 720 KB and 500,000 for 1.44 MB, with the line that says that a diskette was changed.
+///  </para>
+///  <para>
 ///   Known limits: bits 0 to 6 of port <c>3F7h</c>, which show the fixed disk's select lines to diagnostics for 50 µs,
 ///   read as ones.
 ///  </para>
@@ -41,9 +45,12 @@ public sealed class AtDisketteAdapter
         Upd765DriveKind[] kinds = new Upd765DriveKind[drives.Length];
         for (int drive = 0; drive < kinds.Length; drive++)
         {
-            kinds[drive] = drives[drive] == AtDriveKind.HighCapacity
-                ? new(LastCylinder: 81, RotationsPerMinute: 360, IsHalfPitch: true)
-                : new(LastCylinder: 41);
+            kinds[drive] = drives[drive] switch
+            {
+                AtDriveKind.HighCapacity => new(LastCylinder: 81, RotationsPerMinute: 360, IsHalfPitch: true),
+                AtDriveKind.DoubleSided => new(LastCylinder: 41),
+                _ => new(LastCylinder: 81)
+            };
         }
 
         _kinds = drives.ToArray();
@@ -51,24 +58,28 @@ public sealed class AtDisketteAdapter
         _slots = new FloppyDrive[kinds.Length];
         for (int drive = 0; drive < kinds.Length; drive++)
         {
-            bool isHigh = drives[drive] == AtDriveKind.HighCapacity;
+            bool isSmall = drives[drive] is AtDriveKind.Inch35 or AtDriveKind.Inch35HighDensity;
             string letter = ((char)('A' + drive)).ToString();
             _slots[drive] = new(Drives, drive, new DeviceInfo
             {
                 Name = $"Drive {letter}",
                 ShortName = $"{letter}:",
-                Description = isHigh
-                    ? "5¼-inch high-capacity floppy drive, 1.2 MB, 80 tracks"
-                    : "5¼-inch double-sided floppy drive, 40 tracks",
+                Description = drives[drive] switch
+                {
+                    AtDriveKind.HighCapacity => "5¼-inch high-capacity floppy drive, 1.2 MB, 80 tracks",
+                    AtDriveKind.DoubleSided => "5¼-inch double-sided floppy drive, 40 tracks",
+                    AtDriveKind.Inch35 => "3½-inch double-sided floppy drive, 720 KB, 80 tracks",
+                    _ => "3½-inch high-density floppy drive, 1.44 MB, 80 tracks"
+                },
                 Controller = "µPD765 on the fixed disk and diskette drive adapter",
-                FloppySize = FloppySize.Inch525,
+                FloppySize = isSmall ? FloppySize.Inch35 : FloppySize.Inch525,
                 Formats = ["img", "ima", "dmk", "imd", "td0", "hfe", "a2r", "scp", "raw"],
                 SaveFormats = ["img", "ima", "dmk", "imd", "hfe"],
                 Operations = MediaOperations.Insert
                     | MediaOperations.Eject
                     | MediaOperations.WriteProtect
                     | MediaOperations.Save,
-                Tracks = isHigh ? 80 : 40,
+                Tracks = drives[drive] == AtDriveKind.DoubleSided ? 40 : 80,
                 Sides = 2
             });
         }
@@ -116,7 +127,7 @@ public sealed class AtDisketteAdapter
     // The selected drive's line, which it drives only with its motor on, as that is what selects it. The 360 KB drive
     // has none: its pin 34 is reserved.
     private bool IsDiskChanged => Drives.SelectedDrive is >= 0 and int drive
-        && _kinds[drive] == AtDriveKind.HighCapacity
+        && _kinds[drive] != AtDriveKind.DoubleSided
         && Drives.IsDiskChanged(drive);
 
     /// <summary>

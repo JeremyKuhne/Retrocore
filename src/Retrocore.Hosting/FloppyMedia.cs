@@ -102,6 +102,21 @@ internal static class FloppyMedia
         }
     }
 
+    /// <summary>
+    ///  Gets whether a disk image is of a 3½-inch diskette of 720 KB or 1.44 MB: of 80 tracks, and not of the 15 sectors
+    ///  that a 5¼-inch one of 1.2 MB has on each.
+    /// </summary>
+    /// <param name="path">The image's path.</param>
+    /// <param name="family">Whose drive it is.</param>
+    /// <returns>Whether it is.</returns>
+    internal static bool IsInch35(string path, FloppyFamily family)
+    {
+        const int PastFortyTracks = 43;
+        string full = Path.GetFullPath(path);
+        FloppyDisk disk = Read(KryoFluxImage.ReadFile(full, out _), Path.GetExtension(full), family).Disk;
+        return disk.Cylinders >= PastFortyTracks && disk.Track(0, 0).Count is not (0 or 15);
+    }
+
     private static (FloppyDisk Disk, string Format) Read(byte[] bytes, string extension, FloppyFamily family) =>
         FluxImage.Read(bytes, extension) ?? family switch
         {

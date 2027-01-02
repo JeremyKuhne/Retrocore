@@ -160,6 +160,11 @@ public sealed class Vic20Bus : IBus<ushort, byte>, IVicMemory
     public Vic6560 Vic { get; }
 
     /// <summary>
+    ///  Gets the RS-232 interface on the user port, or null: VIA 1's port B, CB1 and CB2.
+    /// </summary>
+    internal UserPortRs232? Rs232 { get; set; }
+
+    /// <summary>
     ///  Gets VIA 1, at <c>$9110</c>: RESTORE, the joystick, the cassette's sense and motor, ATN and the user port.
     /// </summary>
     public Via6522 Via1 { get; }
@@ -387,6 +392,8 @@ public sealed class Vic20Bus : IBus<ushort, byte>, IVicMemory
             Via1.CA1 = !_restore;
         }
 
+        if (Rs232 is { } rs232) { TickRs232(rs232); }
+
         // A timer can move CA2 and CB2, which drive the serial bus the inputs read back.
         UpdateInputs();
     }
@@ -462,6 +469,15 @@ public sealed class Vic20Bus : IBus<ushort, byte>, IVicMemory
 
         // Port B's setter counts PB6's edges, which an unchanged level has none of.
         if (Via2.PortBInput != inputs.Via2B) { Via2.PortBInput = inputs.Via2B; }
+    }
+
+    // Sent data is VIA 1's CB2, high while nothing drives it. Received data is its CB1 as well as its PB0, so that a
+    // start bit's fall interrupts.
+    private void TickRs232(UserPortRs232 rs232)
+    {
+        if (rs232.Tick(!Via1.CB2IsOutput || Via1.CB2Output)) { Via1.CB1 = rs232.ReceivedData; }
+        byte levels = rs232.PortB(Via1.PortBOutput);
+        if (Via1.PortBInput != levels) { Via1.PortBInput = levels; }
     }
 
     private (byte Via1A, byte Via2A, byte Via2B) InputLevels(SerialLines low)

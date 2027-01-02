@@ -432,8 +432,8 @@ public sealed class DesktopOpenFileTests
     }
 
     /// <summary>
-    ///  A disk of up to 360K starts an IBM PC, one of 720K a Tandy 1000 and one of 1.2 MB a PC AT: MS-DOS's by its file
-    ///  system, and one that says nothing of itself by its length.
+    ///  A disk of up to 360K starts an IBM PC, one of 720K a Tandy 1000, one of 1.2 MB a PC AT and one of 1.44 MB a
+    ///  286 clone: MS-DOS's by its file system, and one that says nothing of itself by its length.
     /// </summary>
     [TestMethod]
     public void MsDosDisksStartTheMachineThatReadsThem()
@@ -447,11 +447,12 @@ public sealed class DesktopOpenFileTests
         StartFile.Best(Write("at.img", at))?.Machine.Id.Should().Be("ibmpcat");
         StartFile.Best(Write("atbooter.img", new byte[1200 * 1024]))?.Machine.Id.Should().Be("ibmpcat");
         byte[] high = NewImage.Create(NewImage.Kinds.Single(kind => kind.Id == "msdos-1440"), ".img");
-        StartFile.Best(Write("high.img", high))?.Machine.Id.Should().NotBe("tandy1000");
+        StartFile.Best(Write("high.img", high))?.Machine.Id.Should().Be("clone286");
+        StartFile.Best(Write("highbooter.img", new byte[1440 * 1024]))?.Machine.Id.Should().Be("clone286");
         StartFile.Best(Write("dos.td0", TelediskTests.PackedDisk(dos)))?.Machine.Id.Should().Be("tandy1000");
         byte[] packed = TelediskTests.PackedDisk(high);
         packed.Length.Should().BeLessThan(737_280);
-        StartFile.Best(Write("high.td0", packed))?.Machine.Id.Should().NotBe("tandy1000");
+        StartFile.Best(Write("high.td0", packed))?.Machine.Id.Should().Be("clone286");
     }
 
     /// <summary>

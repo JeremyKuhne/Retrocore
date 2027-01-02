@@ -685,6 +685,21 @@ internal static class MachineCatalog
         new("Two 360K", "360,360"),
     ], "auto");
 
+    private static readonly MachineChoice s_cloneDrives = new("floppyDrives", "Diskette drives",
+    [
+        new("1.2 MB and 360K", "auto", "A High Capacity Diskette Drive, and a PC's; or a 3.5-inch 1.44 MB one for a disk that needs it"),
+        new("1.2 MB and 1.44 MB", "1200,1440", "A is 5.25-inch and B 3.5-inch, which needs Retrocore's BIOS"),
+        new("1.44 MB and 1.2 MB", "1440,1200", "A is 3.5-inch and B 5.25-inch"),
+        new("One 1.44 MB", "1440", "3.5-inch, for 720K disks too"),
+        new("Two 1.44 MB", "1440,1440"),
+        new("One 720K", "720", "3.5-inch"),
+        new("Two 720K", "720,720"),
+        new("One 1.2 MB", "1200"),
+        new("Two 1.2 MB", "1200,1200"),
+        new("One 360K", "360"),
+        new("Two 360K", "360,360"),
+    ], "auto");
+
     // The PCjr's memory, diskette drive and sound.
     private static readonly MachineChoice s_pcjrRam = new("ramKilobytes", "Memory",
     [
@@ -851,6 +866,23 @@ internal static class MachineCatalog
         new("1764, 256 KB", "1764", "Commodore's unit for the 64"),
         new("1750, 512 KB", "1750", "Commodore's larger unit for the 128"),
     ], "none");
+
+    // What a VIC-20, 64 or 128 has on its user port. A program gives the kernal its rate with OPEN.
+    private static readonly MachineChoice[] s_userPort =
+    [
+        new("userPort", "User port",
+        [
+            new("None", "none", "Nothing on the user port"),
+            new("RS-232", "rs232", "An RS-232 interface, device 2; what programs send goes to a file or a terminal"),
+        ], "none"),
+        new("serialBaud", "RS-232 speed",
+        [
+            new("300 baud", 300, "As OPEN 2,2,0,CHR$(6) has it"),
+            new("600 baud", 600, "As OPEN 2,2,0,CHR$(7) has it"),
+            new("1200 baud", 1200, "As OPEN 2,2,0,CHR$(8) has it"),
+            new("2400 baud", 2400, "As OPEN 2,2,0,CHR$(10) has it"),
+        ], 1200) { NeedsRs232 = true },
+    ];
 
     private static readonly MachineChoice s_c64Sid = new("sid", "SID",
     [
@@ -1271,14 +1303,14 @@ internal static class MachineCatalog
             [s_pet4032Ram, s_basic4Revision, s_petSound]),
         new("vic20", "Commodore VIC-20", "6502, BASIC 2, the VIC's 22x23 colour screen, the Datasette and 5 KB",
             Options(("machine", "vic20")),
-            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, s_controlPort, s_vic20Sound]),
+            [s_vic20Video, s_vic20Ram, .. s_serialBusPrinting, .. s_userPort, s_controlPort, s_vic20Sound]),
         new("c64", "Commodore 64", "6510, BASIC 2, the VIC-II's 40x25 colour screen and sprites, the SID and 64 KB",
             Options(("machine", "c64")),
-            [s_c64Video, s_c64Sid, s_ramExpansionUnit, .. s_serialBusPrinting, s_mousePort, s_c64Sound]),
+            [s_c64Video, s_c64Sid, s_ramExpansionUnit, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c64Sound]),
         new("c128", "Commodore 128",
             "8502 and Z80, BASIC 7.0, 128 KB, the VIC-IIe's 40-column and the VDC's 80-column screens, and the SID",
             Options(("machine", "c128")),
-            [s_c128Video, s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, s_mousePort, s_c128Sound]),
+            [s_c128Video, s_c128RomYear, s_c128Display, s_ramExpansionUnit, s_c128DiskModel, .. s_serialBusPrinting, .. s_userPort, s_mousePort, s_c128Sound]),
         new("bbcb", "BBC Micro Model B", "6502 at 2 MHz, MOS 1.20, BASIC II, DNFS 1.20 and 32 KB",
             Options(("machine", "bbc"), ("model", "bbcb")),
             [
@@ -1644,9 +1676,9 @@ internal static class MachineCatalog
             Options(("machine", "ibmpc"), ("model", "5170")),
             [s_atClock, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("clone286", "286 clone",
-            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz",
+            "A PC AT as other makers built it later: an 80286 at 12 to 25 MHz, with its cards at 8 MHz, 3.5-inch diskettes and hard disks of any size",
             Options(("machine", "ibmpc"), ("model", "clone286")),
-            [s_cloneClock, s_cloneBios, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_atDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
+            [s_cloneClock, s_cloneBios, s_atRam, s_atExtended, s_pcAdapter, s_pcCgaVersion, s_pcEgaMonitor, s_pcEgaMemory, s_pcVgaMonitor, s_cloneDrives, .. s_printing, s_pcSerialPort, s_pcSoundCard, s_pcMidiCard, s_pcMidiOut, s_pcSound]),
         new("pcjr", "IBM PCjr",
             "8088 at 4.77 MHz, 128 KB, 16 colors at 320x200, three voices of sound, two cartridge slots and Cassette BASIC",
             Options(("machine", "pcjr")), [s_pcjrRam, s_pcjrDrive, .. s_printing, s_pcjrSound]),
@@ -2481,6 +2513,9 @@ internal static class MachineCatalog
         if (choice.Option == "hardDiskCard" && value is false) { changed.Remove("hardDisks"); }
         if (choice.Option == "interface1" && value is false) { changed.Remove("microdrives"); }
 
+        // An RS-232 interface's speed leaves with it.
+        if (choice.Option == "userPort" && !Equals(value, objB: "rs232")) { changed.Remove("serialBaud"); }
+
         if (Equals(value, Implied(choice, changed)))
         {
             changed.Remove(choice.Option);
@@ -2722,7 +2757,8 @@ internal static class MachineCatalog
 
     /// <summary>
     ///  Gets whether a setting matters for a launch configuration: one of a printer's own only with a printer that has
-    ///  it (<see cref="IsForPrinter"/>), and one of a display adapter's own only with that adapter.
+    ///  it (<see cref="IsForPrinter"/>), one of a display adapter's own only with that adapter, and one of an RS-232
+    ///  interface's only with that.
     /// </summary>
     /// <param name="choice">The setting.</param>
     /// <param name="configuration">The configuration.</param>
@@ -2735,6 +2771,7 @@ internal static class MachineCatalog
     /// </remarks>
     internal static bool IsShown(MachineChoice choice, JsonObject configuration) =>
         IsForPrinter(choice, configuration)
+            && (!choice.NeedsRs232 || Text(configuration["userPort"]) == "rs232")
             && (choice.OnlyAdapter is null || choice.OnlyAdapter == (Text(configuration["displayAdapter"]) ?? "cga"));
 
     // Whether a Dragon's launch names its disk controller's DOS, which fits the controller.

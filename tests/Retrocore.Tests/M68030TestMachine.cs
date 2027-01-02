@@ -10,7 +10,7 @@ using NativeAssembler = Retrocore.Assembler.Assembler;
 namespace Retrocore.Tests;
 
 /// <summary>
-///  A 68030 with flat RAM and a program at <see cref="Program"/>, in supervisor mode with both caches off.
+///  A 68030 and a 68882 with flat RAM and a program at <see cref="Program"/>, in supervisor mode with both caches off.
 /// </summary>
 internal sealed class M68030TestMachine
 {
@@ -30,7 +30,7 @@ internal sealed class M68030TestMachine
     /// <param name="lines">The program's lines.</param>
     public M68030TestMachine(params string[] lines)
     {
-        Cpu = new(Bus);
+        Cpu = new(Bus, Coprocessor);
         Load(Program, lines);
 
         // Each vector has 16 bytes for its handler, past the vectors.
@@ -50,6 +50,11 @@ internal sealed class M68030TestMachine
     ///  Gets the memory and the record of bus cycles.
     /// </summary>
     public M68030TestBus Bus { get; } = new();
+
+    /// <summary>
+    ///  Gets the floating-point coprocessor.
+    /// </summary>
+    public M68882 Coprocessor { get; } = new();
 
     /// <summary>
     ///  Gets the processor.

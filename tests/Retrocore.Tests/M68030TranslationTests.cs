@@ -756,8 +756,8 @@ public sealed class M68030TranslationTests
     [DataRow(0xF010_6300, false, 11)]
     [DataRow(0xF018_4200, false, 11)]
     [DataRow(0xF080_0000, false, 11)]
-    [DataRow(0xF200_0000, false, 11)]
-    [DataRow(0xF200_0000, true, 11)]
+    [DataRow(0xF400_0000, false, 11)]
+    [DataRow(0xF400_0000, true, 11)]
     public void UnsupportedInstructions(uint code, bool user, int vector)
     {
         M68030TestMachine machine = Mapped("NOP", "NOP");

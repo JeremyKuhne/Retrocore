@@ -411,7 +411,7 @@ public sealed partial class M68030Processor<TBus>
     {
         if ((opcode >> 9 & 7) != 0)
         {
-            TakeUnimplemented(LineFVector);
+            ExecuteCoprocessor(opcode);
             return;
         }
 

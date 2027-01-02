@@ -39,13 +39,14 @@ flag V overflow "Set when signed arithmetic overflows two's-complement range."
 flag C carry "Set when an add carries out of the top bit, a subtract or compare borrows, or a shift moves a 1 out."
 
 # Control flow, for disassembly and analysis. DBT's condition always holds, so it never branches and goes on as
-# other instructions do; TRAPV, CHK, CHK2 and TRAPcc trap only on a condition, so they go on too.
+# other instructions do; TRAPV, CHK, CHK2 and TRAPcc trap only on a condition, so they go on too, but for TRAPT, whose
+# condition always holds.
 flow branch BHI BLS BCC BCS BNE BEQ BVC BVS BPL BMI BGE BLT BGT BLE BHI.W BLS.W BCC.W BCS.W BNE.W BEQ.W BVC.W BVS.W BPL.W BMI.W BGE.W BLT.W BGT.W BLE.W DBF DBHI DBLS DBCC DBCS DBNE DBEQ DBVC DBVS DBPL DBMI DBGE DBLT DBGT DBLE
 flow branch BHI.L BLS.L BCC.L BCS.L BNE.L BEQ.L BVC.L BVS.L BPL.L BMI.L BGE.L BLT.L BGT.L BLE.L
 flow jump BRA BRA.W BRA.L JMP
 flow call BSR BSR.W BSR.L JSR
 flow return RTS RTD RTE RTR
-flow break TRAP ILLEGAL BKPT
+flow break TRAP TRAPT TRAPT.W TRAPT.L ILLEGAL BKPT
 flow wait STOP
 
 [forms]

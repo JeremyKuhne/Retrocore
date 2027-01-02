@@ -893,16 +893,16 @@ memory, in inner brackets:
 | Operand | Addressing |
 | --- | --- |
 | `[d,An,Xn.W*2]` | A signed 8-bit displacement and an index, as the 68000 has them, with a scale. |
-| `[bd.W,An,Xn]` `[bd.L,An,Xn]` | A 16- or 32-bit base displacement. Without a size, one beside a base and an index is the 8-bit one above, and any other is 32 bits. |
+| `[bd.W,An,Xn]` `[bd.L,An,Xn]` | A 16- or 32-bit base displacement. Without a size it is the 8-bit one above. |
 | `[bd.L,An]` `[bd.W,Xn.L*4]` `[Xn.L*4]` | The same with the index, the base register, or more left out. |
 | `[[bd,An,Xn],od]` | The pointer at the address in the inner brackets, plus an outer displacement. |
 | `[[bd,An],Xn,od]` | The pointer at the inner address, plus an index and an outer displacement. |
 | `[target,PC,Xn]` `[[target,PC],Xn,od]` | Any of these from the program counter, written by the target. |
 
-`.W` or `.L` after a displacement gives its size. `[bd,An]` and `[bd,PC]`, with `.W` or no size, are the 68000's. An
-outer displacement has 16 bits unless it says `.L`, and is a number or a constant defined earlier. The disassembler
-writes `ZA0`, `ZD0.W` or `ZPC` for a register the encoding names but leaves out, where its place would be lost
-otherwise.
+`.W` or `.L` after a displacement gives its size. `[bd,An]` and `[bd,PC]`, with `.W` or no size, are the 68000's; a base
+displacement without a base register, or in inner brackets, has 32 bits unless it says `.W`. An outer displacement has
+16 bits unless it says `.L`, and is a number or a constant defined earlier. The disassembler writes `ZA0`, `ZD0.W` or
+`ZPC` for a register the encoding names but leaves out, where its place would be lost otherwise.
 
 The instructions the 68000 does not have are written as Motorola writes them, with these operands:
 

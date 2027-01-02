@@ -172,11 +172,11 @@ public sealed class MacSe30Tests
         bus.Read(Scc, s_byte, out _).WaitClocks.Should().Be(2);
         bus.Read(Scc, s_byte, out _).WaitClocks.Should().Be(2 + 4 + 35);
 
-        // A VIA's cycle has the next whole period of the E clock.
+        // A VIA's half a microsecond, wherever its clock is.
         bus.RunTo(2000);
-        bus.Read(Via1 + PortA, s_byte, out _).WaitClocks.Should().Be(18);
+        bus.Read(Via1 + PortA, s_byte, out _).WaitClocks.Should().Be(6);
         bus.RunTo(2021);
-        bus.Read(Via1 + PortA, s_byte, out _).WaitClocks.Should().Be(19 + 18);
+        bus.Read(Via1 + PortA, s_byte, out _).WaitClocks.Should().Be(6);
 
         // Memory's refresh comes each 244 clocks.
         bus.RunTo(244 * 10);
@@ -423,8 +423,8 @@ public sealed class MacSe30Tests
     }
 
     /// <summary>
-    ///  Apple's ROM loads the driver from a hard disk on the SCSI port, and the Finder starts from the first of its two
-    ///  volumes.
+    ///  Apple's ROM loads the driver from a hard disk on the SCSI port, the Finder starts from it, and the system has both
+    ///  of its volumes.
     /// </summary>
     [TestMethod]
     [TestCategory("Conformance")]

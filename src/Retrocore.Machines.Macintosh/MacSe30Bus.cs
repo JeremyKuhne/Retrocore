@@ -18,12 +18,12 @@ namespace Retrocore.Machines.Macintosh;
 /// <remarks>
 ///  <para>
 ///   The GLUE decodes physical addresses [1, figure 3-6]. Main memory is from <c>$00000000</c> and the ROM from
-///   <c>$40000000</c>, each repeating through its gigabyte or quarter of one. The devices are in the 128K from
-///   <c>$50000000</c>, which repeats up to <c>$50FFFFFF</c>: the ROM and the system use them at <c>$50F00000</c>. The
-///   video is where slot $E of a Macintosh II is, from <c>$FE000000</c>, with its declaration ROM at the top of each
-///   megabyte of it, where the Slot Manager looks for it in 24-bit mode, whose addresses the 68030's memory management
-///   unit maps to these, as well as in 32-bit mode. An access to anything else ends in a bus error. From reset until
-///   the ROM has VIA 1's PA4 low, the ROM is also where main memory is, and memory isn't reached.
+///   <c>$40000000</c>, and the memory's banks and the ROM repeat through a gigabyte and a quarter of one. The devices
+///   are in the 128K from <c>$50000000</c>, which repeats up to <c>$50FFFFFF</c>: the ROM and the system use them at
+///   <c>$50F00000</c>. The video is where slot $E of a Macintosh II is, from <c>$FE000000</c>, with its declaration ROM
+///   at the top of each megabyte of it, where the Slot Manager looks for it in 24-bit mode, whose addresses the 68030's
+///   memory management unit maps to these, as well as in 32-bit mode. An access to anything else ends in a bus error.
+///   From reset until the ROM has VIA 1's PA4 low, the ROM is also where main memory is, and memory isn't reached.
 ///  </para>
 ///  <para>
 ///   Memory has two banks of four SIMMs. VIA 2's PA6 and PA7 tell the GLUE how large the chips of the first are, and
@@ -36,8 +36,9 @@ namespace Retrocore.Machines.Macintosh;
 ///   ones. Memory is refreshed every 15.6 µs for the time of an access [1], which one that comes then waits for. Every
 ///   device has eight bits. The disk controller, the SCSI controller and the space for expansion answer in four clocks,
 ///   and so does a write to the sound chip, a read of which takes five [1]. The serial controller has 2.2 µs to
-///   recover after each access [1], 35 clocks here. A cycle of the VIAs ends with the E clock, a twentieth of the
-///   68030's [1]; that it takes a whole period of E, as a 68000's does, and so 20 to 39 clocks, is an assumption.
+///   recover after each access [1], 35 clocks here. An access of a VIA takes eight, half a microsecond: the GLUE moves
+///   the E clock, which the VIAs count at a twentieth of the 68030's, so that the 68030 doesn't wait for it, and keeps
+///   its average [1, chapter 4]. Here E stays even, and the access comes between two of its periods.
 ///  </para>
 ///  <para>
 ///   The SCSI controller's data at <c>$6000</c> has each byte wait for the controller's DRQ, and the disks here answer
@@ -87,6 +88,7 @@ public sealed class MacSe30Bus : IM68030Bus
     // The waits beyond the 68030's two clocks.
     private const int OneWait = 2;
     private const int SoundReadWait = 3;
+    private const int ViaWait = 6;
     private const int HandshakeWait = 8;
     private const int ShortestCycle = 2;
     private const ulong SccRecovery = 35;
@@ -778,10 +780,7 @@ public sealed class MacSe30Bus : IM68030Bus
         switch (area)
         {
             case MacSe30MemoryArea.Via1 or MacSe30MemoryArea.Via2:
-                // The cycle has the E clock's period that starts next, and the VIA has run to its start.
-                ulong start = _nextCycle - ClocksPerViaCycle == _clock ? _clock : _nextCycle;
-                wait = (int)(start - _clock) + ClocksPerViaCycle - ShortestCycle;
-                RunTo(start);
+                wait = ViaWait;
                 break;
             case MacSe30MemoryArea.Scc:
                 if (_sccFree > _clock) { wait += (int)(_sccFree - _clock); }
@@ -803,6 +802,8 @@ public sealed class MacSe30Bus : IM68030Bus
         switch (area)
         {
             case MacSe30MemoryArea.Scsi or MacSe30MemoryArea.ScsiData or MacSe30MemoryArea.ScsiHandshake:
+                // DRQ goes off with each byte that moves, also where the disk has the next one at once.
+                if (area != MacSe30MemoryArea.Scsi && Via2.CA2) { Via2.CA2 = false; }
                 if (Via2.CA2 != Scsi.DmaRequest) { Via2.CA2 = Scsi.DmaRequest; }
                 if (Via2.CB2 != Scsi.InterruptRequest) { Via2.CB2 = Scsi.InterruptRequest; }
                 break;

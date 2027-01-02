@@ -23,7 +23,7 @@ namespace Retrocore.Machines.Macintosh;
 ///  </para>
 ///  <para>
 ///   References: [1] <em>Guide to the Macintosh Family Hardware</em>, second edition (Apple, 1990), chapter 12; [2] the
-///   declaration ROM, 341-0650, at <c>$6E8</c> and <c>$66C</c>.
+///   declaration ROM, 341-0650, at <c>$6E8</c> and <c>$420</c>.
 ///  </para>
 /// </remarks>
 public sealed class MacSe30Video : IVideoSource

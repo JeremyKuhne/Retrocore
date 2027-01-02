@@ -74,6 +74,8 @@ public sealed class AppleSoundChipTests
         _chip.Right.Should().Be(-0.5f);
         _chip.Waiting(second: true).Should().Be(1);
         _chip.Write(BufferControl, 0x80);
+        _chip.InterruptRequest.Should().BeFalse();
+        _chip.Read(Status).Should().Be(0x0A, "both are empty");
         _chip.Waiting(second: false).Should().Be(0);
         _chip.Waiting(second: true).Should().Be(0);
     }

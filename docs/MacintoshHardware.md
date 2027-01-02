@@ -132,10 +132,10 @@ rest is from Apple's ROM, version `$97221136`, and the video's declaration ROM, 
 
 What the documents leave open, and where the answer here is from:
 
-- **The video's place.** Its 64 KB answer where slot $E's card of a Macintosh II would, from `$FE000000`. The
-  declaration ROM gives the main screen's offset, `$8040`, and its interrupt routine ends an interrupt by turning PB6 of
-  VIA 1 off and on. The Slot Manager looks for the ROM at the top of the slot's sixteen megabytes and of its first one,
-  so it is at the top of each.
+- **The video's screen.** [1] has its 64 KB where slot $E's card of a Macintosh II would be, from `$FE000000`. The
+  declaration ROM gives the main screen's offset in them, `$8040`, and its interrupt routine ends an interrupt by turning
+  PB6 of VIA 1 off and on. The Slot Manager looks for the ROM at the top of the slot's sixteen megabytes and of its first
+  one, so it is at the top of each.
 - **The vertical blanking interrupt.** The video's own interrupt is a slot's. The system's 60.15 Hz one is a wave that
   VIA 2's timer 1 makes on its PB7, which [1] has connected to VIA 1's CA1. The ROM sets the timer to 6510.
 - **The sound chip's registers.** [1] describes what the Apple Sound Chip does, but not its registers. The ROM's startup
@@ -144,8 +144,8 @@ What the documents leave open, and where the answer here is from:
   THIRD-PARTY-NOTICES say.
 - **Memory of 64 MB.** The ROM has that size only for two banks, and its memory test fails with four 16 MB SIMMs in one.
   So 1, 2, 4, 5, 8, 16, 32 and 128 MB are offered.
-- **Times that are guesses.** [1] gives no clocks for the video's memory, for the VIAs beyond the E clock, or for the
-  end of an access that nothing answers. It gives the SCSI transfers' rate but not a byte's time.
+- **Times that are guesses.** [1] gives no clocks for the video's memory, or for the end of an access that nothing
+  answers. It gives the SCSI transfers' rate but not a byte's time, and only the average time of a VIA's access.
 
 With new parameter memory, whose startup disk is the one at SCSI ID 0, the ROM waits some 20 seconds for that disk to
 answer before it goes on to a floppy or asks for one.

@@ -12,20 +12,21 @@ namespace Retrocore.Machines.Chips;
 ///  <para>
 ///   The <em>Guide to the Macintosh Family Hardware</em> [1] gives its modes, memory, rates and interrupts, but no
 ///   registers. Those are from the code of the SE/30's ROM that plays the startup chord, the beep and the old Sound
-///   Driver's sounds [2], and where it leaves them alone, from MAME's emulation [3]. At <c>$000</c> to <c>$7FF</c> is the memory. Then
-///   come <c>$800</c> the version, 0; <c>$801</c> the mode: 0 off, 1 the buffers, 2 the waves; <c>$802</c> the control,
-///   whose bit 1 is on for stereo; <c>$803</c>, whose bit 7 empties the buffers; <c>$804</c> the buffers' status [3];
-///   <c>$806</c> the volume, in bits 5-7; <c>$807</c> the rate: 0 for 22,257 samples a second, 2 for 22,050 and 3 for
-///   44,100 [3]; and from <c>$810</c> each wave's place and step, two longwords whose low 24 bits count, with 15 bits
-///   of fraction [3].
+///   Driver's sounds [2], and where it leaves them alone, from MAME's emulation [3]. At <c>$000</c> to <c>$7FF</c> is
+///   the memory. Then come <c>$800</c> the version, 0; <c>$801</c> the mode: 0 off, 1 the buffers, 2 the waves;
+///   <c>$802</c> the control, whose bit 1 is on for stereo; <c>$803</c>, whose bit 7 empties the buffers; <c>$804</c>
+///   the buffers' status [3]; <c>$806</c> the volume, in bits 5-7; <c>$807</c> the rate: 0 for 22,255 samples a second,
+///   2 for 22,050 and 3 for 44,100 [3]; and from <c>$810</c> each wave's place and step, two longwords whose low 24
+///   bits count, with 15 bits of fraction [3].
 ///  </para>
 ///  <para>
-///   In the buffers' mode a write anywhere in a half of the memory puts a sample at the end of its buffer of 1,024:
-///   the first half's is the left channel's, or both channels' without stereo. In other modes the memory is written
-///   where the address says. A buffer that runs dry goes on with its last sample. The status has a buffer's half empty
-///   in bit 0 and its full or empty in bit 1, the second buffer's in bits 2 and 3; each is set as the buffer gets
-///   there, which interrupts, and a read clears them all and the interrupt [3]. That a buffer interrupts when it is
-///   half empty and when it is empty is the guide's [1], and that it also does when it is full, MAME's [3].
+///   In the buffers' mode a write anywhere in a half of the memory puts a sample at the end of its buffer of 1,024: the
+///   first half's is the left channel's, or both channels' without stereo. In other modes the memory is written where
+///   the address says. A buffer that runs dry goes on with its last sample. The status has a buffer's half empty in bit
+///   0 and its full or empty in bit 1, the second buffer's in bits 2 and 3; each is set as the buffer gets there, which
+///   interrupts, and a read clears them all and the interrupt [3]; emptying them by <c>$803</c> sets the bits of empty
+///   ones without an interrupt [3]. That a buffer interrupts when it is half empty and when it is empty is the guide's
+///   [1], and that it also does when it is full, MAME's [3].
 ///  </para>
 ///  <para>
 ///   The waves are 512 samples each. A sample period moves each wave on by its step, and the sample nearest to its
@@ -80,7 +81,7 @@ public sealed class AppleSoundChip
     private const int FractionBits = 15;
     private const uint Half = 1 << (FractionBits - 1);
 
-    // The 22,257 Hz rate is the 15.6672 MHz clock's over 704, a line of the classic screen.
+    // The 22,255 Hz rate is the 15.6672 MHz clock's over 704, a line of the classic screen.
     private const ulong MacintoshClock = 15_667_200;
     private const ulong MacintoshPeriod = 704;
     private const ulong CompactDiscRate = 44_100;
@@ -241,7 +242,12 @@ public sealed class AppleSoundChip
                 _registers[ModeRegister] = value;
                 break;
             case BufferControlRegister:
-                if ((value & EmptyBuffers) != 0) { ClearBuffers(); }
+                if ((value & EmptyBuffers) != 0)
+                {
+                    ClearBuffers();
+                    _registers[StatusRegister] |= FullOrEmpty | (FullOrEmpty << StatusBits);
+                }
+
                 _registers[BufferControlRegister] = value;
                 break;
             case RateRegister:

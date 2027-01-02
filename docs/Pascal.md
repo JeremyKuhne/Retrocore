@@ -86,6 +86,9 @@ Then the Pascal thread's frames show their source line and procedure name, such 
 **Step Over** and **Step Into** go by line, stopping again when a loop comes back to the line. Without a source on
 the host, a frame whose segment a listing on a disk compiles still names its procedure and line.
 
+The listing also numbers the lines the Compiler reads from elsewhere: a library unit's interface at `USES`, and a file
+an include directive names. The debugger finds the source's own lines after them by their text.
+
 A listing places each line's code where the compiler was when it read the line, so code that needs the next line's
 first word to finish, such as a call at the end of a line, counts as the next line's.
 

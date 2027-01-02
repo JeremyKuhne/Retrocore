@@ -70,7 +70,7 @@ internal interface IBasicRuntime : ILanguageRuntime
 
     /// <summary>
     ///  Gets whether the program can go to another place in memory while it runs, as when the ZX Interface 1 makes room for
-    ///  its variables and channels below it.
+    ///  its variables and channels below it, or the Apple III's <c>BGRAF.INV</c> for its graphics.
     /// </summary>
     bool ProgramMoves { get; }
 

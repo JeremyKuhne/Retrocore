@@ -26,6 +26,9 @@ internal sealed partial class DebugSession
     private readonly Dictionary<string, int> _pascalBound = [with(StringComparer.OrdinalIgnoreCase)];
     private long _pascalRefreshed;
 
+    // The listing's line for each line of a source, for the listing and the text they were found from.
+    private readonly Dictionary<string, (PascalListing Listing, string[] Text, int[] Lines)> _pascalLines = [with(StringComparer.OrdinalIgnoreCase)];
+
     private static bool IsPascalSource(string path)
     {
         string name = Path.GetFileName(path);
@@ -105,16 +108,18 @@ internal sealed partial class DebugSession
             return null;
         }
 
-        if (listing.Listing.Statement(line) is not { } statement)
+        string[] text = _pascalSources.GetValueOrDefault(path) ?? [];
+        int[] lines = ListedLines(path, text, listing.Listing);
+        int listed = line >= 1 && line <= lines.Length ? lines[line - 1] : text.Length == 0 ? line : 0;
+        if (listing.Listing.Statement(listed) is not { } statement)
         {
-            state.Problem ??= $"{listing.Where} has no code on line {line}.";
+            state.Problem ??= $"{Path.GetFileName(path)} has no code on line {line} in {listing.Where}.";
             return null;
         }
 
-        string[] text = _pascalSources.GetValueOrDefault(path) ?? [];
         if (line <= text.Length && !SameText(text[line - 1], statement.Text))
         {
-            state.Problem ??= $"Line {line} of {listing.Where} is not the source's line {line}: compile it again with a listing.";
+            state.Problem ??= $"Line {listed} of {listing.Where} is not the source's line {line}: compile it again with a listing.";
             return null;
         }
 
@@ -128,6 +133,19 @@ internal sealed partial class DebugSession
         int offset = name is null ? statement.Offset : pascal.FirstPcode(name, statement);
         state.Location = $"{Path.GetFileName(path)}:{line} ({name ?? statement.Segment.ToString(CultureInfo.InvariantCulture)}.{statement.Procedure}+${offset:X4})";
         return new PascalBreakpoint(name, pascal.NumbersSegments ? statement.Segment : null, statement.Procedure, offset);
+    }
+
+    // The listing's line for each line of a source, which differ after a USES of a library unit or an include.
+    private int[] ListedLines(string path, string[] text, PascalListing listing)
+    {
+        if (!_pascalLines.TryGetValue(path, out (PascalListing Listing, string[] Text, int[] Lines) known)
+            || known.Listing != listing
+            || known.Text != text)
+        {
+            _pascalLines[path] = known = (listing, text, listing.LinesOf(text));
+        }
+
+        return known.Lines;
     }
 
     private static bool SameText(string source, string listed) =>
@@ -173,9 +191,9 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
     // The name of a file on a Pascal disk, after its volume's.
     private static string FileName(string file) => file[(Math.Max(file.LastIndexOf(':'), file.LastIndexOf('/')) + 1)..];
 
-    // Where a frame's p-code is in a source: the listing that compiles its segment, the line, and the source's path
-    // when a breakpoint's source has that listing.
-    private (PascalListing Listing, PascalListingLine Line, string? Path)? PascalPlace(PascalFrame frame)
+    // Where a frame's p-code is in a source: the listing that compiles its segment, the listing's line, and the source's
+    // path and line when a breakpoint's source has that listing.
+    private (PascalListing Listing, PascalListingLine Line, (string Path, int Line)? Source)? PascalPlace(PascalFrame frame)
     {
         // Where a segment that isn't in memory starts isn't known, so neither is the offset from the procedure's entry.
         if (!frame.InMemory || Pascal is not { } pascal || pascal.SegmentName(frame) is not { } name) { return null; }
@@ -186,16 +204,17 @@ with(StringComparer.OrdinalIgnoreCase),             wanted, $"{SourceBase(path)}
 
         // Sources are kept once a breakpoint is set in them, so two can share a listing's name, as HELLO.PAS in two
         // folders, or one since deleted: the frame is in the one that still has the listing's line there.
-        (PascalListing Listing, PascalListingLine Line, string? Path)? unsourced = null;
+        (PascalListing Listing, PascalListingLine Line, (string Path, int Line)? Source)? unsourced = null;
         foreach ((string path, string[] text) in _pascalSources)
         {
             if (ListingFor(path) is { } listing
                 && pascal.SegmentIn(listing.Listing, frame, name) is { } segment
                 && listing.Listing.LineAt(segment, frame.Procedure, offset) is { } line)
             {
-                if (line.Line <= text.Length && SameText(text[line.Line - 1], line.Text))
+                int index = Array.BinarySearch(ListedLines(path, text, listing.Listing), line.Line);
+                if (index >= 0 && SameText(text[index], line.Text))
                 {
-                    return (listing.Listing, line, path);
+                    return (listing.Listing, line, (path, index + 1));
                 }
 
                 unsourced ??= (listing.Listing, line, null);

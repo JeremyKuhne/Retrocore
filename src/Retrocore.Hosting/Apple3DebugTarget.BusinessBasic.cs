@@ -74,6 +74,15 @@ internal sealed partial class Apple3DebugTarget
     public override BasicDialect? Basic => ActiveBusiness is not null ? BasicDialect.BusinessBasic : null;
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   <c>BGRAF.INV</c>'s <c>PERFORM GRAFIXMODE</c> moves the program up to make room for the graphics it draws, and
+    ///   <c>PERFORM RELEASE</c> moves it back.
+    ///  </para>
+    /// </remarks>
+    public override bool BasicProgramMoves => true;
+
+    /// <inheritdoc/>
     public override BasicRom? BasicRom => ActiveBusiness?.Rom;
 
     /// <inheritdoc/>

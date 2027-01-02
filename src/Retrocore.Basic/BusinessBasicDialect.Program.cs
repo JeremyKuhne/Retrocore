@@ -9,6 +9,8 @@ internal sealed partial class BusinessBasicDialect
     // A program ends with a zero length and two more bytes, as NEW leaves it: three zeros.
     private const int ProgramEnd = 3;
 
+    private const int PageSize = 256;
+
     // A file starts with the program's length.
     private const int FileHeader = 2;
 
@@ -20,6 +22,25 @@ internal sealed partial class BusinessBasicDialect
     /// </remarks>
     internal override (int Start, int End) ProgramBounds(IBasicMemory memory) =>
         (Pointer(memory, Pointers.ProgramStart), Pointer(memory, Pointers.Arrays));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///  <para>
+    ///   Each line starts with its length, and the last is followed by a zero length, three bytes before ArraysStart. Some
+    ///   files load with ArraysStart whole pages higher (<c>LoadProgram</c> in <c>SaveLoad.asm</c>). While a program moves
+    ///   for graphics (<c>MoveProgram</c> in <c>Bgraf.asm</c>), ProgramStart is at the zero before it.
+    ///  </para>
+    /// </remarks>
+    internal override bool IsProgramWhole(IBasicMemory memory)
+    {
+        (int start, int end) = ProgramBounds(memory);
+        if (start < Banked) { return false; }
+        IBasicMemory text = Text(memory);
+        int at = start;
+        while (at < end && text.Read(at) is not 0 and byte length) { at += length; }
+        int extra = end - at - ProgramEnd;
+        return extra == 0 || (at > start && extra > 0 && extra % PageSize == 0);
+    }
 
     /// <inheritdoc/>
     internal override IBasicMemory Text(IBasicMemory memory) => new BusinessBasicMemory(memory);

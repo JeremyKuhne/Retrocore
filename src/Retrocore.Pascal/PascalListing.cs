@@ -13,7 +13,7 @@ namespace Retrocore.Pascal;
 /// </summary>
 /// <remarks>
 ///  <para>
-///   Each line of a listing is a source line with its line number, segment number and procedure number, then
+///   Each line of a listing is a line the Compiler read, with its number, segment number and procedure number, then
 ///   <c>D</c> for a declaration or the statement's nesting depth, then an offset, as in
 ///   <c>    9   1    1:2    13 SHOW(I)</c>. A statement's offset is where its code starts, in bytes from the
 ///   procedure's entry; a declaration's is the word its variables start at. Other lines, such as page headings and
@@ -172,9 +172,9 @@ public sealed partial class PascalListing
     public string? ProcedureName(int segment, int procedure) => _procedures.GetValueOrDefault((segment, procedure));
 
     /// <summary>
-    ///  Gets the statement line a source line's code starts at, if it has code.
+    ///  Gets the statement a line's code starts at, if it has code.
     /// </summary>
-    /// <param name="line">The source line's number.</param>
+    /// <param name="line">The line's number in the listing (<see cref="LinesOf"/>).</param>
     /// <returns>The listing's line, or null for a line that declares or that the listing does not have.</returns>
     public PascalListingLine? Statement(int line) =>
         _lines.TryGetValue(line, out PascalListingLine? found)
@@ -184,7 +184,7 @@ public sealed partial class PascalListing
                 : null;
 
     /// <summary>
-    ///  Gets the source line a p-code of a procedure is in: the last statement whose code starts at or before it.
+    ///  Gets the line a p-code of a procedure is in: the last statement whose code starts at or before it.
     /// </summary>
     /// <param name="segment">The segment's number.</param>
     /// <param name="procedure">The procedure's number.</param>

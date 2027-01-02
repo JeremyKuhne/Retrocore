@@ -13,6 +13,9 @@ internal sealed partial class DebugSession
     // The version of the program in memory the last retro/basic/changed event gave.
     private string? _basicVersion;
 
+    // Whether the last look for a change of the program found it broken, as while BASIC moves it.
+    private bool _basicChangePending;
+
     /// <summary>
     ///  Gets or sets how long, in the machine's seconds, a save waits for a running program to reach the start of a
     ///  statement: a quarter of a second, after which it runs on for a while more to BASIC's own code. A
@@ -298,6 +301,25 @@ internal sealed partial class DebugSession
                 ["message"] = diagnostic.Message
             }).ToJsonArray();
 
+    // Looks for a change of the program, at any place in BASIC's code. While BASIC moves the program or loads it, a look would
+    // find few of its lines or none, and lose the others' breakpoints, so that waits for a later look, or for BASIC to be at a
+    // statement or its prompt.
+    private void LookForBasicChange()
+    {
+        if (BasicProgramBroken())
+        {
+            _basicChangePending = true;
+            return;
+        }
+
+        NotifyBasic();
+    }
+
+    private bool BasicProgramBroken() =>
+        _target is not null
+            && BasicRuntime is { Dialect: { } dialect, ProgramPagedIn: true } basic
+            && !dialect.IsProgramWhole(basic.Memory);
+
     // Sends retro/basic/changed when the program's bytes have changed since the last one sent. While the machine has other
     // memory in the program's place, its bytes are not the program's, whose breakpoints would go with it.
     // A program that has moved takes the statement that runs along first.
@@ -305,6 +327,7 @@ internal sealed partial class DebugSession
     {
         if (BasicRuntime is not { Dialect: not null, ProgramPagedIn: true } basic) { return; }
         if (basic.ProgramMoves) { FollowStatement(); }
+        _basicChangePending = false;
         string version = BasicVersion();
         if (version == _basicVersion) { return; }
         _basicVersion = version;

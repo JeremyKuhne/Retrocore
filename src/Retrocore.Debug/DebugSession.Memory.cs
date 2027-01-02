@@ -622,7 +622,7 @@ internal sealed partial class DebugSession
     private void NotifyMemory(string? except = null)
     {
         _memoryFrames = 0;
-        NotifyBasic();
+        LookForBasicChange();
         Dictionary<string, long>? changed = null;
         foreach (MemoryView view in _memoryViews)
         {

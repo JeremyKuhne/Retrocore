@@ -11,6 +11,7 @@ using Retrocore.Media;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Retrocore.Tests;
 
@@ -36,6 +37,7 @@ public sealed class BusinessBasicModuleTests
     private const int ProcedureRecord = 11;
     private const int FunctionRecord = 12;
     private const int CodeFileType = 2;
+    private const int BasicThread = 2;
     private const ushort GraphicsMemoryPages = 0x1907;
 
     /// <summary>
@@ -288,6 +290,82 @@ public sealed class BusinessBasicModuleTests
             "200 PRINT EXFN%.XYCOLOR;\" \";EXFN%.XLOC;\" \";EXFN%.YLOC:RETURN");
 
         rows[..9].Should().Equal("5 10 20", "2 15 17", "5 19 17", "-1 -1 0", "5 17 17", "1234 77", "DONE", ")", "");
+    }
+
+    /// <summary>
+    ///  A breakpoint stops at its line after <c>PERFORM GRAFIXMODE</c> has moved the program, and after
+    ///  <c>PERFORM RELEASE</c> at the prompt has, though the debugger looked at the program in the middle of each move, when
+    ///  its lines aren't where BASIC's pointer to them says.
+    /// </summary>
+    [TestMethod]
+    public void ABreakpointFollowsAProgramThatGraphicsMove()
+    {
+        string folder = Directory.CreateTempSubdirectory("retrocore-").FullName;
+        try
+        {
+            string disk = Path.Join(folder, "basic.dsk");
+            File.WriteAllBytes(disk, BasicDisk(["Console", "Grafix"], ["Bgraf"]).Build(proDosOrder: false));
+            string program = Path.Join(folder, "graphics.business.bas");
+            File.WriteAllText(program, "10 INVOKE\"BGRAF.INV\"\n20 PERFORM GRAFIXMODE(%3,%1)\n30 A=1\n40 A=2\n");
+
+            using DapTestClient client = new();
+            client.Request("initialize", []);
+            client.Request("launch", new()
+            {
+                ["machine"] = DebugMachines.Apple3,
+                ["roms"] = "sdk",
+                ["sdkRoms"] = SosBootDiskTests.SdkDirectory,
+                ["disks"] = new JsonArray(disk),
+                ["basic"] = program,
+                ["speed"] = "max",
+                ["stopOnEntry"] = true
+            });
+
+            client.Request("configurationDone", []);
+            Stop("entry");
+            JsonObject found = client.Request("retro/basic/document", new() { ["base"] = "retrocore-basic://apple3/" });
+            client.Request("setBreakpoints", new()
+            {
+                ["source"] = new JsonObject { ["path"] = found.String("uri") },
+                ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 4 })
+            });
+
+            client.Request("next", new() { ["threadId"] = BasicThread });
+            Stop("step").Should().Be("20: PERFORM GRAFIXMODE(%3,%1)");
+            SetFunctionBreakpoints(new JsonObject { ["name"] = "OpenGap" });
+            Continue();
+            Stop("function breakpoint");
+            SetFunctionBreakpoints();
+            Continue();
+            Stop("breakpoint").Should().Be("40: A=2");
+
+            // A statement typed at the prompt moves it back down.
+            SetFunctionBreakpoints(new JsonObject { ["name"] = "CloseGap" });
+            Continue();
+            client.Request("retro/type", new() { ["text"] = "PERFORM RELEASE\r" });
+            Stop("function breakpoint");
+            SetFunctionBreakpoints();
+            Continue();
+            client.Request("retro/type", new() { ["text"] = "GOTO 40\r" });
+            Stop("breakpoint").Should().Be("40: A=2");
+
+            void Continue() => client.Request("continue", new() { ["threadId"] = BasicThread });
+
+            void SetFunctionBreakpoints(params JsonNode[] breakpoints) =>
+                client.Request("setFunctionBreakpoints", new() { ["breakpoints"] = new JsonArray(breakpoints) });
+
+            // Waits for a stop, and gets where BASIC is.
+            string? Stop(string reason)
+            {
+                client.Event("stopped", TimeSpan.FromSeconds(60)).String("reason").Should().Be(reason);
+                JsonObject stack = client.Request("stackTrace", new() { ["threadId"] = BasicThread });
+                return stack["stackFrames"]?[0]?["name"]?.GetValue<string>();
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     /// <summary>

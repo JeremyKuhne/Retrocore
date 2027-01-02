@@ -410,6 +410,9 @@ internal sealed partial class DebugSession
     private JsonObject Breakpoints(JsonObject args)
     {
         string requested = Required(args["source"] as JsonObject ?? throw new ArgumentException("source is required."), "path");
+
+        // Breakpoints set while BASIC moves the program bind again once it has, even if the program ends up as it was.
+        if (BasicProgramBroken()) { _basicVersion = null; }
         if (IsBasicDocument(requested)) { return BasicBreakpoints(args); }
         if (IsBasicFile(requested)) { return BasicFileBreakpoints(args, requested); }
         string path = Path.GetFullPath(requested);

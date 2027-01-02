@@ -22,7 +22,8 @@ internal sealed class MediaSpeedPolicy(IDebugTarget target)
     {
         C64DebugTarget c64 => new C64DiskSkip(c64),
         Vic20DebugTarget vic => new Vic20DiskSkip(vic),
-        Apple2DebugTarget apple => new Apple2DiskSkip(apple),
+        Apple2DebugTarget apple => new Apple2DiskSkip(new Apple2DiskHost(apple)),
+        Apple2gsDebugTarget apple => new Apple2gsDiskSkip(apple),
         PetDebugTarget pet => new PetDiskSkip(pet),
         MacDebugTarget mac => new MacDiskSkip(mac),
         _ => null

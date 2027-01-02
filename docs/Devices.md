@@ -220,10 +220,19 @@ than 18.1, and a ProDOS boot keeps the drive busy for 3.6 seconds rather than 9.
 - DOS 3.2's wait for a sector, on its 13-sector disks; its other delays are shortened;
 - a game or an operating system that reads the disk with code of its own, unless that code is a copy of DOS's;
 - a project's boot from the disk it builds;
-- an Apple II's 3.5-inch disks and hard disks, and every drive of an Apple IIgs or Apple III.
+- an Apple II's 3.5-inch disks and hard disks, and every drive of an Apple III.
 
 A run of transfers is reported once. A breakpoint in a delay loop, or in the search for a sector,
 stops fewer times.
+
+On an Apple IIgs, Skip does the same for the 5.25-inch drives, and for the 3.5-inch drives on its disk port, whose
+transfers the firmware makes, for GS/OS and ProDOS 8 too. Once the motor has started, which takes the firmware up to a
+quarter of a second, the disk turns to the sector that the firmware looks for, and the heads and the firmware's delays
+take a few milliseconds at most. The firmware still reads and writes every byte itself. At Fast a read fails when
+another sector's damaged address passes before its own sector comes. In Skip that address isn't read, so the read
+succeeds. A start of System 6.0.1 keeps the drive busy for 37 seconds of the IIgs's time rather than 72, and one of
+System 3.2 for 23 rather than 76, with the same screen at the end. UniDisk 3.5 drives, a 3.5 controller's drives, hard
+disks, and a program that reads a 3.5-inch disk with code of its own run at Fast.
 
 On every Macintosh, Skip shortens what the ROM's floppy disk driver does, with 400K, 800K, 720K and 1.4 MB disks. The
 driver waits by a timer for the heads, the motor and the time between two sectors. In Skip those waits end after a

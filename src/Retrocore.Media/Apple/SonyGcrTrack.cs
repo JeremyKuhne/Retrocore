@@ -273,6 +273,30 @@ public static class SonyGcrTrack
         FindMarks(bits, bitCount, position, 0xD5AA96, bitCount);
 
     /// <summary>
+    ///  Finds a sector's address field on a track, by the number in it.
+    /// </summary>
+    /// <param name="bits">The track's bits, most significant bit of each byte first.</param>
+    /// <param name="bitCount">The bits in a revolution.</param>
+    /// <param name="position">The bit to look from.</param>
+    /// <param name="sector">The sector's number.</param>
+    /// <returns>How many bits on its first mark starts, less than a revolution, or -1 if there is none.</returns>
+    internal static int FindAddress(ReadOnlySpan<byte> bits, int bitCount, int position, int sector)
+    {
+        int passed = 0;
+        while (FindMarks(bits, bitCount, position + passed, 0xD5AA96, bitCount - passed) is >= 0 and int next)
+        {
+            // The marks, the track's number and the sector's, a byte each.
+            int at = position + passed + next;
+            int number = 0;
+            for (int bit = 32; bit < 40; bit++) { number = (number << 1) | Bit(bits, bitCount, at + bit); }
+            if (Decode((byte)number) == sector) { return passed + next; }
+            passed += next + 1;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     ///  Reads the data field that comes next on a track, if it is whole, with its checksum and the marks at its end.
     /// </summary>
     /// <param name="bits">The track's bits, most significant bit of each byte first.</param>

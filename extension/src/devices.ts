@@ -12,7 +12,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { cardsFor, group, type HardwareRow, type HardwareSetting } from "./hardware";
+import { cardsFor, firstCards, group, printersByCard, type HardwareRow, type HardwareSetting } from "./hardware";
 import type { BasicPrograms, BasicSummary } from "./basic";
 import { catalogMachine, defaultValue, isLevel1, settingValue, shownChoices, withSetting, type MachineChoice } from "./machines";
 import { listMachines, samePath, sessionConfiguration, type MachineFiles } from "./machineFiles";
@@ -2031,9 +2031,21 @@ export function registerDevices(context: vscode.ExtensionContext, basic: BasicPr
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.hardware.addCard", async (node?: Node) => {
         if (node === undefined || !("hardware" in node)) return;
         const machine = (tree.session === undefined ? tree.off : sessionConfiguration(tree.session))?.machine as string | undefined;
-        const card = await vscode.window.showQuickPick(cardsFor(node.hardware.id, machine),
-            { title: `Add Card — ${node.hardware.name}`, placeHolder: "Select a card" });
-        if (card) await change(node, card.args);
+        const title = `Add Card — ${node.hardware.name}`;
+        const card = await vscode.window.showQuickPick(firstCards(cardsFor(node.hardware.id, machine)),
+            { title, placeHolder: "Select a card" });
+        if (card === undefined) return;
+        if ("args" in card) {
+            await change(node, card.args);
+            return;
+        }
+        // The printers, under the card that comes with each.
+        const printers = printersByCard(card.printers).flatMap(({ on, cards }) => [
+            { label: `On a ${on}`, kind: vscode.QuickPickItemKind.Separator, args: undefined },
+            ...cards.map(({ printer, label, detail, args }) => ({ label: printer?.name ?? label, detail, args }))
+        ]);
+        const picked = await vscode.window.showQuickPick(printers, { title, placeHolder: "Select a printer; its card comes with it" });
+        if (picked?.args !== undefined) await change(node, picked.args);
     }));
     context.subscriptions.push(vscode.commands.registerCommand("retrocore.hardware.removeCard", async (node?: Node) => {
         if (node === undefined || !("hardware" in node)) return;

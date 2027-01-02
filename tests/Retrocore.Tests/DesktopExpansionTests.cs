@@ -181,6 +181,66 @@ public sealed class DesktopExpansionTests
     }
 
     /// <summary>
+    ///  An Apple IIe's printers are one entry, under the card each comes on, which goes in the slot it is usually in, or
+    ///  another once that is taken. Each card that brings one names the card alone, which is left when it comes off.
+    /// </summary>
+    [TestMethod]
+    public void AnApplesPrintersAreOneEntry()
+    {
+        using MachineSession session = Session("apple2-iie");
+        IReadOnlyList<Expansion> expansions = For(session);
+        expansions.Any(expansion => expansion.Card?.Printer is not null).Should().BeFalse();
+        Expansion printer = expansions.Single(expansion => expansion.Label == "Printer");
+        printer.OffOnly.Should().BeTrue();
+        printer.OnlyPlace.Should().BeNull();
+        printer.Places.Select(place => place.Card).Should().Equal(Card.For("slot1", "apple2").Where(card => card.Printer is not null));
+        printer.Places.Select(place => place.Group).Distinct().Should().Equal("On a Super Serial Card", "On a Grappler+");
+        printer.Places.Should().OnlyContain(place => place.Row == "slot1" && place.Places.Count == 0);
+        foreach (ExpansionPlace place in printer.Places)
+        {
+            Card card = place.Card ?? throw new InvalidOperationException("No card.");
+            Card.All.Count(other => other.Label == card.Alone && other.Printer is null).Should().Be(1);
+            session.Hardware("slot1", card.Args());
+            session.Host.PagePrinters.Should().ContainSingle();
+            HardwareRow row = session.Host.Hardware().Single(row => row.Id == "slot1");
+            row.Value.Should().StartWith($"{card.Alone} and {place.Label}");
+            For(session)[0].Places.Should().OnlyContain(other => other.Row != "slot1");
+            session.Hardware("slot1", new JsonObject { ["action"] = "removeCard" });
+        }
+    }
+
+    /// <summary>
+    ///  An Apple IIgs asks whether a printer goes on its printer port or a card: the port while it is free, and a card
+    ///  once it has a printer, which another on the port takes the place of.
+    /// </summary>
+    [TestMethod]
+    public void AnAppleIIgsPrinterGoesOnItsPortOrACard()
+    {
+        using MachineSession session = Session("apple2gs");
+        For(session).Any(expansion => expansion.Choice?.Option == "printer").Should().BeFalse();
+        foreach (ExpansionPlace printer in For(session)[0].Places)
+        {
+            printer.Places.Should().HaveCount(2);
+            printer.Places[0].Value?.Value.Should().Be(printer.Places[1].Card?.PrinterId);
+            printer.Places[0].Suggested.Should().BeTrue();
+            printer.Places[1].Suggested.Should().BeFalse();
+        }
+
+        ExpansionPlace port = Place("Epson MX-80").Places[0];
+        session.SetSetting(
+            port.Choice ?? throw new InvalidOperationException("No setting."),
+            port.Value?.Value ?? throw new InvalidOperationException("No value."));
+
+        session.Host.PagePrinters.Should().ContainSingle();
+        Place("Epson MX-80").Places[0].Taken.Should().BeTrue();
+        Place("Epson MX-80").Places[1].Suggested.Should().BeTrue();
+        Place("ImageWriter").Places[0].Taken.Should().BeFalse();
+        Place("ImageWriter").Places[0].Detail.Should().Be("In place of the Epson MX-80");
+
+        ExpansionPlace Place(string label) => For(session)[0].Places.Single(place => place.Label == label);
+    }
+
+    /// <summary>
     ///  A cartridge goes in and comes out of a machine that is off, and its machine file keeps it.
     /// </summary>
     /// <param name="id">The machine.</param>

@@ -338,9 +338,9 @@ serial card for a printer, a modem or a terminal, with a 6551 and Apple's own fi
 [`SuperSerial/`](../src/Retrocore.Machines.Apple2/Roms/SuperSerial/SuperSerialCard.asm). What it sends goes to a file that
 **Record** names, held until then, and it takes what the host **sends**. The firmware sends text as the Apple keeps it,
 with bit 7 set; a `.txt` file has it clear, and a `.bin` file has the bytes as they were sent. With an ImageWriter on it
-(`imageWriter`, or Add Card's **Super Serial Card and ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
+(`imageWriter`, or Add Card's **Printer** and then **ImageWriter**), `PR#1` prints, and Record names a `.pdf`, `.docx` or
 `.txt` file for the pages ([Printers.md](Printers.md)). The printer's handshake holds the firmware up while it prints. Add
-Card's **Super Serial Card and ImageWriter II** has the later printer on it, with its four-color ribbon; the launch's
+Card's **Printer** has the **ImageWriter II** too, the later printer with its four-color ribbon; the launch's
 `imageWriter` is the first one only. The card's row has the printer's own settings too, printing at full speed and starting
 pages at the perforation.
 
@@ -385,7 +385,7 @@ the first card that names no `printer`. `printerSpeed`, `printerLayout`, `printe
 every card the launch puts in. The Centronics and the DMP-100 print only text: the card has no pictures for
 them. The DMP-100 feeds the paper after the card's carriage return and again after its line feed, so lines are twice as
 far apart. `PRINT CHR$(9);"K";` leaves the line feeds out of what a program prints, but not out of the text screen that
-the `S` commands print. Add Card has the card with each printer too. The card's row has three checkboxes for its printer, for full speed,
+the `S` commands print. Add Card lists each printer under **Printer**, and puts the card in with it. The card's row has three checkboxes for its printer, for full speed,
 for Word documents as printed and for pages that start at the perforation.
 
 A card's `printer` can also be only a kind of printer, with nothing connected: the file then has the characters, the

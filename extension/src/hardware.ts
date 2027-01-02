@@ -29,9 +29,16 @@ export interface HardwareSetting {
 
 /**
  * A card Add Card offers, the retro/hardware arguments that add it, the slots it goes in, if not any but slot 0, and the
- * machines that take it, if not only the Apple II.
+ * machines that take it, if not only the Apple II. One with a printer on it names the printer and the card alone.
  */
-export interface Card { label: string; detail: string; args: Record<string, unknown>; slots?: string[]; machines?: string[] }
+export interface Card {
+    label: string;
+    detail: string;
+    args: Record<string, unknown>;
+    slots?: string[];
+    machines?: string[];
+    printer?: { name: string; on: string };
+}
 
 /** The PET's IEEE-488 device numbers a disk unit can take, as the Machine view's rows name them. */
 const ieeeDevices = ["ieee8", "ieee9", "ieee10", "ieee11", "ieee12", "ieee13", "ieee14", "ieee15"];
@@ -86,13 +93,15 @@ export const cards: Card[] = [
     },
     {
         label: "Super Serial Card and ImageWriter",
-        detail: "Apple's dot matrix printer on its serial card; PR# prints, and its pages can be saved as a PDF, Word or text file",
-        args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"]
+        detail: "Apple's dot matrix printer; PR# prints, and its pages can be saved: PDF, Word or text",
+        args: { action: "addSuperSerialImageWriter" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "ImageWriter", on: "Super Serial Card" }
     },
     {
         label: "Super Serial Card and ImageWriter II",
         detail: "Also with near letter quality, MouseText and a four-color ribbon",
-        args: { action: "addSuperSerialImageWriter2" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addSuperSerialImageWriter2" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "ImageWriter II", on: "Super Serial Card" }
     },
     {
         label: "Grappler+",
@@ -101,43 +110,53 @@ export const cards: Card[] = [
     },
     {
         label: "Grappler+ and Epson MX-80", detail: "PR# prints, and its pages can be saved: PDF, Word or text",
-        args: { action: "addGrappler", printer: "mx80" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "mx80" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Epson MX-80", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Epson FX-80", detail: "Also with proportional letters and finer pictures",
-        args: { action: "addGrappler", printer: "fx80" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "fx80" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Epson FX-80", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Epson JX-80", detail: "An FX-80 with a color ribbon",
-        args: { action: "addGrappler", printer: "jx80" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "jx80" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Epson JX-80", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Epson FX-850", detail: "Also with near letter quality, Roman and Sans Serif",
-        args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "fx850" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Epson FX-850", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Star Gemini-10X", detail: "Like the MX-80, with more pitches, and symbols and blocks",
-        args: { action: "addGrappler", printer: "gemini10x" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "gemini10x" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Star Gemini-10X", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Okidata Microline 80", detail: "For text: it prints no pictures of the screen",
-        args: { action: "addGrappler", printer: "ml80" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "ml80" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Okidata Microline 80", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Okidata Microline 82A", detail: "Also text alone, with nine pins and form lengths",
-        args: { action: "addGrappler", printer: "ml82a" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "ml82a" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Okidata Microline 82A", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Okidata Microline 83A", detail: "The 82A for wide paper, 136 characters to the line",
-        args: { action: "addGrappler", printer: "ml83a" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "ml83a" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Okidata Microline 83A", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Centronics 779", detail: "Capitals only, and no pictures",
-        args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "centronics779" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Centronics 779", on: "Grappler+" }
     },
     {
         label: "Grappler+ and Radio Shack DMP-100", detail: "Text alone, on every other line until Control-I K",
-        args: { action: "addGrappler", printer: "dmp100" }, machines: ["apple2", "apple2gs"]
+        args: { action: "addGrappler", printer: "dmp100" }, machines: ["apple2", "apple2gs"],
+        printer: { name: "Radio Shack DMP-100", on: "Grappler+" }
     },
     {
         label: "Videx Videoterm",
@@ -190,6 +209,31 @@ export const cards: Card[] = [
 export function cardsFor(slot: string, machine = "apple2"): Card[] {
     return cards.filter(card => (card.machines ?? ["apple2"]).includes(machine)
         && (card.slots === undefined ? slot !== "slot0" : card.slots.includes(slot)));
+}
+
+/**
+ * What Add Card lists first for a slot: the cards, with those that have a printer on them as one entry, Printer, which
+ * opens a list of its own.
+ */
+export function firstCards(offered: Card[]): (Card | PrinterEntry)[] {
+    const printers = offered.filter(card => card.printer !== undefined);
+    const alone = offered.filter(card => card.printer === undefined);
+    return printers.length === 0
+        ? alone
+        : [{ label: "Printer", detail: `${printers.length} to choose from; its card comes with it`, printers }, ...alone];
+}
+
+/** The entry for a slot's printers. */
+export interface PrinterEntry { label: string; detail: string; printers: Card[] }
+
+/** The printers by the card each comes on, in the order the first of each card came. */
+export function printersByCard(printers: Card[]): { on: string; cards: Card[] }[] {
+    const groups = new Map<string, Card[]>();
+    for (const card of printers) {
+        const on = card.printer?.on ?? card.label;
+        groups.set(on, [...groups.get(on) ?? [], card]);
+    }
+    return [...groups].map(([on, cards]) => ({ on, cards }));
 }
 
 /** The view's top level: the hardware rows, each with the devices on it, then any devices no row claims. */

@@ -209,6 +209,18 @@ A release, step by step:
 3. `gh workflow run site.yml` puts the release's pages on the [web site](site/README.md).
 4. Raise `VERSION` and what repeats it.
 
+To fix the latest release without what main has since added:
+
+1. Make the branch `release/0.2` from the tag `v0.2.0`, for 0.2's fixes, unless an earlier fix made it. Bring over each
+   fix from main with `git cherry-pick`, and raise `VERSION` and what repeats it there, to 0.2.1.
+2. Take main's workflows too, with `git checkout --no-overlay origin/main -- .github/workflows`, and commit them:
+   GitHub doesn't let a workflow tag a commit whose workflows aren't main's. Push the branch.
+3. `gh workflow run ci.yml --ref release/0.2` tests it, as a push does only on main.
+4. `gh workflow run desktop.yml --ref release/0.2 -f publish=true` makes the GitHub release.
+5. Send it to the stores and update the web site as above. Both run on main, and take the latest release.
+
+Once a newer version is released, an older one can't be, because the latest release is what installed copies update to.
+
 [`stores.yml`](../.github/workflows/stores.yml) keeps no password or key. Each store trusts it by a policy, made once:
 
 - **GitHub**: in the repository's settings, an environment `stores`, with its variable `NUGET_USER`, the name of the

@@ -1,13 +1,13 @@
 # Retrocore Desktop, the native program, which needs no .NET installed: for Windows as an installer and, with the
 # LaunchBox plugin, as a zip, for Linux as an AppImage, and for macOS as an installer. The installed copies and the
-# AppImage keep themselves up to date. Started by hand, from the Actions tab or with
-# `gh workflow run desktop.yml [-f publish=true]`. A run keeps all of it as artifacts; with publish, on main, it also
-# makes the release of the number in the VERSION file with them, and its tag, v0.1.0 for 0.1.0, on the commit built. It
-# is the repository's latest release, as copies look for newer versions in that one's files (AppUpdates): no other
-# release may be made the latest. Without publish the version is <VERSION>-preview.<run>. The Windows program's file
-# says <VERSION>.<run> either way. A release also carries the retrocore tool and the VS Code extension, which
-# preview.yml builds and stores.yml sends to their stores. A pull request that changes this workflow, preview.yml or
-# tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
+# AppImage keep themselves up to date. Started by hand, from the Actions tab or with `gh workflow run desktop.yml [-f
+# publish=true]`. A run keeps all of it as artifacts; with publish, on main or on a release/ branch, from which a
+# released version is fixed (docs/Development.md), it also makes the release of the number in the VERSION file with
+# them, and its tag, v0.1.0 for 0.1.0, on the commit built. It is the repository's latest release, as copies look for
+# newer versions in that one's files (AppUpdates): no other release may be made the latest. Without publish the version
+# is <VERSION>-preview.<run>. The Windows program's file says <VERSION>.<run> either way. A release also carries the
+# retrocore tool and the VS Code extension, which preview.yml builds and stores.yml sends to their stores. A pull
+# request that changes this workflow, preview.yml or tools/Pack-Desktop.ps1 runs it too, and publishes nothing.
 
 name: Desktop
 
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Make a release of it all (main only)
+        description: Make a release of it all (main or a release/ branch only)
         type: boolean
         default: false
   pull_request:
@@ -24,8 +24,9 @@ on:
 permissions:
   contents: read
 
+# Releases go one at a time, whatever their branch, so each finds the numbers of those before it.
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ inputs.publish && 'release' || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -44,9 +45,9 @@ jobs:
       file: ${{ steps.read.outputs.file }}
     steps:
       - name: Refuse to publish from another branch
-        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
         run: |
-          echo '::error::Retrocore Desktop is released from main only.'
+          echo '::error::Retrocore Desktop is released from main or a release/ branch only.'
           exit 1
 
       - name: Check out
@@ -61,10 +62,17 @@ jobs:
           version="$number-preview.$GITHUB_RUN_NUMBER"
           if [ "$PUBLISH" = true ]; then
             version="$number"
-            # Empty when there is no such tag; a remote that can't be read ends the step.
-            tag="$(git ls-remote origin "refs/tags/v$number")"
-            if [ -n "$tag" ]; then
+            # The versions released; a remote that can't be read ends the step. The new release is made the latest, which
+            # installed copies update to and stores.yml sends, so its number must be above all of them.
+            tags="$(git ls-remote origin 'refs/tags/v*')"
+            released="$(sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' <<< "$tags")"
+            if grep -qxF "$number" <<< "$released"; then
               echo "::error::v$number is released already. Raise the number in VERSION."
+              exit 1
+            fi
+            highest="$(sort -V <<< "$released" | tail -1)"
+            if [ "$(printf '%s\n' "$highest" "$number" | sort -V | tail -1)" != "$number" ]; then
+              echo "::error::v$highest is released already, and only the latest version can be fixed, not $number."
               exit 1
             fi
           fi
